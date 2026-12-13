@@ -70,7 +70,7 @@ struct flag {
     boolean partylinecolor;     /* use fixed partyline coloring */
     boolean partydetails;     /* print additional info like AC and MC for all party members */
     boolean partymultiline;     /* print each party member on its own line */
-    boolean metric_system;   /* use the metric system (kilograms) instead of avoirdupois pounds and ounces */
+    boolean free_boolean1;   /* used to be metric_system; holds that value in older saves */
     boolean inventory_weights_last; /* inventory weights are shown after the name of the item rather first, as normal */
     boolean inventory_obj_cmd; /* list object commands in inventory */
     boolean classic_statue_symbol; /* statue is shown as rock */
@@ -167,21 +167,24 @@ struct flag {
     uint64_t suppress_alert;
 #define NEW_MOON 0
 #define FULL_MOON 4
-    unsigned paranoia_bits; /* alternate confirmation prompting */
-#define PARANOID_CONFIRM        0x0001
-#define PARANOID_QUIT           0x0002
-#define PARANOID_DIE            0x0004
-#define PARANOID_BONES          0x0008
-#define PARANOID_HIT            0x0010
-#define PARANOID_PRAY           0x0020
-#define PARANOID_REMOVE         0x0040
-#define PARANOID_BREAK          0x0080
-#define PARANOID_WERECHANGE     0x0100
-#define PARANOID_WATER          0x0200
-#define PARANOID_TRAP           0x0400
-#define PARANOID_AUTOALL        0x0800
-#define PARANOID_TIP            0x1000
-#define PARANOID_WIELDED_WEAPON 0x2000
+    uint32_t paranoia_bits; /* alternate confirmation prompting */
+#define PARANOID_CONFIRM        0x00000001U
+#define PARANOID_QUIT           0x00000002U
+#define PARANOID_DIE            0x00000004U
+#define PARANOID_BONES          0x00000008U
+#define PARANOID_HIT            0x00000010U
+#define PARANOID_PRAY           0x00000020U
+#define PARANOID_REMOVE         0x00000040U
+#define PARANOID_BREAK          0x00000080U
+#define PARANOID_WERECHANGE     0x00000100U
+#define PARANOID_WATER          0x00000200U
+#define PARANOID_TRAP           0x00000400U
+#define PARANOID_AUTOALL        0x00000800U
+#define PARANOID_TIP            0x00001000U
+#define PARANOID_WIELDED_WEAPON 0x00002000U
+#define PARANOID_VEGAN          0x00004000U
+#define PARANOID_MULTISHOT      0x00008000U
+#define PARANOID_CORPSE         0x00010000U
     int pickup_burden; /* maximum burden before prompt */
     int pile_limit;    /* controls feedback when walking over objects */
     char inv_order[MAX_OBJECT_CLASSES];
@@ -241,7 +244,7 @@ struct flag {
     boolean showrace;  /* show hero glyph by race rather than by role */
     boolean travelcmd; /* allow travel command */
     uchar spellorder;
-    schar max_hint_difficulty; /* Maximum difficulty level where hints are shown */
+    schar free_schar1; /* used to be max_hint_difficulty; holds that value in older saves */
     boolean non_scoring; /* The game has been, for example, loaded from an imported save file and has thereby become non-scoring */
     uchar auto_bag_in_style;
     boolean pets_not_gifted;
@@ -252,19 +255,35 @@ struct flag {
     boolean save_file_tracking_migrated; /* 1 = save file tracking in use (if 0, migrate to save file tracking) */
     uchar save_file_tracking_value; /* this is the track value when tracking is supported and needed (desktop) */
     boolean ignore_stopping;
+    boolean multishot_always_fire; /* Do not stop multishot firing if the target dies */
+    uchar reserved_ucharH;
+
+    uchar reserved_uchar1;
+    uchar reserved_uchar2;
+    uchar reserved_uchar3;
+    uchar reserved_uchar4;
     uchar reserved_uchar5;
     uchar reserved_uchar6;
+    uchar reserved_uchar7;
+    uchar reserved_uchar8;
 
     uint64_t version_number_at_start;
 
     /* Emergency reserved variables to make non-save-game-breaking changes */
+    uint64_t reserved_ulong1;
     uint64_t reserved_ulong2;
     int reserved_int1;
     int reserved_int2;
+    int reserved_int3;
+    int reserved_int4;
     short reserved_short1;
     short reserved_short2;
+    short reserved_short3;
+    short reserved_short4;
     char reserved_char1;
     char reserved_char2;
+    char reserved_char3;
+    char reserved_char4;
 
     /* Emergency reserved booleans to make non-save-game-breaking changes */
     boolean reserved_bool1;
@@ -386,6 +405,7 @@ struct instance_flags {
     boolean sanity_check;  /* run sanity checks */
     boolean mon_polycontrol; /* debug: control monster polymorphs */
     boolean in_dumplog;    /* doing the dumplog right now? */
+    boolean dumping_ai_snapshot; /* doing the AI snapshot dump right now? */
     boolean in_parse;      /* is a command being parsed? */
 
     /* stuff that is related to options and/or user or platform preferences
@@ -491,6 +511,7 @@ struct instance_flags {
 #endif
     boolean clicklook;       /* allow right-clicking for look */
     boolean clickfire;       /* allow left-click to fire */
+    boolean clickpole;       /* allow left-click to use polearm */
     boolean cmdassist;       /* provide detailed assistance for some comnds */
     boolean time_botl;       /* context.botl for 'time' (moves) only */
     boolean wizweight;       /* display weight of everything in wizard mode */
@@ -596,16 +617,22 @@ struct instance_flags {
 
     struct monst* spell_target_monster;
     uint64_t found_manuals;
+    boolean metric_system;   /* use the metric system (kilograms) instead of avoirdupois pounds and ounces */
     boolean show_dice_as_ranges;
+    boolean show_damage_formula;
     boolean worn_shows_equipment;
     boolean getpos_arrows;
+    boolean getpos_look_arrows; /* like getpos_arrows, but for the look cursor, which getpos_arrows does not cover */
     char engrave_quicktext[PL_ESIZ + 10];
     uchar engrave_quickstyle;
- 
+
     boolean save_file_secure; /* Is the save file secure (like on Unix servers) */
     boolean save_file_tracking_supported; /* Does this version of GnollHack support save file tracking (= modern GUI) */
     boolean save_file_tracking_needed; /* Does GUI need save file tracking (= is desktop) */
     boolean save_file_tracking_on; /* Is save file tracking turned on in GUI settings */
+    boolean spell_hotbar_autoadd; /* learn() puts a newly learned spell in the first empty hotbar slot */
+    boolean spell_hotbar_autoadd_initial; /* u_init() puts a new character's starting spells in the first empty hotbar slots */
+    schar max_hint_difficulty; /* maximum game difficulty at which hints are shown */
 };
 
 /*
@@ -686,8 +713,14 @@ enum runmode_types {
 #define ParanoidAutoSelectAll ((flags.paranoia_bits & PARANOID_AUTOALL) != 0)
 /* tip: accepting tipping a container */
 #define ParanoidTip ((flags.paranoia_bits & PARANOID_TIP) != 0)
-/* tip: accepting attacking with a weapon as a monk */
+/* wielded: accepting attacking with a weapon as a monk */
 #define ParanoidWieldedWeapon ((flags.paranoia_bits & PARANOID_WIELDED_WEAPON) != 0)
+/* vegan: accepting eating non-vegan food */
+#define ParanoidVegan ((flags.paranoia_bits & PARANOID_VEGAN) != 0)
+/* multishot: accepting continuing to fire multishot */
+#define ParanoidMultiShot ((flags.paranoia_bits & PARANOID_MULTISHOT) != 0)
+/* corpse: accepting eating corpses of unknown freshness */
+#define ParanoidCorpse ((flags.paranoia_bits & PARANOID_CORPSE) != 0)
 
 /* command parsing, mainly dealing with number_pad handling;
    not saved and restored */
@@ -807,18 +840,26 @@ struct startup_flags {
     uchar middle_click_action;
     boolean dice_as_ranges_set;
     boolean dice_as_ranges_value;
+    boolean damage_formula_set;
+    boolean damage_formula_value;
     boolean worn_shows_equipment_set;
     boolean worn_shows_equipment_value;
     boolean no_pets_preference_set;
     boolean no_pets_preference_value;
     boolean autodig_set;
     boolean autodig_value;
+    boolean spell_hotbar_autoadd_set;
+    boolean spell_hotbar_autoadd_value;
+    boolean spell_hotbar_autoadd_initial_set;
+    boolean spell_hotbar_autoadd_initial_value;
     boolean ignore_stopping_set;
     boolean ignore_stopping_value;
     boolean vi_keys_set;
     boolean vi_keys_value;
     boolean getpos_arrows_set;
     boolean getpos_arrows_value;
+    boolean getpos_look_arrows_set;
+    boolean getpos_look_arrows_value;
     boolean save_file_tracking_supported_set;
     boolean save_file_tracking_supported_value;
     boolean save_file_tracking_needed_set;

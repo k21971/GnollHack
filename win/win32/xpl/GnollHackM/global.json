@@ -1,5 +1,7 @@
 {
-    "sdk": {
-      "version": "9.0.314"
-    }
+  "sdk": {
+    "version": "11.0.101",
+    "allowPrerelease": true,
+    "workloadVersion": "11.0.101.1"
+  }
 }

@@ -13,29 +13,27 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
-STATIC_DCL void FDECL(trycall, (struct obj *));
-STATIC_DCL void NDECL(polymorph_sink);
-STATIC_DCL boolean NDECL(teleport_sink);
-STATIC_DCL void FDECL(dosinkring, (struct obj *));
-STATIC_PTR int NDECL(wipeoff);
-STATIC_DCL int FDECL(menu_drop, (int));
-STATIC_DCL int FDECL(menu_autostash, (int));
-STATIC_DCL int NDECL(currentlevel_rewrite);
-STATIC_DCL void NDECL(final_level);
-STATIC_DCL void FDECL(print_corpse_properties, (winid, int));
-STATIC_DCL void FDECL(revive_handle_magic_chest, (xchar*, struct obj**, int*, struct monst**));
-/* STATIC_DCL boolean FDECL(badspot, (XCHAR_P,XCHAR_P)); */
-STATIC_PTR int FDECL(CFDECLSPEC item_wiki_cmp, (const genericptr, const genericptr));
+static void trycall(struct obj *);
+static void polymorph_sink(void);
+static boolean teleport_sink(void);
+static void dosinkring(struct obj *);
+static int wipeoff(void);
+static int menu_drop(int);
+static int menu_autostash(int);
+static int currentlevel_rewrite(void);
+static void final_level(void);
+static void print_corpse_properties(winid, int);
+static void revive_handle_magic_chest(xchar*, struct obj**, int*, struct monst**);
+/* static boolean badspot(xchar,xchar); */
+static int CFDECLSPEC item_wiki_cmp(const genericptr, const genericptr);
 
 extern int n_dgns; /* number of dungeons, from dungeon.c */
 
-STATIC_VAR NEARDATA const char drop_types[] = { ALLOW_COUNT, COIN_CLASS,
+static NEARDATA const char drop_types[] = { ALLOW_COUNT, COIN_CLASS,
                                             ALL_CLASSES, 0 };
 
-STATIC_OVL int CFDECLSPEC
-item_wiki_cmp(p, q)
-const genericptr p;
-const genericptr q;
+static int CFDECLSPEC
+item_wiki_cmp(const genericptr p, const genericptr q)
 {
     if (!p || !q)
         return 0;
@@ -51,7 +49,7 @@ const genericptr q;
 
 /* 'd' command: drop one inventory item */
 int
-dodrop(VOID_ARGS)
+dodrop(void)
 {
     int result, i = (invent) ? 0 : (SIZE(drop_types) - 1);
 
@@ -66,9 +64,50 @@ dodrop(VOID_ARGS)
     return result;
 }
 
+/* Mark in known_props[], which has MAX_PROPS elements, every property the
+   player knows the hero to have: it is innate or from the current form, an
+   item known to grant it is in use, or it is a timed effect that is not a
+   recurring one. */
+void
+get_known_props(boolean *known_props)
+{
+    int i;
+
+    for (i = 0; i < MAX_PROPS; i++)
+        known_props[i] = FALSE;
+
+    for (i = 1; i <= LAST_PROP; i++)
+    {
+        if ((u.uprops[i].intrinsic & (INTRINSIC | FROM_FORM)) != 0
+            || (u.uprops[i].extrinsic && what_gives(i, TRUE))
+            || ((u.uprops[i].intrinsic & TIMEOUT) != 0
+                && !property_definitions[i].recurring))
+            known_props[i] = TRUE;
+    }
+}
+
+/* Nutrition used per turn as far as the player can know it; the figure the
+   character statistics screen shows. */
+double
+current_known_nutrition_usage(void)
+{
+    return current_known_nutrition_usage_ex((char *) 0, 0, (int *) 0);
+}
+
+/* As current_known_nutrition_usage(), and on request also the terms of the
+   total as text, and the number of worn or carried items among them. */
+double
+current_known_nutrition_usage_ex(char *termsbuf, size_t termsbufsz, int *item_terms)
+{
+    boolean known_props[MAX_PROPS];
+
+    get_known_props(known_props);
+    return calchungry_ex(known_props, termsbuf, termsbufsz, item_terms);
+}
+
 /* the '}' command - Character statistics */
 int
-docharacterstatistics(VOID_ARGS)
+docharacterstatistics(void)
 {
     int glyph = player_to_glyph_index(urole.rolenum, urace.racenum, Ufemale, u.ualign.type, 0) + GLYPH_PLAYER_OFF;
     int gui_glyph = maybe_get_replaced_glyph(glyph, u.ux, u.uy, data_to_replacement_info(glyph, LAYER_MONSTER, (struct obj*)0, &youmonst, 0UL, 0UL, 0UL, MAT_NONE, 0));
@@ -272,8 +311,10 @@ docharacterstatistics(VOID_ARGS)
     }
 
 
-    boolean known_props[MAX_PROPS] = { 0 };
-    
+    boolean known_props[MAX_PROPS];
+
+    get_known_props(known_props);
+
     /* Current intrinsics */
     Sprintf(buf, "Intrinsic and known extrinsic abilities:");
     putstr(datawin, ATR_HEADING, buf);
@@ -290,10 +331,9 @@ docharacterstatistics(VOID_ARGS)
         {
             obj = what_gives(i, TRUE);
         }
-        if (innate_intrinsic || obj || (temporary_intrinsic && !is_recurring))
+        if (known_props[i])
         {
             intrinsic_count++;
-            known_props[i] = TRUE;
 
             char dbuf2[BUFSZ];
             char dbuf3[BUFSZ];
@@ -425,11 +465,11 @@ docharacterstatistics(VOID_ARGS)
 }
 
 
-STATIC_VAR NEARDATA const char item_description_objects[] = { ALL_CLASSES, ALLOW_NONE, 0 };
+static NEARDATA const char item_description_objects[] = { ALL_CLASSES, ALLOW_NONE, 0 };
 
 /* the M('x') command - Item descriptions */
 int
-doitemdescriptions(VOID_ARGS)
+doitemdescriptions(void)
 {
     boolean proceedtoinventory = getobj_autoselect_obj ? TRUE : floorexamine();
     if (!proceedtoinventory)
@@ -444,9 +484,9 @@ doitemdescriptions(VOID_ARGS)
  * Object may be either on floor or in inventory.
  */
 boolean
-floorexamine(VOID_ARGS)
+floorexamine(void)
 {
-    register struct obj* otmp;
+    struct obj* otmp;
     char qbuf[QBUFSZ];
     char c;
     boolean res = TRUE;
@@ -492,8 +532,7 @@ floorexamine(VOID_ARGS)
 }
 
 void
-convert_dice_to_ranges(buf)
-char* buf;
+convert_dice_to_ranges(char *buf)
 {
     if (!buf || !*buf || !iflags.show_dice_as_ranges)
         return;
@@ -569,9 +608,7 @@ char* buf;
 }
 
 void
-printdice(buf, dice, diesize, plus)
-char* buf;
-int dice, diesize, plus;
+printdice(char *buf, int dice, int diesize, int plus)
 {
     if (!buf)
         return;
@@ -616,15 +653,10 @@ int dice, diesize, plus;
 }
 
 void
-printweight(buf, weight_in_ounces, weight_fixed_width, unit_fixed_width, allow_long)
-char* buf;
-int weight_in_ounces;
-boolean weight_fixed_width;
-boolean unit_fixed_width;
-boolean allow_long;
+printweight(char *buf, int weight_in_ounces, boolean weight_fixed_width, boolean unit_fixed_width, boolean allow_long)
 {
     double weight_in_pounds = ((double)weight_in_ounces) / 16;
-    if (flags.metric_system)
+    if (iflags.metric_system)
     {
         double avoirdupois_pound_in_kg = 0.45359237;
         double weight_in_kg = weight_in_pounds * avoirdupois_pound_in_kg;
@@ -701,10 +733,8 @@ boolean allow_long;
     }
 }
 
-STATIC_OVL
-void print_corpse_properties(datawin, mnum)
-winid datawin;
-int mnum;
+static
+void print_corpse_properties(winid datawin, int mnum)
 {
     struct permonst* ptr = &mons[mnum];
     char buf[BUFSZ];
@@ -712,6 +742,8 @@ int mnum;
 
     if (mnum >= LOW_PM)
     {
+        boolean corpse_is_tinnable = !is_rider(ptr) && !has_monster_type_nontinnable_corpse(ptr) && ptr->cnutrit > 0;
+
         if (nonrotting_corpse(mnum))
         {
             cnt++;
@@ -724,6 +756,61 @@ int mnum;
             cnt++;
             Sprintf(buf, "  %d - Reviving corpse", cnt);
             putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
+        }
+
+        if (!(ptr->geno & G_NOCORPSE))
+        {
+            if (has_monster_type_nonedible_corpse(ptr))
+            {
+                cnt++;
+                Sprintf(buf, "  %d - Cannot be eaten", cnt);
+                putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
+            }
+            else
+            {
+                struct obj corpse = zeroobj;
+                const char* reason = (const char*)0;
+                const char* race_reason;
+                char eaterbuf[BUFSZ] = "";
+                int race_idx;
+
+                corpse.otyp = CORPSE;
+                corpse.corpsenm = mnum;
+                corpse.material = ptr->body_material_type != MAT_NONE
+                    ? ptr->body_material_type : objects[CORPSE].oc_material;
+                for (race_idx = 0; races[race_idx].noun; race_idx++)
+                {
+                    race_reason = is_nonedible_corpse_material(&mons[races[race_idx].monsternum], &corpse);
+                    if (race_reason)
+                    {
+                        if (!reason)
+                            reason = race_reason;
+                    }
+                    else
+                    {
+                        if (*eaterbuf)
+                            Strcat(eaterbuf, " and ");
+                        Strcat(eaterbuf, makeplural(races[race_idx].noun));
+                    }
+                }
+
+                if (reason)
+                {
+                    cnt++;
+
+                    Sprintf(buf, "  %d - Inedible%s%s%s (%s)", cnt,
+                        *eaterbuf ? " except for " : "", eaterbuf,
+                        corpse_is_tinnable ? " but can be tinned" : "", reason);
+                    putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
+                }
+            }
+
+            if (!corpse_is_tinnable)
+            {
+                cnt++;
+                Sprintf(buf, "  %d - Cannot be tinned", cnt);
+                putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
+            }
         }
 
         if (vegan(ptr))
@@ -767,7 +854,7 @@ int mnum;
             putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
         }
 
-        if (mnum == PM_CHAMELEON || mnum == PM_DOPPELGANGER || mnum == PM_SANDESTIN)
+        if (has_polymorphing_corpse(ptr))
         {
             cnt++;
             Sprintf(buf, "  %d - Causes polymorph", cnt);
@@ -900,7 +987,7 @@ int mnum;
         if (((ptr)->mconveys & MC_LEVEL_GAIN) != 0L)
         {
             cnt++;
-            Sprintf(buf, "  %d - May confer an experiance level", cnt);
+            Sprintf(buf, "  %d - May confer an experience level", cnt);
             putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
         }
 
@@ -934,34 +1021,33 @@ int mnum;
 }
 
 int
-corpsedescription(obj)
-register struct obj* obj;
+corpsedescription(struct obj *obj)
 {
-    if (!obj || obj == &zeroobj || !is_obj_rotting_corpse(obj))
+    if (!obj || obj == &naughtobj || !is_obj_rotting_corpse(obj))
         return 0;
 
     if(obj->corpsenm > NON_PM)
         learn_corpse_type(obj->corpsenm);
 
-    obj->rotknown = 1;
+    set_obj_rotknown(obj, 1);
     return itemdescription(obj);
 }
 
 int
-itemdescription(obj)
-register struct obj* obj;
+itemdescription(struct obj *obj)
 {
-    if (!obj || obj == &zeroobj)
+    if (!obj || obj == &naughtobj)
         return 0;
 
     return itemdescription_core(obj, obj->otyp, (struct item_description_stats*)0);
 }
 
+/*
+ * Parameters:
+ *   stats_ptr: If non-null, only returns item stats without printing anything
+ */
 int
-itemdescription_core(obj, otyp, stats_ptr)
-struct obj* obj;
-int otyp;
-struct item_description_stats* stats_ptr; /* If non-null, only returns item stats without printing anything */
+itemdescription_core(struct obj *obj, int otyp, struct item_description_stats *stats_ptr)
 {
     if (otyp <= STRANGE_OBJECT || otyp >= NUM_OBJECTS)
         return 0;
@@ -985,17 +1071,49 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
     
     boolean uses_spell_flags = otyp_uses_spellbook_wand_flags(otyp); // object_uses_spellbook_wand_flags_and_properties(obj);
     boolean name_known = (!obj || objects[otyp].oc_name_known);
-    boolean desc_known = (!obj || obj->dknown);
+    boolean desc_known = (!obj || is_obj_dknown(obj));
     boolean has_conferred_powers = FALSE;
     boolean has_extra_damage = FALSE;
     double wep_avg_dmg = 0;
     double wep_multipliable_avg_dmg = 0; //Multiplied by slaying
     double wep_all_extra_avg_dmg = 0;
+
+    int formula_dmg_dice_small = 0;
+    int formula_dmg_diesize_small = 0;
+    int formula_dmg_plus_small = 0;
+    int formula_dmg_dice_big = 0;
+    int formula_dmg_diesize_big = 0;
+    int formula_dmg_plus_big = 0;
+    int formula_dmg_dice_extra = 0;
+    int formula_dmg_diesize_extra = 0;
+    int formula_dmg_plus_extra = 0;
+    int formula_dmg_dice_artifact = 0;
+    int formula_dmg_diesize_artifact = 0;
+    int formula_dmg_plus_artifact = 0;
+
+    int formula_fixed_dmg_bonus = 0;
+    int formula_skill_dmg_bonus = 0;
+    int formula_riding_dmg_bonus = 0;
+    int formula_archery_dmg_bonus = 0;
+    int formula_enchantment_dmg_bonus = 0;
+    int formula_simple_damage = 0;
+    int formula_erosion_damage = 0;
+
+    double formula_strength_dmg_bonus = 0;
+    double formula_artifact_dmg_multiplier = 0.0;
+    double formula_avg_multishot_times = 1.0;
+
+    boolean formula_has_double_object_damage = FALSE;
+    boolean formula_has_great_damage = FALSE;
+    boolean formula_has_silver_damage = FALSE;
+    boolean formula_has_poison_damage = FALSE;
+    uchar formula_elemental_enchantment = 0;
+
     int knownacbonus = 0;
     int knownmcbonus = 0;
     int i;
-    char buf[BUFSZ];
-    char buf2[BUFSZ];
+    char buf[BUFSZ * 2];
+    char buf2[BUFSZ * 2];
     char buf3[BUFSZ];
     char plusbuf[BUFSZ];
     char endbuf[BUFSZ];
@@ -1119,7 +1237,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
     {
         Sprintf(eos(buf), ": %s", buf3);
     }
-    if (obj && obj->aknown && obj->oartifact)
+    if (obj && is_obj_aknown(obj) && obj->oartifact)
     {
         Sprintf(eos(buf), " - Artifact");
         if ((obj->oclass == WEAPON_CLASS || obj->oclass == ARMOR_CLASS) && artilist[obj->oartifact].maskotyp > STRANGE_OBJECT)
@@ -1180,7 +1298,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 putstr(datawin, ATR_INDENT_AT_COLON, buf);
             }
         }
-        if (obj && otyp == EGG && obj->corpsenm >= LOW_PM && obj->known && (mvitals[obj->corpsenm].mvflags & MV_KNOWS_EGG))
+        if (obj && otyp == EGG && obj->corpsenm >= LOW_PM && is_obj_known(obj) && (mvitals[obj->corpsenm].mvflags & MV_KNOWS_EGG))
         {
             Strcpy(buf2, mons[obj->corpsenm].mname);
             *buf2 = highc(*buf2);
@@ -1296,7 +1414,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             if (obj)
             {
                 int mnum = obj->corpsenm;
-                if (is_obj_rotting_corpse(obj) && mnum > NON_PM && obj->rotknown)
+                if (is_obj_rotting_corpse(obj) && mnum > NON_PM && is_obj_rotknown(obj))
                 {
                     int64_t rotted = get_rotted_status(obj);
                     if (rotted > 5L)
@@ -1322,7 +1440,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
     /* Material */
     if (obj)
     {
-        if (obj->dknown)
+        if (is_obj_dknown(obj))
         {
             Strcpy(buf2, material_definitions[obj->material].name);
             *buf2 = highc(*buf2);
@@ -1363,7 +1481,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
     }
 
     /* Skill */
-    if (objects[otyp].oc_skill != P_NONE)
+    if (objects[otyp].oc_skill != P_NONE || is_otyp_gloves(otyp) || is_otyp_boots(otyp))
     {
         Strcpy(buf2, obj ? weapon_skill_name(obj) : otyp_weapon_skill_name(otyp));
         if (objects[otyp].oc_skill < 0 && objects[otyp].oc_skill != -P_THROWN_WEAPON)
@@ -1397,19 +1515,46 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 putstr(datawin, ATR_INDENT_AT_COLON, buf);
                 bonusesprinted = TRUE;
             }
-            if (((objects[otyp].oc_skill >= P_FIRST_WEAPON && objects[otyp].oc_skill <= P_LAST_WEAPON) || objects[otyp].oc_skill == -P_THROWN_WEAPON || objects[otyp].oc_skill == P_SHIELD) && is_weapon(obj))
+            if ((((objects[otyp].oc_skill >= P_FIRST_WEAPON && objects[otyp].oc_skill <= P_LAST_WEAPON) 
+                    || objects[otyp].oc_skill == -P_THROWN_WEAPON 
+                    || objects[otyp].oc_skill == P_SHIELD)
+                  && is_weapon(obj))
+                || (is_gloves(obj) || objects[otyp].oc_skill == P_BARE_HANDED_COMBAT)
+                || (is_boots(obj) || objects[otyp].oc_skill == P_MARTIAL_ARTS)
+                )
             {
-                
-                int skilltohitbonus = weapon_skill_hit_bonus(obj, P_NONE, FALSE, FALSE, objects[otyp].oc_skill == -P_THROWN_WEAPON || is_otyp_thrown_weapon_only(otyp), 0, FALSE, objects[otyp].oc_skill == -P_THROWN_WEAPON || is_otyp_thrown_weapon_only(otyp));
-                int skilldmgbonus = weapon_skill_dmg_bonus(obj, P_NONE, FALSE, FALSE, objects[otyp].oc_skill == -P_THROWN_WEAPON || is_otyp_thrown_weapon_only(otyp), 0, FALSE, objects[otyp].oc_skill == -P_THROWN_WEAPON || is_otyp_thrown_weapon_only(otyp));
+                int skilltohitbonus = weapon_skill_hit_bonus(obj, P_NONE, FALSE, FALSE, objects[otyp].oc_skill == -P_THROWN_WEAPON || is_otyp_thrown_weapon_only(otyp), 0, FALSE, objects[otyp].oc_skill == -P_THROWN_WEAPON || is_otyp_thrown_weapon_only(otyp), TRUE, TRUE);
+                int skilldmgbonus = weapon_skill_dmg_bonus(obj, P_NONE, FALSE, FALSE, objects[otyp].oc_skill == -P_THROWN_WEAPON || is_otyp_thrown_weapon_only(otyp), 0, FALSE, objects[otyp].oc_skill == -P_THROWN_WEAPON || is_otyp_thrown_weapon_only(otyp), TRUE, TRUE);
                 if (skilltohitbonus == skilldmgbonus)
-                    Sprintf(buf, "%s          %s%d to hit and damage", bonusesprinted ? "              " : "Skill bonuses:", skilltohitbonus >= 0 ? "+" : "", skilltohitbonus);
+                    Sprintf(buf, "%s          %s%d to hit and damage%s", 
+                        bonusesprinted ? "              " : "Skill bonuses:", 
+                        skilltohitbonus >= 0 ? "+" : "", skilltohitbonus,
+                        (is_gloves(obj) && uarmg != obj) || (is_boots(obj) && uarmf != obj) ? " (when worn)" : "");
                 else
-                    Sprintf(buf, "%s          %s%d to hit and %s%d to damage", bonusesprinted ? "              " : "Skill bonuses:", skilltohitbonus >= 0 ? "+" : "", skilltohitbonus, skilldmgbonus >= 0 ? "+" : "", skilldmgbonus);
+                    Sprintf(buf, "%s          %s%d to hit and %s%d to damage%s", 
+                        bonusesprinted ? "              " : "Skill bonuses:", 
+                        skilltohitbonus >= 0 ? "+" : "", skilltohitbonus, 
+                        skilldmgbonus >= 0 ? "+" : "", skilldmgbonus,
+                        ((is_gloves(obj) && uarmg != obj) || (is_boots(obj) && uarmf != obj) ? " (when worn)" : ""));
                 putstr(datawin, bonusesprinted ? ATR_INDENT_AT_DOUBLE_SPACE : ATR_INDENT_AT_COLON, buf);
 
                 wep_avg_dmg += skilldmgbonus;
                 wep_multipliable_avg_dmg += skilldmgbonus;
+                formula_skill_dmg_bonus += skilldmgbonus;
+            }
+            if (u.usteed)
+            {
+                int ridingtohitbonus = riding_skill_hit_bonus(P_SKILL_LEVEL(P_RIDING));
+                int ridingdmgbonus = riding_skill_dmg_bonus(P_SKILL_LEVEL(P_RIDING));
+                if (ridingtohitbonus == ridingdmgbonus)
+                    Sprintf(buf, "Riding skill bonus:     %s%d to hit and damage", ridingdmgbonus >= 0 ? "+" : "", ridingdmgbonus);
+                else
+                    Sprintf(buf, "Riding skill bonus:     %s%d to hit and %s%d to damage", ridingtohitbonus >= 0 ? "+" : "", ridingtohitbonus, ridingdmgbonus >= 0 ? "+" : "", ridingdmgbonus);
+                putstr(datawin, ATR_INDENT_AT_COLON, buf);
+
+                wep_avg_dmg += ridingdmgbonus;
+                wep_multipliable_avg_dmg += ridingdmgbonus;
+                formula_riding_dmg_bonus += ridingdmgbonus;
             }
         }
     }
@@ -1510,6 +1655,18 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                     }
                 }
             }
+            else if (name_known && is_otyp_appliable(otyp))
+            {
+                Strcpy(buf2, "Yes");
+                Sprintf(buf, "Appliable:              %s", buf2);
+                putstr(datawin, ATR_INDENT_AT_COLON, buf);
+            }
+        }
+        else if (name_known && is_otyp_appliable(otyp))
+        {
+            Strcpy(buf2, "Yes");
+            Sprintf(buf, "Appliable:              %s", buf2);
+            putstr(datawin, ATR_INDENT_AT_COLON, buf);
         }
 
         int baserange = 0;
@@ -1576,10 +1733,21 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
         }
 
+        /* Damage - Small */
+        short wsdice = obj ? get_obj_wsdice(obj) : objects[otyp].oc_wsdice;
+        short wsdam = obj ? get_obj_wsdam(obj) : objects[otyp].oc_wsdam;
+        short wsdmgplus = obj ? get_obj_wsdmgplus(obj) : objects[otyp].oc_wldmgplus;
+        boolean has_small_dmg = (wsdice > 0 && wsdam > 0) || wsdmgplus != 0;
+
+        /* Damage - Large */
+        short wldice = obj ? get_obj_wldice(obj) : objects[otyp].oc_wldice;
+        short wldam = obj ? get_obj_wldam(obj) : objects[otyp].oc_wldam;
+        short wldmgplus = obj ? get_obj_wldmgplus(obj) : objects[otyp].oc_wldmgplus;
+        boolean has_large_dmg = (wldice > 0 && wldam > 0) || wldmgplus != 0;
 
         int exceptionality_multiplier = 1;
 
-        if (obj && obj->exceptionality)
+        if (obj && obj->exceptionality && (has_small_dmg || has_large_dmg || is_otyp_weapon(otyp)))
         {
                 Sprintf(buf, "Weapon quality:         %s", obj->exceptionality == EXCEPTIONALITY_EXCEPTIONAL ? "Exceptional (double base damage)" :
                 obj->exceptionality == EXCEPTIONALITY_ELITE ? "Elite (triple base damage)" :
@@ -1594,7 +1762,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
         }
 
         /* Add mythic base damage now here if mknown */
-        if (obj && obj->mknown)
+        if (obj && is_obj_mknown(obj))
         {
             if (has_obj_mythic_triple_base_damage(obj))
                 exceptionality_multiplier += 2;
@@ -1605,11 +1773,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
         boolean printmaindmgtype = FALSE;
         boolean doubledamagetopermittedtargets = FALSE;
 
-        /* Damage - Small */
-        short wsdice = obj ? get_obj_wsdice(obj) : objects[otyp].oc_wsdice;
-        short wsdam = obj ? get_obj_wsdam(obj) : objects[otyp].oc_wsdam;
-        short wsdmgplus = obj ? get_obj_wsdmgplus(obj) : objects[otyp].oc_wldmgplus;
-        if((wsdice > 0 && wsdam > 0) || wsdmgplus != 0)
+        if(has_small_dmg)
         {
             printmaindmgtype = TRUE;
             Sprintf(buf, "Base damage - Small:    ");
@@ -1671,12 +1835,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
         }
 
-
-        /* Damage - Large */
-        short wldice = obj ? get_obj_wldice(obj) : objects[otyp].oc_wldice;
-        short wldam = obj ? get_obj_wldam(obj) : objects[otyp].oc_wldam;
-        short wldmgplus = obj ? get_obj_wldmgplus(obj) : objects[otyp].oc_wldmgplus;
-        if((wldice > 0 && wldam > 0) || wldmgplus != 0)
+        if(has_large_dmg)
         {
             printmaindmgtype = TRUE;
             //maindiceprinted = FALSE;
@@ -1742,20 +1901,33 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
         double base_avg_dmg = 0.5 * ((double)wsdice * (double)exceptionality_multiplier * (1.0 + (double)wsdam) / 2.0 + (double)wsdmgplus * (double)exceptionality_multiplier
             + wldice * (double)exceptionality_multiplier * (1.0 + (double)wldam) / 2.0 + (double)wldmgplus * (double)exceptionality_multiplier);
+
+        formula_dmg_dice_small = wsdice * exceptionality_multiplier;
+        formula_dmg_diesize_small = wsdam;
+        formula_dmg_plus_small = wsdmgplus * exceptionality_multiplier;
+        formula_dmg_dice_big = wldice * exceptionality_multiplier;
+        formula_dmg_diesize_big = wldam;
+        formula_dmg_plus_big = wldmgplus * exceptionality_multiplier;
+
         /* Add mythic great damage if mknown */
-        if (obj && obj->mknown)
+        if (obj && is_obj_mknown(obj))
         {
             if (has_obj_mythic_great_damage(obj))
             {
                 base_avg_dmg += MYTHIC_GREAT_DAMAGE_DICE * (double)(1 + MYTHIC_GREAT_DAMAGE_DIESIZE) / 2;
-                if(obj->known && objects[otyp].oc_enchantable)
+                formula_has_great_damage= TRUE;
+                if (is_obj_known(obj) && objects[otyp].oc_enchantable)
+                {
                     base_avg_dmg += obj->enchantment;
+                    formula_enchantment_dmg_bonus += obj->enchantment;
+                }
             }
         }
         wep_avg_dmg += base_avg_dmg;
         wep_multipliable_avg_dmg += base_avg_dmg;
         if (doubledamagetopermittedtargets)
         {
+            formula_has_double_object_damage = TRUE;
             if (objects[otyp].oc_target_permissions)
                 wep_all_extra_avg_dmg += base_avg_dmg;
             else
@@ -1884,6 +2056,9 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
 
             double extra_avg_dmg = (double)objects[otyp].oc_wedice * (1.0 + (double)objects[otyp].oc_wedam) / 2.0 + (double)objects[otyp].oc_wedmgplus;
+            formula_dmg_dice_extra = objects[otyp].oc_wedice;
+            formula_dmg_diesize_extra = objects[otyp].oc_wedam;
+            formula_dmg_plus_extra = objects[otyp].oc_wedmgplus;
             if (eligiblewielders || eligibletargets)
                 wep_all_extra_avg_dmg += extra_avg_dmg;
             else
@@ -1908,7 +2083,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
         }
         else
         {
-            double simple_dmg = 0;
+            int simple_dmg = 0;
             if (objects[otyp].oc_class == POTION_CLASS)
                 simple_dmg += 1;
             else if (obj && otyp == CORPSE)
@@ -1916,8 +2091,9 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             else
                 simple_dmg += 0;
 
-            wep_avg_dmg += simple_dmg;
-            wep_multipliable_avg_dmg += simple_dmg;
+            wep_avg_dmg += (double)simple_dmg;
+            wep_multipliable_avg_dmg += (double)simple_dmg;
+            formula_simple_damage = simple_dmg;
         }
 
         /* Damage - Silver*/
@@ -1930,6 +2106,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             Strcat(buf, plusbuf);
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
             wep_all_extra_avg_dmg += (1.0 + 20.0) / 2.0;
+            formula_has_silver_damage = TRUE;
         }
 
         /* Strength bonuses are not applied to ammo (just launchers) to avoid double-counting */
@@ -1941,9 +2118,10 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
 
-            double fixed_bonus = (double)objects[otyp].oc_fixed_damage_bonus;
-            wep_avg_dmg += fixed_bonus;
-            wep_multipliable_avg_dmg += fixed_bonus;
+            short fixed_bonus = objects[otyp].oc_fixed_damage_bonus;
+            formula_fixed_dmg_bonus += fixed_bonus;
+            wep_avg_dmg += (double)fixed_bonus;
+            wep_multipliable_avg_dmg += (double)fixed_bonus;
         }
         else if (obj && !is_ammo(obj))
         {
@@ -1962,6 +2140,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 dmg_bonus >= 0 ? "+" : "", dmg_bonus);
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
 
+            formula_strength_dmg_bonus += dmg_bonus;
             wep_avg_dmg += dmg_bonus;
             wep_multipliable_avg_dmg += dmg_bonus;
         }
@@ -1997,6 +2176,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
         Sprintf(buf, "Archery bonus:          %s%d to hit and damage", u.uarcherybonus >= 0 ? "+" : "", u.uarcherybonus);
         putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
 
+        formula_archery_dmg_bonus += u.uarcherybonus;
         double archery_avg_dmg = (double)u.uarcherybonus;
         wep_avg_dmg += archery_avg_dmg;
         wep_multipliable_avg_dmg += archery_avg_dmg;
@@ -2020,13 +2200,13 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
     boolean affectsac = ((objects[otyp].oc_class == ARMOR_CLASS && desc_known)
             || (stats_known && (objects[otyp].oc_flags & O1_IS_ARMOR_WHEN_WIELDED))
-            || (obj && has_obj_mythic_defense(obj) && obj->mknown)
+            || (obj && has_obj_mythic_defense(obj) && is_obj_mknown(obj))
             || (stats_known && objects[otyp].oc_class == MISCELLANEOUS_CLASS && objects[otyp].oc_armor_class != 0)
             );
 
     boolean affectsmc = ((objects[otyp].oc_class == ARMOR_CLASS && desc_known)
             || (stats_known && (objects[otyp].oc_flags & O1_IS_ARMOR_WHEN_WIELDED))
-            || (obj && has_obj_mythic_defense(obj) && obj->mknown)
+            || (obj && has_obj_mythic_defense(obj) && is_obj_mknown(obj))
             || (stats_known && objects[otyp].oc_class == MISCELLANEOUS_CLASS && objects[otyp].oc_magic_cancellation != 0)
             );
 
@@ -2036,7 +2216,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
         boolean nonexpeptionalarmor = nonexceptionality_armor(obj);
         if ((((objects[otyp].oc_class == ARMOR_CLASS && desc_known)
             || (stats_known && (objects[otyp].oc_flags & O1_IS_ARMOR_WHEN_WIELDED))
-            || (obj && has_obj_mythic_defense(obj) && obj->mknown))
+            || (obj && has_obj_mythic_defense(obj) && is_obj_mknown(obj)))
             && obj->exceptionality) || (nonexpeptionalarmor && name_known))
         {
             const char* excep = nonexpeptionalarmor ? "Cannot have quality" :
@@ -2133,7 +2313,10 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             char slnbuf[BUFSZ] = "";
             skill_level_name(P_WAND, slnbuf, FALSE);
             *slnbuf = highc(*slnbuf);
-            Sprintf(buf, "Wand skill level:       %s (%.1fx base damage)", slnbuf, skill_multiplier);
+            if ((objects[otyp].oc_spell_dmg_dice > 0 && objects[otyp].oc_spell_dmg_diesize > 0) || objects[otyp].oc_spell_dmg_plus > 0)
+                Sprintf(buf, "Wand skill level:       %s (%.1fx base damage)", slnbuf, skill_multiplier);
+            else
+                Sprintf(buf, "Wand skill level:       %s", slnbuf);
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
         }
     }
@@ -2187,12 +2370,24 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 putstr(datawin, ATR_INDENT_AT_COLON, buf);
 
             }
-            if (objects[otyp].oc_spell_dur_dice > 0 || objects[otyp].oc_spell_dur_diesize > 0 || objects[otyp].oc_spell_dur_plus != 0)
+            if (objects[otyp].oc_spell_dur_dice == -1 || objects[otyp].oc_spell_dur_diesize == -1)
+            {
+                Sprintf(buf, "%s effect duration: %sPermanent", itemname_hc, itempadding);
+                putstr(datawin, ATR_INDENT_AT_COLON, buf);
+            }
+            else if ((objects[otyp].oc_flags6 & O6_EFFECT_IS_POLYMORPH) != 0 && objects[otyp].oc_spell_dur_dice == 0 && objects[otyp].oc_spell_dur_diesize == 0 && objects[otyp].oc_spell_dur_plus == 0)
+            {
+                Sprintf(buf, "%s effect duration: %s", itemname_hc, itempadding);
+                printdice(eos(buf), 1, STD_POLY_DIESIZE, STD_POLY_CONSTANT);
+                Strcat(buf, " turns");
+                putstr(datawin, ATR_INDENT_AT_COLON, buf);
+            }
+            else if (objects[otyp].oc_spell_dur_dice > 0 || objects[otyp].oc_spell_dur_diesize > 0 || objects[otyp].oc_spell_dur_plus != 0)
             {
                 //boolean maindiceprinted = FALSE;
                 Sprintf(buf, "%s effect duration: %s", itemname_hc, itempadding);
 
-                int applied_plus = objects[otyp].oc_spell_dur_plus + (obj && obj->bknown ? bcsign(obj) * objects[otyp].oc_spell_dur_buc_plus : 0);
+                int applied_plus = objects[otyp].oc_spell_dur_plus + (obj && is_obj_bknown(obj) ? bcsign(obj) * objects[otyp].oc_spell_dur_buc_plus : 0);
                 printdice(eos(buf), objects[otyp].oc_spell_dur_dice, objects[otyp].oc_spell_dur_diesize, applied_plus);
 
                 //if (objects[otyp].oc_spell_dur_dice > 0 && objects[otyp].oc_spell_dur_diesize > 0)
@@ -2216,7 +2411,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 Sprintf(plusbuf, " turn%s", (objects[otyp].oc_spell_dur_dice == 0 && objects[otyp].oc_spell_dur_diesize == 0 && applied_plus == 1) ? "" : "s");
                 Strcat(buf, plusbuf);
 
-                if (objects[otyp].oc_spell_dur_buc_plus != 0 && obj && !obj->bknown)
+                if (objects[otyp].oc_spell_dur_buc_plus != 0 && obj && !is_obj_bknown(obj))
                 {
                     char bucplusbuf[BUFSZ] = "";
                     int bucplus = objects[otyp].oc_spell_dur_buc_plus;
@@ -2233,15 +2428,22 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 }
 
                 putstr(datawin, ATR_INDENT_AT_COLON, buf);
+
+                if ((objects[otyp].oc_flags6 & (O6_EFFECT_IS_POLYMORPH | O6_EFFECT_DURATION_DOES_NOT_STACK)) == 0)
+                {
+                    int max_duration = objects[otyp].oc_spell_dur_dice * objects[otyp].oc_spell_dur_diesize + MAX_DURATION_CONSTANT_MULTIPLIER * max(0, applied_plus);
+                    Sprintf(buf, "%s max duration:    %s%d turn%s", itemname_hc, itempadding, max_duration, max_duration == 1 ? "" : "s");
+                    putstr(datawin, ATR_INDENT_AT_COLON, buf);
+                }
             }
             if (objects[otyp].oc_spell_range > 0)
             {
-                Sprintf(buf, "%s effect range:    %s%lld'", itemname_hc, itempadding, (long long)objects[otyp].oc_spell_range * 5L);
+                Sprintf(buf, "%s effect range:    %s%lld square%s", itemname_hc, itempadding, (long long)objects[otyp].oc_spell_range, plur(objects[otyp].oc_spell_range));
                 putstr(datawin, ATR_INDENT_AT_COLON, buf);
             }
             if (objects[otyp].oc_spell_radius > 0)
             {
-                Sprintf(buf, "%s effect radius:   %s%lld'", itemname_hc, itempadding, (long long)objects[otyp].oc_spell_radius * 5L);
+                Sprintf(buf, "%s effect radius:   %s%lld square%s", itemname_hc, itempadding, (long long)objects[otyp].oc_spell_radius, plur(objects[otyp].oc_spell_radius));
                 putstr(datawin, ATR_INDENT_AT_COLON, buf);
             }
 
@@ -2287,7 +2489,12 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
         if (objects[otyp].oc_class == POTION_CLASS)
         {
-            if (objects[otyp].oc_potion_normal_dice > 0 || objects[otyp].oc_potion_normal_diesize > 0 || objects[otyp].oc_potion_normal_plus != 0)
+            if ((objects[otyp].oc_flags5 & (O5_EFFECT_IS_HEALING | O5_EFFECT_IS_DAMAGE | O5_EFFECT_IS_MANA)) == 0 && (objects[otyp].oc_potion_normal_dice == -1 || objects[otyp].oc_potion_normal_diesize == -1))
+            {
+                Sprintf(buf, "Effect duration:        Permanent");
+                putstr(datawin, ATR_INDENT_AT_COLON, buf);
+            }
+            else if (objects[otyp].oc_potion_normal_dice > 0 || objects[otyp].oc_potion_normal_diesize > 0 || objects[otyp].oc_potion_normal_plus != 0)
             {
                 //boolean maindiceprinted = FALSE;
                 if(objects[otyp].oc_flags5 & O5_EFFECT_IS_HEALING)
@@ -2299,8 +2506,8 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 else
                     Sprintf(buf, "Effect duration:        ");
 
-                int dice = objects[otyp].oc_potion_normal_dice + (obj && obj->bknown ? (int)objects[otyp].oc_potion_normal_dice_buc_multiplier * bcsign(obj) : 0);
-                int plus = objects[otyp].oc_potion_normal_plus + (obj && obj->bknown ? bcsign(obj) * (int)objects[otyp].oc_potion_normal_buc_multiplier : 0);
+                int dice = objects[otyp].oc_potion_normal_dice + (obj && is_obj_bknown(obj) ? (int)objects[otyp].oc_potion_normal_dice_buc_multiplier * bcsign(obj) : 0);
+                int plus = objects[otyp].oc_potion_normal_plus + (obj && is_obj_bknown(obj) ? bcsign(obj) * (int)objects[otyp].oc_potion_normal_buc_multiplier : 0);
                 printdice(eos(buf), dice, objects[otyp].oc_potion_normal_diesize, plus);
 
                 //if (dice > 0 && objects[otyp].oc_potion_normal_diesize > 0)
@@ -2335,8 +2542,33 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                     Strcat(buf, " (blessed only)");
 
                 putstr(datawin, ATR_INDENT_AT_COLON, buf);
+
+                if (!(objects[otyp].oc_flags5 & (O5_EFFECT_IS_HEALING | O5_EFFECT_IS_DAMAGE | O5_EFFECT_IS_MANA)) && (objects[otyp].oc_flags6 & O6_EFFECT_IS_POLYMORPH) == 0)
+                {
+                    int max_duration = dice * objects[otyp].oc_potion_normal_diesize + MAX_DURATION_CONSTANT_MULTIPLIER * max(0, plus);
+                    Sprintf(buf, "Effect max duration:    %d turn%s", max_duration, max_duration == 1 ? "" : "s");
+                    putstr(datawin, ATR_INDENT_AT_COLON, buf);
+                }
             }
-            if (objects[otyp].oc_potion_breathe_dice > 0 || objects[otyp].oc_potion_breathe_diesize > 0 || objects[otyp].oc_potion_breathe_plus != 0)
+            if ((objects[otyp].oc_flags5 & (O5_EFFECT_IS_HEALING | O5_EFFECT_IS_DAMAGE | O5_EFFECT_IS_MANA)) == 0 && (objects[otyp].oc_potion_breathe_dice == -1 || objects[otyp].oc_potion_breathe_diesize == -1))
+            {
+                const char* brtype = "duration";
+                const char* brtypepadding = "";
+                Sprintf(buf, "Breathe %s:       %sPermanent", brtype, brtypepadding);
+                putstr(datawin, ATR_INDENT_AT_COLON, buf);
+            }
+            else if ((objects[otyp].oc_flags6 & O6_EFFECT_IS_POLYMORPH) != 0 && (objects[otyp].oc_potion_breathe_dice == 0 && objects[otyp].oc_potion_breathe_diesize == 0 && objects[otyp].oc_potion_breathe_plus == 0))
+            {
+                const char* brtype = "duration";
+                const char* brtypepadding = "";
+                Sprintf(buf, "Breathe %s:       %s", brtype, brtypepadding);
+                printdice(eos(buf), 1, STD_POLY_DIESIZE, STD_POLY_CONSTANT);
+                Strcat(buf, " turns");
+                if (objects[otyp].oc_flags5 & O5_EFFECT_FOR_BLESSED_ONLY)
+                    Strcat(buf, " (blessed only)");
+                putstr(datawin, ATR_INDENT_AT_COLON, buf);
+            }
+            else if (objects[otyp].oc_potion_breathe_dice > 0 || objects[otyp].oc_potion_breathe_diesize > 0 || objects[otyp].oc_potion_breathe_plus != 0)
             {
                 //boolean maindiceprinted = FALSE;
                 const char* brtype = "duration";
@@ -2359,8 +2591,8 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
                 Sprintf(buf, "Breathe %s:       %s", brtype, brtypepadding);
 
-                int dice = objects[otyp].oc_potion_breathe_dice + (obj && obj->bknown ? (int)objects[otyp].oc_potion_breathe_dice_buc_multiplier * bcsign(obj) : 0);
-                int plus = objects[otyp].oc_potion_breathe_plus + (obj && obj->bknown ? bcsign(obj) * (int)objects[otyp].oc_potion_breathe_buc_multiplier : 0);
+                int dice = objects[otyp].oc_potion_breathe_dice + (obj && is_obj_bknown(obj) ? (int)objects[otyp].oc_potion_breathe_dice_buc_multiplier * bcsign(obj) : 0);
+                int plus = objects[otyp].oc_potion_breathe_plus + (obj && is_obj_bknown(obj) ? bcsign(obj) * (int)objects[otyp].oc_potion_breathe_buc_multiplier : 0);
                 printdice(eos(buf), dice, objects[otyp].oc_potion_breathe_diesize, plus);
 
                 //if (dice > 0 && objects[otyp].oc_potion_breathe_diesize > 0)
@@ -2395,6 +2627,13 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                     Strcat(buf, " (blessed only)");
 
                 putstr(datawin, ATR_INDENT_AT_COLON, buf);
+
+                if (!(objects[otyp].oc_flags5 & (O5_EFFECT_IS_HEALING | O5_EFFECT_IS_DAMAGE | O5_EFFECT_IS_MANA)) && (objects[otyp].oc_flags6 & O6_EFFECT_IS_POLYMORPH) == 0)
+                {
+                    int max_duration = dice * objects[otyp].oc_potion_breathe_diesize + MAX_DURATION_CONSTANT_MULTIPLIER * max(0, plus);
+                    Sprintf(buf, "Breathe max duration:   %d turn%s", max_duration, max_duration == 1 ? "" : "s");
+                    putstr(datawin, ATR_INDENT_AT_COLON, buf);
+                }
             }
 
             /* Impact on maximums */
@@ -2404,9 +2643,9 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 if (extra_data1 > 0)
                 {
                     char maxhpbuf[BUFSZ] = "";
-                    if (obj && obj->bknown)
+                    if (obj && is_obj_bknown(obj))
                     {
-                        if (obj->blessed)
+                        if (is_obj_blessed(obj))
                             Sprintf(maxhpbuf, "+%d (if at max health)", extra_data1);
                         else
                             Sprintf(maxhpbuf, "0 (+%d if blessed at max)", extra_data1);
@@ -2423,11 +2662,11 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 if (extra_data1 > 0)
                 {
                     char maxmanabuf[BUFSZ] = "";
-                    if (obj && obj->bknown)
+                    if (obj && is_obj_bknown(obj))
                     {
-                        if(obj->blessed)
+                        if(is_obj_blessed(obj))
                             Sprintf(maxmanabuf, "+%d (if at max mana)", extra_data1);
-                        else if (obj->cursed)
+                        else if (is_obj_cursed(obj))
                             Sprintf(maxmanabuf, "-%d (+%d if blessed at max mana)", extra_data1, extra_data1);
                         else
                             Sprintf(maxmanabuf, "0 (+/-%d if blessed at max or cursed)", extra_data1);
@@ -2473,27 +2712,27 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 boolean cures_confusion_noncursed = (objects[otyp].oc_potion_effect_flags & POTFLAGS_NONCURSED_CURE_CONFUSION) == POTFLAGS_NONCURSED_CURE_CONFUSION;
                 boolean cures_confusion_all = (objects[otyp].oc_potion_effect_flags & POTFLAGS_ALL_CURE_CONFUSION) == POTFLAGS_ALL_CURE_CONFUSION;
 
-                if (obj && obj->bknown)
+                if (obj && is_obj_bknown(obj))
                 {
                     boolean cures_sick = FALSE;
                     boolean cures_blind = FALSE;
                     boolean cures_hallucination = FALSE;
                     boolean cures_stun = FALSE;
                     boolean cures_confusion = FALSE;
-                    cures_sick = obj->blessed ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_SICKNESS) :
-                        obj->cursed ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_SICKNESS) :
+                    cures_sick = is_obj_blessed(obj) ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_SICKNESS) :
+                        is_obj_cursed(obj) ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_SICKNESS) :
                         !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_UNCURSED_CURE_SICKNESS);
-                    cures_blind = obj->blessed ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_BLINDNESS) :
-                        obj->cursed ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_BLINDNESS) :
+                    cures_blind = is_obj_blessed(obj) ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_BLINDNESS) :
+                        is_obj_cursed(obj) ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_BLINDNESS) :
                         !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_UNCURSED_CURE_BLINDNESS);
-                    cures_hallucination = obj->blessed ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_HALLUCINATION) :
-                        obj->cursed ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_HALLUCINATION) :
+                    cures_hallucination = is_obj_blessed(obj) ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_HALLUCINATION) :
+                        is_obj_cursed(obj) ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_HALLUCINATION) :
                         !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_UNCURSED_CURE_HALLUCINATION);
-                    cures_stun = obj->blessed ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_STUN) :
-                        obj->cursed ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_STUN) :
+                    cures_stun = is_obj_blessed(obj) ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_STUN) :
+                        is_obj_cursed(obj) ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_STUN) :
                         !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_UNCURSED_CURE_STUN);
-                    cures_confusion = obj->blessed ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_CONFUSION) :
-                        obj->cursed ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_CONFUSION) :
+                    cures_confusion = is_obj_blessed(obj) ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_CONFUSION) :
+                        is_obj_cursed(obj) ? !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_CONFUSION) :
                         !!(objects[otyp].oc_potion_effect_flags & POTFLAGS_UNCURSED_CURE_CONFUSION);
 
                     Sprintf(buf, "Cures sickness:         %s (%s)", cures_sick ? "Yes" : "No",
@@ -2543,8 +2782,8 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 //boolean maindiceprinted = FALSE;
                 Sprintf(buf, "Nutrition:              ");
 
-                int dice = objects[otyp].oc_potion_nutrition_dice + (obj && obj->bknown ? (int)objects[otyp].oc_potion_nutrition_dice_buc_multiplier * bcsign(obj) : 0);
-                int plus = objects[otyp].oc_potion_nutrition_plus + (obj && obj->bknown ? bcsign(obj) * (int)objects[otyp].oc_potion_nutrition_buc_multiplier : 0);
+                int dice = objects[otyp].oc_potion_nutrition_dice + (obj && is_obj_bknown(obj) ? (int)objects[otyp].oc_potion_nutrition_dice_buc_multiplier * bcsign(obj) : 0);
+                int plus = objects[otyp].oc_potion_nutrition_plus + (obj && is_obj_bknown(obj) ? bcsign(obj) * (int)objects[otyp].oc_potion_nutrition_buc_multiplier : 0);
                 printdice(eos(buf), dice, objects[otyp].oc_potion_nutrition_diesize, plus);
 
                 //if (dice > 0 && objects[otyp].oc_potion_nutrition_diesize > 0)
@@ -2607,7 +2846,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
     /* CHARGES */
     if (objects[otyp].oc_charged)
     {
-        if (obj && obj->known)
+        if (obj && is_obj_known(obj))
         {
             Sprintf(buf, "Charges left:           %d", obj->charges);
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
@@ -2624,7 +2863,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
         }
 
-        if (obj && obj->known)
+        if (obj && is_obj_known(obj))
         {
             Sprintf(buf, "Rechargings before:     %d", (int)obj->recharged);
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
@@ -2644,7 +2883,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
     /* ENCHANTMENT */
     if (objects[otyp].oc_enchantable)
     {
-        if (obj && obj->known)
+        if (obj && is_obj_known(obj))
         {
             Strcpy(buf, "");
 
@@ -2658,6 +2897,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 int tohitplus = enchplus; // is_launcher(obj) ? (enchplus + 1 * sgn(enchplus)) / 2 : (throwing_weapon(obj) || is_ammo(obj)) ? (enchplus + 0) / 2 : enchplus;
                 int dmgplus = enchplus; //  is_launcher(obj) ? (enchplus + 0) / 2 : (throwing_weapon(obj) || is_ammo(obj)) ? (enchplus + 1 * sgn(enchplus)) / 2 : enchplus;
 
+                formula_enchantment_dmg_bonus += dmgplus;
                 double ench_bonus = (double)dmgplus;
                 wep_avg_dmg += ench_bonus;
                 wep_multipliable_avg_dmg += ench_bonus;
@@ -2666,6 +2906,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
                 if (!uses_spell_flags && (objects[otyp].oc_aflags & A1_DEALS_DOUBLE_DAMAGE_TO_PERMITTED_TARGETS))
                 {
+                    formula_has_double_object_damage = TRUE;
                     enchplus *= 2;
                     wep_all_extra_avg_dmg += enchplus;
                 }
@@ -2740,7 +2981,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
         /* Light sources */
         if (is_obj_light_source(obj))
         {
-            Sprintf(buf, "Light radius:           %d'", 5 * obj_light_radius(obj));
+            Sprintf(buf, "Light radius:           %d square%s", obj_light_radius(obj), plur(obj_light_radius(obj)));
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
 
             if (stats_known)
@@ -2772,12 +3013,12 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             }
         }
 
-        if (is_damageable(obj) && (!is_obj_identified_when_damageable(obj) || (obj->rknown && obj->oerodeproof) || obj->oeroded || obj->oeroded2))
+        if (is_damageable(obj) && (!is_obj_identified_when_damageable(obj) || (is_obj_rknown(obj) && is_obj_oerodeproof(obj)) || obj->oeroded || obj->oeroded2))
         {
             char erodebuf[BUFSZ] = "";
-            if (obj->rknown)
+            if (is_obj_rknown(obj))
             {
-                if (obj->oerodeproof)
+                if (is_obj_oerodeproof(obj))
                 {
                     char proofbuf[BUFSZ] = "";
                     add_erosion_words(obj, proofbuf);
@@ -2800,7 +3041,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
         }
 
-        if (obj->oeroded || obj->oeroded2 || (obj->rknown && obj->oerodeproof && !is_damageable(obj)))
+        if (obj->oeroded || obj->oeroded2 || (is_obj_rknown(obj) && is_obj_oerodeproof(obj) && !is_damageable(obj)))
         {
             char erodebuf[BUFSZ] = "";
             char penaltybuf[BUFSZ] = "";
@@ -2815,6 +3056,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 {
                     penalty = greatest_erosion(obj);
                     Sprintf(penaltybuf, "(%d to damage) ", -penalty);
+                    formula_erosion_damage = -penalty;
                     double erosion_bonus = -1.0 * (double)penalty;
                     wep_avg_dmg += erosion_bonus;
                     wep_multipliable_avg_dmg += erosion_bonus;
@@ -2835,23 +3077,24 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
         if (obj->oclass != COIN_CLASS && obj->otyp != SCR_MAIL)
         {
-            Sprintf(buf, "Blessing status:        %s", !obj->bknown ? "Undetermined" : obj->blessed ? "Blessed" : obj->cursed ? "Cursed" : "Uncursed");
+            Sprintf(buf, "Blessing status:        %s", !is_obj_bknown(obj) ? "Undetermined" : is_obj_blessed(obj) ? "Blessed" : is_obj_cursed(obj) ? "Cursed" : "Uncursed");
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
         }
 
         /* Mythic status */
         boolean nonmythic = (is_weapon(obj) || is_armor(obj)) && otyp_non_mythic(otyp)
             && !obj->oartifact && !objects[otyp].oc_unique && !(objects[otyp].oc_flags3 & O3_UNIQUE);
-        if (obj->dknown && name_known && (obj->mythic_prefix || obj->mythic_suffix || nonmythic))
+        if (is_obj_dknown(obj) && name_known && (obj->mythic_prefix || obj->mythic_suffix || nonmythic))
         {
             Sprintf(buf, "Mythic status:          %s", nonmythic ? "Cannot be mythic" : (obj->mythic_prefix && obj->mythic_suffix) ? "Legendary" : "Mythic");
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
         }
 
-        if (obj->opoisoned)
+        if (is_obj_opoisoned(obj))
         {
             Sprintf(buf, "Poisoned status:        Poisoned (+2d6 poison damage)");
             convert_dice_to_ranges(buf);
+            formula_has_poison_damage = TRUE;
             wep_avg_dmg += 7.0;
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
         }
@@ -2869,6 +3112,8 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                 obj->elemental_enchantment == LIGHTNING_ENCHANTMENT ? 21.0 :
                 obj->elemental_enchantment == DEATH_ENCHANTMENT ? 0.0 : 0.0;
 
+            formula_elemental_enchantment = obj->elemental_enchantment;
+
             convert_dice_to_ranges(buf);
             putstr(datawin, ATR_INDENT_AT_COLON, buf);
         }
@@ -2884,7 +3129,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
     }
 
     /* Historic status for statues */
-    if (obj && otyp == STATUE && obj->dknown)
+    if (obj && otyp == STATUE && is_obj_dknown(obj))
     {
         if (obj->special_quality == SPEQUAL_STATUE_HISTORIC)
         {
@@ -2900,7 +3145,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
     /* Identification status */
     boolean notfullyidentified = FALSE;
-    if (obj && obj->dknown)
+    if (obj && is_obj_dknown(obj))
     {
         notfullyidentified = not_fully_identified(obj);
         Sprintf(buf, "Identification status:  %s", stats_known ? (notfullyidentified ? "Known" : "Fully known") : "Unidentified");
@@ -3116,7 +3361,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                             Strcpy(buf2, "");
                             int stat = (int)(k == 9 && !(prop & FULL_MC_BONUS) ? /* MC */ objects[otyp].oc_attribute_bonus / 3 : objects[otyp].oc_attribute_bonus);
 
-                            if (obj && obj->cursed && (objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE))
+                            if (obj && is_obj_cursed(obj) && (objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE))
                                 stat = -stat;
 
                             if (obj && objects[otyp].oc_enchantable && !(prop & IGNORE_ENCHANTMENT))
@@ -3692,7 +3937,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
         }
 
         /* Mythic power descriptions for the item. */
-        if (obj && stats_known && obj->mknown && (obj->mythic_prefix || obj->mythic_suffix))
+        if (obj && stats_known && is_obj_mknown(obj) && (obj->mythic_prefix || obj->mythic_suffix))
         {
             char mythicbuf[BUFSZ] = "";
 
@@ -3981,8 +4226,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
         /* Corpse properties */
         if (obj && is_obj_rotting_corpse(obj) && obj->corpsenm > NON_PM && obj->corpsenm < NUM_MONSTERS)
         {
-            if ((mvitals[obj->corpsenm].mvflags & MV_KNOWS_CORPSE) || Corpse_property_appraisal 
-                || maybe_polyd(is_gnoll(youmonst.data), Race_if(PM_GNOLL)) || Role_if(PM_HEALER))
+            if (u_know_corpsenm(obj->corpsenm))
             {
                 mvitals[obj->corpsenm].mvflags |= MV_KNOWS_CORPSE;
                 Sprintf(buf, "Corpse properties:");
@@ -3990,7 +4234,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
                 print_corpse_properties(datawin, obj->corpsenm);
             }
-            else if ((context.game_difficulty <= 0 || flags.force_hint) && flags.max_hint_difficulty >= MIN_DIFFICULTY_LEVEL) /* Shows up on expert, too, just in case, since this is GnollHack-specific */
+            else if ((context.game_difficulty <= 0 || flags.force_hint) && iflags.max_hint_difficulty >= MIN_DIFFICULTY_LEVEL) /* Shows up on expert, too, just in case, since this is GnollHack-specific */
             {
                 show_corpse_hint = TRUE;
             }
@@ -4081,9 +4325,17 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
             double art_avg_dmg = 0;
             if (artilist[obj->oartifact].attk.damn < 0)
+            {
                 art_avg_dmg += wep_avg_dmg * (-((double)artilist[obj->oartifact].attk.damn) / 20.0);
+                formula_artifact_dmg_multiplier = (-((double)artilist[obj->oartifact].attk.damn) / 20.0);
+            }
             else
+            {
                 art_avg_dmg += (double)artilist[obj->oartifact].attk.damn * (1.0 + (double)artilist[obj->oartifact].attk.damd) / 2.0 + (double)artilist[obj->oartifact].attk.damp;
+                formula_dmg_dice_artifact += artilist[obj->oartifact].attk.damn;
+                formula_dmg_diesize_artifact += artilist[obj->oartifact].attk.damd;
+                formula_dmg_plus_artifact += artilist[obj->oartifact].attk.damp;
+            }
 
             if (artilist[obj->oartifact].aflags & (AF_DMONS | AF_DCLAS | AF_DFLAG1 | AF_DFLAG2))
                 wep_all_extra_avg_dmg += art_avg_dmg;
@@ -4163,6 +4415,16 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             powercnt++;
             Sprintf(buf, " %2d - %s when invoked%s", powercnt, invoketext, descrtext);
             putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
+
+            if (artilist[obj->oartifact].inv_prop > LAST_PROP)
+            {
+                const char* invdesc = get_artifact_invoke_description(artilist[obj->oartifact].inv_prop);
+                if (invdesc && *invdesc)
+                {
+                    Sprintf(buf, "      * %s", invdesc);
+                    putstr(datawin, ATR_INDENT_AT_ASTR, buf);
+                }
+            }
 
             if (artilist[obj->oartifact].inv_prop <= LAST_PROP /* switchable property */
                 ||
@@ -4658,7 +4920,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
     }
 
     /* Notable */
-    boolean note_your_egg = obj && otyp == EGG && obj->corpsenm >= LOW_PM && obj->known && (mvitals[obj->corpsenm].mvflags & MV_KNOWS_EGG) != 0 && (obj->speflags & SPEFLAGS_YOURS) != 0;
+    boolean note_your_egg = obj && otyp == EGG && obj->corpsenm >= LOW_PM && is_obj_known(obj) && (mvitals[obj->corpsenm].mvflags & MV_KNOWS_EGG) != 0 && (obj->speflags & SPEFLAGS_YOURS) != 0;
     boolean note_launcher_str_bonus = is_otyp_launcher(otyp) && !(objects[otyp].oc_flags3 & O3_USES_FIXED_DAMAGE_BONUS_INSTEAD_OF_STRENGTH);
     if (note_your_egg || note_launcher_str_bonus)
     {
@@ -4682,7 +4944,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
     }
 
     /* Description */
-    if (stats_known && OBJ_ITEM_DESC(otyp) /* && !(obj->oartifact && obj->nknown) */)
+    if (stats_known && OBJ_ITEM_DESC(otyp) /* && !(obj->oartifact && is_obj_nknown(obj)) */)
     {
         Strcpy(buf, "Description:");
         putstr(datawin, ATR_HEADING, buf);
@@ -4757,9 +5019,9 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             else
             {
                 weapon_stats_printed = TRUE;
-                if (!is_launcher(obj) && stats_known && obj->known
+                if (!is_launcher(obj) && stats_known && is_obj_known(obj)
                     && (obj == applicable_launcher || !ammo_and_launcher(obj, applicable_launcher)
-                        || (ammo_and_launcher(obj, applicable_launcher) && object_stats_known(applicable_launcher) && applicable_launcher->known))
+                        || (ammo_and_launcher(obj, applicable_launcher) && object_stats_known(applicable_launcher) && is_obj_known(applicable_launcher)))
                     )
                 {
                     /* we use youmonst as a proxy */
@@ -4782,7 +5044,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                             else if (applicable_launcher)
                             {
                                 roll_to_hit += weapon_to_hit_value(applicable_launcher, &youmonst, &youmonst, 2);
-                                roll_to_hit += weapon_skill_hit_bonus(applicable_launcher, P_NONE, FALSE, FALSE, TRUE, 0, TRUE, FALSE);
+                                roll_to_hit += weapon_skill_hit_bonus(applicable_launcher, P_NONE, FALSE, FALSE, TRUE, 0, TRUE, FALSE, FALSE, TRUE);
 
                                 if ((Race_if(PM_ELF) || Role_if(PM_SAMURAI))
                                     && (!Upolyd || your_race(youmonst.data))
@@ -4803,7 +5065,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                             if (is_thrown_weapon_only(obj)) /* meant to be thrown */
                                 roll_to_hit += 2;
 
-                            roll_to_hit += weapon_skill_hit_bonus(obj, P_NONE, FALSE, FALSE, TRUE, 0, TRUE, TRUE);
+                            roll_to_hit += weapon_skill_hit_bonus(obj, P_NONE, FALSE, FALSE, TRUE, 0, TRUE, TRUE, FALSE, TRUE);
                         }
                     }
                     else
@@ -4856,6 +5118,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
                 putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
 
+                formula_avg_multishot_times = average_multi_shot_times;
                 wep_avg_dmg *= average_multi_shot_times;
                 wep_multipliable_avg_dmg *= average_multi_shot_times;
                 wep_all_extra_avg_dmg *= average_multi_shot_times;
@@ -4926,6 +5189,173 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                         }
                     }
                 }
+                if (iflags.show_damage_formula && !stats_ptr)
+                {
+                    *buf2 = 0;
+                    if (formula_avg_multishot_times != 1.0)
+                    {
+                        if (floor(formula_avg_multishot_times) == formula_avg_multishot_times)
+                            Sprintf(eos(buf2), "%d x [multishot] (", (int)formula_avg_multishot_times);
+                        else
+                            Sprintf(buf2, "%.2f x [multishot] (", formula_avg_multishot_times);
+                    }
+                    if (formula_artifact_dmg_multiplier != 0.0)
+                    {
+                        if (floor(formula_artifact_dmg_multiplier) == formula_artifact_dmg_multiplier)
+                            Sprintf(eos(buf2), "%d x [artifact] (", 1 + (int)formula_artifact_dmg_multiplier);
+                        else
+                            Sprintf(eos(buf2), "%.2f x [artifact] (", 1.0 + formula_artifact_dmg_multiplier);
+                    }
+                    if (formula_has_double_object_damage)
+                        Strcat(buf2, "2 x [item] (");
+
+                    if (formula_dmg_dice_small != 0)
+                    {
+                        if (formula_dmg_dice_big != 0)
+                            Strcat(buf2, "(");
+
+                        Sprintf(eos(buf2), "%dd%d", formula_dmg_dice_small, formula_dmg_diesize_small);
+                        if (formula_dmg_plus_small != 0)
+                            Sprintf(eos(buf2), "%s%d", formula_dmg_plus_small > 0 ? "+" : "", formula_dmg_plus_small);
+                        Strcat(buf2, " [small]");
+                    }
+
+                    if (formula_dmg_dice_big != 0)
+                    {
+                        if (formula_dmg_dice_small != 0)
+                            Strcat(buf2, " OR ");
+
+                        Sprintf(eos(buf2), "%dd%d", formula_dmg_dice_big, formula_dmg_diesize_big);
+                        if (formula_dmg_plus_big != 0)
+                            Sprintf(eos(buf2), "%s%d", formula_dmg_plus_big > 0 ? "+" : "", formula_dmg_plus_big);
+                        Strcat(buf2, " [large]");
+                        if (formula_dmg_dice_small != 0)
+                            Strcat(buf2, ")");
+                    }
+
+                    if (formula_simple_damage != 0)
+                    {
+                        if (formula_dmg_dice_small != 0 || formula_dmg_dice_big != 0)
+                            Strcat(buf2, " + ");
+                        Sprintf(eos(buf2), " %s %d [base]",
+                            formula_simple_damage > 0 ? "+" : "-",
+                            abs(formula_simple_damage));
+                    }
+
+                    if (formula_has_great_damage)
+                    {
+                        Sprintf(eos(buf2), " + %dd%d [mythic]", MYTHIC_GREAT_DAMAGE_DICE, MYTHIC_GREAT_DAMAGE_DIESIZE);
+                    }
+
+                    if (formula_enchantment_dmg_bonus != 0)
+                    {
+                        Sprintf(eos(buf2), " %s %d [enchantment]", 
+                            formula_enchantment_dmg_bonus > 0 ? "+" : "-", 
+                            abs(formula_enchantment_dmg_bonus));
+                    }
+
+                    if (formula_has_double_object_damage)
+                        Strcat(buf2, ")");
+
+                    if (formula_dmg_dice_extra != 0)
+                    {
+                        Sprintf(eos(buf2), " + %dd%d", formula_dmg_dice_extra, formula_dmg_diesize_extra);
+                        if (formula_dmg_plus_extra != 0)
+                            Sprintf(eos(buf2), "%s%d", formula_dmg_plus_extra > 0 ? "+" : "", formula_dmg_plus_extra);
+                        Strcat(buf2, " [extra]");
+                    }
+
+
+                    if (formula_erosion_damage != 0)
+                    {
+                        Sprintf(eos(buf2), " %s %d [erosion]",
+                            formula_erosion_damage > 0 ? "+" : "-",
+                            abs(formula_erosion_damage));
+                    }
+
+                    if (formula_strength_dmg_bonus != 0.0)
+                    {
+                        if (floor(formula_strength_dmg_bonus) == formula_strength_dmg_bonus)
+                            Sprintf(eos(buf2), " %s %d [strength]",
+                                (int)formula_strength_dmg_bonus > 0 ? "+" : "-",
+                                (int)formula_strength_dmg_bonus > 0 ? (int)formula_strength_dmg_bonus : -1 * (int)formula_strength_dmg_bonus);
+                        else
+                            Sprintf(eos(buf2), " %s %.2f [strength]",
+                                formula_strength_dmg_bonus > 0.0 ? "+" : "-",
+                                formula_strength_dmg_bonus > 0.0 ? formula_strength_dmg_bonus : -formula_strength_dmg_bonus);
+                    }
+                    else if (formula_fixed_dmg_bonus != 0)
+                    {
+                        Sprintf(eos(buf2), " %s %d [fixed]",
+                            formula_fixed_dmg_bonus > 0 ? "+" : "-",
+                            abs(formula_fixed_dmg_bonus));
+                    }
+
+                    if (formula_skill_dmg_bonus != 0)
+                    {
+                        Sprintf(eos(buf2), " %s %d [skill]",
+                            formula_skill_dmg_bonus > 0 ? "+" : "-",
+                            abs(formula_skill_dmg_bonus));
+                    }
+
+                    if (formula_riding_dmg_bonus != 0)
+                    {
+                        Sprintf(eos(buf2), " %s %d [riding]",
+                            formula_riding_dmg_bonus > 0 ? "+" : "-",
+                            abs(formula_riding_dmg_bonus));
+                    }
+
+                    if (formula_archery_dmg_bonus != 0)
+                    {
+                        Sprintf(eos(buf2), " %s %d [archery]",
+                            formula_archery_dmg_bonus > 0 ? "+" : "-",
+                            abs(formula_archery_dmg_bonus));
+                    }
+
+                    if (formula_artifact_dmg_multiplier != 0.0)
+                        Strcat(buf2, ")");
+
+                    if (formula_dmg_dice_artifact != 0)
+                    {
+                        if (formula_dmg_dice_small != 0 || formula_dmg_dice_big != 0 || formula_dmg_dice_extra != 0)
+                            Strcat(buf2, " + ");
+
+                        Sprintf(eos(buf2), "%dd%d", formula_dmg_dice_artifact, formula_dmg_diesize_artifact);
+                        if (formula_dmg_plus_artifact != 0)
+                            Sprintf(eos(buf2), "%s%d", formula_dmg_plus_artifact > 0 ? "+" : "", formula_dmg_plus_artifact);
+                        Strcat(buf2, " [artifact]");
+                    }
+
+                    if (formula_has_silver_damage)
+                    {
+                        Sprintf(eos(buf2), " + %dd%d [silver]", 1, 20);
+                    }
+
+                    if (formula_has_poison_damage)
+                    {
+                        Sprintf(eos(buf2), " + %dd%d [poison]", 2, 6);
+                    }
+
+                    if (formula_elemental_enchantment)
+                    {
+                        if (obj->elemental_enchantment == DEATH_ENCHANTMENT)
+                            Strcat(buf2, " + [death enchantment]");
+                        else
+                            Sprintf(eos(buf2), " + %dd%d [elemental]", 
+                                obj->elemental_enchantment == FIRE_ENCHANTMENT ? 4 :
+                                obj->elemental_enchantment == COLD_ENCHANTMENT ? 12 :
+                                obj->elemental_enchantment == LIGHTNING_ENCHANTMENT ? 6 : 0, 6);
+                    }
+
+                    Strcat(buf2, " + [damage increase]");
+
+                    if (formula_avg_multishot_times != 1.0)
+                        Strcat(buf2, ")");
+
+                    powercnt++;
+                    Sprintf(buf, " %2d - Damage formula is %s", powercnt, buf2);
+                    putstr(datawin, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, buf);
+                }
             }
         }
 
@@ -4953,7 +5383,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
             stats_ptr->mc_bonus = totalmcbonus;
         }
 
-        if (is_armor(obj) || (objects[(obj)->otyp].oc_flags & O1_IS_ARMOR_WHEN_WIELDED) || (has_obj_mythic_defense(obj) && obj->mknown))
+        if (is_armor(obj) || (objects[(obj)->otyp].oc_flags & O1_IS_ARMOR_WHEN_WIELDED) || (has_obj_mythic_defense(obj) && is_obj_mknown(obj)))
         {
             armor_stats_printed = TRUE;
             int powercnt = 0;
@@ -4994,7 +5424,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                     Sprintf(buf, " %2d - Change in average damage is ", powercnt);
                     putstr_ex(datawin, buf, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, NO_COLOR, 1);
                     double dmgdiff = wep_avg_dmg - cwep_stats.avg_damage;
-                    Sprintf(buf, "%s%.1f", dmgdiff >= 0 ? "+" : "", dmgdiff);
+                    Sprintf(buf, "%s%.2f", dmgdiff >= 0 ? "+" : "", dmgdiff);
                     putstr_ex(datawin, buf, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, dmgdiff > 0 ? CLR_BRIGHT_GREEN : dmgdiff < 0 ? CLR_RED : NO_COLOR, 0);
                     if (wep_ac50pct_stat_set && cwep_stats.wep_ac50pct_set)
                     {
@@ -5021,7 +5451,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
                     Sprintf(buf, " %2d - Change in average damage is ", powercnt);
                     putstr_ex(datawin, buf, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, NO_COLOR, 1);
                     double dmgdiff = wep_avg_dmg - cwep2_stats.avg_damage;
-                    Sprintf(buf, "%s%.1f", dmgdiff >= 0 ? "+" : "", dmgdiff);
+                    Sprintf(buf, "%s%.2f", dmgdiff >= 0 ? "+" : "", dmgdiff);
                     putstr_ex(datawin, buf, ATR_INDENT_AT_DASH | ATR_ORDERED_LIST, dmgdiff > 0 ? CLR_BRIGHT_GREEN : dmgdiff < 0 ? CLR_RED : NO_COLOR, 0);
                     if (wep_ac50pct_stat_set && cwep2_stats.wep_ac50pct_set)
                     {
@@ -5086,7 +5516,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
         }
 
         /* Hints */
-        boolean show_identify_hint = (flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && obj->dknown && (!stats_known || notfullyidentified);
+        boolean show_identify_hint = (flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && is_obj_dknown(obj) && (!stats_known || notfullyidentified);
         if (show_identify_hint || show_corpse_hint)
         {
             int powercnt = 0;
@@ -5129,7 +5559,7 @@ struct item_description_stats* stats_ptr; /* If non-null, only returns item stat
 
 
 
-STATIC_VAR const char* damage_type_names[] = {
+static const char* damage_type_names[] = {
     "physical", "magic", "fire", "cold", "sleep",
     "disintegrating", "electrical", "poisonous", "acidic", "deadly",
     "petrifying", "blinding", "stunning", "slowing", "paralyzing",
@@ -5143,16 +5573,15 @@ STATIC_VAR const char* damage_type_names[] = {
 
 };
 
-STATIC_VAR const char* damage_type_names_high[] = {
-    "fire or poison gas", "disintegration or cold", "ancient gold dragon", "celestial", "magic",
+static const char* damage_type_names_high[] = {
+    "fire or poison gas", "disintegration or cold", "ancient gold dragon", "clerical", "magic",
     "random draconic", "demon", "controlled creatures", "gnolls", "ghouls",
     "undead", "minotaurs", "random eye stalk", "random eye stalk", "bison",
     "steals amulet", "curse",
 };
 
 
-const char* get_damage_type_text(damagetype)
-short damagetype;
+const char* get_damage_type_text(short damagetype)
 {
     if (damagetype >= AD_RBGD && damagetype - AD_RBGD < SIZE(damage_type_names))
         return damage_type_names_high[damagetype - AD_RBGD];
@@ -5162,15 +5591,14 @@ short damagetype;
     return damage_type_names[damagetype];
 }
 
-STATIC_VAR const char* defense_type_names[] = {
+static const char* defense_type_names[] = {
     "physical damage resistance", "magic resistance", "fire resistance", "cold resistance", "",
     "", "", "shock resistance", "", "",
     "", "", "stun resistance", "", "",
     "drain resistance",
 };
 
-const char* get_defense_type_text(defensetype)
-int defensetype;
+const char* get_defense_type_text(int defensetype)
 {
     if (defensetype < 0 || defensetype >= SIZE(defense_type_names))
         return empty_string;
@@ -5179,19 +5607,23 @@ int defensetype;
 }
 
 int
-monsterdescription(mon)
-struct monst* mon;
+monsterdescription(struct monst *mon)
+{
+    return monsterdescription_ex(mon, FALSE);
+}
+
+/* probing: show all extrinsics, whether or not their source items are identified */
+int
+monsterdescription_ex(struct monst *mon, boolean probing)
 {
     if (!mon)
         return 0;
     struct permonst* ptr = mon->data;
-    return monsterdescription_core(mon, ptr);
+    return monsterdescription_core(mon, ptr, probing);
 }
 
 int
-monsterdescription_core(mon, ptr)
-struct monst* mon;
-struct permonst* ptr;
+monsterdescription_core(struct monst *mon, struct permonst *ptr, boolean probing)
 {
     if (!ptr)
         return 0;
@@ -5232,7 +5664,7 @@ struct permonst* ptr;
     }
 
     Strcpy(buf4, "");
-    if (mon && has_umname(mon) && has_mname(mon) && mon->u_know_mname && !strcmp(monster_name, UMNAME(mon)) && strcmp(UMNAME(mon), MNAME(mon)))
+    if (mon && has_umname(mon) && has_mname(mon) && is_mon_u_know_mname(mon) && !strcmp(monster_name, UMNAME(mon)) && strcmp(UMNAME(mon), MNAME(mon)))
     {
         Sprintf(buf4, " a.k.a. %s", MNAME(mon));
     }
@@ -5273,7 +5705,7 @@ struct permonst* ptr;
 
     if (cham >= LOW_PM)
     {
-        Strcpy(buf2, mon && mon->female && mons[cham].mfemalename ? mons[cham].mfemalename : mons[cham].mname);
+        Strcpy(buf2, mon && is_mon_female(mon) && mons[cham].mfemalename ? mons[cham].mfemalename : mons[cham].mname);
         *buf2 = highc(*buf2);
         Sprintf(buf, "True form:              %s", buf2);
         putstr(datawin, ATR_INDENT_AT_COLON, buf);
@@ -5358,7 +5790,7 @@ struct permonst* ptr;
 
     if (mon && !is_neuter(ptr))
     {
-        Sprintf(buf, "Gender:                 %s", (is_you ? flags.female : mon->female) ? "Female" : "Male");
+        Sprintf(buf, "Gender:                 %s", (is_you ? flags.female : is_mon_female(mon)) ? "Female" : "Male");
         putstr(datawin, ATR_INDENT_AT_COLON, buf);
     }
 
@@ -5388,7 +5820,6 @@ struct permonst* ptr;
         char damagebuf[BUFSZ];
         char specialbuf[BUFSZ];
         char specialbuf1[BUFSZ];
-        char specialbuf2[BUFSZ];
 
         Strcpy(attypebuf, get_attack_type_text(ptr->mattk[i].aatyp));
         *attypebuf = highc(*attypebuf);
@@ -5424,28 +5855,34 @@ struct permonst* ptr;
         Strcpy(specialbuf1, "");
         if (ptr->mattk[i].aatyp == AT_SMMN && ptr->mattk[i].mlevel > 0)
         {
-            Sprintf(specialbuf1, "success %d%%", ptr->mattk[i].mlevel);
+            Sprintf(specialbuf1, "success %d%%", (int)ptr->mattk[i].mlevel);
         }
         else if (ptr->mattk[i].aatyp == AT_MAGC && ptr->mattk[i].mlevel > 0)
         {
-            Sprintf(specialbuf1, "as level %d caster", ptr->mattk[i].mlevel);
+            Sprintf(specialbuf1, "as level %d caster", (int)ptr->mattk[i].mlevel);
         }
         
-        Strcpy(specialbuf2, "");
         if (ptr->mattk[i].mcadj != 0)
         {
-            Sprintf(specialbuf2, "%s%d MC %s", ptr->mattk[i].mcadj > 0 ? "+" : "", ptr->mattk[i].mcadj,
+            if (*specialbuf1)
+                Strcat(specialbuf1, ", ");
+            Sprintf(eos(specialbuf1), "%s%d MC %s", ptr->mattk[i].mcadj > 0 ? "+" : "", ptr->mattk[i].mcadj,
                 ptr->mattk[i].mcadj <= 0 ? "penalty" : "bonus");
         }
 
-        if (strcmp(specialbuf1, "") || strcmp(specialbuf2, ""))
+        boolean is_offhand = (ptr->mattk[i].aflags& ATTKFLAGS_OFFHAND) != 0;
+        boolean needs_twoweapon = (ptr->mattk[i].aflags & ATTKFLAGS_REQUIRE_TWOWEAPON) != 0;
+        /* Append off-hand and two-weapon indicators */
+        if (is_offhand || needs_twoweapon)
         {
-            if (strcmp(specialbuf1, "") && strcmp(specialbuf2, ""))
-            {
-                Sprintf(specialbuf, " (%s, %s)", specialbuf1, specialbuf2);
-            }
-            else
-                Sprintf(specialbuf, " (%s)", strcmp(specialbuf1, "") ? specialbuf1 : specialbuf2);
+            if (*specialbuf1)
+                Strcat(specialbuf1, ", ");
+            Sprintf(eos(specialbuf1), "%s%s", needs_twoweapon ? "off-" : "left ", mbodypart(mon, HAND));
+        }
+
+        if (strcmp(specialbuf1, ""))
+        {
+            Sprintf(specialbuf, " (%s)", specialbuf1);
         }
 
         Sprintf(buf, " %2d - %s%s%s%s", i + 1, attypebuf, adtypebuf, damagebuf, specialbuf);
@@ -5454,8 +5891,9 @@ struct permonst* ptr;
 
     }
 
+    print_monster_cooldowns(datawin, mon);
     print_monster_statistics(datawin, mon, ptr);
-    print_monster_intrinsics(datawin, mon, ptr);
+    print_monster_intrinsics(datawin, mon, ptr, probing);
     print_monster_wearables(datawin, mon, ptr);
     print_monster_status(datawin, mon);
 
@@ -5465,14 +5903,141 @@ struct permonst* ptr;
     return 0;
 }
 
+#if defined (DUMPLOG) || defined (DUMPHTML)
+/* The pet's name as monsterdescription_core() titles it, so that the roll
+   call and the statistics block below it agree. */
+static const char*
+pet_dump_name(struct monst* mtmp)
+{
+    return x_monnam(mtmp, ARTICLE_NONE, (char*)0,
+                    has_mname(mtmp) ? (SUPPRESS_SADDLE | SUPPRESS_IT)
+                                    : SUPPRESS_IT, FALSE);
+}
+#endif
 
-STATIC_VAR const char* monster_size_names[] = {
+/* Print the hero's pets into the AI snapshot: a roll call naming every tame
+   monster on the level with its position and hit points, then the same
+   statistics screen doviewpetstatistics() opens for the player, for the first
+   AI_SNAPSHOT_MAX_PET_STATS of them.
+
+   Called from dump_everything() with the window procs already swapped by
+   dump_redirect(TRUE), so the putstr() calls made here and inside
+   monsterdescription_core() go to the AI snapshot file.  Nothing printed is
+   hidden from the player: the same screen is reachable in game through the
+   pet list, and everything here is read-only with respect to game state. */
+void
+dump_pet_statistics(void)
+{
+#if defined (DUMPLOG) || defined (DUMPHTML)
+    struct monst* mtmp;
+    char buf[BUFSZ];
+    char posbuf[BUFSZ];
+    int petcount = 0, petnum = 0, uncovered = 0;
+
+    /* The same test the GUI_CMD_CLEAR_PET_DATA handler in libshare/libproc.c
+       uses to build the frontend's pet list, so the snapshot and the pet list
+       agree on who counts as a pet.  A ridden steed stays on fmon -- mounting
+       clears its map cell, not its place in the chain -- so u.usteed needs no
+       special case here. */
+    for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
+    {
+        if (!DEADMONSTER(mtmp) && is_tame(mtmp))
+            petcount++;
+    }
+
+    if (!petcount)
+    {
+        /* Say so rather than printing nothing, so that "no pets" is not read
+           as "the snapshot is missing this section". */
+        putstr(0, ATR_NONE,
+               " (None on this level. Pets left on other levels are not"
+               " listed.)");
+        return;
+    }
+
+    Sprintf(buf, "%d pet%s on this level; pets left on other levels are not"
+            " listed. Roll call, one line per pet:",
+            petcount, plur(petcount));
+    putstr(0, ATR_NONE, buf);
+
+    /* Roll call. Every pet appears here, even when the statistics blocks
+       below are capped, so that "is my pet in danger" is answerable from one
+       line each. */
+    for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
+    {
+        if (DEADMONSTER(mtmp) || !is_tame(mtmp))
+            continue;
+
+        petnum++;
+
+        /* The location text comes from ai_location_text(), shared with
+           dump_map_legend_ai(), so a pet's line and its map legend line
+           carry the same <x,y>, distance and offset.  A ridden steed is on
+           the hero's square.
+
+           Written as plain text rather than with ATR_ORDERED_LIST: that
+           attribute makes html_dump_str() strip the " %2d - " prefix and let
+           an HTML <ol> supply the number, which is presentational and
+           does not survive the client's HTML-to-text conversion.  The index
+           has to reach the reader; the blocks below refer to it. */
+        Sprintf(buf, " %2d - %s, %s%s, %d/%d HP", petnum,
+                pet_dump_name(mtmp),
+                ai_location_text((int) mtmp->mx, (int) mtmp->my, posbuf),
+                mtmp == u.usteed ? ", being ridden" : "",
+                mtmp->mhp, mtmp->mhpmax);
+        putstr(0, ATR_NONE, buf);
+    }
+
+    uncovered = petcount - AI_SNAPSHOT_MAX_PET_STATS;
+    if (uncovered > 0)
+    {
+        /* Never cap silently: without this the reader takes the statistics
+           blocks for the whole pet list. */
+        Sprintf(buf,
+                "Full statistics follow for the first %d; the remaining %d %s"
+                " listed above only.",
+                AI_SNAPSHOT_MAX_PET_STATS, uncovered,
+                uncovered == 1 ? "is" : "are");
+        putstr(0, ATR_NONE, buf);
+    }
+
+    /* The statistics screen has headings and blank lines of its own, so each
+       block is closed explicitly, and so is the section. */
+    putstr(0, ATR_NONE,
+           "A statistics block follows for each pet, running from its"
+           " \"Pet N of M:\" line to its \"End of pet N of M.\" line."
+           " Everything between those two lines describes that pet only.");
+
+    petnum = 0;
+    for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
+    {
+        if (DEADMONSTER(mtmp) || !is_tame(mtmp))
+            continue;
+        if (petnum >= AI_SNAPSHOT_MAX_PET_STATS)
+            break;
+
+        petnum++;
+        putstr(0, ATR_NONE, "");
+        Sprintf(buf, "Pet %d of %d: %s", petnum, petcount,
+                pet_dump_name(mtmp));
+        putstr(0, ATR_SUBHEADING, buf);
+        (void) monsterdescription_core(mtmp, mtmp->data, FALSE);
+        Sprintf(buf, "End of pet %d of %d.", petnum, petcount);
+        putstr(0, ATR_NONE, buf);
+    }
+    putstr(0, ATR_NONE, "");
+    putstr(0, ATR_NONE,
+           "End of pets. Nothing below this line belongs to a pet.");
+#endif
+}
+
+
+static const char* monster_size_names[] = {
     "tiny", "small", "medium-sized", "large", "huge",
     "gigantic", "gigantic", "gigantic",
 };
 
-const char* get_monster_size_text(monsize)
-int monsize;
+const char* get_monster_size_text(int monsize)
 {
     if (monsize < 0 || monsize >= SIZE(monster_size_names))
         return empty_string;
@@ -5481,15 +6046,14 @@ int monsize;
 }
 
 
-STATIC_VAR const char* attack_type_names[] = {
+static const char* attack_type_names[] = {
     "none", "claw", "bite", "kick", "ram",
     "tail", "butt", "touch", "sting", "grab", "spit",
     "engulf", "breath weapon", "explosion", "explosion",
     "gaze", "tentacle", "eye stalk", "horn", "tusk"
 };
 
-const char* get_attack_type_text(aatyp)
-int aatyp;
+const char* get_attack_type_text(int aatyp)
 {
     if (aatyp == AT_SMMN)
         return "summoning";
@@ -5512,10 +6076,7 @@ int aatyp;
  * it's gone for good...  If the destination is not a pool, returns FALSE.
  */
 boolean
-boulder_hits_pool(otmp, rx, ry, pushing)
-struct obj *otmp;
-register int rx, ry;
-boolean pushing;
+boulder_hits_pool(struct obj *otmp, int rx, int ry, boolean pushing)
 {
     if (!otmp || otmp->otyp != BOULDER) 
     {
@@ -5618,10 +6179,7 @@ boolean pushing;
  * away.
  */
 boolean
-flooreffects(obj, x, y, verb)
-struct obj *obj;
-int x, y;
-const char *verb;
+flooreffects(struct obj *obj, int x, int y, const char *verb)
 {
     struct trap *t;
     struct monst *mtmp;
@@ -5646,7 +6204,7 @@ const char *verb;
     {
         ttyp = t->ttyp;
         tseen = t->tseen ? TRUE : FALSE;
-        if (((mtmp = m_at(x, y)) && mtmp->mtrapped)
+        if (((mtmp = m_at(x, y)) && is_mon_mtrapped(mtmp))
             || (u.utrap && u.ux == x && u.uy == y)) 
         {
             if (*verb && (cansee(x, y) || distu(x, y) == 0))
@@ -5701,11 +6259,11 @@ const char *verb;
                     if (!DEADMONSTER(mtmp) && !is_whirly(mtmp->data))
                         return FALSE; /* still alive */
                 }
-                mtmp->mtrapped = 0;
+                set_mon_mtrapped(mtmp, 0);
             } 
             else 
             {
-                if (!Passes_walls && !throws_rocks(youmonst.data)) 
+                if (!Passwall && !throws_rocks(youmonst.data)) 
                 {
                     losehp(adjust_damage(rnd(15), (struct monst*)0, &youmonst, AD_PHYS, ADFLAGS_NONE),
                            "squished under a boulder", NO_KILLER_PREFIX);
@@ -5801,7 +6359,7 @@ const char *verb;
             pline("%s %s into %s pit.", The(xname(obj)),
                   otense(obj, "tumble"), the_your[t->madeby_u]);
     } 
-    else if (obj->globby) 
+    else if (is_obj_globby(obj)) 
     {
         /* Globby things like puddings might stick together */
         while (obj && (otmp = obj_nexto_xy(obj, x, y, TRUE)) != 0) 
@@ -5818,8 +6376,7 @@ const char *verb;
 
 /* obj is an object dropped on an altar */
 void
-doaltarobj(obj)
-register struct obj *obj;
+doaltarobj(struct obj *obj)
 {
     if (Blind)
         return;
@@ -5835,20 +6392,21 @@ register struct obj *obj;
     else 
     {
         /* coins don't have bless/curse status */
-        obj->blessed = obj->cursed = 0;
+        set_obj_blessed(obj, 0);
+        set_obj_cursed(obj, 0);
     }
 
-    if (obj->blessed || obj->cursed) 
+    if (is_obj_blessed(obj) || is_obj_cursed(obj)) 
     {
-        const char* hclr = hcolor_multi_buf1(obj->blessed ? NH_AMBER : NH_BLACK);
+        const char* hclr = hcolor_multi_buf1(is_obj_blessed(obj) ? NH_AMBER : NH_BLACK);
         //multicolor_buffer[2] = multicolor_buffer[1];
-        There_ex(ATR_NONE, Hallucination ? CLR_MSG_HALLUCINATED : obj->blessed ? CLR_MSG_POSITIVE : CLR_MSG_NEGATIVE, // no_multiattrs, multicolor_buffer, 
+        There_ex(ATR_NONE, Hallucination ? CLR_MSG_HALLUCINATED : is_obj_blessed(obj) ? CLR_MSG_POSITIVE : CLR_MSG_NEGATIVE, // no_multiattrs, multicolor_buffer, 
             "is %s%s%s as %s %s the altar.",
             an_prefix(hclr), hclr, " flash", doname(obj),
               otense(obj, "hit"));
         if (!Hallucination)
         {
-            obj->bknown = 1;
+            set_obj_bknown(obj, 1);
             issue_achievement(GUI_ACHIEVEMENT_IDENTIFIED_BLESSEDNESS_ON_ALTAR);
         }
     } 
@@ -5857,15 +6415,14 @@ register struct obj *obj;
         pline("%s %s on the altar.", Doname2(obj), otense(obj, "land"));
         if (obj->oclass != COIN_CLASS)
         {
-            obj->bknown = 1;
+            set_obj_bknown(obj, 1);
             issue_achievement(GUI_ACHIEVEMENT_IDENTIFIED_BLESSEDNESS_ON_ALTAR);
         }
     }
 }
 
-STATIC_OVL void
-trycall(obj)
-register struct obj *obj;
+static void
+trycall(struct obj *obj)
 {
     if (!objects[obj->otyp].oc_name_known && !objects[obj->otyp].oc_uname)
         docall(obj, (char*)0);
@@ -5873,8 +6430,8 @@ register struct obj *obj;
 
 /* Transforms the sink at the player's position into
    a fountain, throne, altar or grave. */
-STATIC_DCL void
-polymorph_sink()
+static void
+polymorph_sink(void)
 {
     uchar sym = S_sink;
     boolean sinklooted;
@@ -5932,8 +6489,8 @@ polymorph_sink()
 
 /* Teleports the sink at the player's position;
    return True if sink teleported. */
-STATIC_DCL boolean
-teleport_sink()
+static boolean
+teleport_sink(void)
 {
     int cx, cy;
     int cnt = 0;
@@ -5959,16 +6516,15 @@ teleport_sink()
 }
 
 /* obj is a ring being dropped over a kitchen sink */
-STATIC_OVL void
-dosinkring(obj)
-register struct obj *obj;
+static void
+dosinkring(struct obj *obj)
 {
     struct obj *otmp, *otmp2;
     boolean ideed = TRUE;
     boolean nosink = FALSE;
 
     You("drop %s down the drain.", doname(obj));
-    obj->in_use = TRUE;  /* block free identification via interrupt */
+    set_obj_in_use(obj, TRUE);  /* block free identification via interrupt */
     switch (obj->otyp) { /* effects that can be noticed without eyes */
     case RIN_SEARCHING:
         You_ex(ATR_NONE, CLR_MSG_ATTENTION, "thought %s got lost in the sink, but there it is!", yname(obj));
@@ -5976,7 +6532,7 @@ register struct obj *obj;
     case RIN_SLOW_DIGESTION:
         pline_The_ex1(ATR_NONE, CLR_MSG_ATTENTION, "ring is regurgitated!");
  giveback:
-        obj->in_use = FALSE;
+        set_obj_in_use(obj, FALSE);
         if (!dropxf(obj))
             trycall(obj);
         return;
@@ -6143,11 +6699,11 @@ register struct obj *obj;
 
     if (!rn2(20) && !nosink) {
         pline_The("sink backs up, leaving %s.", doname(obj));
-        obj->in_use = FALSE;
+        set_obj_in_use(obj, FALSE);
         (void)dropxf(obj);
     } else if (!rn2(5)) {
         freeinv(obj);
-        obj->in_use = FALSE;
+        set_obj_in_use(obj, FALSE);
         obj->ox = u.ux;
         obj->oy = u.uy;
         add_to_buried(obj);
@@ -6161,9 +6717,7 @@ register struct obj *obj;
 
 /* some common tests when trying to drop or throw items */
 boolean
-canletgo(obj, word)
-struct obj *obj;
-const char *word;
+canletgo(struct obj *obj, const char *word)
 {
     if (obj->owornmask & W_WORN_NOT_WIELDED) {
         if (*word)
@@ -6173,7 +6727,7 @@ const char *word;
         }
         return FALSE;
     }
-    if (objects[obj->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED && obj->cursed) {
+    if (objects[obj->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED && is_obj_cursed(obj)) {
         /* getobj() kludge sets corpsenm to user's specified count
            when refusing to split a stack of cursed loadstones */
         if (*word) {
@@ -6186,9 +6740,9 @@ const char *word;
                   obj->corpsenm ? " any of" : "", is_graystone(obj) ? "the stone" : "the item", plur(obj->quan));
         }
         obj->corpsenm = 0; /* reset */
-        if (!obj->bknown)
+        if (!is_obj_bknown(obj))
         {
-            obj->bknown = TRUE;
+            set_obj_bknown(obj, TRUE);
             update_inventory();
         }
         return FALSE;
@@ -6213,8 +6767,7 @@ const char *word;
 }
 
 int
-drop(obj)
-register struct obj *obj;
+drop(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -6249,11 +6802,10 @@ register struct obj *obj;
         if (flags.verbose) {
             char *onam_p, monbuf[BUFSZ];
 
-            /* doname can call s_suffix, reusing its buffer */
-            Strcpy(monbuf, s_suffix(mon_nam(u.ustuck)));
+            /* doname can use string buffers, so evaluate mon_nam_possessive first */
+            Strcpy(monbuf, mon_nam_possessive(u.ustuck, mbodypart(u.ustuck, STOMACH)));
             onam_p = is_unpaid(obj) ? yobjnam(obj, (char *) 0) : doname(obj);
-            You("drop %s into %s %s.", onam_p, monbuf,
-                mbodypart(u.ustuck, STOMACH));
+            You("drop %s into %s.", onam_p, monbuf);
         }
     } else {
         if ((obj->oclass == RING_CLASS || obj->otyp == MEAT_RING)
@@ -6288,8 +6840,7 @@ register struct obj *obj;
 }
 
 int
-autobag(obj) /* To inventory */
-register struct obj* obj;
+autobag(struct obj* obj) /* To inventory */
 {
     return auto_bag_in(invent, obj, FALSE);
 }
@@ -6299,8 +6850,7 @@ register struct obj* obj;
    (eg ship_object() and dropy() -> sellobj() both produce output) */
 /* returns TRUE if obj is gone */
 boolean
-dropx(obj)
-register struct obj *obj;
+dropx(struct obj *obj)
 {
     /* Ensure update when we drop gold objects */
     if (obj->oclass == COIN_CLASS)
@@ -6320,8 +6870,7 @@ register struct obj *obj;
    (eg ship_object() and dropy() -> sellobj() both produce output) */
 /* returns TRUE if obj is gone */
 boolean
-dropxf(obj)
-register struct obj* obj;
+dropxf(struct obj *obj)
 {
     /* Ensure update when we drop gold objects */
     if (obj->oclass == COIN_CLASS)
@@ -6340,8 +6889,7 @@ register struct obj* obj;
 /* dropy - put dropped object at destination; called from lots of places */
 /* returns TRUE if obj is gone */
 boolean
-dropy(obj)
-struct obj *obj;
+dropy(struct obj *obj)
 {
     return dropz(obj, FALSE);
 }
@@ -6349,8 +6897,7 @@ struct obj *obj;
 /* dropyf - put dropped object at destination; called from lots of places */
 /* returns TRUE if obj is gone */
 boolean
-dropyf(obj)
-struct obj* obj;
+dropyf(struct obj *obj)
 {
     obj_set_found(obj);
     return dropz(obj, FALSE);
@@ -6359,9 +6906,7 @@ struct obj* obj;
 /* dropz - really put dropped object at its destination... */
 /* returns TRUE if obj is gone */
 boolean
-dropz(obj, with_impact)
-struct obj *obj;
-boolean with_impact;
+dropz(struct obj *obj, boolean with_impact)
 {
     if (obj == uwep)
         setuwep((struct obj *) 0, W_WEP);
@@ -6406,10 +6951,23 @@ boolean with_impact;
 
             if (is_animal(u.ustuck->data)) 
             {
-                if (could_poly || could_slime) 
+                if (could_slime) 
                 {
-                    (void) newcham(u.ustuck, could_poly ? (struct permonst *) 0 : &mons[PM_GREEN_SLIME], 0,
-                                   FALSE, could_slime);
+                    /* Green slime corpse — identity death */
+                    (void) newcham_ex(u.ustuck, &mons[PM_GREEN_SLIME], 0,
+                                      FALSE, TRUE, -1, TRUE, FALSE, FALSE, TRUE);
+                    if (!was_obj_freed)
+                    {
+                        debugprint("dropz0: %d", obj->otyp);
+                        delobj(obj); /* corpse is digested */
+                        res = TRUE;
+                    }
+                }
+                else if (could_poly) 
+                {
+                    /* Polymorph corpse — timed */
+                    (void) newcham_ex(u.ustuck, (struct permonst *) 0, 0,
+                                      FALSE, FALSE, standard_poly_rnd_duration(), FALSE, FALSE, FALSE, FALSE);
                     if (!was_obj_freed)
                     {
                         debugprint("dropz1: %d", obj->otyp);
@@ -6465,10 +7023,10 @@ boolean with_impact;
             container_impact_dmg(obj, u.ux, u.uy);
         if (obj == uball)
             drop_ball(u.ux, u.uy);
-        else if (level.flags.has_shop)
+        else if (is_levflag_has_shop(&level.flags))
             sellobj(obj, u.ux, u.uy);
         stackobj(obj);
-        if (Blind && Levitation)
+        if (Blind && Levitating)
         {
             map_object(obj, 0);
         }
@@ -6480,8 +7038,7 @@ boolean with_impact;
 /* things that must change when not held; recurse into containers.
    Called for both player and monsters */
 void
-obj_no_longer_held(obj)
-struct obj *obj;
+obj_no_longer_held(struct obj *obj)
 {
     if (!obj) {
         return;
@@ -6500,13 +7057,13 @@ struct obj *obj;
          * to give each individual crysknife its own separate 10% chance,
          * but we aren't in any position to handle stack splitting here.
          */
-        if (!obj->oerodeproof || !rn2(10)) {
+        if (!is_obj_oerodeproof(obj) || !rn2(10)) {
             /* if monsters aren't moving, assume player is responsible */
             if (!context.mon_moving && !program_state.gameover)
                 costly_alteration(obj, COST_DEGRD);
             obj->otyp = WORM_TOOTH;
             obj->material = objects[obj->otyp].oc_material;
-            obj->oerodeproof = 0;
+            set_obj_oerodeproof(obj, 0);
         }
         break;
     }
@@ -6515,7 +7072,7 @@ struct obj *obj;
 
 /* '%' command: drop several things */
 int
-dodropmany()
+dodropmany(void)
 {
     int result = 0;
 
@@ -6557,7 +7114,7 @@ dodropmany()
             for (otmp2 = invent; otmp2; otmp2 = otmp2->nobj)
                 if (otmp2 == otmp)
                     break;
-            if (!otmp2 || !otmp2->bypass)
+            if (!otmp2 || !is_obj_bypass(otmp2))
                 continue;
             /* found next selected invent item */
             cnt = pick_list[i].count;
@@ -6567,7 +7124,7 @@ dodropmany()
                 {
                     ; /* don't split */
                 }
-                else if ((objects[otmp->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && otmp->cursed)
+                else if ((objects[otmp->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && is_obj_cursed(otmp))
                 {
                     /* same kludge as getobj(), for canletgo()'s use */
                     otmp->corpsenm = (int)cnt; /* don't split */
@@ -6594,7 +7151,7 @@ dodropmany()
 
 /* 'D' command: drop several things */
 int
-doddrop()
+doddrop(void)
 {
     int result = 0;
 
@@ -6617,9 +7174,8 @@ doddrop()
 }
 
 /* Drop things from the hero's inventory, using a menu. */
-STATIC_OVL int
-menu_drop(retry)
-int retry;
+static int
+menu_drop(int retry)
 {
     int n, i, n_dropped = 0;
     int64_t cnt;
@@ -6729,7 +7285,7 @@ int retry;
                 for (otmp2 = invent; otmp2; otmp2 = otmp2->nobj)
                     if (otmp2 == otmp)
                         break;
-                if (!otmp2 || !otmp2->bypass)
+                if (!otmp2 || !is_obj_bypass(otmp2))
                     continue;
                 /* found next selected invent item */
                 cnt = pick_list[i].count;
@@ -6739,7 +7295,7 @@ int retry;
                     {
                         ; /* don't split */
                     } 
-                    else if ((objects[otmp->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && otmp->cursed) 
+                    else if ((objects[otmp->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && is_obj_cursed(otmp)) 
                     {
                         /* same kludge as getobj(), for canletgo()'s use */
                         otmp->corpsenm = (int) cnt; /* don't split */
@@ -6763,7 +7319,7 @@ int retry;
 
 /* autostash command: stash several things automatically */
 int
-doautostash()
+doautostash(void)
 {
     int result = 0;
 
@@ -6788,9 +7344,8 @@ doautostash()
 }
 
 /* Drop things from the hero's inventory, using a menu. */
-STATIC_OVL int
-menu_autostash(retry)
-int retry;
+static int
+menu_autostash(int retry)
 {
     int n, i, n_autobagged = 0;
     int64_t cnt;
@@ -6905,7 +7460,7 @@ int retry;
                 for (otmp2 = invent; otmp2; otmp2 = otmp2->nobj)
                     if (otmp2 == otmp)
                         break;
-                if (!otmp2 || !otmp2->bypass)
+                if (!otmp2 || !is_obj_bypass(otmp2))
                     continue;
                 /* found next selected invent item */
                 cnt = pick_list[i].count;
@@ -6915,7 +7470,7 @@ int retry;
                     {
                         ; /* don't split */
                     }
-                    else if ((objects[otmp->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && otmp->cursed)
+                    else if ((objects[otmp->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && is_obj_cursed(otmp))
                     {
                         /* same kludge as getobj(), for canletgo()'s use */
                         otmp->corpsenm = (int)cnt; /* don't split */
@@ -6941,11 +7496,11 @@ autobag_done:
 
 
 /* on a ladder, used in goto_level */
-STATIC_VAR NEARDATA boolean at_ladder = FALSE;
+static NEARDATA boolean at_ladder = FALSE;
 
 /* the '>' command */
 int
-dodown()
+dodown(void)
 {
     struct trap *trap = 0;
     boolean stairs_down = ((u.ux == xdnstair && u.uy == ydnstair)
@@ -6959,11 +7514,25 @@ dodown()
     if (stucksteed(TRUE)) {
         return 0;
     }
-    /* Levitation might be blocked, but player can still use '>' to
+    /* Levitating might be blocked, but player can still use '>' to
        turn off controlled levitation */
-    if (Levitation && !Levitation_control) /* With levitiation control you can essentially fly while floating, so you can go up and down the stairs */
+    if (Levitating && !Levitation_control) /* With levitiation control you can essentially fly while floating, so you can go up and down the stairs */
     {
-        if ((HLevitation & I_SPECIAL) || (ELevitation & W_ARTIFACT_INVOKED)) 
+        /* a running pausable levitation spell is paused, as from the Effects command, only if that lands the
+           hero; with a blessed potion or an invoked artifact also in control, both end together below */
+        boolean lev_other_sources = (ELevitation & ~W_ARTIFACT_INVOKED) || (HLevitation & ~(I_SPECIAL | TIMEOUT))
+            || ((HLevitation & TIMEOUT) && !(HLevitation & I_SPECIAL));
+        if (spell_levitation_running() && !lev_other_sources)
+        {
+            if (!(HLevitation & I_SPECIAL) && !(ELevitation & W_ARTIFACT_INVOKED))
+                return pause_spell_levitation();
+            u.uspell_effect_pauses |= SEP_LEVITATION;
+            HLevitation_from_spell &= ~TIMEOUT;
+            update_extrinsics();
+            context.botl = TRUE;
+        }
+
+        if ((HLevitation & I_SPECIAL) || (ELevitation & W_ARTIFACT_INVOKED))
         {
             /* end controlled levitation */
             if (ELevitation & W_ARTIFACT_INVOKED) {
@@ -6980,11 +7549,12 @@ dodown()
             }
             if (float_down(I_SPECIAL | TIMEOUT, W_ARTIFACT_INVOKED)) {
                 return 1; /* came down, so moved */
-            } else if (!HLevitation && !ELevitation) {
+            } else if (!Levitation && !Levitation_from_spell) {
                 Your("latent levitation ceases.");
                 return 1; /* did something, effectively moved */
             }
         }
+
         if (Blocks_Levitation) {
             ; /* weren't actually floating after all */
         } else if (Blind) {
@@ -7050,7 +7620,7 @@ dodown()
         return 1;
     }
 
-    if (/*on_level(&valley_level, &u.uz)*/ Is_stronghold(&u.uz) && !u.uevent.gehennom_entered)
+    if (/*on_level(&valley_level, &u.uz)*/ Is_stronghold(&u.uz) && !is_uevent_gehennom_entered())
     {
         You_ex(ATR_NONE, CLR_MSG_GOD, "are standing at the gate to Gehennom.");
         pline_ex(ATR_NONE, CLR_MSG_GOD, "Unspeakable cruelty and harm lurk down there.");
@@ -7058,7 +7628,7 @@ dodown()
             return 0;
         else
             pline_ex(ATR_NONE, CLR_MSG_GOD, "So be it.");
-        u.uevent.gehennom_entered = 1; /* don't ask again */
+        set_uevent_gehennom_entered(1); /* don't ask again */
     }
 
     if (!next_to_u())
@@ -7120,7 +7690,7 @@ dodown()
 
 /* the '<' command */
 int
-doup()
+doup(void)
 {
     if (u_rooted())
         return 1;
@@ -7135,6 +7705,9 @@ doup()
         && (!xupladder || u.ux != xupladder || u.uy != yupladder)
         && (!sstairs.sx || u.ux != sstairs.sx || u.uy != sstairs.sy
             || !sstairs.up)) {
+        /* with nothing to climb, '<' resumes a paused levitation spell, as '>' pauses it */
+        if (spell_levitation_resumable())
+            return resume_spell_levitation();
         play_sfx_sound(SFX_GENERAL_CANNOT);
         You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "go up here.");
         return 0;
@@ -7178,18 +7751,19 @@ doup()
 d_level save_dlevel = { 0, 0 };
 
 /* check that we can write out the current level */
-STATIC_OVL int
-currentlevel_rewrite()
+static int
+currentlevel_rewrite(void)
 {
-    register int fd;
+    int fd;
     char whynot[BUFSZ];
 
     /* since level change might be a bit slow, flush any buffered screen
      *  output (like "you fall through a trap door") */
     mark_synch();
 
-    fd = create_levelfile(ledger_no(&u.uz), whynot);
-    if (fd < 0) {
+    fd = create_levelfile_temp(ledger_no(&u.uz), whynot);
+    if (fd < 0)
+    {
         /*
          * This is not quite impossible: e.g., we may have
          * exceeded our quota. If that is the case then we
@@ -7215,31 +7789,35 @@ currentlevel_rewrite()
 
 #ifdef INSURANCE
 void
-save_currentstate()
+save_currentstate(void)
 {
-    int fd;
+    int fd, pending_ledger = 0;
     check_pointing = TRUE;
-    if (flags.ins_chkpt) {
+    if (flags.ins_chkpt)
+    {
         /* write out just-attained level, with pets and everything */
         fd = currentlevel_rewrite();
         if (fd < 0)
+        {
+            check_pointing = FALSE;
             return;
+        }
         debugprint("save_currentstate (fd=%d)", fd);
         bufon(fd);
         savelev(fd, ledger_no(&u.uz), WRITE_SAVE);
         bclose(fd);
+        pending_ledger = (int) ledger_no(&u.uz);
     }
 
-    /* write out non-level state */
-    savestateinlock();
+    /* write out non-level state, and move both into place */
+    savestateinlock(pending_ledger);
     check_pointing = FALSE;
 }
 #endif
 
 /*
-STATIC_OVL boolean
-badspot(x, y)
-register xchar x, y;
+static boolean
+badspot(xchar x, xchar y)
 {
     return (boolean) ((levl[x][y].typ != ROOM
                        && levl[x][y].typ != AIR
@@ -7251,8 +7829,7 @@ register xchar x, y;
 /* when arriving on a level, if hero and a monster are trying to share same
    spot, move one; extracted from goto_level(); also used by wiz_makemap() */
 void
-u_collide_m(mtmp)
-struct monst *mtmp;
+u_collide_m(struct monst *mtmp)
 {
     coord cc;
 
@@ -7287,12 +7864,13 @@ struct monst *mtmp;
     }
 }
 
+/*
+ * Parameters:
+ *   at_location: 1 = at stairs, 2 = at altar
+ *   portal: 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = Modron portal up (find portal down), 4 = Modron portal (random destination), 5 = Magic portal to special stairs down, 6 = Magic portal to special stairs up
+ */
 void
-goto_level(newlevel, at_location, falling, inside_tower, portal)
-d_level *newlevel;
-uchar at_location; /* 1 = at stairs, 2 = at altar */
-boolean falling, inside_tower;
-xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = Modron portal up (find portal down), 4 = Modron portal (random destination), 5 = Magic portal to special stairs down, 6 = Magic portal to special stairs up */
+goto_level(d_level *newlevel, uchar at_location, boolean falling, boolean inside_tower, xchar portal)
 {
     int fd, l_idx;
     xchar new_ledger;
@@ -7321,7 +7899,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
         newlevel->dlevel = dunlevs_in_dungeon(newlevel);
     if (newdungeon && In_endgame(newlevel)) 
     { /* 1st Endgame Level !!! */
-        if (!u.uhave.amulet)
+        if (!is_uhave_amulet())
             return;  /* must have the Amulet */
         if (!wizard) /* wizard ^V can bypass Earth level */
             assign_level(newlevel, &earth_level); /* (redundant) */
@@ -7347,7 +7925,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
      *   -2    5.21   4.17   0.0
      *   -3    2.08   0.0    0.0
      */
-    if (Inhell && up && u.uhave.amulet && !newdungeon && !portal
+    if (Inhell && up && is_uhave_amulet() && !newdungeon && !portal
         && (dunlev(&u.uz) < dunlevs_in_dungeon(&u.uz) - 3)) {
         if (!rn2(4)) {
             int odds = 3 + (int) u.ualign.type,   /* 2..4 */
@@ -7407,6 +7985,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
 
     /* Fade to black */
     issue_simple_gui_command(GUI_CMD_FADE_TO_BLACK);
+    issue_breadcrumb2("goto_level", 1);
 
     /* discard context which applies to the level we're leaving;
        for lock-picking, container may be carried, in which case we
@@ -7465,6 +8044,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
 
     if (cant_go_back)
     {
+        delete_levelfile_temp(ledger_no(&u.uz));
         /* discard unreachable levels; keep #0 */
         for (l_idx = maxledgerno(); l_idx > 0; --l_idx)
             delete_levelfile(l_idx);
@@ -7472,12 +8052,17 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
         for (l_idx = 0; l_idx < n_dgns; ++l_idx)
             remdun_mapseen(l_idx);
     }
+    else
+    {
+        (void) commit_levelfile_temp(ledger_no(&u.uz));
+    }
 
     /* Stop all long immediate sounds from the previous level (footsteps going down are still fine) */
     stop_all_long_immediate_sounds();
 
 
     /* NEW LEVEL STARTS HERE */
+    issue_breadcrumb2("goto_level", 2);
     if (Is_really_rogue_level(newlevel) || Is_really_rogue_level(&u.uz))
         assign_graphics(Is_really_rogue_level(newlevel) ? ROGUESET : PRIMARY);
 
@@ -7511,6 +8096,8 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
     issue_simple_gui_command(GUI_CMD_CLEAR_FLOATING_TEXTS);
     issue_simple_gui_command(GUI_CMD_CLEAR_GUI_EFFECTS);
 
+    issue_simple_gui_command(GUI_CMD_CLEAR_TEXT_CACHES);
+
     /* It is a good time for the garbage collector to function */
     issue_simple_gui_command(GUI_CMD_COLLECT_GARBAGE);
 
@@ -7540,8 +8127,10 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
         fd = open_levelfile(new_ledger, whynot);
         if (tricked_fileremoved(fd, whynot))
         {
-            /* we'll reach here if running in wizard mode */
-            error("Cannot continue this game.");
+            /* Reached only when done(TRICKED) returns, which happens in
+               wizard mode on the legacy ports; there is still no level file
+               to read. */
+            fatal_error("Cannot continue this game: %s", whynot);
         }
         reseed_random(rn2);
         reseed_random(rn2_on_display_rng);
@@ -7558,10 +8147,11 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
     flush_screen(-1);       /* ensure all map flushes are postponed */
     char wakeupbuf[BUFSZ] = "";
 
+    issue_breadcrumb2("goto_level", 3);
     if (portal == 1 && !In_endgame(&u.uz))
     {
         /* find the portal on the new level */
-        register struct trap *ttrap;
+        struct trap *ttrap;
 
         for (ttrap = ftrap; ttrap; ttrap = ttrap->ntrap)
             if (ttrap->ttyp == MAGIC_PORTAL && ttrap->dst.dlevel == fromlevel.dlevel && ttrap->dst.dnum == fromlevel.dnum)
@@ -7581,16 +8171,19 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
     else if ((portal == MAGIC_PORTAL_TARGET_SSTAIRS_DOWN || portal == MAGIC_PORTAL_TARGET_SSTAIRS_UP) && !In_endgame(&u.uz))
     {
         /* find the special stairs on the level */
+        debugprint_pos();
         u_on_sstairs(portal == MAGIC_PORTAL_TARGET_SSTAIRS_DOWN);
     }
     else if ((portal == MAGIC_PORTAL_TARGET_STAIRS_DOWN) && !In_endgame(&u.uz))
     {
         /* find the stairs on the level */
+        debugprint_pos();
         u_on_dnstairs();
     }
     else if ((portal == MAGIC_PORTAL_TARGET_STAIRS_UP) && !In_endgame(&u.uz))
     {
         /* find the stairs on the level */
+        debugprint_pos();
         u_on_upstairs();
     }
     else if ((portal == MAGIC_PORTAL_TARGET_LADDER_DOWN) && !In_endgame(&u.uz))
@@ -7604,7 +8197,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
     else if ((portal == 2 || portal == 3) && !In_endgame(&u.uz))
     {
         /* find the portal on the new level */
-        register struct trap* ttrap;
+        struct trap* ttrap;
 
         for (ttrap = ftrap; ttrap; ttrap = ttrap->ntrap)
             if ((portal == 2 && ttrap->ttyp == MODRON_PORTAL && (ttrap->tflags & TRAPFLAGS_LEVEL_TELEPORT_UP))
@@ -7627,6 +8220,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
     {
         if (up) 
         {
+            debugprint_pos();
             if (at_ladder)
                 u_on_newpos(xdnladder, ydnladder);
             else if (newdungeon)
@@ -7635,16 +8229,17 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
                 u_on_dnstairs();
             /* you climb up the {stairs|ladder};
                fly up the stairs; fly up along the ladder */
-            great_effort = (Punished && !Levitation);
+            great_effort = (Punished && !Levitating);
             if (flags.verbose || great_effort)
                 pline("%s %s up%s the %s.",
                       great_effort ? "With great effort, you" : "You",
-                      Levitation ? "float" : Flying ? "fly" : "climb",
+                      Levitating ? "float" : Flying ? "fly" : "climb",
                       (Flying && at_ladder) ? " along" : "",
                       at_ladder ? "ladder" : "stairs");
         }
         else
         { /* down */
+            debugprint_pos();
             if (at_ladder)
                 u_on_newpos(xupladder, yupladder);
             else if (newdungeon)
@@ -7696,6 +8291,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
     { /* trap door or level_tele or In_endgame */
         if (context.reviving)
             up = TRUE;
+        debugprint_pos();
         u_on_rndspot((up ? 1 : 0) | (was_in_W_tower ? 2 : 0));
         if (falling) 
         {
@@ -7707,7 +8303,9 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
 
     if (Punished)
         placebc();
+    issue_breadcrumb2("goto_level", 4);
     obj_delivery(FALSE);
+    issue_breadcrumb2("goto_level", 5);
     arrival_from_mydogs_and_migrating_mons();
     kill_genocided_monsters(); /* for those wiped out while in limbo */
     /*
@@ -7715,8 +8313,10 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
      * after migrating monsters and objects are delivered
      * (arrival_from_mydogs_and_migrating_mons and obj_delivery).
      */
+    issue_breadcrumb2("goto_level", 6);
     run_timers();
 
+    issue_breadcrumb2("goto_level", 7);
     /* hero might be arriving at a spot containing a monster;
        if so, move one or the other to another location */
     if ((mtmp = m_at(u.ux, u.uy)) != 0)
@@ -7742,6 +8342,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
     /* Reset the screen. */
     vision_reset(); /* reset the blockages */
     debugprint_pos();
+
     docrt();        /* does a full vision recalc */
     flush_screen(-1);
 
@@ -7752,12 +8353,15 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
      *  Move all plines beyond the screen reset.
      */
 
+    /* Post crash context data to GUI on the new level */
+    post_crash_context();
+
     /* Update music and ambients */
     update_game_music();
     play_level_ambient_sounds();
     play_environment_ambient_sounds();
 
-     /* Fade back from black */
+    /* Fade back from black */
     issue_simple_gui_command(GUI_CMD_FADE_FROM_BLACK);
 
     if (play_arrival_teleport_effect)
@@ -7801,35 +8405,35 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
             else
                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "It is hot here.  You smell smoke...");
 
-            if (flags.showscore && !u.uachieve.enter_gehennom)
+            if (flags.showscore && !is_uachieve_enter_gehennom())
                 context.botl = 1;
 
-            if (!u.uachieve.enter_gehennom)
+            if (!is_uachieve_enter_gehennom())
             {
                 achievement_gained("Entered Gehennom");
                 livelog_printf(LL_ACHIEVE, "%s", "entered Gehennom");
             }
-            u.uachieve.enter_gehennom = 1;
+            set_uachieve_enter_gehennom(1);
         }
     }
 
     if (In_mines(&u.uz))
     {
         issue_achievement(GUI_ACHIEVEMENT_ENTERED_GNOMISH_MINES);
-        if (!u.uachieve.entered_gnomish_mines)
+        if (!is_uachieve_entered_gnomish_mines())
         {
-            //if (!u.uachieve.entered_gnomish_mines)
+            //if (!is_uachieve_entered_gnomish_mines())
             //    achievement_gained("Entered Gnomish Mines");
             livelog_printf(LL_ACHIEVE, "%s", "entered the Gnomish Mines");
-            u.uachieve.entered_gnomish_mines = 1;
+            set_uachieve_entered_gnomish_mines(1);
         }
         if (Is_minetown_level(&u.uz))
         {
-            if (!u.uachieve.entered_mine_town)
+            if (!is_uachieve_entered_mine_town())
             {
                 //    achievement_gained("Entered Mine Town");
                 livelog_printf(LL_MINORAC, "%s", "reached Mine Town");
-                u.uachieve.entered_mine_town = 1;
+                set_uachieve_entered_mine_town(1);
             }
             issue_achievement(GUI_ACHIEVEMENT_REACHED_MINE_TOWN);
         }
@@ -7842,68 +8446,68 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
         issue_achievement(GUI_ACHIEVEMENT_ENTERED_ELEMENTAL_PLANES);
         if (Is_astralevel(&u.uz))
         {
-            if (!u.uachieve.entered_astral_plane)
+            if (!is_uachieve_entered_astral_plane())
                 livelog_printf(LL_ACHIEVE, "%s", "entered the Astral Plane");
 
-            u.uachieve.entered_astral_plane = 1;
+            set_uachieve_entered_astral_plane(1);
             issue_achievement(GUI_ACHIEVEMENT_ENTERED_ASTRAL_PLANE);
         }
         else
         {
-            if(!u.uachieve.entered_elemental_planes)
+            if(!is_uachieve_entered_elemental_planes())
                 livelog_printf(LL_ACHIEVE, "%s", "entered the Elemental Planes");
-            u.uachieve.entered_elemental_planes = 1;
+            set_uachieve_entered_elemental_planes(1);
         }
     }
 
     if (In_sokoban(&u.uz))
     {
         issue_achievement(GUI_ACHIEVEMENT_ENTERED_SOKOBAN);
-        if (!u.uachieve.entered_sokoban)
+        if (!is_uachieve_entered_sokoban())
         {
             //    achievement_gained("Entered Sokoban");
             livelog_printf(LL_ACHIEVE, "%s", "entered Sokoban");
-            u.uachieve.entered_sokoban = 1;
+            set_uachieve_entered_sokoban(1);
         }
         if (Is_sokoend_level(&u.uz))
             issue_achievement(GUI_ACHIEVEMENT_REACHED_TOP_OF_SOKOBAN);
     }
 
-    if (Is_bigroom(&u.uz) && !u.uachieve.entered_bigroom)
+    if (Is_bigroom(&u.uz) && !is_uachieve_entered_bigroom())
     {
         //    achievement_gained("Entered the Big Room");
         livelog_printf(LL_ACHIEVE, "%s", "entered the Big Room");
-        u.uachieve.entered_bigroom = 1;
+        set_uachieve_entered_bigroom(1);
     }
 
     /* in case we've managed to bypass the Valley's stairway down */
     if (Inhell && !Is_valley(&u.uz))
-        u.uevent.gehennom_entered = 1;
+        set_uevent_gehennom_entered(1);
     
     if (In_modron_level(&u.uz))
     {
-        if(!u.uachieve.entered_plane_of_modron)
+        if(!is_uachieve_entered_plane_of_modron())
             livelog_printf(LL_ACHIEVE, "%s", "entered the Plane of the Modron");
-        u.uevent.modron_plane_entered = 1;
-        u.uachieve.entered_plane_of_modron = 1;
+        set_uevent_modron_plane_entered(1);
+        set_uachieve_entered_plane_of_modron(1);
         issue_achievement(GUI_ACHIEVEMENT_ENTERED_PLANE_OF_THE_MODRON);
         if (Is_primus_modron_level(&u.uz))
             issue_achievement(GUI_ACHIEVEMENT_REACHED_PROTONUS);
     }
     else if (In_bovine_level(&u.uz))
     {
-        if (!u.uachieve.entered_hellish_pastures)
+        if (!is_uachieve_entered_hellish_pastures())
             livelog_printf(LL_ACHIEVE, "%s", "entered the Hellish Pastures");
-        u.uevent.hellish_pastures_entered = 1;
-        u.uachieve.entered_hellish_pastures = 1;
+        set_uevent_hellish_pastures_entered(1);
+        set_uachieve_entered_hellish_pastures(1);
         issue_achievement(GUI_ACHIEVEMENT_ENTERED_HELLISH_PASTURES);
     }
     else if (In_large_circular_dgn_level(&u.uz))
     {
-        if (!u.uachieve.entered_large_circular_dungeon)
+        if (!is_uachieve_entered_large_circular_dungeon())
             livelog_printf(LL_ACHIEVE, "%s", "entered the Large Circular Dungeon");
-        u.uevent.large_circular_dgn_entered = 1;
-        u.uachieve.entered_large_circular_dungeon = 1;
+        set_uevent_large_circular_dgn_entered(1);
+        set_uachieve_entered_large_circular_dungeon(1);
         issue_achievement(GUI_ACHIEVEMENT_ENTERED_LARGE_CIRCULAR_DUNGEON);
         if (Is_quantum_core_level(&u.uz))
             issue_achievement(GUI_ACHIEVEMENT_REACHED_QUANTUM_CORE);
@@ -7975,17 +8579,22 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
         else
         {
             livelog_printf(LL_DEBUG, "entered new level %d, %s.", dunlev(&u.uz), dungeons[u.uz.dnum].dname);
+            /* the number above is counted within the dungeon branch */
+            if ((int) new_level_depth != dunlev(&u.uz))
+                livelog_printf(LL_AI, "%s level %d is at absolute depth Dlvl %d.",
+                               dungeons[u.uz.dnum].dname, dunlev(&u.uz),
+                               (int) new_level_depth);
         }
     }
 
     if (familiar) 
     {
-        STATIC_VAR const char *const fam_msgs[4] = {
+        static const char *const fam_msgs[4] = {
             "You have a sense of deja vu.",
             "You feel like you've been here before.",
             "This place %s familiar...", 0 /* no message */
         };
-        STATIC_VAR const char *const halu_fam_msgs[4] = {
+        static const char *const halu_fam_msgs[4] = {
             "Whoa!  Everything %s different.",
             "You are surrounded by twisty little passages, all alike.",
             "Gee, this %s like uncle Conan's place...", 0 /* no message */
@@ -8013,7 +8622,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
     {
         if (isnew && on_level(&u.uz, &astral_level))
             final_level(); /* guardian angel,&c */
-        else if (newdungeon && u.uhave.amulet)
+        else if (newdungeon && is_uhave_amulet())
             resurrect(); /* force confrontation with Wizard */
 
 #if FALSE
@@ -8053,7 +8662,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
             {
                 if (DEADMONSTER(mtmp))
                     continue;
-                mtmp->msleeping = 0;
+                set_mon_msleeping(mtmp, 0);
                 refresh_m_tile_gui_info(mtmp, TRUE);
             }
         }
@@ -8065,12 +8674,12 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
 
         /* main dungeon message from your quest leader */
         if (!In_quest(&u.uz0) && at_dgn_entrance("The Quest")
-            && !(u.uevent.qcompleted || u.uevent.qexpelled
-                 || quest_status.leader_is_dead)) 
+            && !(is_uevent_qcompleted() || is_uevent_qexpelled()
+                 || is_qstatus_leader_is_dead())) 
         {
-            if (!u.uevent.qcalled) 
+            if (!is_uevent_qcalled()) 
             {
-                u.uevent.qcalled = 1;
+                set_uevent_qcalled(1);
                 com_pager_ex((struct monst*)0, 2, ATR_NONE, CLR_MSG_ATTENTION, FALSE); /* main "leader needs help" message */
             }
             else 
@@ -8079,27 +8688,27 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
             }
         }
 
-        if (!In_modron_level(&u.uz0) && !u.uevent.modron_portal_hint && at_dgn_entrance("Plane of the Modron"))
+        if (!In_modron_level(&u.uz0) && !is_uevent_modron_portal_hint() && at_dgn_entrance("Plane of the Modron"))
         {
-            u.uevent.modron_portal_hint = 1;
+            set_uevent_modron_portal_hint(1);
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "suddenly feel that angles are here straighter than normal, but then the feeling subsides.");
         }
 
-        if (!Is_bovine_level(&u.uz0) && !u.uevent.bovine_portal_hint && at_dgn_entrance("Hellish Pastures"))
+        if (!Is_bovine_level(&u.uz0) && !is_uevent_bovine_portal_hint() && at_dgn_entrance("Hellish Pastures"))
         {
-            u.uevent.bovine_portal_hint = 1;
+            set_uevent_bovine_portal_hint(1);
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "For a moment, you think you hear distant grunting and bellowing, but then the noises are gone.");
         }
 
-        if (!Is_quantum_tunnel_level(&u.uz0) && !u.uevent.quantum_portal_hint && at_dgn_entrance("The Large Circular Dungeon"))
+        if (!Is_quantum_tunnel_level(&u.uz0) && !is_uevent_quantum_portal_hint() && at_dgn_entrance("The Large Circular Dungeon"))
         {
-            u.uevent.quantum_portal_hint = 1;
+            set_uevent_quantum_portal_hint(1);
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "For a moment, you feel as if the fabric of reality stretches back and forth a bit, but then the sensation passes.");
         }
 
-        if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && level_difficulty() >= MINIMUM_DGN_LEVEL_POLY_TRAP && !u.uevent.polymorph_trap_warning)
+        if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && level_difficulty() >= MINIMUM_DGN_LEVEL_POLY_TRAP && !is_uevent_polymorph_trap_warning())
         {
-            u.uevent.polymorph_trap_warning = 1;
+            set_uevent_polymorph_trap_warning(1);
             play_sfx_sound(SFX_WARNING);
             custompline_ex_prefix(ATR_NONE, CLR_MSG_WARNING, "WARNING", ATR_NONE, NO_COLOR, " - ", ATR_NONE, CLR_MSG_HIGHLIGHT, 0U, "Polymorph traps can be present on dungeon level %d and below.", MINIMUM_DGN_LEVEL_POLY_TRAP);
         }
@@ -8129,7 +8738,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
             mptr = find_mapseen(&u.uz);
 
         boolean special_lvl = FALSE;
-        if (slev && mptr && mptr->flags.special_level_true_nature_known)
+        if (slev && mptr && is_msflag_special_level_true_nature_known(&mptr->flags))
         {
             Sprintf(lvlbuf, "%s", slev->name);
             special_lvl = TRUE;
@@ -8148,6 +8757,7 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
     }
 
     assign_level(&u.uz0, &u.uz); /* reset u.uz0 */
+    object_identity_check("goto_level");
 #ifdef INSURANCE
     save_currentstate();
 #endif
@@ -8164,12 +8774,12 @@ xchar portal; /* 1 = Magic portal, 2 = Modron portal down (find portal up), 3 = 
 #endif
 
     context.reviving = FALSE;
+    issue_breadcrumb("goto_level: Finished");
 }
 
 
 void
-revival_at_altar(wakeupbuf)
-char* wakeupbuf;
+revival_at_altar(char *wakeupbuf)
 {
     int altar_x = 0, altar_y = 0;
 
@@ -8213,6 +8823,7 @@ char* wakeupbuf;
         }
         else
         {
+            debugprint_pos();
             u_on_rndspot(FALSE);
             if (MON_AT(u.ux, u.uy))
                 mnexto(m_at(u.ux, u.uy));
@@ -8223,8 +8834,7 @@ char* wakeupbuf;
 }
 
 void
-revival_popup_message(wakeupbuf)
-char* wakeupbuf;
+revival_popup_message(char *wakeupbuf)
 {
     if (wakeupbuf && *wakeupbuf)
     {
@@ -8234,8 +8844,8 @@ char* wakeupbuf;
     }
 }
 
-STATIC_OVL void
-final_level()
+static void
+final_level(void)
 {
     struct monst *mtmp;
 
@@ -8254,17 +8864,16 @@ final_level()
     gain_guardian_angel(FALSE);
 }
 
-STATIC_VAR char *dfr_pre_msg = 0,  /* pline() before level change */
+static char *dfr_pre_msg = 0,  /* pline() before level change */
             *dfr_post_msg = 0; /* pline() after level change */
 
+/*
+ * Parameters:
+ *   at_location: 1 = at stairs, 2 = at altar
+ */
 /* change levels at the end of this turn, after monsters finish moving */
 void
-schedule_goto(tolev, at_location, falling, teleport, inside_tower, portal_flag, pre_msg, post_msg)
-d_level *tolev;
-uchar at_location; /* 1 = at stairs, 2 = at altar */
-boolean falling, teleport, inside_tower;
-int64_t portal_flag;
-const char *pre_msg, *post_msg;
+schedule_goto(d_level *tolev, uchar at_location, boolean falling, boolean teleport, boolean inside_tower, int64_t portal_flag, const char *pre_msg, const char *post_msg)
 {
     short typmask = UTOFLAGS_DEFERRED_GOTO; /* non-zero triggers `deferred_goto' */
     debugprint("schedule_goto: dnum=%d, dlevel=%d, portal_flag=%lld", tolev ? tolev->dnum : -1, tolev ? tolev->dlevel : -1, (long long)portal_flag);
@@ -8313,7 +8922,7 @@ const char *pre_msg, *post_msg;
 
 /* handle something like portal ejection */
 void
-deferred_goto()
+deferred_goto(void)
 {
     if (!on_level(&u.uz, &u.utolev))
     {
@@ -8357,12 +8966,8 @@ deferred_goto()
         free((genericptr_t) dfr_post_msg), dfr_post_msg = 0;
 }
 
-STATIC_OVL void
-revive_handle_magic_chest(where_ptr, container_ptr, container_where_ptr, mcarry_ptr)
-xchar* where_ptr;
-struct obj** container_ptr;
-int* container_where_ptr;
-struct monst** mcarry_ptr;
+static void
+revive_handle_magic_chest(xchar *where_ptr, struct obj **container_ptr, int *container_where_ptr, struct monst **mcarry_ptr)
 {
     if (!where_ptr || !container_where_ptr || !container_ptr || !mcarry_ptr)
         return;
@@ -8425,8 +9030,7 @@ struct monst** mcarry_ptr;
  * corpse is gone.
  */
 boolean
-revive_corpse(corpse)
-struct obj *corpse;
+revive_corpse(struct obj *corpse)
 {
     struct monst *mtmp, *mcarry;
     boolean is_uwep, chewed;
@@ -8529,13 +9133,15 @@ struct obj *corpse;
 }
 
 /*
+ * Parameters:
+ *   animateintomon: monstid to be animated into
+ */
+/*
  * Return TRUE if we created a monster for the corpse.  If successful, the
  * corpse is gone.
  */
 boolean
-animate_corpse(corpse, animateintomon)
-struct obj* corpse;
-int animateintomon; // monstid to be animated into
+animate_corpse(struct obj *corpse, int animateintomon)
 {
     if (animateintomon < 0 || animateintomon >= NUM_MONSTERS || !corpse || corpse->corpsenm < 0 || corpse->corpsenm >= NUM_MONSTERS)
         return FALSE;
@@ -8584,7 +9190,7 @@ int animateintomon; // monstid to be animated into
         case OBJ_FLOOR:
             if (cansee(mtmp->mx, mtmp->my))
                 pline_ex(ATR_NONE, clr, "%s rises from the dead as %s!",
-                    The(pm_monster_name(&mons[oldcorpsenum], mtmp->female)), an(pm_monster_name(&mons[animateintomon], mtmp->female)));
+                    The(pm_monster_name(&mons[oldcorpsenum], is_mon_female(mtmp))), an(pm_monster_name(&mons[animateintomon], is_mon_female(mtmp))));
             break;
 
         case OBJ_MINVENT: /* probably a nymph's */
@@ -8595,7 +9201,7 @@ int animateintomon; // monstid to be animated into
                         mon_nam(mcarry), an(cname));
                 else
                     pline_ex(ATR_NONE, clr, "%s rises from the dead as %s!",
-                        The(pm_monster_name(&mons[oldcorpsenum], mtmp->female)), an(pm_monster_name(&mons[animateintomon], mtmp->female)));
+                        The(pm_monster_name(&mons[oldcorpsenum], is_mon_female(mtmp))), an(pm_monster_name(&mons[animateintomon], is_mon_female(mtmp))));
             }
             break;
         case OBJ_CONTAINED: 
@@ -8635,9 +9241,7 @@ int animateintomon; // monstid to be animated into
 /* Revive the corpse via a timeout. */
 /*ARGSUSED*/
 int
-revive_mon(arg, timeout)
-anything *arg;
-int64_t timeout UNUSED;
+revive_mon(anything *arg, int64_t timeout UNUSED)
 {
     struct obj *body = arg->a_obj;
     struct permonst *mptr = body->corpsenm >= LOW_PM ? &mons[body->corpsenm] : 0;
@@ -8700,7 +9304,7 @@ int64_t timeout UNUSED;
 }
 
 int
-donull()
+donull(void)
 {
     if (context.first_time_cmd || !occupation)
     {
@@ -8710,8 +9314,8 @@ donull()
     return 1; /* Do nothing, but let other things happen */
 }
 
-STATIC_PTR int
-wipeoff(VOID_ARGS)
+static int
+wipeoff(void)
 {
     if (u.ucreamed < 4)
         u.ucreamed = 0;
@@ -8739,14 +9343,14 @@ wipeoff(VOID_ARGS)
 }
 
 int
-dowipe()
+dowipe(void)
 {
     if (u.ucreamed)
     {
-        boolean isfemale = Upolyd ? youmonst.female : flags.female;
+        boolean isfemale = Upolyd ? is_mon_female(&(youmonst)) : flags.female;
         enum monster_soundset_types mss = isfemale ? youmonst.data->female_soundset : youmonst.data->soundset;
         enum object_soundset_types oss = monster_soundsets[mss].attack_soundsets[BAREHANDED_ATTACK_NUMBER];
-        enum object_soundset_types used_oss = uarmg ? objects[uarmg->otyp].oc_soundset : oss;
+        enum object_soundset_types used_oss = uarmg ? (enum object_soundset_types)objects[uarmg->otyp].oc_soundset : oss;
 
         static NEARDATA char buf[39];
         Sprintf(buf, "wiping off your %s", body_part(FACE));
@@ -8761,9 +9365,7 @@ dowipe()
 }
 
 void
-set_wounded_legs(side, timex)
-register int64_t side;
-register int timex;
+set_wounded_legs(int64_t side, int timex)
 {
     /* KMH -- STEED
      * If you are riding, your steed gets the wounded legs instead.
@@ -8784,9 +9386,12 @@ register int timex;
     (void) encumber_msg();
 }
 
+/*
+ * Parameters:
+ *   how: 0: ordinary, 1: dismounting steed, 2: limbs turn to stone
+ */
 void
-heal_legs(how)
-int how; /* 0: ordinary, 1: dismounting steed, 2: limbs turn to stone */
+heal_legs(int how)
 {
     if (Wounded_legs) {
         
@@ -8830,7 +9435,7 @@ int how; /* 0: ordinary, 1: dismounting steed, 2: limbs turn to stone */
 }
 
 int
-dotogglehpbars()
+dotogglehpbars(void)
 {
     boolean main_flag = flags.show_tile_u_hp_bar;
     
@@ -8853,7 +9458,7 @@ dotogglehpbars()
 }
 
 int
-dotogglegrid()
+dotogglegrid(void)
 {
     flags.show_grid = !flags.show_grid;
     redraw_map();
@@ -8862,7 +9467,7 @@ dotogglegrid()
 }
 
 int
-dotogglebufftimers()
+dotogglebufftimers(void)
 {
     flags.show_buff_timer = !flags.show_buff_timer;
     newsym(u.ux, u.uy); //force_redraw_at(u.ux, u.uy);
@@ -8878,7 +9483,7 @@ dotogglebufftimers()
 }
 
 int
-dotogglemonstertargeting()
+dotogglemonstertargeting(void)
 {
     boolean current_flag = flags.show_tile_monster_target;
 
@@ -8896,7 +9501,7 @@ dotogglemonstertargeting()
 }
 
 int
-dotoggleumark()
+dotoggleumark(void)
 {
     boolean current_flag = flags.show_tile_u_mark;
 
@@ -8911,8 +9516,7 @@ dotoggleumark()
 
 
 void
-delete_location(x, y)
-xchar x, y;
+delete_location(xchar x, xchar y)
 {
     debugprint("delete_location");
 
@@ -8921,17 +9525,17 @@ xchar x, y;
     else if (levl[x][y].typ == SINK)
         level.flags.nsinks--;
 
-    if (levl[x][y].lamplit)
+    if (is_levl_lamplit(&levl[x][y]))
     {
         if(!in_mklev)
             del_light_source(LS_LOCATION, xy_to_any(x, y));
-        levl[x][y].lamplit = 0;
+        set_levl_lamplit(&levl[x][y], 0);
     }
-    if (levl[x][y].makingsound)
+    if (is_levl_makingsound(&levl[x][y]))
     {
         if (!in_mklev)
             del_sound_source(SOUNDSOURCE_LOCATION, xy_to_any(x, y));
-        levl[x][y].makingsound = 0;
+        set_levl_makingsound(&levl[x][y], 0);
     }
     levl[x][y].typ = UNDEFINED_LOCATION;
     levl[x][y].flags = 0;
@@ -8950,28 +9554,27 @@ xchar x, y;
     levl[x][y].floortyp = 0;
     levl[x][y].floorsubtyp = 0;
     levl[x][y].floorvartyp = 0;
-    levl[x][y].facing_right = 0;
-    levl[x][y].horizontal = 0;
+    set_levl_facing_right(&levl[x][y], 0);
+    set_levl_horizontal(&levl[x][y], 0);
 }
 
 void
-delete_decoration(x, y)
-xchar x, y;
+delete_decoration(xchar x, xchar y)
 {
     if (levl[x][y].decoration_typ)
     {
         debugprint("delete_decoration");
-        if (levl[x][y].lamplit)
+        if (is_levl_lamplit(&levl[x][y]))
         {
             if (!in_mklev)
                 del_light_source(LS_LOCATION, xy_to_any(x, y));
-            levl[x][y].lamplit = 0;
+            set_levl_lamplit(&levl[x][y], 0);
         }
-        if (levl[x][y].makingsound)
+        if (is_levl_makingsound(&levl[x][y]))
         {
             if (!in_mklev)
                 del_sound_source(SOUNDSOURCE_LOCATION, xy_to_any(x, y));
-            levl[x][y].makingsound = 0;
+            set_levl_makingsound(&levl[x][y], 0);
         }
         levl[x][y].decoration_typ = 0;
         levl[x][y].decoration_subtyp = 0;
@@ -8981,14 +9584,7 @@ xchar x, y;
 }
 
 void
-full_location_transform(x, y, type, subtype, vartype, location_flags, carpet_typ, carpet_piece, carpet_flags, decoration_typ, decoration_subtyp, decoration_dir, decoration_flags, floor_doodad, floortype, floorsubtype, floorvartype, facing_right, horizontal, key_otyp, special_quality, donewsym)
-xchar x, y;
-int type, subtype, vartype, floor_doodad, floortype, floorsubtype, floorvartype;
-schar carpet_typ, carpet_piece, decoration_typ, decoration_subtyp, decoration_dir;
-uchar carpet_flags, decoration_flags;
-unsigned short location_flags;
-boolean facing_right, horizontal, donewsym;
-short key_otyp, special_quality;
+full_location_transform(xchar x, xchar y, int type, int subtype, int vartype, unsigned short location_flags, schar carpet_typ, schar carpet_piece, uchar carpet_flags, schar decoration_typ, schar decoration_subtyp, schar decoration_dir, uchar decoration_flags, int floor_doodad, int floortype, int floorsubtype, int floorvartype, boolean facing_right, boolean horizontal, short key_otyp, short special_quality, boolean donewsym)
 {
     delete_location(x, y);
     levl[x][y].typ = type;
@@ -9006,8 +9602,8 @@ short key_otyp, special_quality;
     levl[x][y].floortyp = floortype;
     levl[x][y].floorsubtyp = floorsubtype;
     levl[x][y].floorvartyp = floorvartype;
-    levl[x][y].facing_right = facing_right;
-    levl[x][y].horizontal = horizontal;
+    set_levl_facing_right(&levl[x][y], facing_right);
+    set_levl_horizontal(&levl[x][y], horizontal);
     levl[x][y].key_otyp = key_otyp;
     levl[x][y].special_quality = special_quality;
 
@@ -9024,14 +9620,7 @@ short key_otyp, special_quality;
 }
 
 void
-full_initial_location_transform(x, y, type, location_flags, carpet_typ, carpet_piece, carpet_flags, decoration_typ, decoration_subtyp, decoration_dir, decoration_flags, floor_doodad, floortype, facing_right, horizontal, key_otyp, special_quality, donewsym)
-xchar x, y;
-int type, floor_doodad, floortype;
-schar carpet_typ, carpet_piece, decoration_typ, decoration_subtyp, decoration_dir;
-uchar carpet_flags, decoration_flags;
-unsigned short location_flags;
-boolean facing_right, horizontal, donewsym;
-short key_otyp, special_quality;
+full_initial_location_transform(xchar x, xchar y, int type, unsigned short location_flags, schar carpet_typ, schar carpet_piece, uchar carpet_flags, schar decoration_typ, schar decoration_subtyp, schar decoration_dir, uchar decoration_flags, int floor_doodad, int floortype, boolean facing_right, boolean horizontal, short key_otyp, short special_quality, boolean donewsym)
 {
     int subtype = get_initial_location_subtype(type);
     int vartype = get_initial_location_vartype(type, subtype);
@@ -9044,57 +9633,35 @@ short key_otyp, special_quality;
 }
 
 void
-create_simple_location(x, y, type, subtype, vartype, location_flags, floor_doodad, floortype, floorsubtype, floorvartype, donewsym)
-xchar x, y;
-int type, subtype, vartype, floor_doodad, floortype, floorsubtype, floorvartype;
-unsigned short location_flags;
-boolean donewsym;
+create_simple_location(xchar x, xchar y, int type, int subtype, int vartype, unsigned short location_flags, int floor_doodad, int floortype, int floorsubtype, int floorvartype, boolean donewsym)
 {
     full_location_transform(x, y, type, subtype, vartype, location_flags, 0, 0, 0, 0, 0, 0, 0, floor_doodad, floortype, floorsubtype, floorvartype, FALSE, FALSE, 0, 0, donewsym);
     initialize_location(&levl[x][y]);
 }
 
 void
-create_simple_location_with_carpet(x, y, type, subtype, vartype, location_flags, carpet_typ, carpet_piece, carpet_flags, floor_doodad, floortype, floorsubtype, floorvartype, donewsym)
-xchar x, y;
-int type, subtype, vartype, floor_doodad, floortype, floorsubtype, floorvartype;
-unsigned short location_flags;
-schar carpet_typ, carpet_piece;
-uchar carpet_flags;
-boolean donewsym;
+create_simple_location_with_carpet(xchar x, xchar y, int type, int subtype, int vartype, unsigned short location_flags, schar carpet_typ, schar carpet_piece, uchar carpet_flags, int floor_doodad, int floortype, int floorsubtype, int floorvartype, boolean donewsym)
 {
     full_location_transform(x, y, type, subtype, vartype, location_flags, carpet_typ, carpet_piece, carpet_flags, 0, 0, 0, 0, floor_doodad, floortype, floorsubtype, floorvartype, FALSE, FALSE, 0, 0, donewsym);
     initialize_location(&levl[x][y]);
 }
 
 void
-create_simple_initial_location(x, y, type, location_flags, floor_doodad, floortype, donewsym)
-xchar x, y;
-int type, floor_doodad, floortype;
-unsigned short location_flags;
-boolean donewsym;
+create_simple_initial_location(xchar x, xchar y, int type, unsigned short location_flags, int floor_doodad, int floortype, boolean donewsym)
 {
     full_initial_location_transform(x, y, type, location_flags, 0, 0, 0, 0, 0, 0, 0, floor_doodad, floortype, FALSE, FALSE, 0, 0, donewsym);
     initialize_location(&levl[x][y]);
 }
 
 void
-create_location_with_current_floor(x, y, type, subtype, vartype, location_flags, floor_doodad, donewsym)
-xchar x, y;
-int type, subtype, vartype, floor_doodad;
-unsigned short location_flags;
-boolean donewsym;
+create_location_with_current_floor(xchar x, xchar y, int type, int subtype, int vartype, unsigned short location_flags, int floor_doodad, boolean donewsym)
 {
     boolean isfloor = IS_FLOOR(levl[x][y].typ);
     create_simple_location_with_carpet(x, y, type, subtype, vartype, location_flags, levl[x][y].carpet_typ, levl[x][y].carpet_piece, levl[x][y].carpet_flags, floor_doodad, isfloor ? levl[x][y].typ : levl[x][y].floortyp, isfloor ? levl[x][y].subtyp : levl[x][y].floorsubtyp, isfloor ? levl[x][y].vartyp : levl[x][y].floorvartyp, donewsym);
 }
 
 void
-create_initial_location_with_current_floor(x, y, type, location_flags, floor_doodad, donewsym)
-xchar x, y;
-int type, floor_doodad;
-unsigned short location_flags;
-boolean donewsym;
+create_initial_location_with_current_floor(xchar x, xchar y, int type, unsigned short location_flags, int floor_doodad, boolean donewsym)
 {
     int subtype = get_initial_location_subtype(type);
     int vartype = get_initial_location_vartype(type, subtype);
@@ -9102,11 +9669,7 @@ boolean donewsym;
 }
 
 void
-create_current_floor_location(x, y, location_flags, floor_doodad, donewsym)
-xchar x, y;
-int floor_doodad;
-unsigned short location_flags;
-boolean donewsym;
+create_current_floor_location(xchar x, xchar y, unsigned short location_flags, int floor_doodad, boolean donewsym)
 {
     if (IS_FLOOR(levl[x][y].typ))
         return; /* Do nothing, floor already */
@@ -9138,11 +9701,7 @@ boolean donewsym;
 }
 
 void
-create_basic_floor_location(x, y, type, subtype, location_flags, donewsym)
-xchar x, y;
-int type, subtype;
-unsigned short location_flags;
-boolean donewsym;
+create_basic_floor_location(xchar x, xchar y, int type, int subtype, unsigned short location_flags, boolean donewsym)
 {
     if (!isok(x, y))
         return;
@@ -9152,9 +9711,7 @@ boolean donewsym;
 }
 
 void
-transform_location_type(x, y, type, subtype)
-xchar x, y;
-int type, subtype;
+transform_location_type(xchar x, xchar y, int type, int subtype)
 {
     debugprint("transform_location_type");
 
@@ -9164,15 +9721,15 @@ int type, subtype;
     else if (levl[x][y].typ == SINK)
         level.flags.nsinks--;
 
-    if (levl[x][y].lamplit)
+    if (is_levl_lamplit(&levl[x][y]))
     {
         del_light_source(LS_LOCATION, xy_to_any(x, y));
-        levl[x][y].lamplit = 0;
+        set_levl_lamplit(&levl[x][y], 0);
     }
-    if (levl[x][y].makingsound)
+    if (is_levl_makingsound(&levl[x][y]))
     {
         del_sound_source(SOUNDSOURCE_LOCATION, xy_to_any(x, y));
-        levl[x][y].makingsound = 0;
+        set_levl_makingsound(&levl[x][y], 0);
     }
 
     /* Then, change type */
@@ -9201,20 +9758,14 @@ int type, subtype;
 }
 
 void
-transform_location_type_and_flags(x, y, type, subtype, location_flags)
-xchar x, y;
-int type, subtype;
-unsigned short location_flags;
+transform_location_type_and_flags(xchar x, xchar y, int type, int subtype, unsigned short location_flags)
 {
     levl[x][y].flags = location_flags;
     transform_location_type(x, y, type, subtype); /* Does not clear flags */
 }
 
 void
-transform_location_type_and_flags_and_set_broken(x, y, type, subtype, location_flags, floor_doodad)
-xchar x, y;
-int type, subtype, floor_doodad;
-unsigned short location_flags;
+transform_location_type_and_flags_and_set_broken(xchar x, xchar y, int type, int subtype, unsigned short location_flags, int floor_doodad)
 {
     levl[x][y].flags = location_flags;
     levl[x][y].floor_doodad = floor_doodad;
@@ -9222,8 +9773,7 @@ unsigned short location_flags;
 }
 
 const char*
-get_obj_subtype_name(obj)
-struct obj* obj;
+get_obj_subtype_name(struct obj *obj)
 {
     if (!obj)
         return empty_string;
@@ -9234,8 +9784,7 @@ struct obj* obj;
 }
 
 const char*
-get_otyp_subtype_name(otyp)
-int otyp;
+get_otyp_subtype_name(int otyp)
 {
     if (otyp < 0 || otyp >= NUM_OBJECTS)
         return empty_string;
@@ -9295,8 +9844,7 @@ int otyp;
 }
 
 struct extended_create_window_info
-extended_create_window_info_from_obj(obj)
-struct obj* obj;
+extended_create_window_info_from_obj(struct obj *obj)
 {
     struct extended_create_window_info info = { 0 };
     info.object = obj;
@@ -9304,8 +9852,7 @@ struct obj* obj;
 }
 
 struct extended_create_window_info
-extended_create_window_info_from_mon(mon)
-struct monst* mon;
+extended_create_window_info_from_mon(struct monst *mon)
 {
     struct extended_create_window_info info = { 0 };
     info.monster = mon;
@@ -9313,9 +9860,7 @@ struct monst* mon;
 }
 
 struct extended_create_window_info
-extended_create_window_info_from_mon_with_flags(mon, cflags)
-struct monst* mon;
-uint64_t cflags;
+extended_create_window_info_from_mon_with_flags(struct monst *mon, uint64_t cflags)
 {
     struct extended_create_window_info info = { 0 };
     info.monster = mon;
@@ -9324,8 +9869,7 @@ uint64_t cflags;
 }
 
 void
-hint_via_pline(hint_text)
-const char* hint_text;
+hint_via_pline(const char *hint_text)
 {
     if (hint_text)
     {
@@ -9338,15 +9882,12 @@ const char* hint_text;
 }
 
 void
-pray_hint(pray_what, base_hint, hintflag_ptr)
-const char* pray_what;
-const char* base_hint;
-boolean* hintflag_ptr;
+pray_hint(const char *pray_what, const char *base_hint, boolean *hintflag_ptr)
 {
     if (!pray_what)
         return;
 
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && (!hintflag_ptr || !*hintflag_ptr))
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && (!hintflag_ptr || !*hintflag_ptr))
     {
         if (hintflag_ptr)
             *hintflag_ptr = TRUE;
@@ -9362,14 +9903,12 @@ boolean* hintflag_ptr;
 }
 
 void
-standard_hint(hint_txt, hintflag_ptr)
-const char* hint_txt;
-boolean* hintflag_ptr;
+standard_hint(const char *hint_txt, boolean *hintflag_ptr)
 {
     if (!hint_txt)
         return;
 
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && (!hintflag_ptr || !*hintflag_ptr))
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && (!hintflag_ptr || !*hintflag_ptr))
     {
         if (hintflag_ptr)
             *hintflag_ptr = TRUE;
@@ -9378,18 +9917,17 @@ boolean* hintflag_ptr;
 }
 
 void
-reviver_hint(mtmp)
-struct monst* mtmp;
+reviver_hint(struct monst *mtmp)
 {
     if (!mtmp || !is_reviver(mtmp->data))
         return;
 
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && !u.uhint.monster_revived)
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && !u.uhint.monster_revived)
     {
         u.uhint.monster_revived = TRUE;
 
         boolean istinnable = !is_rider(mtmp->data) && !has_monster_type_nontinnable_corpse(mtmp->data);
-        boolean isedible = !is_rider(mtmp->data) && !has_monster_type_nontinnable_corpse(mtmp->data) && !is_not_living(mtmp->data);
+        boolean isedible = !is_rider(mtmp->data) && !has_monster_type_nonedible_corpse(mtmp->data) && !is_not_living(mtmp->data);
         char buf[BUFSZ];
         char sbuf[BUFSZ] = "";
         if(istinnable)
@@ -9413,11 +9951,9 @@ struct monst* mtmp;
 }
 
 void
-item_destruction_hint(adtyp, isray)
-int adtyp;
-boolean isray;
+item_destruction_hint(int adtyp, boolean isray)
 {
-    if (!(flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty))
+    if (!(flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty))
         return;
 
     boolean* hint_bool_ptr = 0;
@@ -9450,10 +9986,9 @@ boolean isray;
 }
 
 void
-brain_hint(mtmp)
-struct monst* mtmp;
+brain_hint(struct monst *mtmp)
 {
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && !u.uhint.brain_got_eaten)
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && !u.uhint.brain_got_eaten)
     {
         u.uhint.brain_got_eaten = TRUE;
         hint_via_pline("To protect yourself agains brain-eating attacks, you can wear a nose ring of cerebral safeguarding or wear a helmet, which gives you a high chance of blocking the attacks.");
@@ -9463,13 +9998,12 @@ struct monst* mtmp;
 }
 
 void
-grab_hint(mtmp)
-struct monst* mtmp;
+grab_hint(struct monst *mtmp)
 {
     if (!mtmp || mtmp != u.ustuck)
         return;
 
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && !u.uhint.got_grabbed)
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && !u.uhint.got_grabbed)
     {
         u.uhint.got_grabbed = TRUE;
 
@@ -9478,7 +10012,7 @@ struct monst* mtmp;
 
         char buf[BUFSZ];
         char sbuf[BUFSZ] = "";
-        if (u.uevent.elbereth_known)
+        if (is_uevent_elbereth_known())
             Strcat(sbuf, "writing Elbereth");
         if(*sbuf)
             Strcat(sbuf, ", ");
@@ -9495,9 +10029,9 @@ struct monst* mtmp;
 }
 
 void
-check_mobbed_hint(VOID_ARGS)
+check_mobbed_hint(void)
 {
-    if (!(flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) || u.uhint.got_mobbed)
+    if (!(flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) || u.uhint.got_mobbed)
         return;
 
     int i, j, x, y;
@@ -9528,16 +10062,16 @@ check_mobbed_hint(VOID_ARGS)
         u.uhint.got_mobbed = TRUE;
         char buf[BUFSZ * 2] = "";
         Sprintf(buf, "If you are mobbed by monsters, try to use a wand or scroll of teleportation%s, drop a scroll of scare monster, use an item causing conflict, or read a scroll of taming.",
-            u.uevent.elbereth_known ? ", write Elbereth" : "");
+            is_uevent_elbereth_known() ? ", write Elbereth" : "");
         hint_via_pline(buf);
     }
 }
 
 void
-check_closed_for_inventory_hint(VOID_ARGS)
+check_closed_for_inventory_hint(void)
 {
-    register struct engr* ep = engr_at(u.ux, u.uy);
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && !u.uhint.closed_for_inventory 
+    struct engr* ep = engr_at(u.ux, u.uy);
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && !u.uhint.closed_for_inventory 
         && ep && ep->engr_type == ENGR_SIGNPOST && ep->engr_txt && !strcmp(ep->engr_txt, Closed_for_inventory))
     {
         u.uhint.closed_for_inventory = 1;
@@ -9551,9 +10085,9 @@ check_closed_for_inventory_hint(VOID_ARGS)
 }
 
 void
-death_hint(VOID_ARGS)
+death_hint(void)
 {
-    if ((flags.force_hint || context.game_difficulty <= flags.max_hint_difficulty) && killer.name[0] && killer.hint_idx > 0)
+    if ((flags.force_hint || context.game_difficulty <= iflags.max_hint_difficulty) && killer.name[0] && killer.hint_idx > 0)
     {
         uint64_t kbit = (uint64_t)1 << (killer.hint_idx % 64);
         uint64_t* hints_given = &u.uhint.kill_hints_given[min(NUM_KILL_HINT_ULONGS - 1, killer.hint_idx / 64)];
@@ -9599,7 +10133,7 @@ death_hint(VOID_ARGS)
                 Strcpy(buf, "You can remove a cursed strangulation item by uncursing it first, for example, by praying.");
                 break;
             case HINT_KILLED_MONSTER_STRANGULATION:
-                Sprintf(buf, "You can stop a monster from strangling you by praying%s or teleporting it or yourself away.", u.uevent.elbereth_known ? ", writing Elbereth," : "");
+                Sprintf(buf, "You can stop a monster from strangling you by praying%s or teleporting it or yourself away.", is_uevent_elbereth_known() ? ", writing Elbereth," : "");
                 break;
             case HINT_KILLED_DISINTEGRATION_RAY:
                 Strcpy(buf, "Acquire disintegration resistance or reflection as early on as possible to avoid being killed by disintegration rays.");
@@ -9664,7 +10198,7 @@ death_hint(VOID_ARGS)
 }
 
 void
-heal_ailments_upon_revival(VOID_ARGS)
+heal_ailments_upon_revival(void)
 {
     make_blinded(0L, FALSE);
     make_mummy_rotted(0L, (char*)0, FALSE, 0);
@@ -9683,44 +10217,40 @@ heal_ailments_upon_revival(VOID_ARGS)
 
 
 #if !defined (GNH_MOBILE) && defined (DEBUG)
-STATIC_DCL winid FDECL(write_create_nhwindow_ex, (int, int, int, struct extended_create_window_info));
-STATIC_DCL void FDECL(write_display_nhwindow, (winid, BOOLEAN_P));
-STATIC_DCL void FDECL(write_destroy_nhwindow, (winid));
-STATIC_DCL void FDECL(write_putstr_ex, (winid, const char*, int, int, int));
-STATIC_DCL void FDECL(write_putstr_ex2, (winid, const char*, const char*, const char*, int, int, int));
-STATIC_PTR int FDECL(CFDECLSPEC spell_wiki_cmp, (const genericptr, const genericptr));
-STATIC_PTR int FDECL(CFDECLSPEC monster_wiki_cmp, (const genericptr, const genericptr));
+static winid write_create_nhwindow_ex(int, int, int, struct extended_create_window_info);
+static void write_display_nhwindow(winid, boolean);
+static void write_destroy_nhwindow(winid);
+static void write_putstr_ex(winid, const char*, int, int, int);
+static void write_putstr_ex2(winid, const char*, const char*, const char*, int, int, int);
+static int CFDECLSPEC spell_wiki_cmp(const genericptr, const genericptr);
+static int CFDECLSPEC monster_wiki_cmp(const genericptr, const genericptr);
 
-STATIC_VAR int write_fd = -1;
+static int write_fd = -1;
 
-STATIC_OVL winid
-write_create_nhwindow_ex(type, style, glyph, info)
-int type UNUSED, style UNUSED, glyph UNUSED;
-struct extended_create_window_info info UNUSED;
+static winid
+write_create_nhwindow_ex(int type UNUSED, int style UNUSED, int glyph UNUSED, struct extended_create_window_info info UNUSED)
 {
     return 0;
 }
 
-STATIC_OVL void
-write_display_nhwindow(window, blocking)
-winid window UNUSED;
-boolean blocking UNUSED; /* with ttys, all windows are blocking */
+/*
+ * Parameters:
+ *   blocking: with ttys, all windows are blocking
+ */
+static void
+write_display_nhwindow(winid window UNUSED, boolean blocking UNUSED)
 {
     return;
 }
 
-STATIC_OVL void
-write_destroy_nhwindow(window)
-winid window UNUSED;
+static void
+write_destroy_nhwindow(winid window UNUSED)
 {
     return;
 }
 
-STATIC_OVL void
-write_putstr_ex(window, str, attr, color, app)
-winid window UNUSED;
-int attr, app, color UNUSED;
-const char* str;
+static void
+write_putstr_ex(winid window UNUSED, const char *str, int attr, int color UNUSED, int app)
 {
     if (!str || !*str)
         return;
@@ -9784,19 +10314,14 @@ const char* str;
     (void)write(write_fd, buf, strlen(buf));
 }
 
-STATIC_OVL void
-write_putstr_ex2(window, str, attrs, colors, attr, color, app)
-winid window;
-int attr, color, app;
-const char *str, *attrs UNUSED, *colors UNUSED;
+static void
+write_putstr_ex2(winid window, const char *str, const char *attrs UNUSED, const char *colors UNUSED, int attr, int color, int app)
 {
     write_putstr_ex(window, str, attr, color, app);
 }
 
-STATIC_OVL int CFDECLSPEC
-spell_wiki_cmp(p, q)
-const genericptr p;
-const genericptr q;
+static int CFDECLSPEC
+spell_wiki_cmp(const genericptr p, const genericptr q)
 {
     if (!p || !q)
         return 0;
@@ -9843,7 +10368,7 @@ const genericptr q;
 }
 
 void
-write_spells(VOID_ARGS)
+write_spells(void)
 {
     pline("Starting writing spells...");
 
@@ -9996,10 +10521,8 @@ write_spells(VOID_ARGS)
     pline("Done!");
 }
 
-STATIC_OVL int CFDECLSPEC
-monster_wiki_cmp(p, q)
-const genericptr p;
-const genericptr q;
+static int CFDECLSPEC
+monster_wiki_cmp(const genericptr p, const genericptr q)
 {
     if (!p || !q)
         return 0;
@@ -10015,7 +10538,7 @@ const genericptr q;
 
 
 void
-write_monsters(VOID_ARGS)
+write_monsters(void)
 {
     pline("Starting writing monsters...");
 
@@ -10072,7 +10595,7 @@ write_monsters(VOID_ARGS)
         if (write_fd < 0)
             continue;
 
-        monsterdescription_core((struct monst*)0, &mons[i]);
+        monsterdescription_core((struct monst*)0, &mons[i], FALSE);
 
         Strcpy(buf, "Corpse properties:");
         putstr(0, ATR_HEADING, buf);
@@ -10214,7 +10737,7 @@ write_monsters(VOID_ARGS)
 
 
 void
-write_items(VOID_ARGS)
+write_items(void)
 {
     pline("Starting writing items...");
 

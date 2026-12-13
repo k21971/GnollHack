@@ -9,26 +9,25 @@
 
 /* #define DEBUG */ /* uncomment for debugging */
 
-STATIC_DCL void NDECL(maybe_wail);
-STATIC_DCL int NDECL(moverock);
-STATIC_DCL int FDECL(still_chewing, (XCHAR_P, XCHAR_P));
-STATIC_DCL void NDECL(dosinkfall);
-STATIC_DCL boolean FDECL(findtravelpath, (int));
-STATIC_DCL boolean FDECL(trapmove, (int, int, struct trap *));
-STATIC_DCL struct monst *FDECL(monstinroom, (struct permonst *, int));
-STATIC_DCL boolean FDECL(doorless_door, (int, int));
-STATIC_DCL void FDECL(move_update, (BOOLEAN_P));
-STATIC_DCL void FDECL(maybe_smudge_engr, (int, int, int, int));
-STATIC_DCL void NDECL(domove_core);
+static void maybe_wail(void);
+static int moverock(void);
+static int still_chewing(xchar, xchar);
+static void dosinkfall(void);
+static boolean findtravelpath(int);
+static boolean trapmove(int, int, struct trap *);
+static struct monst *monstinroom(struct permonst *, int);
+static boolean doorless_door(int, int);
+static void move_update(boolean);
+static void maybe_smudge_engr(int, int, int, int);
+static void domove_core(void);
 
 #define IS_SHOP(x) (rooms[x].rtype >= SHOPBASE)
-STATIC_VAR int skates = 0;
+static int skates = 0;
 
-STATIC_VAR anything tmp_anything;
+static anything tmp_anything;
 
 anything *
-uint_to_any(ui)
-unsigned ui;
+uint_to_any(unsigned ui)
 {
     tmp_anything = zeroany;
     tmp_anything.a_uint = ui;
@@ -36,8 +35,7 @@ unsigned ui;
 }
 
 anything *
-long_to_any(lng)
-long lng;
+long_to_any(long lng)
 {
     tmp_anything = zeroany;
     tmp_anything.a_long = lng;
@@ -45,8 +43,7 @@ long lng;
 }
 
 anything *
-monst_to_any(mtmp)
-struct monst *mtmp;
+monst_to_any(struct monst *mtmp)
 {
     tmp_anything = zeroany;
     tmp_anything.a_monst = mtmp;
@@ -54,8 +51,7 @@ struct monst *mtmp;
 }
 
 anything *
-obj_to_any(obj)
-struct obj *obj;
+obj_to_any(struct obj *obj)
 {
     tmp_anything = zeroany;
     tmp_anything.a_obj = obj;
@@ -63,8 +59,7 @@ struct obj *obj;
 }
 
 anything*
-trap_to_any(t)
-struct trap* t;
+trap_to_any(struct trap *t)
 {
     tmp_anything = zeroany;
     tmp_anything.a_trap = t;
@@ -72,8 +67,7 @@ struct trap* t;
 }
 
 anything*
-coord_to_any(c)
-coord c;
+coord_to_any(coord c)
 {
     tmp_anything = zeroany;
     tmp_anything.a_coord = c;
@@ -81,8 +75,7 @@ coord c;
 }
 
 anything*
-xy_to_any(x, y)
-xchar x, y;
+xy_to_any(xchar x, xchar y)
 {
     tmp_anything = zeroany;
     tmp_anything.a_coord.x = x;
@@ -91,8 +84,7 @@ xchar x, y;
 }
 
 anything*
-region_to_any(reg)
-struct nhregion* reg;
+region_to_any(struct nhregion *reg)
 {
     tmp_anything = zeroany;
     tmp_anything.a_nhregion = reg;
@@ -100,11 +92,9 @@ struct nhregion* reg;
 }
 
 boolean
-revive_nasty(x, y, msg)
-int x, y;
-const char *msg;
+revive_nasty(int x, int y, const char *msg)
 {
-    register struct obj *otmp, *otmp2;
+    struct obj *otmp, *otmp2;
     struct monst *mtmp;
     coord cc;
     boolean revived = FALSE;
@@ -141,16 +131,16 @@ const char *msg;
 }
 
 #ifndef LINT /* static int64_t lastmovetime; */
-STATIC_VAR NEARDATA int64_t lastmovetime;
+static NEARDATA int64_t lastmovetime;
 #endif
 
-STATIC_OVL int
-moverock()
+static int
+moverock(void)
 {
-    register xchar rx, ry, sx, sy;
-    register struct obj *otmp;
-    register struct trap *ttmp;
-    register struct monst *mtmp;
+    xchar rx, ry, sx, sy;
+    struct obj *otmp;
+    struct trap *ttmp;
+    struct monst *mtmp;
     char pushbuf[QBUFSZ + BUFSZ * 2] = "";
     int pushcolor = NO_COLOR;
 
@@ -169,7 +159,7 @@ moverock()
         rx = u.ux + 2 * u.dx; /* boulder destination position */
         ry = u.uy + 2 * u.dy;
         nomul(0);
-        if (Levitation || Is_airlevel(&u.uz)) 
+        if (Levitating || Is_airlevel(&u.uz)) 
         {
             if (Blind)
                 feel_location(sx, sy);
@@ -212,7 +202,7 @@ moverock()
                 return -1;
 
             if (mtmp && !is_incorporeal(mtmp->data)
-                && (!mtmp->mtrapped
+                && (!is_mon_mtrapped(mtmp)
                     || !(ttmp && is_pit(ttmp->ttyp)))) 
             {
                 if (Blind)
@@ -321,7 +311,7 @@ moverock()
                     delobj(otmp);
                     bury_objs(rx, ry);
                     levl[rx][ry].wall_info &= ~W_NONDIGGABLE;
-                    levl[rx][ry].candig = 1;
+                    set_levl_candig(&levl[rx][ry], 1);
                     if (cansee(rx, ry))
                         newsym(rx, ry);
                     return sobj_at(BOULDER, sx, sy) ? -1 : 0;
@@ -499,9 +489,8 @@ nopushmsg:
  *  Chew on a wall, door, or boulder.  [What about statues?]
  *  Returns TRUE if still eating, FALSE when done.
  */
-STATIC_OVL int
-still_chewing(x, y)
-xchar x, y;
+static int
+still_chewing(xchar x, xchar y)
 {
     struct rm *lev = &levl[x][y];
     struct obj *boulder = sobj_at(BOULDER, x, y);
@@ -641,11 +630,11 @@ xchar x, y;
         int lsubtype = 0;
         int lvartype = 0;
         uchar lflags = 0;
-        if (level.flags.is_maze_lev) 
+        if (is_levflag_is_maze_lev(&level.flags)) 
         {
             ltype = ROOM;
         }
-        else if (level.flags.is_cavernous_lev && !in_town(x, y))
+        else if (is_levflag_is_cavernous_lev(&level.flags) && !in_town(x, y))
         {
             ltype = CORR;
         } 
@@ -755,14 +744,13 @@ xchar x, y;
 }
 
 void
-movobj(obj, ox, oy)
-register struct obj *obj;
-register xchar ox, oy;
+movobj(struct obj *obj, xchar ox, xchar oy)
 {
     /* optimize by leaving on the fobj chain? */
     xchar ox0 = obj->ox;
     xchar oy0 = obj->oy;
     remove_object(obj);
+    maybe_unhide_at(obj->ox, obj->oy);
     newsym(obj->ox, obj->oy);
     place_object(obj, ox, oy);
     /* place_object resets ox0, oy0, so let's set them afterwards */
@@ -771,12 +759,12 @@ register xchar ox, oy;
     newsym(ox, oy);
 }
 
-STATIC_VAR NEARDATA const char fell_on_sink[] = "fell onto a sink";
+static NEARDATA const char fell_on_sink[] = "fell onto a sink";
 
-STATIC_OVL void
-dosinkfall()
+static void
+dosinkfall(void)
 {
-    register struct obj *obj;
+    struct obj *obj;
     int dmg;
     boolean lev_boots = (uarmf && uarmf->otyp == LEVITATION_BOOTS),
             innate_lev = ((HLevitation & (FROM_ACQUIRED | FROM_FORM)) != 0L),
@@ -792,13 +780,14 @@ dosinkfall()
         You((innate_lev || blockd_lev) ? "wobble unsteadily for a moment."
                                        : "gain control of your flight.");
     } else {
-        int64_t save_ELev = ELevitation, save_HLev = HLevitation;
+        int64_t save_ELev = ELevitation, save_HLev = HLevitation, save_HLev_spell = HLevitation_from_spell,
+            save_ELev_spell = ELevitation_from_spell;
 
         /* fake removal of levitation in advance so that final
            disclosure will be right in case this turns out to
            be fatal; fortunately the fact that rings and boots
            are really still worn has no effect on bones data */
-        ELevitation = HLevitation = 0L;
+        ELevitation = HLevitation = HLevitation_from_spell = ELevitation_from_spell = 0L;
         You("crash to the floor!");
         dmg = rn1(8, 25 - (int) ACURR(A_CON));
         losehp(adjust_damage(dmg, (struct monst*)0, &youmonst, AD_PHYS, ADFLAGS_NONE), fell_on_sink, NO_KILLER_PREFIX);
@@ -813,6 +802,8 @@ dosinkfall()
             }
         ELevitation = save_ELev;
         HLevitation = save_HLev;
+        HLevitation_from_spell = save_HLev_spell;
+        ELevitation_from_spell = save_ELev_spell;
     }
 
     /*
@@ -833,6 +824,12 @@ dosinkfall()
         lev_boots = (uarmf && uarmf->otyp == LEVITATION_BOOTS);
     }
 
+    /* the spell part is paused; its invocation still allows a resume; rebuilt first, so that the rebuild
+       does not set the invoked-artifact bit cleared below again */
+    if (Levitation_invocation)
+        u.uspell_effect_pauses |= SEP_LEVITATION;
+    HLevitation_from_spell &= ~TIMEOUT;
+    update_extrinsics();
     /* remove worn levitation items */
     ELevitation &= ~W_ARTIFACT_INVOKED;
     HLevitation &= ~(I_SPECIAL | TIMEOUT);
@@ -862,8 +859,7 @@ dosinkfall()
 
 /* intended to be called only on ROCKs or TREEs */
 boolean
-may_dig(x, y)
-register xchar x, y;
+may_dig(xchar x, xchar y)
 {
     struct rm *lev = &levl[x][y];
 
@@ -872,17 +868,14 @@ register xchar x, y;
 }
 
 boolean
-may_passwall(x, y)
-register xchar x, y;
+may_passwall(xchar x, xchar y)
 {
     return (boolean) !((IS_STWALL(levl[x][y].typ)
                        && (levl[x][y].wall_info & W_NONPASSWALL)));
 }
 
 boolean
-bad_rock(mdat, x, y)
-struct permonst *mdat;
-register xchar x, y;
+bad_rock(struct permonst *mdat, xchar x, xchar y)
 {
     return (boolean) ((Sokoban && sobj_at(BOULDER, x, y))
                       || (IS_ROCK(levl[x][y].typ)
@@ -896,8 +889,7 @@ register xchar x, y;
    the reason why:  1: can't fit, 2: possessions won't fit, 3: sokoban
    returns 0 if we can squeeze through */
 int
-cant_squeeze_thru(mon)
-struct monst *mon;
+cant_squeeze_thru(struct monst *mon)
 {
     int amt;
     struct permonst *ptr = mon->data;
@@ -923,8 +915,7 @@ struct monst *mon;
 }
 
 boolean
-invocation_pos(x, y)
-xchar x, y;
+invocation_pos(xchar x, xchar y)
 {
     return (boolean) (Invocation_lev(&u.uz)
                       && x == inv_pos.x && y == inv_pos.y);
@@ -934,14 +925,12 @@ xchar x, y;
  * mode is one of DO_MOVE, TEST_MOVE, TEST_TRAV, or TEST_TRAP
  */
 boolean
-test_move(ux, uy, dx, dy, mode)
-int ux, uy, dx, dy;
-int mode;
+test_move(int ux, int uy, int dx, int dy, int mode)
 {
     int x = ux + dx;
     int y = uy + dy;
-    register struct rm *tmpr = &levl[x][y];
-    register struct rm *ust;
+    struct rm *tmpr = &levl[x][y];
+    struct rm *ust;
 
     context.door_opened = FALSE;
     /*
@@ -951,7 +940,7 @@ int mode;
     {
         if (Blind && mode == DO_MOVE)
             feel_location(x, y);
-        if (Passes_walls && may_passwall(x, y))
+        if (Passwall && may_passwall(x, y))
         {
             ; /* do nothing */
         } 
@@ -973,7 +962,7 @@ int mode;
             {
                 return FALSE;
             }
-            if (!(Passes_walls || passes_bars(youmonst.data)))
+            if (!(Passwall || passes_bars(youmonst.data)))
             {
                 if (mode == DO_MOVE && iflags.mention_walls)
                 {
@@ -1022,7 +1011,7 @@ int mode;
                 if (is_db_wall(x, y))
                     pline("That drawbridge is up!");
                 /* sokoban restriction stays even after puzzle is solved */
-                else if (Passes_walls && !may_passwall(x, y)
+                else if (Passwall && !may_passwall(x, y)
                          && In_sokoban(&u.uz))
                     pline_The("Sokoban walls resist your ability.");
                 else if (iflags.mention_walls)
@@ -1040,7 +1029,7 @@ int mode;
         {
             if (Blind && mode == DO_MOVE)
                 feel_location(x, y);
-            if (Passes_walls && !is_door_nonpassable_at_ptr(tmpr))
+            if (Passwall && !is_door_nonpassable_at_ptr(tmpr))
             {
                 ; /* do nothing */
             }
@@ -1068,7 +1057,7 @@ int mode;
                     if (amorphous(youmonst.data))
                         You_ex(ATR_NONE, CLR_MSG_ATTENTION, "try to ooze under the door, but can't squeeze your possessions through.");
 
-                    if (flags.autoopen && !context.run && ((tmpr->doormask & D_LOCKED) == 0 || (flags.autounlock && carrying_fitting_unlocking_tool_for_door(tmpr)) || !tmpr->click_kick_ok) && !Confusion && !Stunned && !Fumbling)
+                    if (flags.autoopen && !context.run && ((tmpr->doormask & D_LOCKED) == 0 || (flags.autounlock && carrying_fitting_unlocking_tool_for_door(tmpr)) || !is_levl_click_kick_ok(tmpr)) && !Confusion && !Stunned && !Fumbling)
                     {
                         int open_res = doopen_indir(x, y);
                         if (open_res <= 0)
@@ -1087,7 +1076,7 @@ int mode;
                         //    (void)dokick_indir(TRUE);
                         //}
                     }
-                    else if ((tmpr->doormask & D_LOCKED) != 0 && tmpr->click_kick_ok && !context.run && !u.usteed && !Confusion && !Stunned && !Fumbling)
+                    else if ((tmpr->doormask & D_LOCKED) != 0 && is_levl_click_kick_ok(tmpr) && !context.run && !u.usteed && !Confusion && !Stunned && !Fumbling)
                     {
                         u.dx = dx, u.dy = dy, u.dz = 0;
                         (void)dokick_indir(TRUE);
@@ -1125,15 +1114,15 @@ int mode;
         else
         {
  testdiag:
-            if (dx && dy && !Passes_walls
-                && (!doorless_door(x, y) || block_door(x, y))) 
+            if (dx && dy && !Passwall
+                && (!doorless_door(x, y) || block_door(x, y, mode != DO_MOVE)))
             {
                 /* Diagonal moves into a door are not allowed. */
                 if (mode == DO_MOVE)
                 {
                     if (Blind)
                         feel_location(x, y);
-                    if (Underwater || iflags.mention_walls)
+                    if (!doorless_door(x, y) && (Underwater || iflags.mention_walls))
                     {
                         play_sfx_sound(SFX_SOMETHING_IN_WAY);
                         You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "move diagonally into an intact doorway.");
@@ -1205,11 +1194,11 @@ int mode;
     ust = &levl[ux][uy];
 
     /* Now see if other things block our way . . */
-    if (dx && dy && !Passes_walls && IS_DOOR(ust->typ)
-        && (!doorless_door(ux, uy) || block_entry(x, y))) 
+    if (dx && dy && !Passwall && IS_DOOR(ust->typ)
+        && (!doorless_door(ux, uy) || block_entry(x, y, mode != DO_MOVE)))
     {
         /* Can't move at a diagonal out of a doorway with door. */
-        if (mode == DO_MOVE && iflags.mention_walls)
+        if (mode == DO_MOVE && iflags.mention_walls && !doorless_door(ux, uy))
         {
             play_sfx_sound(SFX_SOMETHING_IN_WAY);
             You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "move diagonally out of an intact doorway.");
@@ -1217,7 +1206,7 @@ int mode;
         return FALSE;
     }
 
-    if (sobj_at(BOULDER, x, y) && (Sokoban || !Passes_walls))
+    if (sobj_at(BOULDER, x, y) && (Sokoban || !Passwall))
     {
         if (!(Blind || Hallucination) && (context.run >= RUNCONTEXT_RUSH) && mode != TEST_TRAV) 
         {
@@ -1249,7 +1238,7 @@ int mode;
             /* don't pick two boulders in a row, unless there's a way thru */
             if (sobj_at(BOULDER, ux, uy) && !Sokoban)
             {
-                if (!Passes_walls
+                if (!Passwall
                     && !(tunnels(youmonst.data) && !needspick(youmonst.data))
                     && !carrying(PICK_AXE) && !carrying(DWARVISH_MATTOCK) && !carrying(SPADE_OF_COLOSSAL_EXCAVATION)
                     && !((obj = carrying(WAN_DIGGING))
@@ -1270,9 +1259,8 @@ int mode;
  * inaccessible locations as valid intermediate path points.
  * Returns TRUE if a path was found.
  */
-STATIC_OVL boolean
-findtravelpath(mode)
-int mode;
+static boolean
+findtravelpath(int mode)
 {
     /* if travel to adjacent, reachable location, use normal movement rules */
     if ((mode == TRAVP_TRAVEL || mode == TRAVP_VALID) && context.travel1
@@ -1383,7 +1371,7 @@ int mode;
                     if (!isok(nx, ny)
                         || ((mode == TRAVP_GUESS) && !couldsee(nx, ny)))
                         continue;
-                    if ((!Passes_walls && !can_ooze(&youmonst)
+                    if ((!Passwall && !can_ooze(&youmonst)
                          && closed_door(x, y)) || sobj_at(BOULDER, x, y)
                         || test_move(x, y, nx-x, ny-y, TEST_TRAP)) {
                         /* closed doors and boulders usually
@@ -1515,8 +1503,7 @@ int mode;
 }
 
 boolean
-is_valid_travelpt(x,y)
-int x,y;
+is_valid_travelpt(int x, int y)
 {
     int tx = u.tx;
     int ty = u.ty;
@@ -1535,13 +1522,16 @@ int x,y;
     return ret;
 }
 
+/*
+ * Parameters:
+ *   x, y: targetted destination, <u.ux+u.dx,u.uy+u.dy>
+ *   desttrap: nonnull if another trap at <x,y>
+ */
 /* try to escape being stuck in a trapped state by walking out of it;
    return true iff moving should continue to intended destination
    (all failures and most successful escapes leave hero at original spot) */
-STATIC_OVL boolean
-trapmove(x, y, desttrap)
-int x, y;              /* targetted destination, <u.ux+u.dx,u.uy+u.dy> */
-struct trap *desttrap; /* nonnull if another trap at <x,y> */
+static boolean
+trapmove(int x, int y, struct trap *desttrap)
 {
     boolean anchored = FALSE;
     const char *predicament, *culprit;
@@ -1712,11 +1702,11 @@ struct trap *desttrap; /* nonnull if another trap at <x,y> */
 }
 
 boolean
-u_rooted()
+u_rooted(void)
 {
     if (!youmonst.data->mmove) {
         You("are rooted %s.",
-            Levitation || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz)
+            Levitating || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz)
                 ? "in place"
                 : "to the ground");
         nomul(0);
@@ -1726,7 +1716,7 @@ u_rooted()
 }
 
 void
-domove()
+domove(void)
 {
         int ux1 = u.ux, uy1 = u.uy;
 
@@ -1739,11 +1729,11 @@ domove()
 }
 
 void
-domove_core()
+domove_core(void)
 {
-    register struct monst *mtmp;
-    register struct rm *tmpr;
-    register xchar x, y;
+    struct monst *mtmp;
+    struct rm *tmpr;
+    xchar x, y;
     struct trap *trap = NULL;
     int wtcap;
     boolean on_ice;
@@ -1751,6 +1741,7 @@ domove_core()
           ballx = 0, bally = 0;         /* ball&chain new positions */
     int bc_control = 0;                 /* control for ball&chain */
     boolean cause_delay = FALSE;        /* dragging ball will skip a move */
+    boolean travel_step = (context.travel != 0); /* findtravelpath() may end travel */
 
     context.hide_melee_range_warning = FALSE;
 
@@ -1810,7 +1801,7 @@ domove_core()
     {
         if ((Is_airlevel(&u.uz) || u.uz.dnum == modron_dnum)
             && (levl[u.ux][u.uy].typ == AIR || levl[u.ux][u.uy].typ == CLOUD) 
-            && rn2(4) && !Levitation && !Flying && !is_incorporeal(youmonst.data)
+            && rn2(4) && !Levitating && !Flying && !is_incorporeal(youmonst.data)
            ) 
         {
             switch (rn2(3))
@@ -1831,7 +1822,7 @@ domove_core()
         }
 
         /* check slippery ice */
-        on_ice = !Levitation && is_ice(u.ux, u.uy);
+        on_ice = !Levitating && is_ice(u.ux, u.uy);
         if (on_ice)
         {
             if (!skates)
@@ -1856,7 +1847,7 @@ domove_core()
         y = u.uy + u.dy;
         if (Stunned || (Confusion && !rn2(5))) 
         {
-            register int tries = 0;
+            int tries = 0;
 
             do
             {
@@ -1964,13 +1955,13 @@ domove_core()
             if (is_pool_or_lava(x, y))
             {
                 boolean plunges_in_water_but_survives = Amphibious || Breathless || Swimming || is_swimmer(youmonst.data);
-                boolean does_not_plunge_in_water = Walks_on_water || (Flying && !blocksflying) || (Levitation && !blocksflying)
+                boolean does_not_plunge_in_water = Walks_on_water || (Flying && !blocksflying) || (Levitating && !blocksflying)
                     || (is_flyer(youmonst.data) && !blocksflying) || (is_floater(youmonst.data) && !blocksflying);
                 if (
                     (is_pool(x, y) && (does_not_plunge_in_water || (plunges_in_water_but_survives && !invent)))
                     || 
                     (is_lava(x, y) && 
-                        ((Levitation && !blocksflying)
+                        ((Levitating && !blocksflying)
                             || (Flying && !blocksflying)
                             || likes_lava(youmonst.data)
                             || (is_flyer(youmonst.data) && !blocksflying)
@@ -2049,7 +2040,7 @@ domove_core()
                     {
                         /* it's free to move on next turn */
                         u.ustuck->mfrozen = 1;
-                        u.ustuck->msleeping = 0;
+                        set_mon_msleeping(u.ustuck, 0);
                         refresh_m_tile_gui_info(u.ustuck, TRUE);
                     }
                 /*FALLTHRU*/
@@ -2075,7 +2066,7 @@ domove_core()
             if (context.run && ((!Blind && mon_visible(mtmp)
                                  && ((M_AP_TYPE(mtmp) != M_AP_FURNITURE
                                       && M_AP_TYPE(mtmp) != M_AP_OBJECT)
-                                     || Protection_from_shape_changers))
+                                     || Protection_from_shape_changers || (True_seeing && canseemon(mtmp))))
                                 || sensemon(mtmp))) 
             {
                 nomul(0);
@@ -2115,10 +2106,12 @@ domove_core()
          * different message and makes the player remember the monster.
          */
         if (context.nopick && !context.travel
-            && (canspotmon(mtmp) || glyph_is_invisible(levl[x][y].hero_memory_layers.glyph))) 
+            /* travel's last step arrives with travel already ended; a monster
+               it may swap with is swapped with, as on every other travel step */
+            && !(travel_step && (is_safepet(mtmp) || is_displaceable_peaceful(mtmp)))
+            && (canspotmon(mtmp) || glyph_is_invisible(levl[x][y].hero_memory_layers.glyph)))
         {
-            if (M_AP_TYPE(mtmp) && !Protection_from_shape_changers
-                && !sensemon(mtmp))
+            if (M_AP_TYPE(mtmp) && !Can_detect_mimic(mtmp))
                 stumble_onto_mimic(mtmp);
             else if (is_peaceful(mtmp) && !Hallucination)
                 /* m_monnam(): "dog" or "Fido", no "invisible dog" or "it" */
@@ -2127,7 +2120,7 @@ domove_core()
                 You("move right into %s.", mon_nam(mtmp));
             return;
         }
-        if (context.forcefight || !mtmp->mundetected || sensemon(mtmp)
+        if (context.forcefight || !is_undetected(mtmp) || sensemon(mtmp)
             || ((hides_under(mtmp->data) || mtmp->data->mlet == S_EEL)
                 && !is_safepet(mtmp) && !is_displaceable_peaceful(mtmp)))
         {
@@ -2337,16 +2330,18 @@ domove_core()
      * Ceiling-hiding pets are skipped by this section of code, to
      * be caught by the normal falling-monster code.
      */
-    if (mtmp && (is_safepet(mtmp) || is_displaceable_peaceful(mtmp)) && !(is_hider(mtmp->data) && mtmp->mundetected))
+    if (mtmp && (is_safepet(mtmp) || is_displaceable_peaceful(mtmp)) && !(is_hider(mtmp->data) && is_mon_mundetected(mtmp)) && mtmp != u.ustuck)
     {
         /* if trapped, there's a chance the pet goes wild */
-        if (mtmp->mtrapped && is_safepet(mtmp))
+        if (is_mon_mtrapped(mtmp) && is_safepet(mtmp))
         {
             struct trap* ttmp = t_at(x, y);
             if (ttmp && succeed_untrap(ttmp->ttyp, TRUE) <= 0 && rn2(4)) /* Extra 25% chance not to stop to make sure that pets won't block passages; can be regarded as the pet actively seeking to get out of the trap, too */ // mtmp->mtame > 0 && !rn2(mtmp->mtame))
             {
-                //mtmp->mtame = mtmp->mpeaceful = mtmp->msleeping = 0;
-                //if (mtmp->mleashed)
+                //set_mon_msleeping(mtmp, 0);
+                //set_mon_mpeaceful(mtmp, 0);
+                //mtmp->mtame = 0;
+                //if (is_mon_mleashed(mtmp))
                 //    m_unleash(mtmp, TRUE);
                 //newsym(mtmp->mx, mtmp->my);
                 //growl(mtmp);
@@ -2368,14 +2363,14 @@ domove_core()
            the display code will draw the hero here before we possibly
            cancel the swap below (we can ignore steed mx,my here) */
         u.ux = u.ux0, u.uy = u.uy0;
-        mtmp->mundetected = 0;
+        set_mon_mundetected(mtmp, 0);
         if (M_AP_TYPE(mtmp))
             seemimic(mtmp);
         else if (!is_tame(mtmp))
             newsym(mtmp->mx, mtmp->my);
         u.ux = mtmp->mx, u.uy = mtmp->my; /* resume swapping positions */
 
-        if (mtmp->mtrapped && (trap = t_at(mtmp->mx, mtmp->my)) != 0
+        if (is_mon_mtrapped(mtmp) && (trap = t_at(mtmp->mx, mtmp->my)) != 0
             && is_pit(trap->ttyp)
             && sobj_at(BOULDER, trap->tx, trap->ty)) 
         {
@@ -2410,10 +2405,12 @@ domove_core()
 
             /* save its current description in case of polymorph */
             Strcpy(pnambuf, y_monnam(mtmp));
-            mtmp->mtrapped = 0;
+            set_mon_mtrapped(mtmp, 0);
             debugprint("domove_core4: mnum=%d, mx=%d, my=%d, x=%d, y=%d, ux0=%d, uy0=%d", mtmp->mnum, mtmp->mx, mtmp->my, x, y, u.ux0, u.uy0);
             remove_monster(x, y);
             place_monster(mtmp, u.ux0, u.uy0);
+            if (mtmp->wormno) /* Should not happen, since worms are non-displaceable */
+                worm_move(mtmp);
             newsym(x, y);
             newsym(u.ux0, u.uy0);
 
@@ -2441,13 +2438,12 @@ domove_core()
                 {
                     /* minliquid() and mintrap() call mondead() rather than
                        killed() so we duplicate some of the latter here */
-                    int tmp, mndx;
+                    int tmp;
 
                     if (!u.uconduct.killer++)
                         livelog_printf(LL_CONDUCT, "%s", "killed for the first time");
 
-                    mndx = mtmp->mnum;
-                    tmp = experience(mtmp, (int) mvitals[mndx].died);
+                    tmp = experience(mtmp, (int)mvitals[mtmp->mnum].died);
                     more_experienced(tmp, 0);
                     newexplevel(); /* will decide if you go up */
                 }
@@ -2535,17 +2531,13 @@ finish_move:
             if (flags.time)
                 context.botl = 1;
             curs_on_u();
-            if(flags.runmode == RUN_CRAWL)
-                delay_output_milliseconds(flags.crawl_interval_in_milliseconds <= 0 ? DEFAULT_CRAWL_INTERVAL : flags.crawl_interval_in_milliseconds);
-            else
-                delay_output_milliseconds(flags.move_interval_in_milliseconds <= 0 ? DEFAULT_MOVE_INTERVAL : flags.move_interval_in_milliseconds);
+            delay_output_milliseconds(run_step_interval());
         }
     }
 }
 
 void
-maybe_smudge_engr(x1,y1,x2,y2)
-int x1, y1, x2, y2;
+maybe_smudge_engr(int x1, int y1, int x2, int y2)
 {
     struct engr *ep;
 
@@ -2560,7 +2552,7 @@ int x1, y1, x2, y2;
 
 /* combat increases metabolism */
 boolean
-overexertion(VOID_ARGS)
+overexertion(void)
 {
     /* this used to be part of domove() when moving to a monster's
        position, but is now called by attack() so that it doesn't
@@ -2581,7 +2573,7 @@ overexertion(VOID_ARGS)
 }
 
 void
-invocation_message(VOID_ARGS)
+invocation_message(void)
 {
     /* a special clue-msg when on the Invocation position */
     if (invocation_pos(u.ux, u.uy) && !On_stairs(u.ux, u.uy)) {
@@ -2597,9 +2589,9 @@ invocation_message(VOID_ARGS)
             Sprintf(buf, "under your %s", makeplural(body_part(FOOT)));
 
         You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "a strange vibration %s.", buf);
-        u.uevent.uvibrated = 1;
+        set_uevent_uvibrated(1);
         issue_achievement(GUI_ACHIEVEMENT_FOUND_VIBRATING_SQUARE);
-        if (otmp && otmp->special_quality == 7 && otmp->lamplit)
+        if (otmp && otmp->special_quality == 7 && is_obj_lamplit(otmp))
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s!", The(xname(otmp)),
                   Blind ? "throbs palpably" : "glows with a strange light");
 
@@ -2611,21 +2603,21 @@ invocation_message(VOID_ARGS)
    might be going into solid rock, inhibiting levitation or flight,
    or coming back out of such, reinstating levitation/flying */
 void
-switch_terrain(VOID_ARGS)
+switch_terrain(void)
 {
     boolean blocklev = loc_blocks_flying_and_leviation(u.ux, u.uy),
-            was_levitating = !!Levitation, was_flying = !!Flying;
+            was_levitating = !!Levitating, was_flying = !!Flying;
 
     if (blocklev) {
         /* called from spoteffects(), stop levitating but skip float_down() */
-        if (Levitation)
+        if (Levitating)
             You_cant("levitate in here.");
         HBlocks_Levitation |= FROM_ACQUIRED;
     } else if (HBlocks_Levitation) {
         HBlocks_Levitation &= ~FROM_ACQUIRED;
         /* we're probably levitating now; if not, we must be chained
            to a buried iron ball so get float_up() feedback for that */
-        if (Levitation || HBlocks_Levitation)
+        if (Levitating || HBlocks_Levitation)
             float_up();
     }
     /* the same terrain that blocks levitation also blocks flight */
@@ -2642,16 +2634,19 @@ switch_terrain(VOID_ARGS)
         if (Flying)
             You("start flying.");
     }
-    if ((!Levitation ^ was_levitating) || (!Flying ^ was_flying))
+    if ((!Levitating ^ was_levitating) || (!Flying ^ was_flying))
         context.botl = context.botlx = TRUE; /* update Lev/Fly status condition */
 }
 
+/*
+ * Parameters:
+ *   newspot: true if called by spoteffects
+ */
 /* extracted from spoteffects; called by spoteffects to check for entering or
    leaving a pool of water/lava, and by moveloop to check for staying on one;
    returns true to skip rest of spoteffects */
 boolean
-pooleffects(newspot)
-boolean newspot;             /* true if called by spoteffects */
+pooleffects(boolean newspot)
 {
     /* check for leaving water */
     if (u.uinwater) {
@@ -2667,7 +2662,7 @@ boolean newspot;             /* true if called by spoteffects */
                     is_ice(u.ux, u.uy) ? "ice" : "land");
         } else if (Is_waterlevel(&u.uz)) {
             still_inwater = TRUE;
-        } else if (Levitation) {
+        } else if (Levitating) {
             You("pop out of the %s like a cork!", hliquid("water"));
         } else if (Flying) {
             You("fly out of the %s.", hliquid("water"));
@@ -2690,7 +2685,7 @@ boolean newspot;             /* true if called by spoteffects */
     }
 
     /* check for entering water or lava */
-    if (!u.ustuck && !Levitation && !Flying && is_pool_or_lava(u.ux, u.uy)) {
+    if (!u.ustuck && !Levitating && !Flying && is_pool_or_lava(u.ux, u.uy)) {
         if (u.usteed
             && (is_flying(u.usteed) || is_levitating(u.usteed)
                 || is_clinger(u.usteed->data))) {
@@ -2726,15 +2721,14 @@ boolean newspot;             /* true if called by spoteffects */
     return FALSE;
 }
 
-STATIC_VAR int inspoteffects = 0;
-STATIC_VAR coord spotloc;
-STATIC_VAR int spotterrain;
-STATIC_VAR struct trap* spottrap = (struct trap*)0;
-STATIC_VAR unsigned spottraptyp = NO_TRAP;
+static int inspoteffects = 0;
+static coord spotloc;
+static int spotterrain;
+static struct trap* spottrap = (struct trap*)0;
+static unsigned spottraptyp = NO_TRAP;
 
 void
-spoteffects(pick)
-boolean pick;
+spoteffects(boolean pick)
 {
 
     struct monst *mtmp;
@@ -2764,7 +2758,7 @@ boolean pick;
 
     check_special_room(FALSE);
 
-    if (IS_SINK(levl[u.ux][u.uy].typ) && Levitation)
+    if (IS_SINK(levl[u.ux][u.uy].typ) && Levitating)
         dosinkfall();
 
     if (!in_steed_dismounting) 
@@ -2776,7 +2770,7 @@ boolean pick;
            that a trap here is being triggered twice, so adjust
            the timeout to prevent that */
         if (trap && (HLevitation & TIMEOUT) == 1L
-            && !(ELevitation || (HLevitation & ~(I_SPECIAL | TIMEOUT)))) 
+            && !(ELevitation || (HLevitation & ~(I_SPECIAL | TIMEOUT)) || Levitation_from_spell))
         {
             if (rn2(2)) { /* defer timeout */
                 incr_itimeout(&HLevitation, 1L);
@@ -2848,7 +2842,8 @@ boolean pick;
     if ((mtmp = m_at(u.ux, u.uy)) && !u.uswallow) 
     {
         boolean action_taken = FALSE;
-        mtmp->mundetected = mtmp->msleeping = 0;
+        set_mon_msleeping(mtmp, 0);
+        set_mon_mundetected(mtmp, 0);
         switch (mtmp->data->mlet)
         {
         case S_PIERCER:
@@ -2901,7 +2896,7 @@ boolean pick;
                 play_sfx_sound(SFX_YOU_SURPRISE_MONSTER);
                 You_ex(ATR_NONE, CLR_MSG_ATTENTION, "surprise %s!",
                     Blind && !sensemon(mtmp) ? something : a_monnam(mtmp));
-                mtmp->mpeaceful = 0;
+                set_mon_mpeaceful(mtmp, 0);
                 set_mhostility(mtmp);
                 newsym(mtmp->mx, mtmp->my);
             }
@@ -2933,12 +2928,10 @@ boolean pick;
 }
 
 /* returns first matching monster */
-STATIC_OVL struct monst *
-monstinroom(mdat, roomno)
-struct permonst *mdat;
-int roomno;
+static struct monst *
+monstinroom(struct permonst *mdat, int roomno)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
         if (DEADMONSTER(mtmp))
@@ -2951,14 +2944,12 @@ int roomno;
 }
 
 char *
-in_rooms(x, y, typewanted)
-register xchar x, y;
-register int typewanted;
+in_rooms(xchar x, xchar y, int typewanted)
 {
     static char buf[5];
     char rno, *ptr = &buf[4];
     int typefound, min_x, min_y, max_x, max_y_offset, step;
-    register struct rm *lev;
+    struct rm *lev;
 
 #define goodtype(rno) \
     (!typewanted                                                   \
@@ -3019,11 +3010,10 @@ register int typewanted;
 
 /* is (x,y) in a town? */
 boolean
-in_town(x, y)
-register int x, y;
+in_town(int x, int y)
 {
     s_level *slev = Is_special(&u.uz);
-    register struct mkroom *sroom;
+    struct mkroom *sroom;
     boolean has_subrooms = FALSE;
 
     if (!slev || !slev->flags.town)
@@ -3044,9 +3034,8 @@ register int x, y;
     return !has_subrooms;
 }
 
-STATIC_OVL void
-move_update(newlev)
-register boolean newlev;
+static void
+move_update(boolean newlev)
 {
     char *ptr1, *ptr2, *ptr3, *ptr4;
 
@@ -3086,10 +3075,9 @@ register boolean newlev;
 
 /* possibly deliver a one-time room entry message */
 void
-check_special_room(newlev)
-register boolean newlev;
+check_special_room(boolean newlev)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
     char *ptr;
 
     move_update(newlev);
@@ -3242,46 +3230,46 @@ register boolean newlev;
                 /* No more room of that type */
                 switch (rt) {
                 case COURT:
-                    level.flags.has_court = 0;
+                    set_levflag_has_court(&level.flags, 0);
                     break;
                 case SWAMP:
-                    level.flags.has_swamp = 0;
+                    set_levflag_has_swamp(&level.flags, 0);
                     break;
                 case MORGUE:
-                    level.flags.has_morgue = 0;
+                    set_levflag_has_morgue(&level.flags, 0);
                     break;
                 case ZOO:
-                    level.flags.has_zoo = 0;
+                    set_levflag_has_zoo(&level.flags, 0);
                     break;
                 case BARRACKS:
-                    level.flags.has_barracks = 0;
+                    set_levflag_has_barracks(&level.flags, 0);
                     break;
                 case ARMORY:
-                    level.flags.has_armory = 0;
+                    set_levflag_has_armory(&level.flags, 0);
                     break;
                 case TEMPLE:
-                    level.flags.has_temple = 0;
+                    set_levflag_has_temple(&level.flags, 0);
                     break;
                 case SMITHY:
-                    level.flags.has_smithy = 0;
+                    set_levflag_has_smithy(&level.flags, 0);
                     break;
                 case NPCROOM:
-                    level.flags.has_npc_room = 0;
+                    set_levflag_has_npc_room(&level.flags, 0);
                     break;
                 case BEEHIVE:
-                    level.flags.has_beehive = 0;
+                    set_levflag_has_beehive(&level.flags, 0);
                     break;
                 case LIBRARY:
-                    level.flags.has_library = 0;
+                    set_levflag_has_library(&level.flags, 0);
                     break;
                 case DRAGONLAIR:
-                    level.flags.has_dragonlair = 0;
+                    set_levflag_has_dragonlair(&level.flags, 0);
                     break;
                 case GARDEN:
-                    level.flags.has_garden = 0;
+                    set_levflag_has_garden(&level.flags, 0);
                     break;
                 case DESERTEDSHOP:
-                    level.flags.has_desertedshop = 0;
+                    set_levflag_has_desertedshop(&level.flags, 0);
                     break;
                 }
             }
@@ -3291,7 +3279,7 @@ register boolean newlev;
                         continue;
                     if (!Stealth && !rn2(3))
                     {
-                        mtmp->msleeping = 0;
+                        set_mon_msleeping(mtmp, 0);
                         refresh_m_tile_gui_info(mtmp, TRUE);
                     }
                 }
@@ -3307,14 +3295,14 @@ register boolean newlev;
   -1 = do normal pickup
   -2 = loot the monster */
 int
-pickup_checks()
+pickup_checks(void)
 {
     /* uswallow case added by GAN 01/29/87 */
     if (u.uswallow) {
         if (!u.ustuck->minvent) {
             if (is_animal(u.ustuck->data)) {
                 play_sfx_sound(SFX_GENERAL_THAT_DID_NOTHING);
-                You("pick up %s tongue.", s_suffix(mon_nam(u.ustuck)));
+                You("pick up %s.", mon_nam_possessive(u.ustuck, "tongue"));
                 pline("But it's kind of slimy, so you drop it.");
             }
             else
@@ -3354,7 +3342,7 @@ pickup_checks()
         }
     }
     if (!OBJ_AT(u.ux, u.uy)) {
-        register struct rm *lev = &levl[u.ux][u.uy];
+        struct rm *lev = &levl[u.ux][u.uy];
 
         if (IS_THRONE(lev->typ))
         {
@@ -3432,7 +3420,7 @@ pickup_checks()
 
 /* the ',' command */
 int
-dopickup(VOID_ARGS)
+dopickup(void)
 {
     int count, tmpcount, ret;
 
@@ -3453,7 +3441,7 @@ dopickup(VOID_ARGS)
 
 /* the pick up and stash command */
 int
-doput2bag(VOID_ARGS)
+doput2bag(void)
 {
     int count, tmpcount, ret;
 
@@ -3476,9 +3464,9 @@ doput2bag(VOID_ARGS)
 /* turn around a corner if that is the only way we can proceed */
 /* do not turn left or right twice */
 void
-lookaround()
+lookaround(void)
 {
-    register int x, y;
+    int x, y;
     int i, x0 = 0, y0 = 0, m0 = 1, i0 = 9;
     int corrct = 0, noturn = 0;
     struct monst *mtmp;
@@ -3505,7 +3493,7 @@ lookaround()
             if ((mtmp = m_at(x, y)) != 0
                 && M_AP_TYPE(mtmp) != M_AP_FURNITURE
                 && M_AP_TYPE(mtmp) != M_AP_OBJECT
-                && (!is_invisible(mtmp) || See_invisible) && !mtmp->mundetected) 
+                && (!is_invisible(mtmp) || Can_see_invisible) && !is_mon_mundetected(mtmp)) 
             {
                 if (context.travel && context.travel_mode == TRAVEL_MODE_ATTACK_AND_WALK && !is_peaceful(mtmp) && !is_tame(mtmp) && mtmp->m_id == context.tmid)
                 {
@@ -3590,7 +3578,7 @@ lookaround()
                 /* water and lava only stop you if directly in front, and stop
                  * you even if you are running
                  */
-                if (!Levitation && !Flying && !is_clinger(youmonst.data)
+                if (!Levitating && !Flying && !is_clinger(youmonst.data)
                     && x == u.ux + u.dx && y == u.uy + u.dy) {
                     /* No Wwalking check; otherwise they'd be able
                      * to test boots by trying to SHIFT-direction
@@ -3655,9 +3643,8 @@ lookaround()
 }
 
 /* check for a doorway which lacks its door (NODOOR or BROKEN) */
-STATIC_OVL boolean
-doorless_door(x, y)
-int x, y;
+static boolean
+doorless_door(int x, int y)
 {
     struct rm *lev_p = &levl[x][y];
 
@@ -3672,8 +3659,7 @@ int x, y;
 
 /* used by drown() to check whether hero can crawl from water to <x,y> */
 boolean
-crawl_destination(x, y)
-int x, y;
+crawl_destination(int x, int y)
 {
     /* is location ok in general? */
     if (!goodpos(x, y, &youmonst, 0))
@@ -3686,10 +3672,10 @@ int x, y;
     /* diagonal movement has some restrictions */
     if (NODIAG(u.umonnum))
         return FALSE; /* poly'd into a grid bug... */
-    if (Passes_walls)
+    if (Passwall)
         return TRUE; /* or a xorn... */
     /* pool could be next to a door, conceivably even inside a shop */
-    if (IS_DOOR(levl[x][y].typ) && (!doorless_door(x, y) || block_door(x, y)))
+    if (IS_DOOR(levl[x][y].typ) && (!doorless_door(x, y) || block_door(x, y, TRUE)))
         return FALSE;
     /* finally, are we trying to squeeze through a too-narrow gap? */
     return !(bad_rock(youmonst.data, u.ux, y)
@@ -3699,10 +3685,10 @@ int x, y;
 /* something like lookaround, but we are not running */
 /* react only to monsters that might hit us */
 int
-monster_nearby()
+monster_nearby(void)
 {
-    register int x, y;
-    register struct monst *mtmp;
+    int x, y;
+    struct monst *mtmp;
 
     /* Also see the similar check in dochugw() in monmove.c */
     for (x = u.ux - 1; x <= u.ux + 1; x++)
@@ -3712,7 +3698,7 @@ monster_nearby()
             if ((mtmp = m_at(x, y)) && M_AP_TYPE(mtmp) != M_AP_FURNITURE
                 && M_AP_TYPE(mtmp) != M_AP_OBJECT
                 && ((!is_peaceful(mtmp) && !noattacks(mtmp->data)) || Hallucination)
-                && (!is_hider(mtmp->data) || !mtmp->mundetected)
+                && (!is_hider(mtmp->data) || !is_mon_mundetected(mtmp))
                 && mon_can_move(mtmp)
                 && !onscary(u.ux, u.uy, mtmp) && canspotmon(mtmp))
             {
@@ -3728,8 +3714,7 @@ monster_nearby()
 }
 
 void
-nomul(nval)
-register int nval;
+nomul(int nval)
 {
     if (multi < nval)
         return;              /* This is a bug fix by ab@unido */
@@ -3743,16 +3728,13 @@ register int nval;
 
 /* called when a non-movement, multi-turn action has completed */
 void
-unmul(msg_override)
-const char* msg_override;
+unmul(const char *msg_override)
 {
     unmul_ex(ATR_NONE, NO_COLOR, msg_override);
 }
 
 void
-unmul_ex(attr, color, msg_override)
-int attr, color;
-const char *msg_override;
+unmul_ex(int attr, int color, const char *msg_override)
 {
     multi = 0; /* caller will usually have done this already */
     if (msg_override)
@@ -3775,19 +3757,19 @@ const char *msg_override;
     u.usleep = 0;
     multi_reason = NULL;
     if (afternmv) {
-        int NDECL((*f)) = afternmv;
+        int (*f)(void) = afternmv;
 
         /* clear afternmv before calling it (to override the
            encumbrance hack for levitation--see weight_cap()) */
-        afternmv = (int NDECL((*))) 0;
+        afternmv = (int (*)(void)) 0;
         (void) (*f)();
         /* for finishing Armor/Boots/&c_on() */
         update_inventory();
     }
 }
 
-STATIC_OVL void
-maybe_wail()
+static void
+maybe_wail(void)
 {
     static const short powers[] = { TELEPORT, SEE_INVISIBLE, POISON_RESISTANCE, COLD_IMMUNITY,
                               SHOCK_IMMUNITY, FIRE_IMMUNITY, SLEEP_RESISTANCE, DISINTEGRATION_RESISTANCE,
@@ -3821,9 +3803,7 @@ maybe_wail()
 }
 
 void
-you_die(knam, k_format)
-register const char* knam;
-int k_format;
+you_die(const char *knam, int k_format)
 {
     killer.format = k_format;
     if (killer.name != knam) /* the thing that killed you */
@@ -3834,9 +3814,7 @@ int k_format;
 
 
 void
-kill_player(knam, k_format)
-register const char* knam;
-int k_format;
+kill_player(const char *knam, int k_format)
 {
     clear_run_and_travel();
     if (Upolyd)
@@ -3851,20 +3829,13 @@ int k_format;
 }
 
 void
-losehp(n, knam, k_format)
-double n;
-register const char* knam;
-int k_format;
+losehp(double n, const char *knam, int k_format)
 {
     losehp_core(n, knam, k_format, FALSE);
 }
 
 void
-losehp_core(n, knam, k_format, verbose)
-double n;
-register const char *knam;
-int k_format;
-boolean verbose;
+losehp_core(double n, const char *knam, int k_format, boolean verbose)
 {
     if (Invulnerable) //Note you must set damage to zero so it does not get displayed to the player
         return;
@@ -3910,7 +3881,7 @@ boolean verbose;
 }
 
 int
-weight_cap()
+weight_cap(void)
 {
     int64_t carrcap, save_ELev = ELevitation, save_BLev = HBlocks_Levitation;
 
@@ -3920,7 +3891,7 @@ weight_cap()
        so defer their encumbrance benefit until they're fully worn */
     if (afternmv == Boots_on && (ELevitation & W_ARMF) != 0L) {
         ELevitation &= ~W_ARMF;
-        float_vs_flight(); /* in case Levitation is blocking Flying */
+        float_vs_flight(); /* in case Levitating is blocking Flying */
     }
     /* levitation is blocked by being trapped in the floor, but it still
        functions enough in that situation to enhance carrying capacity */
@@ -3966,7 +3937,7 @@ weight_cap()
             carrcap = (carrcap * (int64_t) youmonst.data->cwt / WT_HUMAN);*/
   //  }
 
-    if (Levitation || Is_airlevel(&u.uz) /* pugh@cornell */
+    if (Levitating || Is_airlevel(&u.uz) /* pugh@cornell */
         || (u.usteed && strongmonst(u.usteed->data))) {
         if(carrcap < MAX_CARR_CAP)
             carrcap = MAX_CARR_CAP;
@@ -3996,15 +3967,15 @@ weight_cap()
     return (int) carrcap;
 }
 
-STATIC_VAR int wc; /* current weight_cap(); valid after call to inv_weight() */
+static int wc; /* current weight_cap(); valid after call to inv_weight() */
 
 /* returns how far beyond the normal capacity the player is currently. */
 /* inv_weight() is negative if the player is below normal capacity. */
 int
-inv_weight()
+inv_weight(void)
 {
-    register struct obj *otmp = invent;
-    register int wt = 0;
+    struct obj *otmp = invent;
+    int wt = 0;
 
     while (otmp) {
         if (otmp->oclass == COIN_CLASS)
@@ -4022,8 +3993,7 @@ inv_weight()
  * over the normal capacity the player is loaded.  Max is 5.
  */
 int
-calc_capacity(xtra_wt)
-int xtra_wt;
+calc_capacity(int xtra_wt)
 {
     int cap, wt = inv_weight() + xtra_wt;
 
@@ -4036,13 +4006,13 @@ int xtra_wt;
 }
 
 int
-near_capacity()
+near_capacity(void)
 {
     return calc_capacity(0);
 }
 
 int
-max_capacity()
+max_capacity(void)
 {
     int wt = inv_weight();
 
@@ -4050,8 +4020,7 @@ max_capacity()
 }
 
 boolean
-check_capacity(str)
-const char *str;
+check_capacity(const char *str)
 {
     if (near_capacity() >= EXT_ENCUMBER) {
         play_sfx_sound(SFX_GENERAL_TOO_MUCH_ENCUMBRANCE);
@@ -4065,18 +4034,16 @@ const char *str;
 }
 
 int
-inv_cnt(incl_gold)
-boolean incl_gold;
+inv_cnt(boolean incl_gold)
 {
     return inv_cnt_ex(incl_gold, FALSE);
 }
 
 int
-inv_cnt_ex(incl_gold, worn_only)
-boolean incl_gold, worn_only;
+inv_cnt_ex(boolean incl_gold, boolean worn_only)
 {
-    register struct obj *otmp = invent;
-    register int ct = 0;
+    struct obj *otmp = invent;
+    int ct = 0;
 
     while (otmp) {
         if ((incl_gold || otmp->invlet != GOLD_SYM) && (!worn_only || otmp->owornmask))
@@ -4091,8 +4058,7 @@ boolean incl_gold, worn_only;
 /* now that u.gold/m.gold is gone.*/
 /* Counting money in a container might be possible too. */
 int64_t
-money_cnt(otmp)
-struct obj *otmp;
+money_cnt(struct obj *otmp)
 {
     while (otmp) {
         /* Must change when silver & copper is implemented: */
@@ -4105,17 +4071,21 @@ struct obj *otmp;
 
 
 struct extended_menu_info
-obj_to_extended_menu_info(otmp)
-struct obj* otmp;
+obj_to_extended_menu_info(struct obj *otmp)
 {
     struct extended_menu_info info = zeroextendedmenuinfo;
     info.object = otmp;
+    if (otmp && Is_proper_container(otmp) && (iflags.override_ID || is_obj_cknown(otmp)))
+    {
+        info.num_items = (int)count_contained_contents(otmp, FALSE, FALSE, TRUE);
+        info.menu_flags |= MENU_FLAGS_CONTENTS_KNOWN;
+    }
 
     return info;
 }
 
 struct extended_menu_info
-menu_heading_info()
+menu_heading_info(void)
 {
     struct extended_menu_info info = zeroextendedmenuinfo;
     info.menu_flags = MENU_FLAGS_IS_HEADING;
@@ -4124,7 +4094,7 @@ menu_heading_info()
 }
 
 struct extended_menu_info
-active_menu_info()
+active_menu_info(void)
 {
     struct extended_menu_info info = zeroextendedmenuinfo;
     info.menu_flags = MENU_FLAGS_ACTIVE;
@@ -4132,8 +4102,7 @@ active_menu_info()
     return info;
 }
 struct extended_menu_info
-menu_group_heading_info(groupaccel)
-char groupaccel;
+menu_group_heading_info(char groupaccel)
 {
     struct extended_menu_info info = zeroextendedmenuinfo;
     info.menu_flags = MENU_FLAGS_IS_HEADING | MENU_FLAGS_IS_GROUP_HEADING;
@@ -4143,8 +4112,7 @@ char groupaccel;
 }
 
 struct extended_menu_info
-menu_special_mark_info(special_mark)
-char special_mark;
+menu_special_mark_info(char special_mark)
 {
     struct extended_menu_info info = zeroextendedmenuinfo;
     info.special_mark = special_mark;
@@ -4171,7 +4139,7 @@ get_cmap_or_cmap_variation_glyph_explanation(int glyph)
 }
 
 void
-adjusted_delay_output()
+adjusted_delay_output(void)
 {
     if (flags.animation_frame_interval_in_milliseconds > 0)
     {
@@ -4183,8 +4151,34 @@ adjusted_delay_output()
     }
 }
 
+/* Milliseconds between the displayed steps of a run or travel */
+int
+run_step_interval(void)
+{
+    if (flags.runmode == RUN_CRAWL)
+        return flags.crawl_interval_in_milliseconds <= 0 ? DEFAULT_CRAWL_INTERVAL : flags.crawl_interval_in_milliseconds;
+    else
+        return flags.move_interval_in_milliseconds <= 0 ? DEFAULT_MOVE_INTERVAL : flags.move_interval_in_milliseconds;
+}
+
+/* run_step_interval() while a run or travel displays every step, otherwise 0 */
+int
+run_step_display_interval(void)
+{
+    boolean travel_walk;
+
+    if (!context.run)
+        return 0;
+
+    travel_walk = (context.travel && context.travel_mode > TRAVEL_MODE_NORMAL);
+    if (!travel_walk && (flags.runmode == RUN_TPORT || flags.runmode == RUN_LEAP))
+        return 0;
+
+    return run_step_interval();
+}
+
 void
-clear_run_and_travel(VOID_ARGS)
+clear_run_and_travel(void)
 {
     if (context.run)
     {
@@ -4196,7 +4190,7 @@ clear_run_and_travel(VOID_ARGS)
 }
 
 void
-mark_spotted_monsters_in_run(VOID_ARGS)
+mark_spotted_monsters_in_run(void)
 {
     struct monst* mtmp;
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
@@ -4209,7 +4203,7 @@ mark_spotted_monsters_in_run(VOID_ARGS)
 }
 
 void
-reset_hack(VOID_ARGS)
+reset_hack(void)
 {
     skates = 0;
     inspoteffects = 0;

@@ -15,18 +15,18 @@
     (mptr->mlet == S_HUMAN && Role_if(role_pm)   \
      && (mptr->msound == MS_LEADER || mptr->msound == MS_NEMESIS))
 
-STATIC_DCL boolean FDECL(ungeneratable_monster_type, (int));
-STATIC_DCL int FDECL(align_shift, (struct permonst *));
-STATIC_DCL boolean FDECL(mk_gen_ok, (int, UCHAR_P, uint64_t, BOOLEAN_P, BOOLEAN_P));
+static boolean ungeneratable_monster_type(int);
+static int align_shift(struct permonst *);
+static boolean mk_gen_ok(int, uchar, uint64_t, uint64_t, boolean, boolean);
 #if 0
-STATIC_DCL void FDECL(m_initgrp, (struct monst *, int, int, int, int));
+static void m_initgrp(struct monst *, int, int, int, int);
 #endif
-STATIC_DCL void FDECL(m_initweap, (struct monst *));
-STATIC_DCL void FDECL(m_initinv, (struct monst *));
-STATIC_DCL void FDECL(m_init_background, (struct monst*));
-STATIC_DCL struct obj* FDECL(m_inityour, (struct monst*, struct obj*)); 
-STATIC_DCL boolean FDECL(makemon_rnd_goodpos, (struct monst *,
-                                               uint64_t, coord *));
+static void m_initweap(struct monst *);
+static void m_initinv(struct monst *);
+static void m_init_background(struct monst*);
+static struct obj* m_inityour(struct monst*, struct obj*); 
+static boolean makemon_rnd_goodpos(struct monst *,
+                                               uint64_t, coord *);
 
 #if 0
 #define m_initsgrp(mtmp, x, y, mmf) m_initgrp(mtmp, x, y, 3, mmf)
@@ -37,8 +37,7 @@ STATIC_DCL boolean FDECL(makemon_rnd_goodpos, (struct monst *,
 
 
 boolean
-is_home_elemental(ptr)
-struct permonst *ptr;
+is_home_elemental(struct permonst *ptr)
 {
     if (!ptr)
         return FALSE;
@@ -65,8 +64,7 @@ struct permonst *ptr;
  * Return true if the given monster cannot exist on this elemental level.
  */
 boolean
-wrong_elem_type(ptr)
-struct permonst *ptr;
+wrong_elem_type(struct permonst *ptr)
 {
     if (ptr->mlet == S_ELEMENTAL) {
         return (boolean) !is_home_elemental(ptr);
@@ -89,13 +87,11 @@ struct permonst *ptr;
 
 #if 0 /* OBSOLETE, replaced by encounter system --JG */
 /* make a group just like mtmp */
-STATIC_OVL void
-m_initgrp(mtmp, x, y, n, mmflags)
-struct monst *mtmp;
-int x, y, n, mmflags;
+static void
+m_initgrp(struct monst *mtmp, int x, int y, int n, int mmflags)
 {
     coord mm;
-    register int cnt = rnd(n);
+    int cnt = rnd(n);
     struct monst *mon;
 #if defined(__GNUC__) && (defined(HPUX) || defined(DGUX))
     /* There is an unresolved problem with several people finding that
@@ -136,7 +132,7 @@ int x, y, n, mmflags;
     mm.y = y;
     while (cnt--)
     {
-        if (peace_minded(mtmp->data))
+        if (peace_minded(mtmp->data), TRUE)
             continue;
         /* Don't create groups of peaceful monsters since they'll get
          * in our way.  If the monster has a percentage chance so some
@@ -148,8 +144,8 @@ int x, y, n, mmflags;
             mon = makemon(mtmp->data, mm.x, mm.y, (mmflags | MM_NOGRP));
             if (mon)
             {
-                mon->mpeaceful = FALSE;
-                mon->mavenge = 0;
+                set_mon_mpeaceful(mon, FALSE);
+                set_mon_mavenge(mon, 0);
                 set_mhostility(mon);
                 /* Undo the second peace_minded() check in makemon(); if the
                  * monster turned out to be peaceful the first time we
@@ -162,20 +158,16 @@ int x, y, n, mmflags;
 #endif
 
 void
-m_initthrow(mtmp, otyp, oquan_const, oquan_rnd, poisoned, elemental_enchantment, exceptionality, material)
-struct monst *mtmp;
-int otyp, oquan_const, oquan_rnd;
-boolean poisoned;
-int elemental_enchantment, exceptionality, material;
+m_initthrow(struct monst *mtmp, int otyp, int oquan_const, int oquan_rnd, boolean poisoned, int elemental_enchantment, int exceptionality, int material)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     otmp = mksobj_with_flags(otyp, TRUE, FALSE, MKOBJ_TYPE_NORMAL, mtmp, material, 0L, 0L, 0UL);
     if(!(oquan_const == 0 && oquan_rnd == 0))
         otmp->quan = (int64_t) rn1(oquan_rnd, oquan_const);
     otmp->owt = weight(otmp);
     if (is_poisonable(otmp) && poisoned)
-        otmp->opoisoned = TRUE;
+        set_obj_opoisoned(otmp, TRUE);
     if(is_elemental_enchantable(otmp) && elemental_enchantment >= 0)
         otmp->elemental_enchantment = elemental_enchantment;
     if (can_have_exceptionality(otmp) && exceptionality >= 0)
@@ -184,9 +176,7 @@ int elemental_enchantment, exceptionality, material;
 }
 
 int64_t
-mongetsgold(mon, amount)
-struct monst* mon;
-int64_t amount;
+mongetsgold(struct monst *mon, int64_t amount)
 {
     if (amount <= 0)
         return 0;
@@ -202,14 +192,13 @@ int64_t amount;
     return 0;
 }
 
-STATIC_OVL void
-m_init_background(mtmp)
-register struct monst* mtmp;
+static void
+m_init_background(struct monst *mtmp)
 {
     if (!mtmp)
         return;
 
-    char mnamebuf[BUFSZ];
+    char mnamebuf[BUFSZ] = "";
 
     if (has_enpc(mtmp) && npc_subtype_definitions[ENPC(mtmp)->npc_typ].npc_fixed_name != 0)
         christen_monst(mtmp, npc_subtype_definitions[ENPC(mtmp)->npc_typ].npc_fixed_name);
@@ -242,21 +231,78 @@ register struct monst* mtmp;
         christen_monst(mtmp, upstart(randomize_demon_name(mnamebuf)));
     else if ((is_human(mtmp->data) || is_quantum_mechanic(mtmp->data)) && !has_mname(mtmp))
     {
-        if (mtmp->female)
-            christen_monst(mtmp, upstart(randomize_female_human_name(mnamebuf)));
+        int nameoffset = 0;
+        const char* nameprefix = 0;
+        if (is_mon_female(mtmp))
+        {
+            switch (mtmp->mnum)
+            {
+            case PM_KNIGHT:
+                nameprefix = "Lady ";
+                break;
+            case PM_ALIGNED_PRIEST:
+            case PM_HIGH_PRIEST:
+            case PM_PRIEST:
+            case PM_ABBOT:
+                nameprefix = "Mother ";
+                break;
+            case PM_MONK:
+            case PM_ACOLYTE:
+                nameprefix = "Sister ";
+                break;
+            case PM_HUMAN_KING:
+                nameprefix = "Queen ";
+            default:
+                break;
+            }
+            if (nameprefix)
+            {
+                Strcpy(mnamebuf, nameprefix);
+                nameoffset = (int)strlen(nameprefix);
+            }
+            (void)upstart(randomize_female_human_name(mnamebuf + nameoffset));
+            christen_monst(mtmp, mnamebuf);
+        }
         else
-            christen_monst(mtmp, upstart(randomize_male_human_name(mnamebuf)));
+        {
+            switch (mtmp->mnum)
+            {
+            case PM_KNIGHT:
+                nameprefix = "Sir ";
+                break;
+            case PM_ALIGNED_PRIEST:
+            case PM_HIGH_PRIEST:
+            case PM_PRIEST:
+            case PM_ABBOT:
+                nameprefix = "Father ";
+                break;
+            case PM_ACOLYTE:
+            case PM_MONK:
+                nameprefix = "Brother ";
+                break;
+            case PM_HUMAN_KING:
+                nameprefix = "King ";
+                break;
+            default:
+                break;
+            }
+            if (nameprefix)
+            {
+                Strcpy(mnamebuf, nameprefix);
+                nameoffset = (int)strlen(nameprefix);
+            }
+            (void)upstart(randomize_male_human_name(mnamebuf + nameoffset));
+            christen_monst(mtmp, mnamebuf);
+        }
     }
     else if (mtmp->data == &mons[PM_HALFLING] && !has_mname(mtmp))
         christen_monst(mtmp, upstart(randomize_hobbit_name(mnamebuf)));
 }
 
 
-STATIC_OVL 
+static 
 struct obj*
-m_inityour(mtmp, obj)
-struct monst* mtmp;
-struct obj* obj;
+m_inityour(struct monst *mtmp, struct obj *obj)
 {
     if (!mtmp || !obj)
         return 0;
@@ -291,19 +337,19 @@ struct obj* obj;
     otmp = mksobj(otyp, FALSE, FALSE, 0);
     if (otmp)
     {
-        if (obj->blessed)
+        if (is_obj_blessed(obj))
             bless(otmp);
-        else if (obj->cursed)
+        else if (is_obj_cursed(obj))
             curse(otmp);
 
         otmp->quan = obj->quan;
         if (!generate_random_item)
         {
-            otmp->opoisoned = obj->opoisoned;
+            set_obj_opoisoned(otmp, is_obj_opoisoned(obj));
             otmp->mythic_prefix = obj->mythic_prefix;
             otmp->mythic_suffix = obj->mythic_suffix;
             otmp->elemental_enchantment = obj->elemental_enchantment;
-            otmp->oerodeproof = TRUE;
+            set_obj_oerodeproof(otmp, TRUE);
             otmp->enchantment = obj->enchantment;
             otmp->charges = obj->charges;
             otmp->speflags |= SPEFLAGS_CLONED_ITEM; /* This item will disappear when Aleax dies / is gone */
@@ -316,15 +362,14 @@ struct obj* obj;
     return otmp;
 }
 
-STATIC_OVL void
-m_initweap(mtmp)
-register struct monst *mtmp;
+static void
+m_initweap(struct monst *mtmp)
 {
     if (!mtmp)
         return;
 
-    register struct permonst *ptr = mtmp->data;
-    register int mm = mtmp->mnum;
+    struct permonst *ptr = mtmp->data;
+    int mm = mtmp->mnum;
     struct obj *otmp;
     int bias, spe2, w1, w2;
 
@@ -459,8 +504,8 @@ register struct monst *mtmp;
                 otmp->elemental_enchantment = LIGHTNING_ENCHANTMENT;
                 otmp->enchantment = rn2(4);
                 otmp->quan = rnd(6);
-                otmp->blessed = 0;
-                otmp->cursed = 0;
+                set_obj_blessed(otmp, 0);
+                set_obj_cursed(otmp, 0);
                 otmp->owt = weight(otmp);
                 (void)mpickobj(mtmp, otmp);
             }
@@ -655,7 +700,7 @@ register struct monst *mtmp;
                     if (otmp)
                     {
                         bless(otmp);
-                        otmp->oerodeproof = TRUE;
+                        set_obj_oerodeproof(otmp, TRUE);
                         otmp->elemental_enchantment = FIRE_ENCHANTMENT; /* Make it a bit more street-credible */
                     }
                 }
@@ -742,7 +787,7 @@ register struct monst *mtmp;
                             otmp->elemental_enchantment = FIRE_ENCHANTMENT;
                     }
                     bless(otmp);
-                    otmp->oerodeproof = TRUE;
+                    set_obj_oerodeproof(otmp, TRUE);
                     spe2 = rnd(4);
                     otmp->enchantment = max(otmp->enchantment, spe2);
                     (void)mpickobj(mtmp, otmp);
@@ -753,8 +798,8 @@ register struct monst *mtmp;
                 
                 if (otmp)
                 {
-                    otmp->cursed = FALSE;
-                    otmp->oerodeproof = TRUE;
+                    set_obj_cursed(otmp, FALSE);
+                    set_obj_oerodeproof(otmp, TRUE);
                     otmp->enchantment = 0;
                     (void)mpickobj(mtmp, otmp);
                 }
@@ -789,7 +834,7 @@ register struct monst *mtmp;
                     otmp = oname(otmp, artiname(artifacttype));
                     if(otmp->oartifact)
                     {
-                        otmp->oerodeproof = TRUE;
+                        set_obj_oerodeproof(otmp, TRUE);
                         spe2 = rnd(4);
                         otmp->enchantment = max(otmp->enchantment, spe2);
                     }
@@ -1154,7 +1199,7 @@ register struct monst *mtmp;
             if (otmp)
             {
                 curse(otmp);
-                otmp->oerodeproof = TRUE;
+                set_obj_oerodeproof(otmp, TRUE);
                 spe2 = 3 + rnd(7);
                 otmp->enchantment = max(otmp->enchantment, spe2);
                 otmp->exceptionality = EXCEPTIONALITY_INFERNAL;
@@ -1172,7 +1217,7 @@ register struct monst *mtmp;
 
             if (otmp)
             {
-                otmp->oerodeproof = TRUE;
+                set_obj_oerodeproof(otmp, TRUE);
                 spe2 = 2 + rnd(3);
                 otmp->enchantment = max(otmp->enchantment, spe2);
                 curse(otmp);
@@ -1191,7 +1236,7 @@ register struct monst *mtmp;
 
             if (otmp)
             {
-                otmp->oerodeproof = TRUE;
+                set_obj_oerodeproof(otmp, TRUE);
                 spe2 = 2 + rnd(4);
                 otmp->enchantment = max(otmp->enchantment, spe2);
                 curse(otmp);
@@ -1205,7 +1250,7 @@ register struct monst *mtmp;
 
             if (otmp)
             {
-                otmp->oerodeproof = TRUE;
+                set_obj_oerodeproof(otmp, TRUE);
                 spe2 = 2 + rnd(4);
                 otmp->enchantment = max(otmp->enchantment, spe2);
                 curse(otmp);
@@ -1272,9 +1317,7 @@ default_equipment_here:
  *   This will change with silver & copper coins
  */
 void
-mkmonmoney(mtmp, amount)
-struct monst *mtmp;
-int64_t amount;
+mkmonmoney(struct monst *mtmp, int64_t amount)
 {
     struct obj *gold = mksobj(GOLD_PIECE, FALSE, FALSE, FALSE);
 
@@ -1282,16 +1325,15 @@ int64_t amount;
     (void)add_to_minv(mtmp, gold);
 }
 
-STATIC_OVL void
-m_initinv(mtmp)
-register struct monst *mtmp;
+static void
+m_initinv(struct monst *mtmp)
 {
     if (!mtmp)
         return;
 
-    register int cnt;
-    register struct obj *otmp;
-    register struct permonst *ptr = mtmp->data;
+    int cnt;
+    struct obj *otmp;
+    struct permonst *ptr = mtmp->data;
     int mndx = mtmp->mnum;
     int n = 0;
     int i;
@@ -1361,7 +1403,7 @@ register struct monst *mtmp;
         break;
     case S_HUMAN:
         if (is_mercenary(ptr)) {
-            register int mac;
+            int mac;
 
             switch (mndx) {
             case PM_GUARD:
@@ -1686,7 +1728,7 @@ register struct monst *mtmp;
             if (otmp->enchantment < 2)
                 otmp->enchantment = rnd(3);
             if (!rn2(4))
-                otmp->oerodeproof = 1;
+                set_obj_oerodeproof(otmp, 1);
             (void)mpickobj(mtmp, otmp);
         }
 
@@ -1844,7 +1886,7 @@ register struct monst *mtmp;
             {
                 otmp->quan = 1;
                 otmp->owt = weight(otmp);
-                if (!mpickobj(mtmp, otmp) && !otmp->lamplit && !levl[mtmp->mx][mtmp->my].lit)
+                if (!mpickobj(mtmp, otmp) && !is_obj_lamplit(otmp) && !is_levl_lit(&levl[mtmp->mx][mtmp->my]))
                     begin_burn(otmp, FALSE);
             }
         }
@@ -2197,7 +2239,7 @@ register struct monst *mtmp;
             {
                 otmp->quan = 1;
                 otmp->owt = weight(otmp);
-                if (!mpickobj(mtmp, otmp) && !otmp->lamplit && !levl[mtmp->mx][mtmp->my].lit)
+                if (!mpickobj(mtmp, otmp) && !is_obj_lamplit(otmp) && !is_levl_lit(&levl[mtmp->mx][mtmp->my]))
                     begin_burn(otmp, FALSE);
             }
         }
@@ -2258,12 +2300,13 @@ register struct monst *mtmp;
                    (int64_t) d(level_difficulty(), mtmp->minvent ? 5 : 10));
 }
 
+/*
+ * Parameters:
+ *   x, y: clone's preferred location or 0 (near mon)
+ */
 /* Note: for long worms, always call cutworm (cutworm calls clone_mon) */
 struct monst *
-clone_mon(mon, x, y, origin_at_mon)
-struct monst *mon;
-xchar x, y; /* clone's preferred location or 0 (near mon) */
-boolean origin_at_mon;
+clone_mon(struct monst *mon, xchar x, xchar y, boolean origin_at_mon)
 {
     coord mm;
     struct monst *m2;
@@ -2309,11 +2352,11 @@ boolean origin_at_mon;
         m2->my0 = mon->my;
     }
 
-    m2->mundetected = 0;
-    m2->mtrapped = 0;
-    m2->mcloned = 1;
+    set_mon_mundetected(m2, 0);
+    set_mon_mtrapped(m2, 0);
+    set_mon_mcloned(m2, 1);
     m2->minvent = (struct obj *) 0; /* objects don't clone */
-    m2->mleashed = FALSE;
+    set_mon_mleashed(m2, FALSE);
     /* Max HP the same, but current HP halved for both.  The caller
      * might want to override this by halving the max HP also.
      * When current HP is odd, the original keeps the extra point.
@@ -2346,16 +2389,16 @@ boolean origin_at_mon;
      * room for the extra information.  we also don't want two shopkeepers
      * around for the same shop.
      */
-    if (mon->isshk)
-        m2->isshk = FALSE;
-    if (mon->isgd)
-        m2->isgd = FALSE;
-    if (mon->ispriest)
-        m2->ispriest = FALSE;
-    if (mon->issmith)
-        m2->issmith = FALSE;
-    if (mon->isnpc)
-        m2->isnpc = FALSE;
+    if (is_mon_isshk(mon))
+        set_mon_isshk(m2, FALSE);
+    if (is_mon_isgd(mon))
+        set_mon_isgd(m2, FALSE);
+    if (is_mon_ispriest(mon))
+        set_mon_ispriest(m2, FALSE);
+    if (is_mon_issmith(mon))
+        set_mon_issmith(m2, FALSE);
+    if (is_mon_isnpc(mon))
+        set_mon_isnpc(m2, FALSE);
     debugprint_pos();
     place_monster(m2, m2->mx, m2->my);
 
@@ -2370,7 +2413,7 @@ boolean origin_at_mon;
     {
         m2 = christen_monst(m2, MNAME(mon));
     }
-    else if (mon->isshk)
+    else if (is_mon_isshk(mon))
     {
         m2 = christen_monst(m2, shkname(mon));
     }
@@ -2378,16 +2421,17 @@ boolean origin_at_mon;
     /* not all clones caused by player are tame or peaceful */
     if (!context.mon_moving) 
     {
+        int rndroll = rn2(max(2 + u.uluck, 2));
         if (mon->mtame)
-            m2->mtame = rn2(max(2 + u.uluck, 2)) ? mon->mtame : 0;
-        else if (mon->mpeaceful)
-            m2->mpeaceful = rn2(max(2 + u.uluck, 2)) ? 1 : 0;
+            m2->mtame = rndroll ? mon->mtame : 0;
+        else if (is_mon_mpeaceful(mon))
+            set_mon_mpeaceful(m2, rndroll ? 1 : 0);
     }
 
     newsym(m2->mx, m2->my); /* display the new monster */
     if (m2->mtame)
     {
-        if (mon->isminion)
+        if (is_mon_isminion(mon))
         {
             newemin(m2);
             if (has_emin(mon))
@@ -2400,7 +2444,7 @@ boolean origin_at_mon;
              * must be made non-tame to get initialized properly.
              */
             m2->mtame = 0;
-            if (tamedog(m2, (struct obj*) 0, TAMEDOG_NO_FORCED_TAMING, FALSE, 0, FALSE, FALSE))
+            if (tamedog(m2, (struct obj*) 0, TAMEDOG_NO_FORCED_TAMING, FALSE, 0, FALSE, FALSE, ""))
             {
                 if(has_edog(m2) && has_edog(mon))
                     *(EDOG(m2)) = *(EDOG(mon));
@@ -2408,14 +2452,14 @@ boolean origin_at_mon;
         }
     }
     else
-        m2->isminion = FALSE;
+        set_mon_isminion(m2, FALSE);
 
     set_mhostility(m2);
 
     if (!m2->mtame)
-        m2->ispartymember = FALSE;
+        set_mon_ispartymember(m2, FALSE);
     else
-        m2->ispartymember = mon->ispartymember;
+        set_mon_ispartymember(m2, is_mon_ispartymember(mon));
 
 
     return m2;
@@ -2433,10 +2477,7 @@ boolean origin_at_mon;
  *         TRUE  propagation successful
  */
 boolean
-propagate(mndx, tally, ghostly)
-int mndx;
-boolean tally;
-boolean ghostly;
+propagate(int mndx, boolean tally, boolean ghostly)
 {
     boolean result;
     uchar lim = mbirth_limit(mndx);
@@ -2465,8 +2506,7 @@ boolean ghostly;
 
 /* amount of HP to lose from level drain (or gain from Stormbringer) */
 double
-monhp_per_lvl(mon)
-struct monst *mon;
+monhp_per_lvl(struct monst *mon)
 {
     //struct permonst *ptr = mon->data;
     double hp = (double)rnd(8) + constitution_hp_bonus(m_acurr(mon, A_CON)); /* default is d8 */
@@ -2484,8 +2524,7 @@ struct monst *mon;
 }
 
 int
-monbasehp_per_lvl(mon)
-struct monst* mon;
+monbasehp_per_lvl(struct monst *mon)
 {
     if (!mon)
         return 1;
@@ -2504,8 +2543,7 @@ struct monst* mon;
 }
 
 double
-monhpadj_per_lvl(mon)
-struct monst* mon;
+monhpadj_per_lvl(struct monst *mon)
 {
     double hp = constitution_hp_bonus(m_acurr(mon, A_CON)); /* default is d8 */
     
@@ -2523,10 +2561,7 @@ struct monst* mon;
 /* set up a new monster's initial level and hit points;
    used by newcham() as well as by makemon() */
 void
-newmonhp(mon, mndx, level_adjustment, mmflags)
-struct monst *mon;
-int mndx, level_adjustment;
-uint64_t mmflags;
+newmonhp(struct monst *mon, int mndx, int level_adjustment, uint64_t mmflags)
 {
     struct permonst *ptr = &mons[mndx];
     boolean use_maxhp = !!(mmflags & MM_MAX_HP);
@@ -2575,9 +2610,7 @@ uint64_t mmflags;
 }
 
 int
-monhp_difficulty_adjustment(hp, difficulty_level)
-int hp;
-int difficulty_level;
+monhp_difficulty_adjustment(int hp, int difficulty_level)
 {
     int adjhp = hp;
     if (difficulty_level == 2)
@@ -2593,7 +2626,7 @@ int difficulty_level;
 }
 
 struct mextra *
-newmextra()
+newmextra(void)
 {
     struct mextra *mextra;
 
@@ -2614,10 +2647,7 @@ newmextra()
 }
 
 boolean
-makemon_rnd_goodpos(mon, gpflags, cc)
-struct monst *mon;
-uint64_t gpflags;
-coord *cc;
+makemon_rnd_goodpos(struct monst *mon, uint64_t gpflags, coord *cc)
 {
     int tryct = 0;
     int nx,ny;
@@ -2685,30 +2715,19 @@ coord *cc;
 
 
 struct monst*
-makemon(ptr, x, y, mmflags)
-register struct permonst* ptr;
-register int x, y;
-uint64_t mmflags;
+makemon(struct permonst *ptr, int x, int y, uint64_t mmflags)
 {
     return makemon_limited(ptr, x, y, mmflags, 0UL, 0, 0, 0, 0, 0, 0);
 }
 
 struct monst*
-makemon2(ptr, x, y, mmflags, mmflags2)
-register struct permonst* ptr;
-register int x, y;
-uint64_t mmflags, mmflags2;
+makemon2(struct permonst *ptr, int x, int y, uint64_t mmflags, uint64_t mmflags2)
 {
     return makemon_limited(ptr, x, y, mmflags, mmflags2, 0, 0, 0, 0, 0, 0);
 }
 
 struct monst*
-makemon_ex(ptr, x, y, mmflags, mmflags2, subtype, npcsubtype, level_adjustment)
-register struct permonst* ptr;
-register int x, y;
-uint64_t mmflags, mmflags2;
-unsigned short subtype;
-int npcsubtype, level_adjustment;
+makemon_ex(struct permonst *ptr, int x, int y, uint64_t mmflags, uint64_t mmflags2, unsigned short subtype, int npcsubtype, int level_adjustment)
 {
     return makemon_limited(ptr, x, y, mmflags, mmflags2, subtype, subtype, npcsubtype, 0, level_adjustment, 0);
 }
@@ -2721,16 +2740,9 @@ int npcsubtype, level_adjustment;
  *      In case we make a monster group, only return the one at [x,y].
  */
 struct monst *
-makemon_limited(ptr, x, y, mmflags, mmflags2, subtype, subtype_female, npcsubtype, level_limit, level_adjustment, alignment)
-register struct permonst *ptr;
-register int x, y;
-uint64_t mmflags, mmflags2;
-unsigned short subtype, subtype_female;
-int npcsubtype;
-int level_limit, level_adjustment;
-aligntyp alignment;
+makemon_limited(struct permonst *ptr, int x, int y, uint64_t mmflags, uint64_t mmflags2, unsigned short subtype, unsigned short subtype_female, int npcsubtype, int level_limit, int level_adjustment, aligntyp alignment)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
     int mndx = NON_PM, mcham, ct, mitem;
     //boolean anymon = (!ptr);
     boolean byyou = (x == u.ux && y == u.uy);
@@ -2742,6 +2754,7 @@ aligntyp alignment;
     boolean reviving = ((mmflags2 & MM2_REVIVING) != 0);
     boolean randomize_subtype = ((mmflags2 & MM2_RANDOMIZE_SUBTYPE) != 0);
     boolean mon_name_known = ((mmflags2 & MM2_NAME_KNOWN) != 0);
+    boolean mon_quest_companion = ((mmflags2 & MM2_QUEST_COMPANION) != 0);
 
     uint64_t gpflags = (mmflags & MM_IGNOREWATER) ? MM_IGNOREWATER : 0;
     int origin_x = x, origin_y = y;
@@ -2922,7 +2935,7 @@ aligntyp alignment;
     if (mmflags & MM_EDOG)
         newedog(mtmp);
     if (mmflags & MM_ASLEEP)
-        mtmp->msleeping = 1;
+        set_mon_msleeping(mtmp, 1);
     mtmp->nmon = fmon;
     fmon = mtmp;
     mtmp->m_id = context.ident++;
@@ -2930,8 +2943,10 @@ aligntyp alignment;
         mtmp->m_id = context.ident++; /* ident overflowed */
 
     set_mon_data(mtmp, ptr, 0); /* mtmp->data = ptr; */
-    if (ptr->msound == MS_LEADER && quest_info(MS_LEADER) == mndx)
+    /* Also called when the leader is resurrected, becoming the new leader_m_id */
+    if (ptr->msound == MS_LEADER && quest_info(MS_LEADER) == mndx) {
         quest_status.leader_m_id = mtmp->m_id;
+    }
     mtmp->mnum = mndx;
     mtmp->glyph = NO_GLYPH;
     mtmp->gui_glyph = NO_GLYPH;
@@ -2979,7 +2994,7 @@ aligntyp alignment;
     mtmp->heads_left = ptr->heads;
 
     /* set up known rumors */
-    mtmp->told_rumor = 0;
+    set_mon_told_rumor(mtmp, 0);
     mtmp->rumorsleft = 0;
     if (is_speaking(mtmp->data) && !(mmflags & MM_EGD))
     {
@@ -2988,30 +3003,30 @@ aligntyp alignment;
 
     /* set if faithful */
     if (is_always_faithful(ptr))
-        mtmp->isfaithful = TRUE;
+        set_mon_isfaithful(mtmp, TRUE);
 
     /* set gender */
     if (is_female(ptr))
-        mtmp->female = TRUE;
+        set_mon_female(mtmp, TRUE);
     else if (is_male(ptr))
-        mtmp->female = FALSE;
+        set_mon_female(mtmp, FALSE);
     /* leader and nemesis gender is usually hardcoded in mons[],
        but for ones which can be random, it has already been chosen
        (in role_init(), for possible use by the quest pager code) */
     else if (ptr->msound == MS_LEADER && quest_info(MS_LEADER) == mndx)
-        mtmp->female = quest_status.ldrgend;
+        set_mon_female(mtmp, quest_status.ldrgend);
     else if (ptr->msound == MS_NEMESIS && quest_info(MS_NEMESIS) == mndx)
-        mtmp->female = quest_status.nemgend;
+        set_mon_female(mtmp, quest_status.nemgend);
     else if (mmflags & MM_MALE)
-        mtmp->female = FALSE;
+        set_mon_female(mtmp, FALSE);
     else if (mmflags & MM_FEMALE)
-        mtmp->female = TRUE;
+        set_mon_female(mtmp, TRUE);
     else
     {
-        mtmp->female = randomize_monster_gender(ptr);
+        set_mon_female(mtmp, randomize_monster_gender(ptr));
     }
 
-    mtmp->subtype = mtmp->female ? subtype_female : subtype;
+    mtmp->subtype = is_mon_female(mtmp) ? subtype_female : subtype;
     if (!mtmp->subtype && randomize_subtype)
     {
         if (mons[mndx].mflags6 & M6_USES_CAT_SUBTYPES)
@@ -3038,7 +3053,7 @@ aligntyp alignment;
     if (ptr->mflags3 & M3_KNOWS_TRAPS)
         mtmp->mtrapseen = ~0;
 
-    mtmp->facing_right = (mmflags2 & MM2_FACING_LEFT) ? 0 : (mmflags2 & MM2_FACING_RIGHT) ? 1 : rn2(2);
+    set_mon_facing_right(mtmp, (mmflags2 & MM2_FACING_LEFT) ? 0 : (mmflags2 & MM2_FACING_RIGHT) ? 1 : rn2(2));
 
     debugprint_pos();
     place_monster(mtmp, x, y);
@@ -3048,14 +3063,21 @@ aligntyp alignment;
         mtmp->my0 = origin_y;
     }
 
-    mtmp->mcanmove = mtmp->mwantstomove = mtmp->mwantstodrop = TRUE;
-    mtmp->mpeaceful = (mmflags & MM_ANGRY) ? FALSE : (mmflags & MM_PEACEFUL) ? TRUE : peace_minded(ptr);
+    set_mon_quest_companion(mtmp, mon_quest_companion);
+    set_mon_mwantstodrop(mtmp, TRUE);
+    set_mon_mwantstomove(mtmp, TRUE);
+    set_mon_mcanmove(mtmp, TRUE);
+    set_mon_mpeaceful(mtmp, (mmflags & MM_ANGRY) ? FALSE : (mmflags & MM_PEACEFUL) ? TRUE : is_mon_peace_minded(mtmp, TRUE));
 
     switch (ptr->mlet) 
     {
     case S_MIMIC:
         if(is_mimic(ptr))
             set_mimic_sym(mtmp);
+        break;
+    case S_RUSTMONST:
+        if (has_illusory_appearance(ptr))
+            set_rakshasa_appearance(mtmp);
         break;
     case S_SPIDER:
     case S_SNAKE:
@@ -3071,20 +3093,20 @@ aligntyp alignment;
         (void) hideunder(mtmp);
         break;
     case S_LEPRECHAUN:
-        //mtmp->msleeping = 1;
+        //set_mon_msleeping(mtmp, 1);
         break;
     case S_JABBERWOCK:
     case S_NYMPH:
         //if (rn2(5) && !u.uhave.amulet)
-        //    mtmp->msleeping = 1;
+        //    set_mon_msleeping(mtmp, 1);
         break;
     case S_ORC:
         if (Race_if(PM_ELF))
-            mtmp->mpeaceful = FALSE;
+            set_mon_mpeaceful(mtmp, FALSE);
         break;
     case S_UNICORN:
         if (is_unicorn(ptr) && sgn(u.ualign.type) == sgn(ptr->maligntyp))
-            mtmp->mpeaceful = TRUE;
+            set_mon_mpeaceful(mtmp, TRUE);
         break;
     case S_BAT:
         if (Inhell && is_bat(ptr))
@@ -3123,7 +3145,7 @@ aligntyp alignment;
     }
     else if (mndx == PM_WIZARD_OF_YENDOR) 
     {
-        mtmp->iswiz = TRUE;
+        set_mon_iswiz(mtmp, TRUE);
         context.no_of_wizards++;
         if (context.no_of_wizards == 1 && Is_earthlevel(&u.uz))
             mitem = SPE_DIG;
@@ -3131,7 +3153,7 @@ aligntyp alignment;
     else if (mndx == PM_GHOST && !(mmflags & MM_NONAME)) 
     {
         mtmp = christen_monst(mtmp, rndghostname());
-        mtmp->u_know_mname = TRUE;
+        set_mon_u_know_mname(mtmp, TRUE);
     } 
     else if (mndx == PM_CROESUS) 
     {
@@ -3152,9 +3174,9 @@ aligntyp alignment;
     if (in_mklev) 
     {
         if ((/* is_ndemon(ptr) ||mndx == PM_WUMPUS ||  */ 
-             is_long_worm_with_tail(&mons[mndx]) || mndx == PM_GIANT_EEL)
-            && !u.uhave.amulet && rn2(5))
-            mtmp->msleeping = TRUE;
+             is_tailed_long_worm(&mons[mndx]) || mndx == PM_GIANT_EEL)
+            && !is_uhave_amulet() && rn2(5))
+            set_mon_msleeping(mtmp, TRUE);
     } 
     else 
     {
@@ -3170,22 +3192,22 @@ aligntyp alignment;
 #if 0
     if (is_dprince(ptr) && ptr->msound == MS_BRIBE) 
     {
-        mtmp->mpeaceful = 1;
+        set_mon_mpeaceful(mtmp, 1);
         increase_mon_property(mtmp, INVISIBILITY, 500);
-        mtmp->mavenge = 0;
+        set_mon_mavenge(mtmp, 0);
         if ((uwep && uwep->oartifact && artifact_has_flag(uwep, AF_ANGERS_DEMONS))
             || (uarms && uarms->oartifact && artifact_has_flag(uarms, AF_ANGERS_DEMONS))
             )
-            mtmp->mpeaceful = mtmp->mtame = FALSE;
+            set_mon_mpeaceful(mtmp, mtmp->mtame = FALSE);
     }
 #endif
 
 #ifndef DCC30_BUG
-    if (is_long_worm_with_tail(&mons[mndx]) && (mtmp->wormno = get_wormno()) != 0)
+    if (is_tailed_long_worm(&mons[mndx]) && (mtmp->wormno = get_wormno()) != 0)
 #else
     /* DICE 3.0 doesn't like assigning and comparing mtmp->wormno in the
        same expression. */
-    if (is_long_worm_with_tail(&mons[mndx])
+    if (is_tailed_long_worm(&mons[mndx])
         && (mtmp->wormno = get_wormno(), mtmp->wormno != 0))
 #endif
     {
@@ -3198,13 +3220,13 @@ aligntyp alignment;
     /* Set roamer stuff */
     if ((mmflags & MM_ROAMER) && has_emin(mtmp))
     {
-        register boolean coaligned = (u.ualign.type == alignment);
+        boolean coaligned = (u.ualign.type == alignment);
         EMIN(mtmp)->min_align = alignment;
-        EMIN(mtmp)->renegade = (mmflags2 & MM2_FORCE_RENEGADE) ? TRUE : (mmflags2 & MM2_FORCE_NONRENEGADE) ? FALSE : (coaligned && !mtmp->mpeaceful);
-        mtmp->ispriest = 0;
-        mtmp->isminion = 1;
+        EMIN(mtmp)->renegade = (mmflags2 & MM2_FORCE_RENEGADE) ? TRUE : (mmflags2 & MM2_FORCE_NONRENEGADE) ? FALSE : (coaligned && !is_mon_mpeaceful(mtmp));
+        set_mon_ispriest(mtmp, 0);
+        set_mon_isminion(mtmp, 1);
         mtmp->mtrapseen = ~0; /* traps are known */
-        mtmp->msleeping = 0;
+        set_mon_msleeping(mtmp, 0);
     }
     /* it's possible to create an ordinary monster of some special
        types; make sure their extended data is initialized to
@@ -3218,10 +3240,10 @@ aligntyp alignment;
         newemin(mtmp);
         eminp = EMIN(mtmp);
 
-        mtmp->isminion = 1;            /* make priest be a roamer */
+        set_mon_isminion(mtmp, 1);            /* make priest be a roamer */
         eminp->min_align = (mmflags & MM_EMIN_COALIGNED) ? u.ualign.type : rn2(3) - 1; /* no A_NONE */
         eminp->renegade = (boolean) ((mmflags & MM_ANGRY) ? 1 : !rn2(3));
-        mtmp->mpeaceful = (eminp->min_align == u.ualign.type)
+        set_mon_mpeaceful(mtmp, (eminp->min_align == u.ualign.type))
                               ? !eminp->renegade
                               : eminp->renegade;
     }
@@ -3248,7 +3270,7 @@ aligntyp alignment;
 
     m_init_background(mtmp);
     if (mon_name_known && has_mname(mtmp))
-        mtmp->u_know_mname = TRUE;
+        set_mon_u_know_mname(mtmp, TRUE);
 
     if (allow_minvent)
     {
@@ -3310,7 +3332,7 @@ aligntyp alignment;
 }
 
 void
-makemon_animation_wait_until_end()
+makemon_animation_wait_until_end(void)
 {
     int num = min(MAX_PLAYED_SPECIAL_EFFECTS, max(1, context.makemon_spef_idx));
     for (int i = 0; i < num; i++)
@@ -3325,8 +3347,7 @@ makemon_animation_wait_until_end()
 
 
 boolean
-randomize_monster_gender(ptr)
-struct permonst* ptr;
+randomize_monster_gender(struct permonst *ptr)
 {
     if (is_female(ptr))
         return TRUE;
@@ -3344,8 +3365,7 @@ struct permonst* ptr;
 }
 
 int
-mbirth_limit(mndx)
-int mndx;
+mbirth_limit(int mndx)
 {
     /* There is an implicit limit of 4 for "high priest of <deity>",
      * but aligned priests can grow into high priests, thus they aren't
@@ -3378,13 +3398,14 @@ int mndx;
     return blimit;
 }
 
+/*
+ * Parameters:
+ *   mptr: usually null; used for confused reading
+ */
 /* used for wand/scroll/spell of create monster */
 /* returns TRUE iff you know monsters have been created */
 boolean
-create_critters(cnt, mptr, neverask)
-int cnt;
-struct permonst *mptr; /* usually null; used for confused reading */
-boolean neverask;
+create_critters(int cnt, struct permonst *mptr, boolean neverask)
 {
     coord c;
     int x, y;
@@ -3422,11 +3443,10 @@ boolean neverask;
     return known;
 }
 
-STATIC_OVL boolean
-ungeneratable_monster_type(mndx)
-int mndx;
+static boolean
+ungeneratable_monster_type(int mndx)
 {
-    return !mk_gen_ok(mndx, MV_GONE, (G_NOGEN | G_UNIQ), FALSE, FALSE);
+    return !mk_gen_ok(mndx, MV_GONE, (G_NOGEN | G_UNIQ), 0, FALSE, FALSE);
 
     //if (mons[mndx].geno & (G_NOGEN | G_UNIQ))
     //    return TRUE;
@@ -3443,14 +3463,13 @@ int mndx;
  *      comparing the dungeon alignment and monster alignment.
  *      return an integer in the range of 0-5.
  */
-STATIC_VAR NEARDATA int64_t oldmoves = 0L; /* != 1, starting value of moves */
-STATIC_VAR NEARDATA s_level* align_lev;
+static NEARDATA int64_t oldmoves = 0L; /* != 1, starting value of moves */
+static NEARDATA s_level* align_lev;
 
-STATIC_OVL int
-align_shift(ptr)
-register struct permonst *ptr;
+static int
+align_shift(struct permonst *ptr)
 {
-    register int alshift;
+    int alshift;
 
     if (oldmoves != moves) {
         align_lev = Is_special(&u.uz);
@@ -3474,7 +3493,7 @@ register struct permonst *ptr;
     return alshift;
 }
 
-STATIC_VAR NEARDATA struct {
+static NEARDATA struct {
     int choice_count;
     char mchoices[SPECIAL_PM]; /* value range is 0..127 */
 } rndmonst_state = { -1, { 0 } };
@@ -3482,36 +3501,37 @@ STATIC_VAR NEARDATA struct {
 
 /* select a random monster type */
 struct permonst*
-rndmonst()
+rndmonst(void)
 {
     return rndmonst_core(0, MONRNDTYPE_NORMAL);
 }
 
 /* select a random monster type */
 struct permonst*
-rndmonst_for_polymon(mon)
-struct monst* mon;
+rndmonst_for_polymon(struct monst *mon)
 {
     return rndmonst_core(0, mon_rndtype(mon));
 }
 
+/*
+ * Parameters:
+ *   rnd_type: 0 = normal; 1 = pet or self polymorph (positive luck increases the chance of a higher level outcome); 2 = hostile polymorph (negative luck increases the chance of a higher level outcome), 3 = raksahasa illusion
+ */
 /* select a random monster type */
 struct permonst*
-rndmonst_core(level_limit, rnd_type)
-int level_limit;
-int rnd_type; /* 0 = normal; 1 = pet or self polymorph (positive luck increases the chance of a higher level outcome); 2 = hostile polymorph (negative luck increases the chance of a higher level outcome) */
+rndmonst_core(int level_limit, int rnd_type)
 {
-    register struct permonst *ptr;
-    register int mndx, ct;
+    struct permonst *ptr;
+    int mndx, ct;
 
     /* Special dungeons; note that these influence only wand of create monster, summon monster spells, and shapeshifters; random monster generation is handled in create_monster_or_encounter */
-    if (u.uz.dnum == quest_dnum && rn2(7) && (ptr = qt_montype()) != 0)
+    if (rnd_type != MONRNDTYPE_RAKSHASA && u.uz.dnum == quest_dnum && rn2(7) && (ptr = qt_montype()) != 0)
         return ptr;
 
-    if (u.uz.dnum == modron_dnum && (ptr = mkclass(S_MODRON, 0)) != 0)
+    if (rnd_type != MONRNDTYPE_RAKSHASA && u.uz.dnum == modron_dnum && (ptr = mkclass(S_MODRON)) != 0)
         return ptr;
 
-    if (u.uz.dnum == bovine_dnum)
+    if (rnd_type != MONRNDTYPE_RAKSHASA && u.uz.dnum == bovine_dnum)
     {
         ptr = (struct permonst*)0;
         if(!(mvitals[PM_HELL_BOVINE].mvflags & MV_GONE))
@@ -3576,6 +3596,10 @@ int rnd_type; /* 0 = normal; 1 = pet or self polymorph (positive luck increases 
                     continue;
                 if (ungeneratable_monster_type(mndx))
                     continue;
+                if (rnd_type == MONRNDTYPE_RAKSHASA && i < 2 && !peace_minded(&mons[mndx], FALSE))
+                    continue;
+                if (rnd_type == MONRNDTYPE_RAKSHASA && i < 3 && !humanoid(&mons[mndx]))
+                    continue;
                 ct = (int) (ptr->geno & G_FREQ) + align_shift(ptr);
                 if (ct < 0 || ct > 127)
                 {
@@ -3619,13 +3643,12 @@ int rnd_type; /* 0 = normal; 1 = pet or self polymorph (positive luck increases 
 }
 
 
+/*
+ * Parameters:
+ *   rnd_type: 0 = normal, 1 = self or tame polymorph, 2 = hostile polymorph
+ */
 void
-get_generated_monster_minmax_levels(attempt, minlvl, maxlvl, difficulty_level_adjustment, rnd_type)
-int attempt;
-int* minlvl;
-int* maxlvl;
-int difficulty_level_adjustment;
-int rnd_type; /* 0 = normal, 1 = self or tame polymorph, 2 = hostile polymorph */
+get_generated_monster_minmax_levels(int attempt, int *minlvl, int *maxlvl, int difficulty_level_adjustment, int rnd_type)
 {
     /* Initial adjustment */
     double max_multiplier = 0.50;
@@ -3713,11 +3736,14 @@ int rnd_type; /* 0 = normal, 1 = self or tame polymorph, 2 = hostile polymorph *
     *maxlvl = maxmlev;
 
 }
+/*
+ * Parameters:
+ *   mndx: particular species that can no longer be created
+ */
 /* called when you change level (experience or dungeon depth) or when
    monster species can no longer be created (genocide or extinction) */
 void
-reset_rndmonst(mndx)
-int mndx; /* particular species that can no longer be created */
+reset_rndmonst(int mndx)
 {
     /* cached selection info is out of date */
     if (mndx == NON_PM) {
@@ -3729,12 +3755,8 @@ int mndx; /* particular species that can no longer be created */
 }
 
 /* decide whether it's ok to generate a candidate monster by mkclass() */
-STATIC_OVL boolean
-mk_gen_ok(mndx, excluded_mvflags, genomask, ispoly, issummon)
-int mndx;
-uchar excluded_mvflags;
-uint64_t genomask;
-boolean ispoly, issummon;
+static boolean
+mk_gen_ok(int mndx, uchar excluded_mvflags, uint64_t excluded_genomask, uint64_t included_genomask, boolean ispoly, boolean issummon)
 {
     struct permonst *ptr = &mons[mndx];
 
@@ -3772,8 +3794,20 @@ boolean ispoly, issummon;
         }
     }
 
+    /* All bits in included_genomask must be 1 */
+    if (included_genomask != 0)
+    {
+        if (!issummon && (ptr->geno & included_genomask) != included_genomask)
+            return FALSE;
+
+        /* Here we already know that all bits in included_genomask are zero */
+        if ((ptr->geno & G_SPECIAL_OK) != 0)
+            excluded_genomask &= ~G_NOGEN;
+    }
+
     /* Note that G_MODRON and G_YACC override G_NOGEN */
-    if (ptr->geno & genomask)
+    /* All bits in excluded_genomask must be 0 */
+    if ((ptr->geno & excluded_genomask) != 0)
         return FALSE;
 
     /* special levels might ask for random demon type; reject this one */
@@ -3788,40 +3822,31 @@ boolean ispoly, issummon;
    to allow the normal genesis masks to be deactivated.
    Returns Null if no monsters in that class can be made. */
 struct permonst *
-mkclass(mclass, spc)
-char mclass;
-int spc;
+mkclass(char mclass)
 {
-    return mkclass_core(mclass, spc, A_NONE, 0, 0UL);
+    return mkclass_core(mclass, 0, 0, 0, A_NONE, 0, 0UL);
 }
 
 /* mkclass() with alignment restrictions; used by ndemon() */
 struct permonst*
-mkclass_aligned(mclass, spc, atyp, mflags)
-char mclass;
-int spc;
-aligntyp atyp;
-uint64_t mflags;
+mkclass_aligned(char mclass, aligntyp atyp, uint64_t mflags)
 {
-    return mkclass_core(mclass, spc, atyp, 0, mflags);
+    return mkclass_core(mclass, 0, 0, 0, atyp, 0, mflags);
 }
 
 struct permonst *
-mkclass_core(mclass, spc, atyp, difficulty_adj, mflags)
-char mclass;
-int spc;
-aligntyp atyp;
-int difficulty_adj;
-uint64_t mflags;
+mkclass_core(char mclass, int removed_base_exclusion_genoflags, int exclusion_genoflags, int inclusion_genoflags, aligntyp atyp, int difficulty_adj, uint64_t mflags)
 {
-    register int first = 0, last = 0, num = 0;
+    int first = 0, last = 0, num = 0;
     int k, nums[SPECIAL_PM + 1]; /* +1: insurance for final return value */
-    int minmlev = 0, maxmlev = 0, mask = (G_NOGEN | G_UNIQ) & ~spc;
+    int minmlev = 0, maxmlev = 0;
+    int exclusion_mask = ((G_NOGEN | G_UNIQ) & ~removed_base_exclusion_genoflags) | exclusion_genoflags;
+    int inclusion_mask = inclusion_genoflags;
     boolean issummon = (mflags & MKCLASS_FLAGS_SUMMON) != 0;
     boolean ispoly = (mflags & MKCLASS_FLAGS_POLYMORPH) != 0;
 
     if (mclass < 1 || mclass >= MAX_MONSTER_CLASSES) {
-        impossible("mkclass called with bad class!");
+        impossible("mkclass called with bad class: %d", (int)mclass);
         return (struct permonst*)0;
     }
 
@@ -3870,7 +3895,7 @@ uint64_t mflags;
     {
         if (atyp != A_NONE && sgn(mons[last].maligntyp) != sgn(atyp))
             continue;
-        if (mk_gen_ok(last, MV_GONE, mask, ispoly, issummon))
+        if (mk_gen_ok(last, MV_GONE, exclusion_mask, inclusion_mask, ispoly, issummon))
         {
             /* consider it; don't reject a toostrong() monster if we
                don't have anything yet (num==0) or if it is the same
@@ -3924,10 +3949,9 @@ uint64_t mflags;
    genocided types are avoided but extinct ones are acceptable; we don't
    check polyok() here--caller accepts some choices !polyok() would reject */
 int
-mkclass_poly(mclass)
-int mclass;
+mkclass_poly(int mclass)
 {
-    register int first, last, num = 0;
+    int first, last, num = 0;
 
     for (first = LOW_PM; first < SPECIAL_PM; first++)
         if (mons[first].mlet == mclass)
@@ -3936,13 +3960,13 @@ int mclass;
         return NON_PM;
 
     for (last = first; last < SPECIAL_PM && mons[last].mlet == mclass; last++)
-        if (mk_gen_ok(last, MV_GENOCIDED, (G_NOGEN | G_UNIQ), TRUE, FALSE))
+        if (mk_gen_ok(last, MV_GENOCIDED, (G_NOGEN | G_UNIQ), 0, TRUE, FALSE))
             num += (int)(mons[last].geno & G_FREQ);
     if (!num)
         return NON_PM;
 
     for (num = rnd(num); num > 0; first++)
-        if (mk_gen_ok(first, MV_GENOCIDED, (G_NOGEN | G_UNIQ), TRUE, FALSE))
+        if (mk_gen_ok(first, MV_GENOCIDED, (G_NOGEN | G_UNIQ), 0, TRUE, FALSE))
             num -= (int)(mons[first].geno & G_FREQ);
     first--; /* correct an off-by-one error */
 
@@ -3951,9 +3975,7 @@ int mclass;
 
 /* adjust strength of monsters based on u.uz and u.ulevel */
 int
-adj_lev(ptr, manual_adj)
-register struct permonst *ptr;
-int manual_adj;
+adj_lev(struct permonst *ptr, int manual_adj)
 {
     int tmp, tmp2;
 
@@ -3988,12 +4010,47 @@ int manual_adj;
     return ((tmp > tmp2) ? tmp2 : (tmp > 0 ? tmp : 0)); /* 0 lower limit */
 }
 
+boolean
+is_mon_high_level(struct monst *mtmp)
+{
+    if(!mtmp || !mtmp->data)
+        return FALSE;
+    if (mtmp->m_lev < (int)mtmp->data->mlevel + 4)
+        return FALSE;
+    if (is_mon_iswiz(mtmp) || is_mon_isnpc(mtmp) || is_mon_isshk(mtmp) || is_mon_ispriest(mtmp) || is_mon_issmith(mtmp))
+        return FALSE;
+    if (mtmp->m_lev >= (3 * ((int)mtmp->data->mlevel)) / 2 + 5)
+        return TRUE;
+
+    int normal_adj_level = (int)mtmp->data->mlevel;
+    int tmp2 = (level_difficulty() - normal_adj_level);
+    if (tmp2 < 0)
+        normal_adj_level--; /* if mlevel > u.uz decrement tmp */
+    else
+        normal_adj_level += (tmp2 / 5); /* else increment 1 per five diff */
+
+    tmp2 = (u.ulevel - (int)mtmp->data->mlevel); /* adjust vs. the player */
+    if (tmp2 > 0)
+        normal_adj_level += (tmp2 / 4); /* level as well */
+    
+    tmp2 = (3 * ((int)mtmp->data->mlevel)) / 2; /* crude upper limit */
+    if (tmp2 > MAX_MONSTER_LEVEL)
+        tmp2 = MAX_MONSTER_LEVEL;  /* hard upper limit */
+    if (tmp2 < 0)
+        tmp2 = 0;  /* hard lower limit */
+    normal_adj_level = max(0, min(normal_adj_level, tmp2));
+
+    return mtmp->m_lev >= normal_adj_level + 5;
+}
+
 /* monster earned experience and will gain some hit points; it might also
    grow into a bigger monster (baby to adult, soldier to officer, etc) */
 struct permonst *
-grow_up(mtmp, victim)
-struct monst *mtmp, *victim;
+grow_up(struct monst *mtmp, struct monst *victim)
 {
+    if (!mtmp)
+        return (struct permonst*)0;
+
     int oldtype, newtype, max_increase, cur_increase, lev_limit, hp_threshold;
     unsigned fem;
     struct permonst *ptr = mtmp->data;
@@ -4050,30 +4107,39 @@ struct monst *mtmp, *victim;
 
     if (is_mplayer(ptr))
         lev_limit = MAXULEV; /* same as player */
-    else if (lev_limit < 5)
-        lev_limit = 5; /* arbitrary */
+    else if (lev_limit < MIN_GROWUP_LEV_LIMIT)
+        lev_limit = MIN_GROWUP_LEV_LIMIT;
     else if (lev_limit > MAX_MONSTER_LEVEL)
         lev_limit = MAX_MONSTER_LEVEL; //(ptr->mlevel > 49 ? 50 : 49);
 
-    if ((int) ++mtmp->m_lev >= (int)mons[newtype].mlevel && newtype != oldtype)
+    mtmp->m_lev++;
+    if (mtmp->m_lev >= mons[newtype].mlevel && newtype != oldtype)
     {
         ptr = &mons[newtype];
         /* new form might force gender change */
-        fem = is_male(ptr) ? 0 : is_female(ptr) ? 1 : mtmp->female;
+        fem = is_male(ptr) ? 0 : is_female(ptr) ? 1 : is_mon_female(mtmp);
 
         if (mvitals[newtype].mvflags & MV_GENOCIDED)
         { /* allow MV_EXTINCT */
-            if (canspotmon(mtmp))
+            if (has_unchanging(mtmp))
             {
-                int multi_colors[4] = { NO_COLOR, CLR_MSG_HINT, NO_COLOR, NO_COLOR };
-                pline_multi_ex(ATR_NONE, CLR_MSG_WARNING, no_multiattrs, multi_colors, "As %s grows up into %s, %s %s!", mon_nam(mtmp),
-                    an(pm_monster_name(ptr, mtmp->female)), mhe(mtmp),
-                    is_not_living(ptr) ? "expires" : "dies");
+                /* Unchanging prevents changing into a genocided form */
+                goto no_mon_polymorph_here;
             }
-            set_mon_data(mtmp, ptr, mtmp->subtype); /* keep mvitals[] accurate */
-            change_mon_ability_scores(mtmp, oldtype, newtype);
-            mondied(mtmp);
-            return (struct permonst *) 0;
+            else
+            {
+                if (canspotmon(mtmp))
+                {
+                    int multi_colors[4] = { NO_COLOR, CLR_MSG_HINT, NO_COLOR, NO_COLOR };
+                    pline_multi_ex(ATR_NONE, CLR_MSG_WARNING, no_multiattrs, multi_colors, "As %s grows up into %s, %s %s!", mon_nam(mtmp),
+                        an(pm_monster_name(ptr, is_mon_female(mtmp))), mhe(mtmp),
+                        is_not_living(ptr) ? "expires" : "dies");
+                }
+                set_mon_data(mtmp, ptr, mtmp->subtype); /* keep mvitals[] accurate */
+                change_mon_ability_scores(mtmp, oldtype, newtype);
+                mondied(mtmp);
+                return (struct permonst*)0;
+            }
         } 
         else if (canspotmon(mtmp))
         {
@@ -4085,15 +4151,15 @@ struct monst *mtmp, *victim;
             play_sfx_sound_at_location(SFX_GAIN_LEVEL, mtmp->mx, mtmp->my);
             Sprintf(buf, "%s%s",
                     /* deal with female gnome becoming a gnome lord */
-                    (mtmp->female && !fem) ? "male "
+                    (is_mon_female(mtmp) && !fem) ? "male "
                         /* or a male gnome becoming a gnome lady
                            (can't happen with 3.6.0 mons[], but perhaps
                            slightly less sexist if prepared for it...) */
-                      : (fem && !mtmp->female) ? "female " : "",
+                      : (fem && !is_mon_female(mtmp)) ? "female " : "",
                     pm_monster_name(ptr, !!fem));
             int multi_colors[3] = { NO_COLOR, NO_COLOR, CLR_MSG_HINT };
             pline_multi_ex(ATR_NONE, is_tame(mtmp) ? CLR_MSG_SUCCESS : CLR_MSG_ATTENTION, no_multiattrs, multi_colors, "%s %s %s.", upstart(y_monnam(mtmp)),
-                  (fem != mtmp->female) ? "changes into"
+                  (fem != is_mon_female(mtmp)) ? "changes into"
                                         : humanoid(ptr) ? "becomes"
                                                         : "grows up into",
                   an(buf));
@@ -4103,9 +4169,10 @@ struct monst *mtmp, *victim;
         newsym(mtmp->mx, mtmp->my);    /* color may change */
         lev_limit = (int) mtmp->m_lev; /* never undo increment */
 
-        mtmp->female = fem; /* gender might be changing */
+        set_mon_female(mtmp, fem); /* gender might be changing */
     }
 
+no_mon_polymorph_here:
     /* sanity checks */
     if ((int) mtmp->m_lev > lev_limit) 
     {
@@ -4126,9 +4193,7 @@ struct monst *mtmp, *victim;
 }
 
 void
-change_mon_ability_scores(mtmp, oldtype, newtype)
-struct monst* mtmp;
-int oldtype, newtype;
+change_mon_ability_scores(struct monst *mtmp, int oldtype, int newtype)
 {
     /* Adjust monster ability scores to the new form */
     if (oldtype != newtype)
@@ -4158,9 +4223,7 @@ int oldtype, newtype;
 }
 
 int
-mongets_return_enchantment(mtmp, otyp)
-register struct monst* mtmp;
-int otyp;
+mongets_return_enchantment(struct monst *mtmp, int otyp)
 {
     struct obj* otmp = mongets(mtmp, otyp);
     if (!otmp)
@@ -4170,20 +4233,15 @@ int otyp;
 }
 
 struct obj*
-mongets(mtmp, otyp)
-register struct monst* mtmp;
-int otyp;
+mongets(struct monst *mtmp, int otyp)
 {
     return mongets_with_material(mtmp, otyp, MAT_NONE);
 }
 
 struct obj*
-mongets_with_material(mtmp, otyp, material)
-register struct monst *mtmp;
-int otyp;
-uchar material;
+mongets_with_material(struct monst *mtmp, int otyp, uchar material)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     if (!otyp || !mtmp)
         return (struct obj*)0;
 
@@ -4193,16 +4251,16 @@ uchar material;
         if (mtmp->data->mlet == S_DEMON) 
         {
             /* demons never get blessed objects */
-            if (otmp->blessed)
+            if (is_obj_blessed(otmp))
                 curse(otmp);
         } 
         else if (is_lminion(mtmp)) 
         {
             /* lawful minions don't get cursed, bad, or rusting objects */
-            otmp->cursed = FALSE;
+            set_obj_cursed(otmp, FALSE);
             if (otmp->enchantment < 0)
                 otmp->enchantment = 0;
-            otmp->oerodeproof = TRUE;
+            set_obj_oerodeproof(otmp, TRUE);
         } 
         else if (is_mplayer(mtmp->data) && is_sword(otmp)) 
         {
@@ -4214,16 +4272,18 @@ uchar material;
             otmp->enchantment = 0;
             otmp->special_quality = 0;
             otmp->age = 0L;
-            otmp->blessed = otmp->cursed = FALSE;
+            set_obj_blessed(otmp, FALSE);
+            set_obj_cursed(otmp, FALSE);
         }
         else if (otmp->otyp == BELL_OF_OPENING)
         {
-            otmp->blessed = otmp->cursed = FALSE;
+            set_obj_blessed(otmp, FALSE);
+            set_obj_cursed(otmp, FALSE);
         } 
         else if (otmp->otyp == SPE_BOOK_OF_THE_DEAD)
         {
-            otmp->blessed = FALSE;
-            otmp->cursed = TRUE;
+            set_obj_blessed(otmp, FALSE);
+            set_obj_cursed(otmp, TRUE);
         }
 
         /* leaders and boss monsters don't tolerate inferior quality battle gear */
@@ -4293,8 +4353,8 @@ uchar material;
 
         if (isok(mtmp->mx, mtmp->my) && (objects[otyp].oc_flags5 & O5_TILE_IS_TILESET_DEPENDENT))
         {
-            otmp->has_special_tileset = 1;
-            otmp->special_tileset = levl[mtmp->mx][mtmp->my].use_special_tileset ? levl[mtmp->mx][mtmp->my].special_tileset : get_current_cmap_type_index();
+            set_obj_has_special_tileset(otmp, 1);
+            otmp->special_tileset = is_levl_use_special_tileset(&levl[mtmp->mx][mtmp->my]) ? levl[mtmp->mx][mtmp->my].special_tileset : get_current_cmap_type_index();
         }
 
         if (mpickobj(mtmp, otmp))
@@ -4305,10 +4365,7 @@ uchar material;
 }
 
 struct obj*
-mongets_noinit_item(mtmp, otyp, number)
-struct monst* mtmp;
-int otyp;
-int number;
+mongets_noinit_item(struct monst *mtmp, int otyp, int number)
 {
     struct obj* otmp;
 
@@ -4333,8 +4390,7 @@ int number;
 
 
 struct obj*
-mongets_spellbook(mtmp)
-struct monst* mtmp;
+mongets_spellbook(struct monst *mtmp)
 {
     if (!mtmp)
         return (struct obj*)0;
@@ -4347,8 +4403,7 @@ struct monst* mtmp;
 
 
 int
-golemhp(type)
-int type;
+golemhp(int type)
 {
     switch (type) {
     case PM_STRAW_GOLEM:
@@ -4389,8 +4444,7 @@ int type;
  *      (Some "animal" types are co-aligned, but also hungry.)
  */
 boolean
-peace_minded(ptr)
-register struct permonst *ptr;
+peace_minded(struct permonst *ptr, boolean dorandomize)
 {
     aligntyp mal = ptr->maligntyp, ual = u.ualign.type;
 
@@ -4419,7 +4473,7 @@ register struct permonst *ptr;
         return FALSE;
 
     /* Negative monster hostile to player with Amulet. */
-    if (mal < A_NEUTRAL && u.uhave.amulet)
+    if (mal < A_NEUTRAL && is_uhave_amulet())
         return FALSE;
 
     /* minions are hostile to players that have strayed at all */
@@ -4430,8 +4484,16 @@ register struct permonst *ptr;
      * hostile.  This chance is greater if the player has strayed
      * (u.ualign.record negative) or the monster is not strongly aligned.
      */
-    return (boolean) (!!rn2(16 + (u.ualign.record < -15 ? -15 : u.ualign.record))
-                      && !!rn2(2 + abs(mal)));
+    return dorandomize ? (boolean) (!!rn2(16 + (u.ualign.record < -15 ? -15 : u.ualign.record))
+                      && !!rn2(2 + abs(mal))) : TRUE;
+}
+
+boolean
+is_mon_peace_minded(struct monst* mon, boolean dorandomize)
+{
+    if (!mon || !mon->data)
+        return FALSE;
+    return peace_minded(mon->data, dorandomize) || is_mon_quest_companion(mon);
 }
 
 /* Set mhostility to have the proper effect on player alignment if monster is
@@ -4445,68 +4507,71 @@ register struct permonst *ptr;
  *   it's never bad to kill a hostile monster, although it may not be good.
  */
 void
-set_mhostility(mtmp)
-struct monst *mtmp;
+set_mhostility(struct monst *mtmp)
 {
-    schar mal = mtmp->data->maligntyp;
-    boolean coaligned;
+    aligntyp mal = mtmp->data->maligntyp;
 
-    if (mtmp->ispriest || mtmp->isminion) 
+    if (is_mon_ispriest(mtmp) || is_mon_isminion(mtmp)) 
     {
         /* some monsters have individual alignments; check them */
-        if (mtmp->ispriest && has_epri(mtmp))
+        if (is_mon_ispriest(mtmp) && has_epri(mtmp))
             mal = EPRI(mtmp)->shralign;
-        else if (mtmp->isminion && has_emin(mtmp))
+        else if (is_mon_isminion(mtmp) && has_emin(mtmp))
             mal = EMIN(mtmp)->min_align;
         /* unless alignment is none, set mal to -5,0,5 */
         /* (see align.h for valid aligntyp values)     */
         if (mal != A_NONE)
-            mal *= 5;
+            mal = (aligntyp)max(ALIGNTYP_MIN, min(ALIGNTYP_MAX, (int)mal * 5));
     }
 
-    coaligned = (sgn(mal) == sgn(u.ualign.type));
-
-    int absmal = abs(mal) + 1;
     if (mtmp->data->msound == MS_LEADER)
     {
         mtmp->mhostility = -20;
     } 
-    else if (mal == A_NONE) 
+    else if (mtmp->data->msound == MS_NEMESIS)
+    {
+        mtmp->mhostility = 20;
+    }
+    else if (mal == A_NONE)
     {
         if (is_peaceful(mtmp))
             mtmp->mhostility = 1;
         else
             mtmp->mhostility = 20; /* really hostile */
     }
-    else if (always_peaceful(mtmp->data))
+    else
     {
-        if (is_peaceful(mtmp))
-            mtmp->mhostility = -3 * max(5, absmal);
-        else
-            mtmp->mhostility = 3 * max(5, absmal); /* renegade */
-    } 
-    else if (always_hostile(mtmp->data)) 
-    {
-        if (coaligned)
-            mtmp->mhostility = 1;
-        else
-            mtmp->mhostility = max(5, absmal);
+        boolean coaligned = (sgn(mal) == sgn(u.ualign.type));
+        int absmal = abs(mal) + 1;
+        if (always_peaceful(mtmp->data))
+        {
+            if (is_peaceful(mtmp))
+                mtmp->mhostility = max(ALIGNTYP_MIN, -3 * max(5, absmal));
+            else
+                mtmp->mhostility = min(ALIGNTYP_MAX, 3 * max(5, absmal)); /* renegade */
+        }
+        else if (always_hostile(mtmp->data))
+        {
+            if (coaligned)
+                mtmp->mhostility = 1;
+            else
+                mtmp->mhostility = min(ALIGNTYP_MAX, max(5, absmal));
+        }
+        else if (coaligned)
+        {
+            if (is_peaceful(mtmp))
+                mtmp->mhostility = max(ALIGNTYP_MIN, -3 * max(3, absmal));
+            else /* renegade */
+                mtmp->mhostility = min(ALIGNTYP_MAX, max(3, absmal));
+        }
+        else /* not coaligned and therefore hostile */
+            mtmp->mhostility = min(ALIGNTYP_MAX, absmal);
     }
-    else if (coaligned) 
-    {
-        if (is_peaceful(mtmp))
-            mtmp->mhostility = -3 * max(3, absmal);
-        else /* renegade */
-            mtmp->mhostility = max(3, absmal);
-    } 
-    else /* not coaligned and therefore hostile */
-        mtmp->mhostility = absmal;
 }
 
 /* allocate a new mcorpsenm field for a monster; only need mextra itself */
 void
-newmcorpsenm(mtmp)
-struct monst *mtmp;
+newmcorpsenm(struct monst *mtmp)
 {
     if (!mtmp->mextra)
         mtmp->mextra = newmextra();
@@ -4515,14 +4580,13 @@ struct monst *mtmp;
 
 /* release monster's mcorpsenm field; basically a no-op */
 void
-freemcorpsenm(mtmp)
-struct monst *mtmp;
+freemcorpsenm(struct monst *mtmp)
 {
     if (has_mcorpsenm(mtmp))
         MCORPSENM(mtmp) = NON_PM;
 }
 
-STATIC_VAR const NEARDATA char syms[] = {
+static const NEARDATA char syms[] = {
     MAX_OBJECT_CLASSES,  MAX_OBJECT_CLASSES + 1, RING_CLASS,   WAND_CLASS,   WEAPON_CLASS,
     FOOD_CLASS,   COIN_CLASS,      SCROLL_CLASS, POTION_CLASS, ARMOR_CLASS,
     AMULET_CLASS, TOOL_CLASS,      ROCK_CLASS,   GEM_CLASS,    SPBOOK_CLASS,  
@@ -4531,15 +4595,13 @@ STATIC_VAR const NEARDATA char syms[] = {
 };
 
 void
-set_mimic_new_mobj(mtmp, otyp)
-struct monst* mtmp;
-int otyp;
+set_mimic_new_mobj(struct monst *mtmp, int otyp)
 {
     if (!mtmp)
         return;
 
     mtmp->m_ap_type = M_AP_OBJECT;
-    mtmp->mappearance = otyp;
+    mtmp->mappearance = (unsigned int)otyp;
     struct obj* otmp = mksobj(otyp, TRUE, FALSE, 0);
     if (otmp)
     {
@@ -4560,8 +4622,8 @@ int otyp;
             if (otmp->oextra)
                 copy_oextra(MOBJ(mtmp), otmp);
             MOBJ(mtmp)->timed = 0;
-            MOBJ(mtmp)->lamplit = 0;
-            MOBJ(mtmp)->makingsound = 0;
+            set_obj_lamplit(MOBJ(mtmp), 0);
+            set_obj_makingsound(MOBJ(mtmp), 0);
             MOBJ(mtmp)->ox = mtmp->mx;
             MOBJ(mtmp)->oy = mtmp->my;
             //MOBJ(mtmp)->where = OBJ_FLOOR;
@@ -4577,15 +4639,13 @@ int otyp;
 }
 
 void
-set_mimic_existing_mobj(mtmp, otmp)
-struct monst* mtmp;
-struct obj* otmp;
+set_mimic_existing_mobj(struct monst *mtmp, struct obj *otmp)
 {
     if (!mtmp || !otmp)
         return;
 
     mtmp->m_ap_type = M_AP_OBJECT;
-    mtmp->mappearance = otmp->otyp;
+    mtmp->mappearance = (unsigned int)otmp->otyp;
     if (has_mobj(mtmp))
         free_mobj(mtmp);
     if (!has_mobj(mtmp))
@@ -4603,8 +4663,8 @@ struct obj* otmp;
         if (otmp->oextra)
             copy_oextra(MOBJ(mtmp), otmp);
         MOBJ(mtmp)->timed = 0;
-        MOBJ(mtmp)->lamplit = 0;
-        MOBJ(mtmp)->makingsound = 0;
+        set_obj_lamplit(MOBJ(mtmp), 0);
+        set_obj_makingsound(MOBJ(mtmp), 0);
         MOBJ(mtmp)->ox = mtmp->mx;
         MOBJ(mtmp)->oy = mtmp->my;
         //MOBJ(mtmp)->where = OBJ_FLOOR;
@@ -4614,8 +4674,7 @@ struct obj* otmp;
 }
 
 void
-set_mimic_sym(mtmp)
-register struct monst *mtmp;
+set_mimic_sym(struct monst *mtmp)
 {
     int typ, roomno, rt;
     unsigned appear, ap_type;
@@ -4667,7 +4726,7 @@ register struct monst *mtmp;
         else
             appear = Is_really_rogue_level(&u.uz) ? S_vwall : S_vcdoor;
     } 
-    else if (level.flags.is_maze_lev && !In_sokoban(&u.uz) && rn2(2)) 
+    else if (is_levflag_is_maze_lev(&level.flags) && !In_sokoban(&u.uz) && rn2(2)) 
     {
         ap_type = M_AP_OBJECT;
         appear = STATUE;
@@ -4820,12 +4879,53 @@ register struct monst *mtmp;
         block_vision_and_hearing_at_point(mx, my);
 }
 
+/* Set up a rakshasa's illusory appearance as a friendly monster */
+void
+set_rakshasa_appearance(struct monst *mtmp)
+{
+    if (!mtmp || Protection_from_shape_changers)
+        return;
+
+    int mndx = NON_PM;
+    struct permonst* pm = rndmonst_core(0, MONRNDTYPE_RAKSHASA);
+    if (pm) {
+        mndx = monsndx(pm);
+    } else {
+        if (Race_if(PM_ELF)) {
+            mndx = PM_ELVENKING;
+        } else if (Race_if(PM_DWARF)) {
+            mndx = PM_DWARF_KING;
+        } else if (Race_if(PM_GNOLL)) {
+            mndx = u.ualign.type == A_CHAOTIC && level_difficulty() >= 15 ? (Inhell ? PM_FLIND_LORD : PM_FLIND) : PM_GNOLL_KING;
+        } else if (Race_if(PM_GNOME)) {
+            mndx = PM_GNOME_KING;
+        } else if (Race_if(PM_ORC)) {
+            mndx = !rn2(2) ? PM_ORC_CAPTAIN : PM_GOBLIN_KING;
+        } else {
+            if (u.ualign.type == A_LAWFUL) {
+                mndx = rn2(2) ? PM_CAPTAIN : PM_LIEUTENANT;
+            } else if (u.ualign.type == A_NEUTRAL) {
+                mndx = PM_ELVENKING; /* Elves are neutral in GnollHack*/
+            } else {
+                mndx = !rn2(2) ? PM_ORC_CAPTAIN : PM_GOBLIN_KING;
+            }
+        }
+    }
+
+    mtmp->m_ap_type = M_AP_MONSTER;
+    mtmp->mappearance = (unsigned int)mndx;
+
+    newsym(mtmp->mx, mtmp->my);
+}
+
+/*
+ * Parameters:
+ *   tipping: caller emptying entire contents; affects shop handling
+ *   seencount: secondary output
+ */
 /* release monster from bag of tricks; return number of monsters created */
 int
-bagotricks(bag, tipping, seencount)
-struct obj *bag;
-boolean tipping; /* caller emptying entire contents; affects shop handling */
-int *seencount;  /* secondary output */
+bagotricks(struct obj *bag, boolean tipping, int *seencount)
 {
     int moncount = 0;
 
@@ -4834,10 +4934,10 @@ int *seencount;  /* secondary output */
     } else if (bag->charges < 1) {
         play_sfx_sound(SFX_GENERAL_OUT_OF_CHARGES);
         /* if tipping known empty bag, give normal empty container message */
-        pline1((tipping && bag->cknown) ? "It's empty." : nothing_happens);
+        pline1((tipping && is_obj_cknown(bag)) ? "It's empty." : nothing_happens);
         /* now known to be empty if sufficiently discovered */
-        if (bag->dknown && objects[bag->otyp].oc_name_known)
-            bag->cknown = 1;
+        if (is_obj_dknown(bag) && objects[bag->otyp].oc_name_known)
+            set_obj_cknown(bag, 1);
     } else {
         struct monst *mtmp;
         int creatcnt = 1, seecount = 0;
@@ -4857,7 +4957,7 @@ int *seencount;  /* secondary output */
         if (seecount) {
             if (seencount)
                 *seencount += seecount;
-            if (bag->dknown)
+            if (is_obj_dknown(bag))
                 makeknown(BAG_OF_TRICKS);
         } else if (!tipping) {
             pline1(!moncount ? nothing_happens : "Nothing seems to happen.");
@@ -4868,9 +4968,7 @@ int *seencount;  /* secondary output */
 
 
 struct monst*
-make_level_monster(x, y, mmflags, mmflags2)
-register int x, y;
-uint64_t mmflags, mmflags2; 
+make_level_monster(int x, int y, uint64_t mmflags, uint64_t mmflags2)
 {
     if (level.flags.nmgeninfos <= 0)
     {
@@ -4917,7 +5015,8 @@ uint64_t mmflags, mmflags2;
             }
             else if (level.flags.mon_gen_infos[sel_index].mclass > 0 && level.flags.mon_gen_infos[sel_index].mclass < MAX_MONSTER_CLASSES)
             {
-                struct permonst* pm = mkclass(level.flags.mon_gen_infos[sel_index].mclass, 0);
+                debugprint_pos();
+                struct permonst* pm = mkclass(level.flags.mon_gen_infos[sel_index].mclass);
                 if(pm)
                     mtmp = makemon2(pm, x, y, mmflags, mmflags2);
             }
@@ -4939,13 +5038,13 @@ uint64_t mmflags, mmflags2;
 }
 
 struct monst*
-make_level_monster_anywhere(VOID_ARGS)
+make_level_monster_anywhere(void)
 {
     return make_level_monster(0, 0, NO_MM_FLAGS, MM2_RANDOMIZE_SUBTYPE);
 }
 
 void
-reset_makemon(VOID_ARGS)
+reset_makemon(void)
 {
     oldmoves = 0L;
     align_lev = 0;
@@ -4953,8 +5052,7 @@ reset_makemon(VOID_ARGS)
 }
 
 void
-newmmonst(mtmp)
-struct monst* mtmp;
+newmmonst(struct monst *mtmp)
 {
     if (!mtmp->mextra)
         mtmp->mextra = newmextra();
@@ -4965,8 +5063,7 @@ struct monst* mtmp;
 }
 
 void
-free_mmonst(mtmp)
-struct monst* mtmp;
+free_mmonst(struct monst *mtmp)
 {
     if (has_mmonst(mtmp)) {
         if (MMONST(mtmp)->mextra)
@@ -4977,8 +5074,7 @@ struct monst* mtmp;
 }
 
 void
-newmobj(mtmp)
-struct monst* mtmp;
+newmobj(struct monst *mtmp)
 {
     if (!mtmp->mextra)
         mtmp->mextra = newmextra();
@@ -4989,8 +5085,7 @@ struct monst* mtmp;
 }
 
 void
-free_mobj(mtmp)
-struct monst* mtmp;
+free_mobj(struct monst *mtmp)
 {
     if (has_mobj(mtmp)) {
         if (MOBJ(mtmp)->oextra)
@@ -5000,16 +5095,18 @@ struct monst* mtmp;
     }
 }
 
+/*
+ * Parameters:
+ *   mon: Save to this mon's mextra
+ */
 void
-save_mmonst(mon, mon_mmonst)
-struct monst* mon; /* Save to this mon's mextra */
-struct monst* mon_mmonst;
+save_mmonst(struct monst *mon, struct monst *mon_mmonst)
 {
-    if (mon_mmonst->ispriest)
+    if (is_mon_ispriest(mon_mmonst))
         forget_temple_entry(mon_mmonst); /* EPRI() */
-    if (mon_mmonst->issmith)
+    if (is_mon_issmith(mon_mmonst))
         forget_smithy_entry(mon_mmonst); /* ESMI() */
-    if (mon_mmonst->isnpc)
+    if (is_mon_isnpc(mon_mmonst))
         forget_npc_entry(mon_mmonst); /* ENPC() */
     if (!has_mmonst(mon))
         newmmonst(mon);
@@ -5036,9 +5133,7 @@ struct monst* mon_mmonst;
  * the one contained within the obj.
  */
 struct monst*
-get_mmonst(mon, copyof)
-struct monst* mon;
-boolean copyof;
+get_mmonst(struct monst *mon, boolean copyof)
 {
     struct monst* mon_mmonst = (struct monst*)0;
     struct monst* mnew = (struct monst*)0;
@@ -5068,10 +5163,12 @@ boolean copyof;
     return mnew;
 }
 
+/*
+ * Parameters:
+ *   mon: Save to this mon's mextra
+ */
 void
-save_mobj(mon, obj_mobj)
-struct monst* mon; /* Save to this mon's mextra */
-struct obj* obj_mobj;
+save_mobj(struct monst *mon, struct obj *obj_mobj)
 {
     if (!has_mobj(mon))
         newmobj(mon);
@@ -5095,9 +5192,7 @@ struct obj* obj_mobj;
  * the one contained within the obj.
  */
 struct obj*
-get_mobj(mon, copyof)
-struct monst* mon;
-boolean copyof;
+get_mobj(struct monst *mon, boolean copyof)
 {
     struct obj* obj_mobj = (struct obj*)0;
     struct obj* onew = (struct obj*)0;

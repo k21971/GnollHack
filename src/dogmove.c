@@ -11,24 +11,23 @@
 
 extern boolean notonhead;
 
-STATIC_DCL boolean FDECL(dog_hunger, (struct monst *, struct edog *));
-STATIC_DCL int FDECL(dog_invent, (struct monst *, struct edog *, int));
-STATIC_DCL int FDECL(dog_goal, (struct monst *, struct edog *, int, int, int));
-STATIC_DCL struct monst *FDECL(find_targ, (struct monst *, int, int, int));
-STATIC_OVL int FDECL(find_friends, (struct monst *, struct monst *, int));
-STATIC_DCL struct monst *FDECL(best_target, (struct monst *));
-STATIC_DCL int64_t FDECL(score_targ, (struct monst *, struct monst *));
-STATIC_DCL boolean FDECL(can_reach_location, (struct monst *, XCHAR_P,
-                                              XCHAR_P, XCHAR_P, XCHAR_P));
-STATIC_DCL void FDECL(quickmimic, (struct monst *));
-STATIC_DCL void FDECL(dog_corpse_after_effect, (struct monst*, struct obj*, UCHAR_P));
-STATIC_DCL void FDECL(m_givit, (struct monst*, int, struct permonst*));
+static boolean dog_hunger(struct monst *, struct edog *);
+static int dog_invent(struct monst *, struct edog *, int);
+static int dog_goal(struct monst *, struct edog *, int, int, int);
+static struct monst *find_targ(struct monst *, int, int, int);
+static int find_friends(struct monst *, struct monst *, int);
+static struct monst *best_target(struct monst *);
+static int64_t score_targ(struct monst *, struct monst *);
+static boolean can_reach_location(struct monst *, xchar,
+                                              xchar, xchar, xchar);
+static void quickmimic(struct monst *);
+static void dog_corpse_after_effect(struct monst*, struct obj*, uchar UNUSED);
+static void m_givit(struct monst*, int, struct permonst*);
 
 
 /* pick a carried item for pet to drop */
 struct obj *
-droppables(mon)
-struct monst *mon;
+droppables(struct monst *mon)
 {
     struct obj *obj, *wep, dummy, *pickaxe, *unihorn, *key;
 
@@ -82,7 +81,7 @@ struct monst *mon;
 
         case UNICORN_HORN:
             /* reject cursed unicorn horns */
-            if (obj->cursed)
+            if (is_obj_cursed(obj))
                 break;
             /* keep artifact unihorn in preference to ordinary one */
             if (!unihorn || (obj->oartifact && !unihorn->oartifact)) {
@@ -127,8 +126,7 @@ struct monst *mon;
 }
 
 struct obj*
-m_has_wearable_armor_or_accessory(mon)
-struct monst* mon;
+m_has_wearable_armor_or_accessory(struct monst *mon)
 {
     if (!mon || !can_wear_objects(mon->data))
         return (struct obj*)0;
@@ -174,8 +172,7 @@ struct monst* mon;
 }
 
 struct obj*
-m_has_worn_armor_or_accessory(mon)
-struct monst* mon;
+m_has_worn_armor_or_accessory(struct monst *mon)
 {
     for (struct obj* obj = mon->minvent; obj; obj = obj->nobj)
     {
@@ -191,29 +188,26 @@ struct monst* mon;
 
 
 
-STATIC_VAR NEARDATA const char nofetch[] = { BALL_CLASS, CHAIN_CLASS, ROCK_CLASS,
+static NEARDATA const char nofetch[] = { BALL_CLASS, CHAIN_CLASS, ROCK_CLASS,
                                          0 };
 
-STATIC_VAR xchar gtyp, gx, gy; /* type and position of dog's current goal */
+static xchar gtyp, gx, gy; /* type and position of dog's current goal */
 
-STATIC_PTR void FDECL(wantdoor, (int, int, genericptr_t));
+static void wantdoor(int, int, genericptr_t);
 
 boolean
-cursed_object_at(x, y)
-int x, y;
+cursed_object_at(int x, int y)
 {
     struct obj *otmp;
 
     for (otmp = level.objects[x][y]; otmp; otmp = otmp->nexthere)
-        if (otmp->cursed)
+        if (is_obj_cursed(otmp))
             return TRUE;
     return FALSE;
 }
 
 int
-dog_nutrition(mtmp, obj)
-struct monst *mtmp;
-struct obj *obj;
+dog_nutrition(struct monst *mtmp, struct obj *obj)
 {
     int nutrit;
     int nutr_mult = (int)mon_nutrition_factor(obj, mtmp, TRUE);
@@ -286,18 +280,19 @@ struct obj *obj;
     return nutrit;
 }
 
+/*
+ * Parameters:
+ *   obj: if unpaid, then thrown or kicked by hero
+ *   x, y: dog's starting location, might be different from current
+ */
 /* returns 2 if pet dies, otherwise 1 */
 int
-dog_eat(mtmp, obj, x, y, devour)
-register struct monst *mtmp;
-register struct obj *obj; /* if unpaid, then thrown or kicked by hero */
-int x, y; /* dog's starting location, might be different from current */
-boolean devour;
+dog_eat(struct monst *mtmp, struct obj *obj, int x, int y, boolean devour)
 {
     if (!mtmp || !has_edog(mtmp) || !obj)
         return 0;
 
-    register struct edog* edog = EDOG(mtmp);
+    struct edog* edog = EDOG(mtmp);
     boolean poly, grow, heal, eyes, slimer, deadmimic, catavenged, curepetrification;
     int nutrit;
     int64_t oprice;
@@ -334,7 +329,7 @@ boolean devour;
         edog->mhpmax_penalty = 0;
     }
 
-    if (mtmp->mflee && mtmp->mflee_timer > 1)
+    if (is_mon_mflee(mtmp) && mtmp->mflee_timer > 1)
         mtmp->mflee_timer /= 2;
     if (mtmp->mtame > 0 && mtmp->mtame < 20)
         mtmp->mtame++;
@@ -352,7 +347,7 @@ boolean devour;
     if (obj->quan > 1L && obj->oclass == FOOD_CLASS)
         obj = splitobj(obj, 1L);
     
-    if (obj->unpaid)
+    if (is_obj_unpaid(obj))
         iflags.suppress_price++;
 
     if(obj)
@@ -396,7 +391,7 @@ boolean devour;
                   distant_name(obj, doname));
     }
 
-    if (obj->unpaid)
+    if (is_obj_unpaid(obj))
     {
         Strcpy(objnambuf, xname(obj));
         iflags.suppress_price--;
@@ -413,12 +408,12 @@ boolean devour;
 #endif
 
 
-    if (rust_causing_and_ironvorous(mtmp->data) && obj->oerodeproof) 
+    if (rust_causing_and_ironvorous(mtmp->data) && is_obj_oerodeproof(obj)) 
     {
         /* The object's rustproofing is gone now */
-        if (obj->unpaid)
+        if (is_obj_unpaid(obj))
             costly_alteration(obj, COST_DEGRD);
-        obj->oerodeproof = 0;
+        set_obj_oerodeproof(obj, 0);
         increase_mon_property(mtmp, STUNNED, 5 + rnd(10));
         if (canseemon(mtmp) && flags.verbose) 
         {
@@ -444,7 +439,7 @@ boolean devour;
         else
             dog_food_after_effect(mtmp, obj, canspotmon(mtmp));
 
-        if (obj->unpaid)
+        if (is_obj_unpaid(obj))
         {
             /* edible item owned by shop has been thrown or kicked
                by hero and caught by tame or food-tameable monst */
@@ -487,8 +482,17 @@ boolean devour;
 
     if (poly || slimer)
     {
-        struct permonst *ptr = slimer ? &mons[PM_GREEN_SLIME] : 0;
-        (void) newcham(mtmp, ptr, 0, FALSE, cansee(mtmp->mx, mtmp->my));
+        if (slimer)
+        {
+            /* Disease outcome — permanent transformation with identity death */
+            (void) newcham_ex(mtmp, &mons[PM_GREEN_SLIME], 0, FALSE, cansee(mtmp->mx, mtmp->my), -1, TRUE, FALSE, FALSE, FALSE);
+        }
+        else
+        {
+            /* Eating polymorph corpse — timed */
+            (void) newcham_ex(mtmp, (struct permonst *)0, 0, FALSE, cansee(mtmp->mx, mtmp->my),
+                standard_poly_rnd_duration(), FALSE, FALSE, FALSE, FALSE);
+        }
     }
 
     /* limit "instant" growth to prevent potential abuse */
@@ -514,10 +518,7 @@ boolean devour;
 
 /* called after consuming (non-corpse) food */
 void
-dog_food_after_effect(mtmp, otmp, verbose)
-struct monst* mtmp;
-struct obj* otmp;
-boolean verbose;
+dog_food_after_effect(struct monst *mtmp, struct obj *otmp, boolean verbose)
 {
     if (!mtmp || !otmp)
         return;
@@ -553,7 +554,7 @@ boolean verbose;
     {
         /* This stuff seems to be VERY healthy! */
         m_gainstr(mtmp, otmp, 1, TRUE);
-        mtmp->mhp += otmp->cursed ? -rnd(20) : rnd(20);
+        mtmp->mhp += is_obj_cursed(otmp) ? -rnd(20) : rnd(20);
         if (mtmp->mhp > mtmp->mhpmax)
         {
             if (!rn2(17))
@@ -565,7 +566,7 @@ boolean verbose;
         {
             xkilled(mtmp, XKILL_NOMSG);
         }
-        if (!otmp->cursed)
+        if (!is_obj_cursed(otmp))
             (void)set_mon_property_b(mtmp, WOUNDED_LEGS, 0, FALSE);
         if (iflags.wc2_statuslines > 3 && is_tame(mtmp))
             context.botl = 1;
@@ -576,23 +577,23 @@ boolean verbose;
         m_gainstr(mtmp, otmp, 1, verbose);
         break;
     case EDIBLEFX_GAIN_DEXTERITY:
-        (void)m_adjattrib(mtmp, A_DEX, (otmp && otmp->cursed) ? -1 : (otmp && otmp->blessed) ? rnd(2) : 1, verbose);
+        (void)m_adjattrib(mtmp, A_DEX, (otmp && is_obj_cursed(otmp)) ? -1 : (otmp && is_obj_blessed(otmp)) ? rnd(2) : 1, verbose);
         break;
     case EDIBLEFX_GAIN_CONSTITUTION:
-        (void)m_adjattrib(mtmp, A_CON, (otmp && otmp->cursed) ? -1 : (otmp && otmp->blessed) ? rnd(2) : 1, verbose);
+        (void)m_adjattrib(mtmp, A_CON, (otmp && is_obj_cursed(otmp)) ? -1 : (otmp && is_obj_blessed(otmp)) ? rnd(2) : 1, verbose);
         break;
     case EDIBLEFX_GAIN_INTELLIGENCE:
-        (void)m_adjattrib(mtmp, A_INT, (otmp && otmp->cursed) ? -1 : (otmp && otmp->blessed) ? rnd(2) : 1, verbose);
+        (void)m_adjattrib(mtmp, A_INT, (otmp && is_obj_cursed(otmp)) ? -1 : (otmp && is_obj_blessed(otmp)) ? rnd(2) : 1, verbose);
         break;
     case EDIBLEFX_GAIN_WISDOM:
-        (void)m_adjattrib(mtmp, A_WIS, (otmp && otmp->cursed) ? -1 : (otmp && otmp->blessed) ? rnd(2) : 1, verbose);
+        (void)m_adjattrib(mtmp, A_WIS, (otmp && is_obj_cursed(otmp)) ? -1 : (otmp && is_obj_blessed(otmp)) ? rnd(2) : 1, verbose);
         break;
     case EDIBLEFX_GAIN_CHARISMA:
-        (void)m_adjattrib(mtmp, A_CHA, (otmp && otmp->cursed) ? -1 : (otmp && otmp->blessed) ? rnd(2) : 1, verbose);
+        (void)m_adjattrib(mtmp, A_CHA, (otmp && is_obj_cursed(otmp)) ? -1 : (otmp && is_obj_blessed(otmp)) ? rnd(2) : 1, verbose);
         break;
     case EDIBLEFX_RESTORE_ABILITY:
     {
-        if (otmp->cursed)
+        if (is_obj_cursed(otmp))
         {
             if(verbose)
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Ulch!  That made %s feel mediocre!", mon_nam(mtmp));
@@ -602,7 +603,7 @@ boolean verbose;
         {
             int i, ii, lim;
             if (verbose)
-                pline_ex(ATR_NONE, CLR_MSG_POSITIVE, "Wow!  That made %s feel %s!", mon_nam(mtmp), otmp->blessed ? "great" : "good");
+                pline_ex(ATR_NONE, CLR_MSG_POSITIVE, "Wow!  That made %s feel %s!", mon_nam(mtmp), is_obj_blessed(otmp) ? "great" : "good");
             i = rn2(A_MAX); /* start at a random point */
             for (ii = 0; ii < A_MAX; ii++) 
             {
@@ -613,7 +614,7 @@ boolean verbose;
                 {
                     M_ABASE(mtmp, i) = lim;
                     /* only first found if not blessed */
-                    if (!otmp->blessed)
+                    if (!is_obj_blessed(otmp))
                         break;
                 }
                 if (++i >= A_MAX)
@@ -643,14 +644,18 @@ boolean verbose;
         }
         break;
     case EDIBLEFX_CURE_SICKNESS:
-        if(!otmp->cursed)
+        if (!is_obj_cursed(otmp))
+        {
             mcuresickness(mtmp, verbose);
+            if (has_slimed(mtmp))
+                mcuresliming(mtmp, verbose);
+        }
         break;
     case EDIBLEFX_APPLE:
         /* Nothing */
         break;
     case EDIBLEFX_CURE_PETRIFICATION:
-        if (!otmp->cursed)
+        if (!is_obj_cursed(otmp))
         {
             if (has_stoned(mtmp))
             {
@@ -666,7 +671,7 @@ boolean verbose;
         }
         break;
     case EDIBLEFX_CURE_TELEPORTITIS:
-        if (!otmp->cursed)
+        if (!is_obj_cursed(otmp))
         {
             if (has_property(mtmp, TELEPORT))
             {
@@ -680,25 +685,22 @@ boolean verbose;
         }    
         break;
     case EDIBLEFX_CURE_HALLUCINATION:
-        if (!otmp->cursed)
+        if (!is_obj_cursed(otmp))
             mcurehallucination(mtmp, verbose);
         break;
     }
     return;
 }
 
-STATIC_OVL void
-m_givit(mon, type, ptr)
-struct monst* mon;
-int type;
-register struct permonst* ptr;
+static void
+m_givit(struct monst *mon, int type, struct permonst *ptr)
 {
     if (!mon || type < 1 || type > LAST_PROP)
         return;
 
     if (ptr)
     {
-        register int chance;
+        int chance;
 
         debugpline1("Attempting to give intrinsic %d", type);
         /* some intrinsics are easier to get than others */
@@ -766,19 +768,19 @@ register struct permonst* ptr;
         if (Hallucination)
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s seems more grounded in reality.", Monnam(mon));
         else
-            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s health currently seems a bit more amplified!", s_suffix(Monnam(mon)));
+            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s currently seems a bit more amplified!", Monnam_possessive(mon, "health"));
         break;
     case DEATH_RESISTANCE: /* death resistance */
         play_sfx_sound_at_location(SFX_INTRINSIC_ACQUIRED_DEATH_RESISTANCE, mon->mx, mon->my);
         if (Hallucination)
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s seems immortal.", Monnam(mon));
         else
-            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s life force seems firmer!", s_suffix(Monnam(mon)));
+            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s seems firmer!", Monnam_possessive(mon, "life force"));
         break;
     case CHARM_RESISTANCE: /* charm resistance */
         play_sfx_sound_at_location(SFX_INTRINSIC_ACQUIRED_CHARM_RESISTANCE, mon->mx, mon->my);
         if (Hallucination)
-            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s understanding of the world seems to have improved!", s_suffix(Monnam(mon)));
+            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s seems to have improved!", Monnam_possessive_ex(mon, "understanding of the world", "for"));
         else
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s seems more firm about %s own motivations.", Monnam(mon), mhis(mon));
         break;
@@ -843,12 +845,13 @@ register struct permonst* ptr;
 }
 
 
+/*
+ * Parameters:
+ *   gender: 0 = male, 1 = female, 2 = unknown
+ */
 /* called after completely consuming a corpse */
-STATIC_OVL void
-dog_corpse_after_effect(mon, obj, gender)
-struct monst* mon;
-struct obj* obj;
-uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
+static void
+dog_corpse_after_effect(struct monst *mon, struct obj *obj, uchar gender UNUSED)
 {
     if (!mon || !obj)
         return;
@@ -884,7 +887,7 @@ uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
 
     if (conveys_see_invisible(ptr))
     {
-        if (!has_see_invisible(mon))
+        if (!can_mon_see_invisible(mon))
         {
             //First temporary
             set_mon_property_b(mon, SEE_INVISIBLE, rn1(100, 50), canspotmon(mon));
@@ -938,35 +941,6 @@ uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
         refresh_m_tile_gui_info(mon, TRUE);
         check_intrinsics = TRUE; /* might also convey poison resistance */
         break;
-    case PM_CHAOS_MIMIC:
-        tmp += 10;
-        /*FALLTHRU*/
-    case PM_GARGANTUAN_MIMIC:
-        tmp += 10;
-        /*FALLTHRU*/
-    case PM_GIANT_MIMIC:
-        tmp += 10;
-        /*FALLTHRU*/
-    case PM_LARGE_MIMIC:
-        tmp += 20;
-        /*FALLTHRU*/
-    case PM_SMALL_MIMIC:
-        tmp += 20;
-        if (!is_mimic(mon->data) && !has_unchanging(mon)) {
-            //Handled in the calling function
-            //char buf[BUFSZ];
-
-            //if(canspotmon(mon))
-            //    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s can't resist the temptation to mimic %s.", Monnam(mon),
-            //        has_hallucination(mon) ? "an orange" : "a pile of gold");
-            ///* A pile of gold can't ride. */
-            ///* ??? what if this was set before? */
-            //newcham(mon, pm, 0, FALSE, FALSE);
-            //mon->m_ap_type = M_AP_OBJECT;
-            //mon->mappearance = has_hallucination(mon) ? ORANGE : GOLD_PIECE;
-            //newsym(mon->mx, mon->my);
-        }
-        break;
     case PM_QUANTUM_MECHANIC:
     case PM_ELDER_QUANTUM_MECHANIC:
         if (canspotmon(mon))
@@ -989,19 +963,6 @@ uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
             set_mon_property(mon, STUNNED, 2L);
         if ((mon->mprops[CONFUSION] & M_TIMEOUT) > 2)
             set_mon_property(mon, CONFUSION, 2L);
-        break;
-    case PM_CHAMELEON:
-    case PM_DOPPELGANGER:
-    case PM_SANDESTIN: /* moot--they don't leave corpses */
-        // Handled in the calling function
-        //if (canspotmon(mon) && has_unchanging(mon)) 
-        //{
-        //    pline("%s seems momentarily different.", Monnam(mon)); /* same as poly trap */
-        //}
-        //else 
-        //{
-        //    newcham(mon, (struct permonst*)0, 0, FALSE, TRUE);
-        //}
         break;
     case PM_DISENCHANTER:
         /* picks an intrinsic at random and removes it; there's
@@ -1174,11 +1135,7 @@ uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
 
 
 void
-m_gainstr(mtmp, otmp, num, verbose)
-struct monst* mtmp;
-struct obj* otmp;
-int num;
-boolean verbose;
+m_gainstr(struct monst *mtmp, struct obj *otmp, int num, boolean verbose)
 {
     if (!num)
     {
@@ -1189,17 +1146,15 @@ boolean verbose;
         else
             num = 1;
     }
-    (void)m_adjattrib(mtmp, A_STR, (otmp && otmp->cursed) ? -num : (otmp && otmp->blessed) ? num + rn2(2) : num, verbose);
+    (void)m_adjattrib(mtmp, A_STR, (otmp && is_obj_cursed(otmp)) ? -num : (otmp && is_obj_blessed(otmp)) ? num + rn2(2) : num, verbose);
 
 }
 
 
 
 /* hunger effects -- returns TRUE on starvation */
-STATIC_OVL boolean
-dog_hunger(mtmp, edog)
-struct monst *mtmp;
-struct edog *edog;
+static boolean
+dog_hunger(struct monst *mtmp, struct edog *edog)
 {
     if (!mtmp || !edog)
         return FALSE;
@@ -1238,7 +1193,7 @@ struct edog *edog;
                    || DEADMONSTER(mtmp)) 
         {
  dog_died:
-            if (mtmp->mleashed && mtmp != u.usteed)
+            if (is_mon_mleashed(mtmp) && mtmp != u.usteed)
             {
                 play_sfx_sound(SFX_LEASH_GOES_SLACK);
                 Your("leash goes slack.");
@@ -1283,16 +1238,13 @@ struct edog *edog;
 /* do something with object (drop, pick up, eat) at current position
  * returns 1 if object eaten (since that counts as dog's move), 2 if died
  */
-STATIC_OVL int
-dog_invent(mtmp, edog, udist)
-register struct monst *mtmp;
-register struct edog *edog;
-int udist;
+static int
+dog_invent(struct monst *mtmp, struct edog *edog, int udist)
 {
-    if (!mtmp || !edog || !mon_can_move(mtmp) || !mtmp->mwantstomove)
+    if (!mtmp || !edog || !mon_can_move(mtmp) || !is_mon_mwantstomove(mtmp))
         return 0;
 
-    register int omx, omy, carryamt = 0;
+    int omx, omy, carryamt = 0;
     struct obj *obj, *otmp;
 
     omx = mtmp->mx;
@@ -1306,7 +1258,7 @@ int udist;
     boolean has_droppables = droppables(mtmp) != 0;
     if (has_droppables)
     {
-        if ((!rn2(udist + 1) || !rn2(edog->apport)) && mtmp->mwantstodrop && !mtmp->ispartymember && !mtmp->isminion && !is_packmule(mtmp->data))
+        if ((!rn2(udist + 1) || !rn2(edog->apport)) && is_mon_mwantstodrop(mtmp) && !is_mon_ispartymember(mtmp) && !is_mon_isminion(mtmp) && !is_packmule(mtmp->data))
             if (rn2(10) < edog->apport) 
             {
                 mdrop_droppable_objs(mtmp);
@@ -1318,7 +1270,7 @@ int udist;
             }
     } 
 
-    if (!has_droppables || ((mtmp->ispartymember || mtmp->isminion) && !did_drop))
+    if (!has_droppables || ((is_mon_ispartymember(mtmp) || is_mon_isminion(mtmp)) && !did_drop))
     {
         if ((obj = level.objects[omx][omy]) != 0
             && !index(nofetch, obj->oclass)
@@ -1340,12 +1292,12 @@ int udist;
             carryamt = can_carry(mtmp, obj);
             boolean fired_ammunition = (obj->item_flags & ITEM_FLAGS_FIRED_BY_MONSTER) != 0 && obj->firing_m_id == mtmp->m_id;
             if (carryamt > 0
-                && (!obj->cursed || !mon_eschews_cursed(mtmp) || cursed_items_are_positive_mon(mtmp))
-                && (!obj->blessed || !mon_eschews_blessed(mtmp)) 
+                && (!is_obj_cursed(obj) || !mon_eschews_cursed(mtmp) || cursed_items_are_positive_mon(mtmp))
+                && (!is_obj_blessed(obj) || !mon_eschews_blessed(mtmp)) 
                 && (!mon_eschews_silver(mtmp) || !obj_counts_as_silver(obj))
                 && (!mon_eschews_light(mtmp) || !obj_sheds_light(obj))
                 && !is_obj_unique(obj) && !is_quest_artifact(obj) && !m_unpaid_item_no_pickup(mtmp, obj)
-                && ((!mtmp->issummoned && !mtmp->ispartymember && !mtmp->isminion && !is_packmule(mtmp->data)) || fired_ammunition)
+                && ((!is_mon_issummoned(mtmp) && !is_mon_ispartymember(mtmp) && !is_mon_isminion(mtmp) && !is_packmule(mtmp->data)) || fired_ammunition)
                 && could_reach_item(mtmp, obj->ox, obj->oy) && !onnopickup(obj->ox, obj->oy, mtmp) && !is_obj_no_pickup(obj))
             {
                 if (rn2(20) < edog->apport + 3 || fired_ammunition)
@@ -1390,8 +1342,7 @@ int udist;
 
 
 boolean
-dog_wants_to_eat(mtmp)
-struct monst* mtmp;
+dog_wants_to_eat(struct monst *mtmp)
 {
     if(!mtmp || !has_edog(mtmp))
         return FALSE;
@@ -1408,16 +1359,13 @@ struct monst* mtmp;
 
 /* set dog's goal -- gtyp, gx, gy;
    returns -1/0/1 (dog's desire to approach player) or -2 (abort move) */
-STATIC_OVL int
-dog_goal(mtmp, edog, after, udist, whappr)
-register struct monst *mtmp;
-struct edog *edog;
-int after, udist, whappr;
+static int
+dog_goal(struct monst *mtmp, struct edog *edog, int after, int udist, int whappr)
 {
     /* Note: edog can here be zero */
-    register int omx, omy;
+    int omx, omy;
     boolean in_masters_sight, using_yell_position = FALSE, dog_has_minvent;
-    register struct obj *obj;
+    struct obj *obj;
     xchar otyp;
     int appr;
 
@@ -1432,7 +1380,7 @@ int after, udist, whappr;
   
     dog_has_minvent = (droppables(mtmp) != 0);
 
-    if (!edog || mtmp->mleashed || (mtmp->mcomingtou && in_masters_sight)) { /* he's not going anywhere... */
+    if (!edog || is_mon_mleashed(mtmp) || (mtmp->mcomingtou && in_masters_sight)) { /* he's not going anywhere... */
         gtyp = APPORT;
         gx = u.ux;
         gy = u.uy;
@@ -1462,7 +1410,7 @@ int after, udist, whappr;
 #define DDIST(x, y) (dist2(x, y, omx, omy))
 #define SQSRCHRADIUS 5
         int min_x, max_x, min_y, max_y;
-        register int nx, ny;
+        int nx, ny;
 
         gtyp = UNDEF; /* no goal as yet */
         gx = gy = 0;  /* suppress 'used before set' message */
@@ -1504,7 +1452,7 @@ int after, udist, whappr;
                     continue;
 
                 /* skip always shop food and other items if chastised */
-                if (edog->chastised && (obj->unpaid || (obj->where == OBJ_FLOOR && !obj->no_charge && costly_spot(obj->ox, obj->oy))))
+                if (edog->chastised && (is_obj_unpaid(obj) || (obj->where == OBJ_FLOOR && !is_obj_no_charge(obj) && costly_spot(obj->ox, obj->oy))))
                     continue;
 
                 if (otyp < MANFOOD)
@@ -1518,7 +1466,7 @@ int after, udist, whappr;
                 }
                 else if (gtyp == UNDEF && in_masters_sight
                            && !dog_has_minvent
-                           && (!levl[omx][omy].lit || levl[u.ux][u.uy].lit)
+                           && (!is_levl_lit(&levl[omx][omy]) || is_levl_lit(&levl[u.ux][u.uy]))
                            && (otyp == MANFOOD || m_cansee(mtmp, nx, ny))
                            && edog->apport > rn2(8)
                            && can_carry(mtmp, obj) > 0)
@@ -1573,7 +1521,7 @@ int after, udist, whappr;
 
     if (gx == u.ux && gy == u.uy && !in_masters_sight && !using_yell_position) 
     {
-        register coord *cp;
+        coord *cp;
 
         cp = gettrack(omx, omy);
         if (cp) 
@@ -1619,11 +1567,8 @@ int after, udist, whappr;
     return appr;
 }
 
-STATIC_OVL struct monst *
-find_targ(mtmp, dx, dy, maxdist)
-register struct monst *mtmp;
-int dx, dy;
-int maxdist;
+static struct monst *
+find_targ(struct monst *mtmp, int dx, int dy, int maxdist)
 {
     struct monst *targ = 0;
     int curx = mtmp->mx, cury = mtmp->my;
@@ -1664,10 +1609,8 @@ int maxdist;
     return targ;
 }
 
-STATIC_OVL int
-find_friends(mtmp, mtarg, maxdist)
-struct monst *mtmp, *mtarg;
-int    maxdist;
+static int
+find_friends(struct monst *mtmp, struct monst *mtarg, int maxdist)
 {
     struct monst *pal;
     int dx = sgn(mtarg->mx - mtmp->mx),
@@ -1697,12 +1640,12 @@ int    maxdist;
         if (pal) {
             if (pal->mtame) {
                 /* Pet won't notice invisible pets */
-                if (!m_cannotsense_m(mtmp, pal)) //!is_invisible(pal) || has_see_invisible(mtmp)
+                if (!m_cannotsense_m(mtmp, pal))
                     return 1;
             } else {
                 /* Quest leaders and guardians are always seen */
                 if (pal->data->msound == MS_LEADER
-                    || pal->data->msound == MS_GUARDIAN)
+                    || pal->data->msound == MS_GUARDIAN || is_mon_quest_companion(pal))
                     return 1;
             }
         }
@@ -1710,9 +1653,8 @@ int    maxdist;
     return 0;
 }
 
-STATIC_OVL int64_t
-score_targ(mtmp, mtarg)
-struct monst *mtmp, *mtarg;
+static int64_t
+score_targ(struct monst *mtmp, struct monst *mtarg)
 {
     int64_t score = 0L;
     boolean is_conf_etc = is_confused(mtmp) || is_hallucinating(mtmp) || is_stunned(mtmp);
@@ -1729,22 +1671,22 @@ struct monst *mtmp, *mtarg;
         aligntyp align1 = A_NONE, align2 = A_NONE; /* For priests, minions */
         boolean faith1 = TRUE,  faith2 = TRUE;
 
-        if (mtmp->isminion)
+        if (is_mon_isminion(mtmp))
             align1 = EMIN(mtmp)->min_align;
-        else if (mtmp->ispriest)
+        else if (is_mon_ispriest(mtmp))
             align1 = EPRI(mtmp)->shralign;
         else
             faith1 = FALSE;
-        if (mtarg->isminion)
+        if (is_mon_isminion(mtarg))
             align2 = EMIN(mtarg)->min_align; /* MAR */
-        else if (mtarg->ispriest)
+        else if (is_mon_ispriest(mtarg))
             align2 = EPRI(mtarg)->shralign; /* MAR */
         else
             faith2 = FALSE;
 
         /* Never target quest friendlies */
         if (mtarg->data->msound == MS_LEADER
-            || mtarg->data->msound == MS_GUARDIAN)
+            || mtarg->data->msound == MS_GUARDIAN || is_mon_quest_companion(mtarg))
             return -5000L;
         /* D: Fixed angelic beings using gaze attacks on coaligned priests */
         if (faith1 && faith2 && align1 == align2 && is_peaceful(mtarg)) 
@@ -1753,7 +1695,7 @@ struct monst *mtmp, *mtarg;
             return score;
         }
         /* Is the monster peaceful or tame? */
-        if ((is_peaceful(mtarg) && !mon_has_bloodlust(mtmp) /*mtmp->ispacifist*/) || is_tame(mtarg) || mtarg == &youmonst)
+        if ((is_peaceful(mtarg) && !mon_has_bloodlust(mtmp) /*is_mon_ispacifist(mtmp)*/) || is_tame(mtarg) || mtarg == &youmonst)
         {
             /* Pets will never be targeted */
             score -= 3000L;
@@ -1789,7 +1731,7 @@ struct monst *mtmp, *mtarg;
            damage (from counterattacks) to switch back to vampire form;
            make it be more aggressive by behaving as if stronger */
         mtmp_lev = mtmp->m_lev;
-        if (mtmp->cham >= LOW_PM && is_vampshifter(mtmp) && mtmp->data->mlet != S_VAMPIRE) 
+        if (is_vampshifter(mtmp) && mtmp->data->mlet != S_VAMPIRE) 
         {
             /* is_vampshifter() implies (mtmp->cham >= LOW_PM) */
             mtmp_lev = mons[mtmp->cham].mlevel;
@@ -1818,9 +1760,12 @@ struct monst *mtmp, *mtarg;
     return score;
 }
 
-STATIC_OVL struct monst *
-best_target(mtmp)
-struct monst *mtmp;   /* Pet */
+/*
+ * Parameters:
+ *   mtmp: Pet
+ */
+static struct monst *
+best_target(struct monst *mtmp)
 {
     int dx, dy;
     int64_t bestscore = -40000L, currscore;
@@ -1869,22 +1814,24 @@ struct monst *mtmp;   /* Pet */
     return best_targ;
 }
 
+/*
+ * Parameters:
+ *   after: this is extra fast monster movement
+ */
 /* return 0 (no move), 1 (move) or 2 (dead) */
 int
-dog_move(mtmp, after)
-register struct monst *mtmp;
-int after; /* this is extra fast monster movement */
+dog_move(struct monst *mtmp, int after)
 {
     int omx, omy; /* original mtmp position */
     int appr, whappr, udist;
     int i, j, k;
-    register struct edog *edog = has_edog(mtmp) ? EDOG(mtmp) : 0;
+    struct edog *edog = has_edog(mtmp) ? EDOG(mtmp) : 0;
     struct obj *obj = (struct obj *) 0;
     xchar foodtyp;
     boolean cursemsg[9], do_eat = FALSE;
     boolean better_with_displacing = FALSE;
     xchar nix, niy;      /* position mtmp is (considering) moving to */
-    register int nx, ny; /* temporary coordinates */
+    int nx, ny; /* temporary coordinates */
     xchar cnt, uncursedcnt, chcnt;
     int chi = -1, nidist, ndist;
     coord poss[9];
@@ -1899,13 +1846,13 @@ int after; /* this is extra fast monster movement */
      * spend all their energy defending the player.  (They are the only
      * monsters with other structures that can be tame.)
      */
+     /* It seems that tame angels can have both structures --JG */
 
-    /* It seems that tame angels can have both structures --JG */
+    if (dog_hunger(mtmp, edog))
+        return 2; /* starved */
 
     omx = mtmp->mx;
     omy = mtmp->my;
-    if (dog_hunger(mtmp, edog))
-        return 2; /* starved */
 
     udist = distu(omx, omy);
     /* Let steeds eat and maybe throw rider during Conflict */
@@ -1924,11 +1871,12 @@ int after; /* this is extra fast monster movement */
 
 
     /* teleport if that lies in our nature */
-    if (has_teleportation(mtmp) && has_teleport_control(mtmp) && !is_cancelled(mtmp) && !level.flags.noteleport)
+    if (has_teleportation(mtmp) && has_teleport_control(mtmp) && !is_cancelled(mtmp) && !is_levflag_noteleport(&level.flags))
     {
         if (mtmp->mcomingtou && !m_canseeu(mtmp) && !couldsee(mtmp->mx, mtmp->my) && distu(mtmp->mx, mtmp->my) > 2)
         {
             mtmp->mcomingtou = 0;
+            debugprint_pos();
             mnexto2(mtmp, TRUE);
             return 1;
         }
@@ -1947,11 +1895,15 @@ int after; /* this is extra fast monster movement */
         {
             edog->chastised--;
         }
+        debugprint_pos();
         j = dog_invent(mtmp, edog, udist);
         if (j == 2)
             return 2; /* died */
         else if (j == 1)
+        {
+            debugprint_pos();
             goto newdogpos; /* eating something */
+        }
 
         whappr = (monstermoves - edog->whistletime < 5);
     }
@@ -1976,7 +1928,7 @@ int after; /* this is extra fast monster movement */
     if (is_crazed(mtmp) || (Conflict && !check_ability_resistance_success(mtmp, A_WIS, 0)))
     {
         allowflags |= (ALLOW_U  | ALLOW_TM);
-        if (mtmp->isminion)
+        if (is_mon_isminion(mtmp))
         {
             /* Guardian angel refuses to be conflicted; rather,
              * it disappears, angrily, and sends in some nasties
@@ -2013,7 +1965,7 @@ int after; /* this is extra fast monster movement */
     if(!mtmp->notraveltimer)
     {
         /* Find travel path if comingtou or if is a guardian angel that cannot see you */
-        if ((mtmp->mcomingtou || (mtmp->isminion && !couldsee(mtmp->mx, mtmp->my))) && !mtmp->notraveltimer)
+        if ((mtmp->mcomingtou || (is_mon_isminion(mtmp) && !couldsee(mtmp->mx, mtmp->my))) && !mtmp->notraveltimer)
         {
             xchar mon_dx = 0, mon_dy = 0;
 
@@ -2064,15 +2016,15 @@ int after; /* this is extra fast monster movement */
         cursedobj[i] = 0;
 
         /* if leashed, we drag him along. */
-        if (mtmp->mleashed && distu(nx, ny) > 4)
+        if (is_mon_mleashed(mtmp) && distu(nx, ny) > 4)
             continue;
 
         /* if a guardian, try to stay close by choice -- Now handled above by activating pathing --JG */
-//        if (mtmp->isminion && !mtmp->mcomingtou && (j = distu(nx, ny)) > 16 && j >= udist)
+//        if (is_mon_isminion(mtmp) && !mtmp->mcomingtou && (j = distu(nx, ny)) > 16 && j >= udist)
 //            continue;
 
         boolean monatres = MON_AT(nx, ny);
-        register struct monst* mtmp2 = m_at(nx, ny);
+        struct monst* mtmp2 = m_at(nx, ny);
         boolean allowres =((info[i] & ALLOW_M) && monatres) || ((info[i] & ALLOW_TM) && monatres && mtmp2 && is_tame(mtmp2));
 
         if (allowres)
@@ -2084,13 +2036,13 @@ int after; /* this is extra fast monster movement */
                     || (
                         (mtmp2->data == &mons[PM_FLOATING_EYE] && rn2(10)
                         && !is_blinded(mtmp) && haseyes(mtmp->data) && !is_blinded(mtmp2)
-                        && (has_see_invisible(mtmp) || !is_invisible(mtmp2)))
+                        && (can_mon_see_invisible(mtmp) || !is_invisible(mtmp2)))
                     || (slurps_items(mtmp2->data) && rn2(10))
                     || (is_tame(mtmp2) && !Conflict && !is_crazed(mtmp2))
                     || !check_mon_wants_to_attack_target(mtmp, mtmp2)
                     || (max_passive_dmg(mtmp2, mtmp) >= mtmp->mhp)
                     || (is_peaceful(mtmp2) && (mtmp2->data->msound == MS_GUARDIAN
-                         || mtmp2->data->msound == MS_LEADER || (!mon_has_bloodlust(mtmp)
+                         || mtmp2->data->msound == MS_LEADER || is_mon_quest_companion(mtmp2) || (!mon_has_bloodlust(mtmp)
                         && !Conflict && !is_crazed(mtmp) && !mon_has_bloodlust(mtmp))))
                     || (touch_petrifies(mtmp2->data) && !resists_ston(mtmp) && !MON_WEP(mtmp))
                     )
@@ -2128,7 +2080,7 @@ int after; /* this is extra fast monster movement */
         if ((info[i] & ALLOW_MDISP) && MON_AT(nx, ny)
             && better_with_displacing && !undesirable_disp(mtmp, nx, ny)) {
             int mstatus;
-            register struct monst *mtmp3 = m_at(nx, ny);
+            struct monst *mtmp3 = m_at(nx, ny);
 
             mstatus = mdisplacem(mtmp, mtmp3, FALSE); /* displace monster */
             if (mstatus & MM_DEF_DIED)
@@ -2148,7 +2100,7 @@ int after; /* this is extra fast monster movement */
 
             if ((info[i] & ALLOW_TRAPS) && (trap = t_at(nx, ny))) 
             {
-                if (mtmp->mleashed) 
+                if (is_mon_mleashed(mtmp)) 
                 {
                     if (!Deaf)
                         whimper(mtmp);
@@ -2166,10 +2118,10 @@ int after; /* this is extra fast monster movement */
 
         /* dog eschews cursed objects, but likes dog food */
         /* (minion isn't interested; `cursemsg' stays FALSE) */
-        if (!mtmp->isminion)
+        if (!is_mon_isminion(mtmp))
             for (obj = level.objects[nx][ny]; obj; obj = obj->nexthere) 
             {
-                if (obj->blessed && mon_eschews_blessed(mtmp)) /* animals and angels eschew cursed objects */
+                if (is_obj_blessed(obj) && mon_eschews_blessed(mtmp)) /* animals and angels eschew cursed objects */
                 {
                     cursemsg[i] = TRUE;
                     cursedobj[i] = obj;
@@ -2179,7 +2131,7 @@ int after; /* this is extra fast monster movement */
                     cursemsg[i] = TRUE;
                     cursedobj[i] = obj;
                 }
-                else if (obj->cursed && mon_eschews_cursed(mtmp))
+                else if (is_obj_cursed(obj) && mon_eschews_cursed(mtmp))
                 {
                     cursemsg[i] = TRUE;
                     cursedobj[i] = obj;
@@ -2202,12 +2154,13 @@ int after; /* this is extra fast monster movement */
                     do_eat = TRUE;
                     cursemsg[i] = FALSE; /* not reluctant */
                     cursedobj[i] = 0;
+                    debugprint_pos();
                     goto newdogpos;
                 }
             }
         /* didn't find something to eat; if we saw a cursed item and
            aren't being forced to walk on it, usually keep looking */
-        if (cursemsg[i] && !mtmp->mleashed && !mtmp->mcomingtou && uncursedcnt > 0
+        if (cursemsg[i] && !is_mon_mleashed(mtmp) && !mtmp->mcomingtou && uncursedcnt > 0
             && rn2(13 * uncursedcnt))
             continue;
 
@@ -2215,9 +2168,9 @@ int after; /* this is extra fast monster movement */
         /* This causes unintended issues for pets trying to follow
            the hero. Thus, only run it if not leashed and >5 tiles
            away. */
-        if (!mtmp->mleashed && !mtmp->mcomingtou && distmin(mtmp->mx, mtmp->my, u.ux, u.uy) > 5)
+        if (!is_mon_mleashed(mtmp) && !mtmp->mcomingtou && distmin(mtmp->mx, mtmp->my, u.ux, u.uy) > 5)
         {
-            k = !mtmp->isminion ? uncursedcnt : cnt;
+            k = !is_mon_isminion(mtmp) ? uncursedcnt : cnt;
             for (j = 0; j < MTSZ && j < k - 1; j++)
                 if (nx == mtmp->mtrack[j].x && ny == mtmp->mtrack[j].y)
                     if (rn2(MTSZ * (k - j)))
@@ -2261,7 +2214,7 @@ int after; /* this is extra fast monster movement */
         int hungry = 0;
 
         /* How hungry is the pet? */
-        if (!mtmp->isminion && has_edog(mtmp))
+        if (!is_mon_isminion(mtmp) && has_edog(mtmp))
         {
             struct edog *dog = EDOG(mtmp);
 
@@ -2329,8 +2282,10 @@ int after; /* this is extra fast monster movement */
         }
     }
 
+    debugprint_pos();
+
 newdogpos:
-    if(mtmp->mwantstomove)
+    if(is_mon_mwantstomove(mtmp))
     {
         if (nix != omx || niy != omy) 
         {
@@ -2339,7 +2294,7 @@ newdogpos:
             if (info[chi] & ALLOW_U)
             {
                 set_apparxy(mtmp); /* May need to update after mattacku above */
-                if (mtmp->mleashed)
+                if (is_mon_mleashed(mtmp))
                 { /* play it safe */
                     play_sfx_sound(SFX_PULLS_FREE_OF_LEASH);
                     pline("%s breaks loose of %s leash!", Monnam(mtmp), mhis(mtmp));
@@ -2357,11 +2312,13 @@ newdogpos:
             if (m_digweapon_check(mtmp, nix,niy))
                 return 0;
 
-            /* insert a worm_move() if worms ever begin to eat things */
+            /* insert a worm_move() if worms ever begin to eat things; done --JG */
             wasseen = canseemon(mtmp);
-            debugprint("dog_move: mnum=%d, omx=%d, omy=%d, nix=%d, niy=%d", mtmp->mnum, omx, omy, nix, niy);
-            remove_monster(omx, omy);
+            debugprint("dog_move: mnum=%d, mx=%d, my=%d, omx=%d, omy=%d, nix=%d, niy=%d", mtmp->mnum, mtmp->mx, mtmp->my, omx, omy, nix, niy);
+            remove_monster(mtmp->mx, mtmp->my); //omx, omy);
             place_monster(mtmp, nix, niy);
+            if (mtmp->wormno)
+                worm_move(mtmp);
             play_movement_sound(mtmp, CLIMBING_TYPE_NONE);
             update_m_facing(mtmp, nix - omx, FALSE);
 
@@ -2371,7 +2328,7 @@ newdogpos:
                 /* describe top item of pile, not necessarily cursed item itself;
                    don't use glyph_at() here--it would return the pet but we want
                    to know whether an object is remembered at this map location */
-                struct obj *o = (!Hallucination && level.flags.hero_memory
+                struct obj *o = (!Hallucination && is_levflag_hero_memory(&level.flags)
                                  && glyph_is_object(levl[nix][niy].hero_memory_layers.glyph))
                                    ? vobj_at(nix, niy) : 0;
 #endif
@@ -2421,7 +2378,7 @@ newdogpos:
                 }
             }
         } 
-        else if (mtmp->mleashed && distu(omx, omy) > 4)
+        else if (is_mon_mleashed(mtmp) && distu(omx, omy) > 4)
         {
             /* an incredible kludge, but the only way to keep pooch near
              * after it spends time eating or in a trap, etc.
@@ -2456,6 +2413,8 @@ newdogpos:
             debugprint("dog_move2: mnum=%d, mx=%d, my=%d, cc.x=%d, cc.y=%d", mtmp->mnum, mtmp->mx, mtmp->my, cc.x, cc.y);
             remove_monster(mtmp->mx, mtmp->my);
             place_monster(mtmp, cc.x, cc.y);
+            if (mtmp->wormno)
+                worm_move(mtmp);
             newsym(cc.x, cc.y);
             set_apparxy(mtmp);
         }
@@ -2465,9 +2424,7 @@ newdogpos:
 
 /* check if a monster could pick up objects from a location */
 boolean
-could_reach_item(mon, nx, ny)
-struct monst *mon;
-xchar nx, ny;
+could_reach_item(struct monst *mon, xchar nx, xchar ny)
 {
     if ((!is_pool(nx, ny) || is_swimmer(mon->data))
         && (!is_lava(nx, ny) || likes_lava(mon->data))
@@ -2485,10 +2442,8 @@ xchar nx, ny;
  * Since the maximum food distance is 5, this should never be more than 5
  * calls deep.
  */
-STATIC_OVL boolean
-can_reach_location(mon, mx, my, fx, fy)
-struct monst *mon;
-xchar mx, my, fx, fy;
+static boolean
+can_reach_location(struct monst *mon, xchar mx, xchar my, xchar fx, xchar fy)
 {
     int i, j;
     int dist;
@@ -2521,10 +2476,8 @@ xchar mx, my, fx, fy;
 }
 
 /* do_clear_area client */
-STATIC_PTR void
-wantdoor(x, y, distance)
-int x, y;
-genericptr_t distance;
+static void
+wantdoor(int x, int y, genericptr_t distance)
 {
     int ndist, *dist_ptr = (int *) distance;
 
@@ -2535,7 +2488,7 @@ genericptr_t distance;
     }
 }
 
-STATIC_VAR const struct qmchoices {
+static const struct qmchoices {
     int mndx;             /* type of pet, 0 means any  */
     char mlet;            /* symbol of pet, 0 means any */
     unsigned mappearance; /* mimic this */
@@ -2555,8 +2508,7 @@ STATIC_VAR const struct qmchoices {
 };
 
 void
-finish_meating(mtmp)
-struct monst *mtmp;
+finish_meating(struct monst *mtmp)
 {
     mtmp->meating = 0;
     if (!is_mimic(mtmp->data) && M_AP_TYPE(mtmp) && mtmp->mappearance && mtmp->cham == NON_PM) 
@@ -2572,12 +2524,14 @@ struct monst *mtmp;
         refresh_m_tile_gui_info(mtmp, FALSE);
 }
 
-STATIC_OVL void
-quickmimic(mtmp)
-struct monst *mtmp;
+static void
+quickmimic(struct monst *mtmp)
 {
     int idx = 0, trycnt = 5, spotted;
     char buf[BUFSZ];
+
+    if (!mtmp)
+        return;
 
     if (Protection_from_shape_changers || !mtmp->meating)
         return;
@@ -2629,7 +2583,7 @@ struct monst *mtmp;
                          && OBJ_NAME(objects[mtmp->mappearance]))
                             ? an(OBJ_NAME(objects[mtmp->mappearance]))
                             : (M_AP_TYPE(mtmp) == M_AP_MONSTER)
-                                  ? an(pm_monster_name(&mons[mtmp->mappearance], mtmp->female))
+                                  ? an(pm_monster_name(&mons[mtmp->mappearance], is_mon_female(mtmp)))
                                   : something,
             cansee(mtmp->mx, mtmp->my) ? "" : "has ",
             cansee(mtmp->mx, mtmp->my) ? "" : "ed",
@@ -2641,7 +2595,7 @@ struct monst *mtmp;
 }
 
 void
-reset_dogmove(VOID_ARGS)
+reset_dogmove(void)
 {
     gtyp = gx = gy = 0;
 }

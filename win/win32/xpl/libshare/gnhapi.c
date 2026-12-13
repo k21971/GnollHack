@@ -14,11 +14,11 @@
 #include "date.h"
 #endif
 
-extern int FDECL(GnollHackMain, (int, char**));
-extern void FDECL(set_wincaps, (uint64_t, uint64_t));
+extern int GnollHackMain(int, char **);
+extern void set_wincaps(uint64_t, uint64_t);
 
 
-DLLEXPORT void LibInitializeTileData(VOID_ARGS)
+DLLEXPORT void LibInitializeTileData(void)
 {
     init_tiledata();
 #ifdef USE_TILES
@@ -130,7 +130,7 @@ DLLEXPORT void GetReplacementOffsets(int** reoff_ptr, int* size_ptr)
 #endif
 }
 
-DLLEXPORT int CountTotalTiles(VOID_ARGS)
+DLLEXPORT int CountTotalTiles(void)
 {
     return process_tiledata(2, (const char*)0, (int*)0, (uchar*)0);
 }
@@ -173,99 +173,99 @@ DLLEXPORT void LibSetTile2AnimationArray(short* ti2an, int size_ti2an)
 #endif
 }
 
-DLLEXPORT int LibGetUnexploredGlyph(VOID_ARGS)
+DLLEXPORT int LibGetUnexploredGlyph(void)
 {
     return base_cmap_to_glyph(S_unexplored);
 }
 
-DLLEXPORT int LibGetNoGlyph(VOID_ARGS)
+DLLEXPORT int LibGetNoGlyph(void)
 {
     return NO_GLYPH;
 }
 
-DLLEXPORT int LibGetAnimationOff(VOID_ARGS)
+DLLEXPORT int LibGetAnimationOff(void)
 {
     return GLYPH_ANIMATION_OFF;
 }
 
-DLLEXPORT int LibGetEnlargementOff(VOID_ARGS)
+DLLEXPORT int LibGetEnlargementOff(void)
 {
     return GLYPH_ENLARGEMENT_OFF;
 }
 
-DLLEXPORT int LibGetReplacementOff(VOID_ARGS)
+DLLEXPORT int LibGetReplacementOff(void)
 {
     return GLYPH_ANIMATION_OFF;
 }
 
-DLLEXPORT int LibGetGeneralTileOff(VOID_ARGS)
+DLLEXPORT int LibGetGeneralTileOff(void)
 {
     return GLYPH_GENERAL_TILE_OFF;
 }
 
-DLLEXPORT int LibGetHitTileOff(VOID_ARGS)
+DLLEXPORT int LibGetHitTileOff(void)
 {
     return GLYPH_HIT_TILE_OFF;
 }
 
-DLLEXPORT int LibGetUITileOff(VOID_ARGS)
+DLLEXPORT int LibGetUITileOff(void)
 {
     return GLYPH_UI_TILE_OFF;
 }
 
-DLLEXPORT int LibGetSpellTileOff(VOID_ARGS)
+DLLEXPORT int LibGetSpellTileOff(void)
 {
     return GLYPH_SPELL_TILE_OFF;
 }
 
-DLLEXPORT int LibGetSkillTileOff(VOID_ARGS)
+DLLEXPORT int LibGetSkillTileOff(void)
 {
     return GLYPH_SKILL_TILE_OFF;
 }
 
-DLLEXPORT int LibGetCommandTileOff(VOID_ARGS)
+DLLEXPORT int LibGetCommandTileOff(void)
 {
     return GLYPH_COMMAND_TILE_OFF;
 }
 
-DLLEXPORT int LibGetBuffTileOff(VOID_ARGS)
+DLLEXPORT int LibGetBuffTileOff(void)
 {
     return GLYPH_BUFF_OFF;
 }
 
-DLLEXPORT int LibGetCursorOff(VOID_ARGS)
+DLLEXPORT int LibGetCursorOff(void)
 {
     return GLYPH_CURSOR_OFF;
 }
 
-DLLEXPORT int LibTest(VOID_ARGS)
+DLLEXPORT int LibTest(void)
 {
     return 5;
 }
 
-DLLEXPORT const char* LibGetVersionString(VOID_ARGS)
+DLLEXPORT const char* LibGetVersionString(void)
 {
     return VERSION_STRING;
 }
 
-DLLEXPORT const char* LibGetVersionId(VOID_ARGS)
+DLLEXPORT const char* LibGetVersionId(void)
 {
     return VERSION_ID;
 }
 
-DLLEXPORT uint64_t LibGetVersionNumber(VOID_ARGS)
+DLLEXPORT uint64_t LibGetVersionNumber(void)
 {
     return VERSION_NUMBER;
 }
 
-DLLEXPORT uint64_t LibGetVersionCompatibility(VOID_ARGS)
+DLLEXPORT uint64_t LibGetVersionCompatibility(void)
 {
     return EARLIEST_COMPATIBLE_VERSION_NUMBER;
 }
 
 static const char* extcmdnames[256] = { 0 };
 
-DLLEXPORT const char** LibGetExtendedCommands(VOID_ARGS)
+DLLEXPORT const char **LibGetExtendedCommands(void)
 {
     int i = 0, j = 0;
     for (i = 0; i < 256; i++)
@@ -288,22 +288,19 @@ DLLEXPORT const char** LibGetExtendedCommands(VOID_ARGS)
     return extcmdnames;
 }
 
-DLLEXPORT void LibSetPetMID(m_id)
-unsigned int m_id;
+DLLEXPORT void LibSetPetMID(unsigned int m_id)
 {
     context.view_pet_mid = m_id;
 }
 
-DLLEXPORT const char* LibGetPropertyName(prop_index)
-int prop_index;
+DLLEXPORT const char* LibGetPropertyName(int prop_index)
 {
     return get_property_name(prop_index);
 }
 
 char _dumplogbuf[BUFSZ];
 
-DLLEXPORT char* LibDumplogDateString(startdate)
-long startdate;
+DLLEXPORT char* LibDumplogDateString(long startdate)
 {
     Sprintf(_dumplogbuf, "%08lld%06lld",
         (long long)yyyymmdd(startdate), (long long)hhmmss(startdate));
@@ -311,79 +308,67 @@ long startdate;
     return _dumplogbuf;
 }
 
-DLLEXPORT int LibGetAnimationArraySize(VOID_ARGS)
+DLLEXPORT int LibGetAnimationArraySize(void)
 {
     return MAX_ANIMATIONS;
 }
 
-DLLEXPORT struct animation_definition LibGetAnimationArrayElement(idx)
-int idx;
+DLLEXPORT struct animation_definition LibGetAnimationArrayElement(int idx)
 {
     return animations[idx];
 }
 
-DLLEXPORT int LibGetEnlargementArraySize(VOID_ARGS)
+DLLEXPORT int LibGetEnlargementArraySize(void)
 {
     return MAX_ENLARGEMENTS;
 }
 
-DLLEXPORT struct enlargement_definition LibGetEnlargementArrayElement(idx)
-int idx;
+DLLEXPORT struct enlargement_definition LibGetEnlargementArrayElement(int idx)
 {
     return enlargements[idx];
 }
 
-DLLEXPORT int LibGetReplacementArraySize(VOID_ARGS)
+DLLEXPORT int LibGetReplacementArraySize(void)
 {
     return MAX_REPLACEMENTS;
 }
 
-DLLEXPORT struct replacement_definition LibGetReplacementArrayElement(idx)
-int idx;
+DLLEXPORT struct replacement_definition LibGetReplacementArrayElement(int idx)
 {
     return replacements[idx];
 }
 
-DLLEXPORT int LibGetAutoDrawArraySize(VOID_ARGS)
+DLLEXPORT int LibGetAutoDrawArraySize(void)
 {
     return MAX_AUTODRAWS;
 }
 
-DLLEXPORT struct autodraw_definition LibGetAutoDrawArrayElement(idx)
-int idx;
+DLLEXPORT struct autodraw_definition LibGetAutoDrawArrayElement(int idx)
 {
     return autodraws[idx];
 }
 
-DLLEXPORT boolean LibGlyphIsExplosion(glyph)
-int glyph;
+DLLEXPORT boolean LibGlyphIsExplosion(int glyph)
 {
     return glyph_is_explosion(glyph);
 }
 
-DLLEXPORT boolean LibGlyphIsZap(glyph)
-int glyph;
+DLLEXPORT boolean LibGlyphIsZap(int glyph)
 {
     return glyph_is_zap(glyph);
 }
 
-DLLEXPORT boolean LibGlyphIsAnyDying(glyph)
-int glyph;
+DLLEXPORT boolean LibGlyphIsAnyDying(int glyph)
 {
     return glyph_is_dying_monster(glyph) || glyph_is_female_dying_monster(glyph) || glyph_is_dying_player(glyph);
 }
 
-DLLEXPORT int LibZapGlyphToCornerGlyph(adjglyph, adjflags, source_dir)
-int adjglyph;
-uint64_t adjflags;
-int source_dir;
+DLLEXPORT int LibZapGlyphToCornerGlyph(int adjglyph, uint64_t adjflags, int source_dir)
 {
     return zap_glyph_to_corner_glyph(adjglyph, adjflags, source_dir);
 }
 
-DLLEXPORT int LibChmod(filename, mode)
-const char* filename;
-unsigned int mode;
+DLLEXPORT int LibChmod(const char *filename, unsigned int mode)
 {
 #ifdef WIN32
     return 0;
@@ -392,9 +377,9 @@ unsigned int mode;
 #endif
 }
 
-DLLEXPORT void LibSaveAndRestoreSavedGame(save_style)
-int save_style;
+DLLEXPORT void LibSaveAndRestoreSavedGame(int save_style)
 {
+    begin_nested_library_call();
     if (context.game_started && program_state.something_worth_saving && !program_state.gameover 
         && !program_state.panicking && !program_state.in_tricked
         && !program_state.exiting && !program_state.freeing_dynamic_data
@@ -412,7 +397,8 @@ int save_style;
 #ifdef INSURANCE
             save_currentstate();
 #endif
-            issue_parametered_gui_command(GUI_CMD_WAIT_FOR_RESUME, 0);
+            issue_parametered_gui_command(GUI_CMD_WAIT_FOR_RESUME,
+                                          SAVE_RESUME_CHECKPOINT);
             break;
         default:
         case 0: /* Save game with checkpoint as a backup */
@@ -427,7 +413,8 @@ int save_style;
 #endif
             int saveres = dosave0(TRUE);
             issue_breadcrumb2("LibSaveAndRestoreSavedGame: Saved", saveres);
-            issue_parametered_gui_command(GUI_CMD_WAIT_FOR_RESUME, saveres);
+            issue_parametered_gui_command(GUI_CMD_WAIT_FOR_RESUME,
+                saveres ? SAVE_RESUME_SAVED : SAVE_RESUME_FAILED);
             if (saveres)
             {
                 exit_hack_code = EXITHACK_RESTART_EXISTING; /* reload upon exit */
@@ -442,24 +429,42 @@ int save_style;
             break;
         }
     }
+    else
+    {
+        char buf[BUFSZ];
+
+        Sprintf(buf,
+                "LibSaveAndRestoreSavedGame: skipped (style=%d, started=%d, "
+                "worth=%d, over=%d, panic=%d, tricked=%d, exiting=%d, "
+                "freeing=%d, saving=%d, restoring=%d, reseting=%d, "
+                "chkpt=%d, ignore=%d)",
+                save_style, (int)context.game_started,
+                (int)program_state.something_worth_saving,
+                (int)program_state.gameover, (int)program_state.panicking,
+                (int)program_state.in_tricked, (int)program_state.exiting,
+                (int)program_state.freeing_dynamic_data, (int)saving,
+                (int)restoring, (int)reseting, (int)check_pointing,
+                (int)ignore_onsleep_autosave);
+        issue_breadcrumb(buf);
+    }
+    end_nested_library_call();
     return;
 }
 
 DLLEXPORT void
-LibTallyRealTime(VOID_ARGS)
+LibTallyRealTime(void)
 {
     tally_realtime();
 }
 
 DLLEXPORT int
-LibGetMaxManuals(VOID_ARGS)
+LibGetMaxManuals(void)
 {
     return MAX_MANUAL_TYPES;
 }
 
 DLLEXPORT int
-LibGetMaxMajorConsultations(gnhdir)
-const char* gnhdir;
+LibGetMaxMajorConsultations(const char *gnhdir)
 {
     int res = chdir(gnhdir);
     if (res != 0)
@@ -471,19 +476,19 @@ const char* gnhdir;
 }
 
 DLLEXPORT int
-LibGetFirstCatalogue()
+LibGetFirstCatalogue(void)
 {
     return FIRST_CATALOGUE;
 }
 
 DLLEXPORT int
-LibGetNumCatalogues()
+LibGetNumCatalogues(void)
 {
     return NUM_CATALOGUES;
 }
 
 DLLEXPORT int
-LibIsDebug(VOID_ARGS)
+LibIsDebug(void)
 {
 #ifdef DEBUG
     return 1;
@@ -499,14 +504,7 @@ LibGetTileAnimationIndexFromGlyph(int glyph)
 }
 
 DLLEXPORT int
-LibMaybeGetAnimatedTile(ntile, tile_animation_idx, play_type, interval_counter, frame_idx_ptr, main_tile_idx_ptr, mapAnimated, autodraw_ptr)
-int ntile;
-int tile_animation_idx;
-enum animation_play_types play_type;
-long interval_counter;
-int* frame_idx_ptr, * main_tile_idx_ptr;
-char* mapAnimated;
-enum autodraw_types* autodraw_ptr; 
+LibMaybeGetAnimatedTile(int ntile, int tile_animation_idx, enum animation_play_types play_type, long interval_counter, int *frame_idx_ptr, int *main_tile_idx_ptr, char *mapAnimated, enum autodraw_types *autodraw_ptr)
 {
     return maybe_get_animated_tile(ntile, tile_animation_idx, play_type, interval_counter, frame_idx_ptr, main_tile_idx_ptr, mapAnimated, autodraw_ptr);
 }
@@ -612,8 +610,162 @@ LibValidateSaveFile(const char* filename, char* output_str)
         write_text2buf_utf8(buf, sizeof(buf), gnhapi_putstr_buffer);
         Strcpy(output_str, buf);
     }
+    *gnhapi_putstr_buffer = 0;
     return res;
 }
+
+DLLEXPORT int
+LibGetSaveFileInfo(const char* filename, uint64_t* out_version, uint64_t* out_compat, uint32_t* out_save_flags, int64_t* out_time_stamp, int* out_glyph, int* out_gui_glyph, int64_t* out_umoves)
+{
+    int fd;
+    int res = 0;
+    struct version_info vers_info;
+    struct savefile_info sfi;
+    int pltmpsiz = 0;
+    char plbuf[256];
+    struct save_game_stats stats;
+    *gnhapi_putstr_buffer = 0;
+
+    struct window_procs oldprocs = windowprocs;
+#ifdef SAFEPROCS
+    windowprocs = *get_safe_procs(0);
+#endif
+    windowprocs.win_putstr_ex = gnhapi_putstr_ex;
+    windowprocs.win_putstr_ex2 = gnhapi_putstr_ex2;
+    windowprocs.win_raw_print = gnhapi_raw_print;
+    windowprocs.win_issue_gui_command = gnhapi_issue_gui_command;
+
+    nh_uncompress(filename);
+    if ((fd = open_savefilepath(filename)) >= 0)
+    {
+        /* 1. version_info */
+        int rlen = (int)read(fd, (genericptr_t) &vers_info, (readLenType)sizeof vers_info);
+        minit(); /* ZEROCOMP */
+        if (rlen == sizeof vers_info)
+        {
+            /* 2. savefile_info */
+            rlen = (int)read(fd, (genericptr_t) &sfi, (readLenType)sizeof sfi);
+            if (rlen == sizeof sfi)
+            {
+                /* 3. pltmpsiz and plbuf */
+                rlen = (int)read(fd, (genericptr_t) &pltmpsiz, (readLenType)sizeof(pltmpsiz));
+                if (rlen == sizeof(pltmpsiz) && pltmpsiz >= 0 && (size_t)pltmpsiz < sizeof(plbuf))
+                {
+                    rlen = (int)read(fd, (genericptr_t) plbuf, (readLenType) pltmpsiz);
+                    if (rlen == pltmpsiz)
+                    {
+                        /* 4. save_game_stats */
+                        rlen = (int)read(fd, (genericptr_t)&stats, (readLenType)sizeof(stats));
+                        if (rlen == sizeof(stats))
+                        {
+                            if (out_version) *out_version = vers_info.incarnation;
+                            if (out_compat) *out_compat = vers_info.version_compatibility;
+                            if (out_save_flags)
+                            {
+                                uint32_t flags = stats.save_flags;
+                                if (stats.debug_mode) flags |= 0x100;
+                                if (stats.explore_mode) flags |= 0x200;
+                                if (stats.modern_mode) flags |= 0x400;
+                                if (stats.casual_mode) flags |= 0x800;
+                                *out_save_flags = flags;
+                            }
+                            if (out_time_stamp) *out_time_stamp = stats.time_stamp;
+                            if (out_glyph) *out_glyph = stats.glyph;
+                            if (out_gui_glyph) *out_gui_glyph = stats.gui_glyph;
+                            if (out_umoves) *out_umoves = stats.umoves;
+                            res = 1;
+                        }
+                    }
+                }
+            }
+        }
+        (void)nhclose(fd);
+    }
+    nh_compress(filename);
+    windowprocs = oldprocs;
+    *gnhapi_putstr_buffer = 0;
+    return res;
+}
+
+
+DLLEXPORT int
+LibGetSaveFileDescription(const char* filename, char* out_char_desc, int char_desc_len, char* out_loc_desc, int loc_desc_len, char* out_mode_desc, int mode_desc_len)
+{
+    int fd;
+    int res = 0;
+    struct version_info vers_info;
+    struct savefile_info sfi;
+    int pltmpsiz = 0;
+    char plbuf[256];
+    struct save_game_stats stats;
+    *gnhapi_putstr_buffer = 0;
+
+    struct window_procs oldprocs = windowprocs;
+#ifdef SAFEPROCS
+    windowprocs = *get_safe_procs(0);
+#endif
+    windowprocs.win_putstr_ex = gnhapi_putstr_ex;
+    windowprocs.win_putstr_ex2 = gnhapi_putstr_ex2;
+    windowprocs.win_raw_print = gnhapi_raw_print;
+    windowprocs.win_issue_gui_command = gnhapi_issue_gui_command;
+
+    nh_uncompress(filename);
+    if ((fd = open_savefilepath(filename)) >= 0)
+    {
+        int rlen = (int)read(fd, (genericptr_t) &vers_info, (readLenType)sizeof vers_info);
+        minit();
+        if (rlen == sizeof vers_info)
+        {
+            rlen = (int)read(fd, (genericptr_t) &sfi, (readLenType)sizeof sfi);
+            if (rlen == sizeof sfi)
+            {
+                rlen = (int)read(fd, (genericptr_t) &pltmpsiz, (readLenType)sizeof(pltmpsiz));
+                if (rlen == sizeof(pltmpsiz) && pltmpsiz >= 0 && (size_t)pltmpsiz < sizeof(plbuf))
+                {
+                    rlen = (int)read(fd, (genericptr_t) plbuf, (readLenType) pltmpsiz);
+                    if (rlen == pltmpsiz)
+                    {
+                        rlen = (int)read(fd, (genericptr_t)&stats, (readLenType)sizeof(stats));
+                        if (rlen == sizeof(stats))
+                        {
+                            char charbuf[BUFSZ * 2] = "";
+                            char locbuf[BUFSZ * 2] = "";
+                            char modebuf[BUFSZ * 2] = "";
+
+                            print_character_description(charbuf, stats.ulevel, stats.rolenum, stats.racenum, stats.gender, stats.alignment, "");
+                            print_location_description(locbuf, stats.level_name, stats.dgn_name, (int)stats.dlevel, stats.depth, "");
+                            print_mode_duration_description(modebuf, stats.game_difficulty, stats.umoves, stats.debug_mode, stats.explore_mode, stats.modern_mode, stats.casual_mode, (stats.save_flags & SAVEFLAGS_NON_SCORING) != 0, (stats.save_flags & SAVEFLAGS_TOURNAMENT_MODE) != 0, "");
+
+                            if (out_char_desc && char_desc_len > 0)
+                            {
+                                Strncpy(out_char_desc, charbuf, min(BUFSZ * 2 - 1, char_desc_len - 1));
+                                out_char_desc[min(BUFSZ * 2 - 1, char_desc_len - 1)] = '\0';
+                            }
+                            if (out_loc_desc && loc_desc_len > 0)
+                            {
+                                Strncpy(out_loc_desc, locbuf, min(BUFSZ * 2 - 1, loc_desc_len - 1));
+                                out_loc_desc[min(BUFSZ * 2 - 1, loc_desc_len - 1)] = '\0';
+                            }
+                            if (out_mode_desc && mode_desc_len > 0)
+                            {
+                                Strncpy(out_mode_desc, modebuf, min(BUFSZ * 2 - 1, mode_desc_len - 1));
+                                out_mode_desc[min(BUFSZ * 2 - 1, mode_desc_len - 1)] = '\0';
+                            }
+
+                            res = 1;
+                        }
+                    }
+                }
+            }
+        }
+        (void)nhclose(fd);
+    }
+    nh_compress(filename);
+    windowprocs = oldprocs;
+    *gnhapi_putstr_buffer = 0;
+    return res;
+}
+
 
 DLLEXPORT int
 LibCheckCurrentFileDescriptor(const char* dir)
@@ -625,7 +777,7 @@ LibCheckCurrentFileDescriptor(const char* dir)
 }
 
 DLLEXPORT void
-LibReportFileDescriptors(VOID_ARGS)
+LibReportFileDescriptors(void)
 {
     maybe_report_file_descriptors("File Descriptor Report Requested", 24);
 }
@@ -657,7 +809,7 @@ LibSetCharacterClickAction(int new_value)
 }
 
 DLLEXPORT int
-LibGetCharacterClickAction(VOID_ARGS)
+LibGetCharacterClickAction(void)
 {
     return (int)flags.self_click_action;
 }
@@ -665,7 +817,7 @@ LibGetCharacterClickAction(VOID_ARGS)
 DLLEXPORT void
 LibSetMetricSystem(int new_value)
 {
-    flags.metric_system = new_value != 0;
+    iflags.metric_system = new_value != 0;
 }
 
 DLLEXPORT void
@@ -675,9 +827,21 @@ LibSetGetPositionArrows(int new_value)
 }
 
 DLLEXPORT int
-LibGetGetPositionArrows(VOID_ARGS)
+LibGetGetPositionArrows(void)
 {
     return (int)iflags.getpos_arrows;
+}
+
+DLLEXPORT void
+LibSetGetPositionLookArrows(int new_value)
+{
+    iflags.getpos_look_arrows = new_value != 0;
+}
+
+DLLEXPORT int
+LibGetGetPositionLookArrows(void)
+{
+    return (int)iflags.getpos_look_arrows;
 }
 
 DLLEXPORT void
@@ -686,8 +850,14 @@ LibSetDiceAsRanges(int new_value)
     iflags.show_dice_as_ranges = new_value != 0;
 }
 
+DLLEXPORT void
+LibSetDamageFormula(int new_value)
+{
+    iflags.show_damage_formula = new_value != 0;
+}
+
 DLLEXPORT int
-LibGetDiceAsRanges(VOID_ARGS)
+LibGetDiceAsRanges(void)
 {
     return (int)iflags.show_dice_as_ranges;
 }
@@ -699,7 +869,7 @@ LibSetWornShowsEquipment(int new_value)
 }
 
 DLLEXPORT int
-LibGetWornShowsEquipment(VOID_ARGS)
+LibGetWornShowsEquipment(void)
 {
     return (int)iflags.worn_shows_equipment;
 }
@@ -711,7 +881,7 @@ LibSetNoPetsPreference(int new_value)
 }
 
 DLLEXPORT int
-LibGetNoPetsPreference(VOID_ARGS)
+LibGetNoPetsPreference(void)
 {
     return (int)flags.pets_not_gifted;
 }
@@ -726,6 +896,18 @@ DLLEXPORT void
 LibSetIgnoreStopping(int new_value)
 {
     flags.ignore_stopping = new_value != 0;
+}
+
+DLLEXPORT void
+LibSetSpellHotbarAutoAdd(int on)
+{
+    iflags.spell_hotbar_autoadd = on != 0;
+}
+
+DLLEXPORT void
+LibSetSpellHotbarAutoAddInitial(int on)
+{
+    iflags.spell_hotbar_autoadd_initial = on != 0;
 }
 
 DLLEXPORT void
@@ -792,6 +974,7 @@ LibSetExitHack(int newValue)
 DLLEXPORT void
 LibExitGnhThread(int used_exit_hack_code)
 {
+    begin_nested_library_call();
     exit_hack_code = used_exit_hack_code;
     issue_breadcrumb2("LibExitGnhThread", used_exit_hack_code);
     gnollhack_exit(EXIT_SUCCESS);
@@ -800,6 +983,7 @@ LibExitGnhThread(int used_exit_hack_code)
 DLLEXPORT void
 LibTerminateGnollHack(int used_exit_hack_code)
 {
+    begin_nested_library_call();
     restoring = FALSE; /* just in case */
     exit_hack_code = used_exit_hack_code;
     u.uhp = -1; /* universal game's over indicator */
@@ -815,8 +999,14 @@ LibGetCommandFunctionPointer(int cmd)
     return (void*)Cmd.commands[cmd]->ef_funct;
 }
 
-DLLEXPORT int GnollHackStart(cmdlineargs)
-char* cmdlineargs;
+DLLEXPORT void
+LibUpdateGameMusic(void)
+{
+    if (play_ghsound_music)
+        update_game_music();
+}
+
+DLLEXPORT int GnollHackStart(char *cmdlineargs)
 {
 #define MAX_CMD_PARAMS 24
 
@@ -866,123 +1056,12 @@ char* cmdlineargs;
         params[i] = parambufs[i];
     }    
 
-    return GnollHackMain(curparamcnt, params);
+    return run_engine_main(curparamcnt, params);
 }
 
 extern struct callback_procs lib_callbacks;
 
-DLLEXPORT int RunGnollHack(
-    char* gnhdir,
-    char* cmdlineargs,
-    char* engrave_quicktext,
-    char* last_used_player_name,
-    int right_mouse_button,
-    int middle_mouse_button,
-    int engrave_quickstyle,
-    int reserved_int,
-    uint64_t runflags,
-    uint64_t foundmanuals,
-    uint64_t wincap1,
-    uint64_t wincap2,
-    InitWindowsCallback callback_init_nhwindows,
-    PlayerSelectionCallback callback_player_selection,
-    AskNameCallback callback_askname,
-    GetEventCallback callback_get_nh_event,
-    ExitWindowsCallback callback_exit_nhwindows,
-    SuspendWindowsCallback callback_suspend_nhwindows,
-    ResumeWindowsCallback callback_resume_nhwindows,
-    CreateWindowCallback callback_create_nhwindow_ex,
-    ClearWindowCallback callback_clear_nhwindow,
-    DisplayWindowCallback callback_display_nhwindow,
-    DestroyWindowCallback callback_destroy_nhwindow,
-    CursCallback callback_curs,
-    PutStrExCallback callback_putstr_ex,
-    PutStrEx2Callback callback_putstr_ex2,
-    PutMixedCallback callback_putmixed_ex,
-    DisplayFileCallback callback_display_file,
-    StartMenuCallback callback_start_menu_ex,
-    AddMenuCallback callback_add_menu,
-    AddExtendedMenuCallback callback_add_extended_menu,
-    EndMenuCallback callback_end_menu_ex,
-    SelectMenuCallback callback_select_menu,
-    MessageMenuCallback callback_message_menu,
-    UpdateInventoryCallback callback_update_inventory,
-    MarkSynchCallback callback_mark_synch,
-    WaitSynchCallback callback_wait_synch,
-
-    /* If clipping is on */
-    ClipAroundCallback callback_cliparound,
-    /* If positionbar is on */
-    UpdatePositionBarCallback callback_update_positionbar,
-
-    PrintGlyphCallback callback_print_glyph,
-    IssueGuiCommandCallback callback_issue_gui_command,
-    RawPrintCallback callback_raw_print,
-    RawPrintBoldCallback callback_raw_print_bold,
-    GetChCallback callback_nhgetch,
-    PosKeyCallback callback_nh_poskey,
-    BellCallback callback_nhbell,
-    DoPrevMessageCallback callback_doprev_message,
-    YnFunctionCallback callback_yn_function_ex,
-    GetLineCallback callback_getlin_ex,
-    GetExtCmdCallback callback_get_ext_cmd,
-    NumberPadCallback callback_number_pad,
-    DelayOutputCallback callback_delay_output,
-    DelayOutputMillisecondsCallback callback_delay_output_milliseconds,
-    DelayOutputIntervalsCallback callback_delay_output_intervals,
-
-    ChangeColorCallback callback_change_color,
-    ChangeBackgroundCallback callback_change_background,
-    SetFontNameCallback callback_set_font_name,
-    GetColorStringCallback callback_get_color_string,
-
-    StartScreenCallback callback_start_screen,
-    EndScreenCallback callback_end_screen,
-    OutRipCallback callback_outrip,
-    PreferenceUpdateCallback callback_preference_update,
-    GetMsgHistoryCallback callback_getmsghistory,
-    PutMsgHistoryCallback callback_putmsghistory,
-    StatusInitCallback callback_status_init,
-    StatusFinishCallback callback_status_finish,
-    StatusEnableFieldCallback callback_status_enablefield,
-    StatusUpdateCallback callback_status_update,
-    CanSuspendYesCallback callback_can_suspend_yes,
-    StretchWindowCallback callback_stretch_window,
-    SetAnimationTimerCallback callback_set_animation_timer_interval,
-    OpenSpecialViewCallback callback_open_special_view,
-    StopAllSoundsCallback callback_stop_all_sounds,
-    PlayImmediateSoundCallback callback_play_immediate_ghsound,
-    PlayOccupationAmbientCallback callback_play_ghsound_occupation_ambient,
-    PlayEffectAmbientCallback callback_play_ghsound_effect_ambient,
-    SetEffectAmbientVolumeCallback callback_set_effect_ambient_volume,
-    PlayMusicCallback callback_play_ghsound_music,
-    PlayLevelAmbientCallback callback_play_ghsound_level_ambient,
-    PlayEnvironmentAmbientCallback callback_play_ghsound_environment_ambient,
-    AdjustGeneralVolumesCallback callback_adjust_ghsound_general_volumes,
-    AddAmbientSoundCallback callback_add_ambient_ghsound,
-    DeleteAmbientSoundCallback callback_delete_ambient_ghsound,
-    SetAmbientVolumeCallback callback_set_ambient_ghsound_volume,
-    ClearContextMenuCallback callback_clear_context_menu,
-    AddContextMenuCallback callback_add_context_menu,
-    UpdateStatusButtonCallback callback_update_status_button,
-    ToggleAnimationTimerCallback callback_toggle_animation_timer,
-    DisplayFloatingTextCallback callback_display_floating_text,
-    DisplayScreenTextCallback callback_display_screen_text,
-    DisplayPopupTextCallback callback_display_popup_text,
-    DisplayGUIEffectCallback callback_display_gui_effect,
-    UpdateCursorCallback callback_update_cursor,
-    UIHasInputCallback callback_ui_has_input,
-    ExitHackCallback callback_exit_hack,
-
-    GetCwdCallback callback_getcwd,
-    MessageBoxCallback callback_messagebox,
-    FreeMemoryCallback callback_free_memory,
-    ReportPlayerNameCallback callback_report_player_name,
-    ReportPlayTimeCallback callback_report_play_time,
-    SendObjectDataCallback callback_send_object_data,
-    SendMonsterDataCallback callback_send_monster_data,
-    SendEngravingDataCallback callback_send_engraving_data
-)
+DLLEXPORT int RunGnollHack(char* gnhdir, char* cmdlineargs, char* engrave_quicktext, char* last_used_player_name, int right_mouse_button, int middle_mouse_button, int engrave_quickstyle, int reserved_int, uint64_t runflags, uint64_t foundmanuals, uint64_t wincap1, uint64_t wincap2, InitWindowsCallback callback_init_nhwindows, PlayerSelectionCallback callback_player_selection, AskNameCallback callback_askname, GetEventCallback callback_get_nh_event, ExitWindowsCallback callback_exit_nhwindows, SuspendWindowsCallback callback_suspend_nhwindows, ResumeWindowsCallback callback_resume_nhwindows, CreateWindowCallback callback_create_nhwindow_ex, ClearWindowCallback callback_clear_nhwindow, DisplayWindowCallback callback_display_nhwindow, DestroyWindowCallback callback_destroy_nhwindow, CursCallback callback_curs, PutStrExCallback callback_putstr_ex, PutStrEx2Callback callback_putstr_ex2, PutMixedCallback callback_putmixed_ex, DisplayFileCallback callback_display_file, StartMenuCallback callback_start_menu_ex, AddMenuCallback callback_add_menu, AddExtendedMenuCallback callback_add_extended_menu, EndMenuCallback callback_end_menu_ex, SelectMenuCallback callback_select_menu, MessageMenuCallback callback_message_menu, UpdateInventoryCallback callback_update_inventory, MarkSynchCallback callback_mark_synch, WaitSynchCallback callback_wait_synch,  /* If clipping is on */ ClipAroundCallback callback_cliparound, /* If positionbar is on */ UpdatePositionBarCallback callback_update_positionbar,  PrintGlyphCallback callback_print_glyph, IssueGuiCommandCallback callback_issue_gui_command, RawPrintCallback callback_raw_print, RawPrintBoldCallback callback_raw_print_bold, GetChCallback callback_nhgetch, PosKeyCallback callback_nh_poskey, BellCallback callback_nhbell, DoPrevMessageCallback callback_doprev_message, YnFunctionCallback callback_yn_function_ex, GetLineCallback callback_getlin_ex, GetExtCmdCallback callback_get_ext_cmd, NumberPadCallback callback_number_pad, DelayOutputCallback callback_delay_output, DelayOutputMillisecondsCallback callback_delay_output_milliseconds, DelayOutputIntervalsCallback callback_delay_output_intervals,  ChangeColorCallback callback_change_color, ChangeBackgroundCallback callback_change_background, SetFontNameCallback callback_set_font_name, GetColorStringCallback callback_get_color_string,  StartScreenCallback callback_start_screen, EndScreenCallback callback_end_screen, OutRipCallback callback_outrip, PreferenceUpdateCallback callback_preference_update, GetMsgHistoryCallback callback_getmsghistory, PutMsgHistoryCallback callback_putmsghistory, StatusInitCallback callback_status_init, StatusFinishCallback callback_status_finish, StatusEnableFieldCallback callback_status_enablefield, StatusUpdateCallback callback_status_update, CanSuspendYesCallback callback_can_suspend_yes, StretchWindowCallback callback_stretch_window, SetAnimationTimerCallback callback_set_animation_timer_interval, OpenSpecialViewCallback callback_open_special_view, StopAllSoundsCallback callback_stop_all_sounds, PlayImmediateSoundCallback callback_play_immediate_ghsound, PlayOccupationAmbientCallback callback_play_ghsound_occupation_ambient, PlayEffectAmbientCallback callback_play_ghsound_effect_ambient, SetEffectAmbientVolumeCallback callback_set_effect_ambient_volume, PlayMusicCallback callback_play_ghsound_music, PlayLevelAmbientCallback callback_play_ghsound_level_ambient, PlayEnvironmentAmbientCallback callback_play_ghsound_environment_ambient, AdjustGeneralVolumesCallback callback_adjust_ghsound_general_volumes, AddAmbientSoundCallback callback_add_ambient_ghsound, DeleteAmbientSoundCallback callback_delete_ambient_ghsound, SetAmbientVolumeCallback callback_set_ambient_ghsound_volume, ClearContextMenuCallback callback_clear_context_menu, AddContextMenuCallback callback_add_context_menu, UpdateStatusButtonCallback callback_update_status_button, ToggleAnimationTimerCallback callback_toggle_animation_timer, DisplayFloatingTextCallback callback_display_floating_text, DisplayScreenTextCallback callback_display_screen_text, DisplayPopupTextCallback callback_display_popup_text, DisplayGUIEffectCallback callback_display_gui_effect, UpdateCursorCallback callback_update_cursor, UIHasInputCallback callback_ui_has_input, ExitHackCallback callback_exit_hack,  GetCwdCallback callback_getcwd, MessageBoxCallback callback_messagebox, FreeMemoryCallback callback_free_memory, ReportPlayerNameCallback callback_report_player_name, ReportPlayTimeCallback callback_report_play_time, SendObjectDataCallback callback_send_object_data, SendMonsterDataCallback callback_send_monster_data, SendEngravingDataCallback callback_send_engraving_data )
 {
     char cmdbuf[BUFSZ] = "";
     if(cmdlineargs)
@@ -1049,14 +1128,22 @@ DLLEXPORT int RunGnollHack(
     initial_flags.metric_system_value = (runflags & GHRUNFLAGS_METRIC_SYSTEM) != 0;
     initial_flags.getpos_arrows_set = TRUE;
     initial_flags.getpos_arrows_value = (runflags & GHRUNFLAGS_GETPOS_ARROWS) != 0;
+    initial_flags.getpos_look_arrows_set = TRUE;
+    initial_flags.getpos_look_arrows_value = (runflags & GHRUNFLAGS_GETPOS_LOOK_ARROWS) != 0;
     initial_flags.dice_as_ranges_set = TRUE;
     initial_flags.dice_as_ranges_value = (runflags & GHRUNFLAGS_DICE_AS_RANGES) != 0;
+    initial_flags.damage_formula_set = TRUE;
+    initial_flags.damage_formula_value = (runflags & GHRUNFLAGS_DAMAGE_FORMULA) != 0;
     initial_flags.worn_shows_equipment_set = TRUE;
     initial_flags.worn_shows_equipment_value = (runflags & GHRUNFLAGS_WORN_SHOWS_EQUIPMENT) != 0;
     initial_flags.no_pets_preference_set = TRUE;
     initial_flags.no_pets_preference_value = (runflags & GHRUNFLAGS_NO_PET) != 0;
     initial_flags.autodig_set = TRUE;
     initial_flags.autodig_value = (runflags & GHRUNFLAGS_AUTO_DIG) != 0;
+    initial_flags.spell_hotbar_autoadd_set = TRUE;
+    initial_flags.spell_hotbar_autoadd_value = (runflags & GHRUNFLAGS_SPELL_HOTBAR_AUTOADD) != 0;
+    initial_flags.spell_hotbar_autoadd_initial_set = TRUE;
+    initial_flags.spell_hotbar_autoadd_initial_value = (runflags & GHRUNFLAGS_SPELL_HOTBAR_AUTOADD_INITIAL) != 0;
     initial_flags.ignore_stopping_set = TRUE;
     initial_flags.ignore_stopping_value = (runflags & GHRUNFLAGS_IGNORE_STOPPING) != 0;
     initial_flags.vi_keys_set = TRUE;
@@ -1199,9 +1286,46 @@ DLLEXPORT int RunGnollHack(
     if (res != 0)
     {
         /* Failed to change to right directory */
-        return 0;
+        return RUNGNOLLHACK_ERROR_DATA_DIRECTORY;
     }
 
     /* Start GnollHack by calling main */
+    lib_warm_up_callbacks();
     return GnollHackStart(cmdbuf);
+}
+
+DLLEXPORT const char*
+LibGenerateAiSnapshot()
+{
+    time_t dumptime;
+    char* fname;
+
+    static char output_filepath_buffer[4096] = "";
+
+    /* The snapshot reads the hero, the inventory, the level and the
+       message history, so it is refused unless a started game is in
+       memory and is not being saved, restored, reset, freed or ended;
+       a snapshot already in progress owns the snapshot file */
+    if (!(context.game_started && program_state.something_worth_saving
+        && !program_state.gameover && !program_state.panicking
+        && !program_state.in_tricked && !program_state.exiting
+        && !program_state.freeing_dynamic_data
+        && !saving && !restoring && !reseting && !check_pointing
+        && !iflags.dumping_ai_snapshot))
+        return 0;
+
+    begin_nested_library_call();
+    dumptime = getnow();
+
+    if (!dump_open_log_ai(dumptime))
+    {
+        end_nested_library_call();
+        return 0;
+    }
+    fname = print_dumpai_filename_to_buffer(output_filepath_buffer);
+    dump_everything_ai(dumptime);
+    dump_close_log_ai();
+
+    end_nested_library_call();
+    return fname;
 }

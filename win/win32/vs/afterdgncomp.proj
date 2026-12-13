@@ -3,10 +3,10 @@
   <Import Project="files.props"/>
   <Target Name="Build"
      Inputs="$(ToolsDir)dgncomp.exe;$(DatDir)dungeon.pdf"
-	 Outputs="$(DatDir)dungeon">
-	<Exec Command="$(ToolsDir)dgncomp.exe dungeon.pdf" WorkingDirectory="$(DatDir)"/>
+   Outputs="$(DatDir)dungeon">
+  <Exec Command="$(ToolsDir)dgncomp.exe dungeon.pdf" WorkingDirectory="$(DatDir)"/>
   </Target>
   <Target Name="Clean">
-	<Delete Files="$(DatDir)dungeon"/>
+  <Delete Files="$(DatDir)dungeon"/>
   </Target>
 </Project>

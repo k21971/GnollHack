@@ -48,7 +48,7 @@ enum window_option_types {
 #define PILE_LIMIT_DFLT 5
 #define HERE_WIN_SIZ_DFLT 8
 #define DEFAULT_PILE_LIMIT (iflags.wc2_herewindow ? iflags.wc2_here_window_size + 1 : PILE_LIMIT_DFLT)
-const char* mouse_cmd_names[MAX_CLICK_TYPES] = { "default", "by role", "?", "off", "look", "move", "cast", "fire", "zap" };
+const char* mouse_cmd_names[MAX_CLICK_TYPES] = { "default", "by role", "?", "off", "look", "move", "cast", "fire", "zap", "polearm" };
 
 /*
  *  NOTE:  If you add (or delete) an option, please update the short
@@ -126,6 +126,7 @@ static struct Bool_Opt {
     { "classic_colors", "use classic colors for boulders and floor symbols", &flags.classic_colors, FALSE, SET_IN_GAME},
     { "clickfire", "enable firing via mouse click", &iflags.clickfire, TRUE, SET_IN_GAME},
     { "clicklook", "enable looking via mouse click", &iflags.clicklook, TRUE, SET_IN_GAME},
+    { "clickpole", "enable use of polearm via mouse click", &iflags.clickpole, TRUE, SET_IN_GAME},
     { "cmdassist", "give help for errors on direction input", &iflags.cmdassist, TRUE, SET_IN_GAME},
 #if defined(MICRO) || defined(WIN32) || defined(ANDROID) ||  defined(GNH_MOBILE) || defined(CURSES_GRAPHICS)
     { "color", "use color in map", &iflags.wc_color, TRUE, SET_IN_GAME }, /*WC*/
@@ -214,8 +215,9 @@ static struct Bool_Opt {
 #else
     { "menu_overlay", "menus overlay and align to right", (boolean *) 0, FALSE, SET_IN_FILE },
 #endif
-    { "metric_system", "use the metric system for weights", &flags.metric_system, FALSE, SET_IN_GAME },
+    { "metric_system", "use the metric system for weights", &iflags.metric_system, FALSE, SET_IN_GAME },
     { "monpolycontrol", "control monster polymorphs", &iflags.mon_polycontrol, FALSE, SET_IN_WIZGAME },
+    { "multishot_always_fire", "attack always as many times as possible", &flags.multishot_always_fire, FALSE, SET_IN_GAME },
 #ifdef NEWS
     { "news", "show any news at game start", &iflags.news, TRUE, DISP_IN_GAME },
 #else
@@ -272,6 +274,7 @@ static struct Bool_Opt {
     { "showscore", "show current score in status line", &flags.showscore, TRUE, SET_IN_GAME },
     { "show_buff_timer", "show buff timer on tiles", &flags.show_buff_timer, FALSE, SET_IN_GAME},
     { "show_comparison_stats", "show comparison statistics for items when picking them up", &iflags.show_comparison_stats, TRUE, SET_IN_GAME },
+    { "show_damage_formula", "show damage formula in examine", &iflags.show_damage_formula, FALSE, SET_IN_GAME },
     { "show_decorations", "show decorations via colors in ASCII mode", &flags.show_decorations, TRUE, SET_IN_GAME },
     { "show_dice_as_ranges", "show dice as ranges (e.g., 2-12 instead of 2d6)", &iflags.show_dice_as_ranges, TRUE_IF_GNH, SET_IN_GAME },
     { "show_grid", "show grid between tiles", &flags.show_grid, FALSE, SET_IN_GAME},
@@ -349,8 +352,8 @@ static struct Comp_Opt {
                * a different format */
     int optflags;
 } compopt[] = {
-    { "animation_interval", "animation frame interval in milliseconds", 3, SET_IN_GAME },  /*WC2*/
-    { "align", "your starting alignment (lawful, neutral, or chaotic)", 8,
+    { "animation_interval", "animation frame interval in milliseconds", 20, SET_IN_GAME },  /*WC2*/
+    { "align", "your starting alignment (lawful, neutral, or chaotic)", 10,
       DISP_IN_GAME },
     { "align_message", "message window alignment", 20, DISP_IN_GAME }, /*WC*/
     { "align_status", "status window alignment", 20, DISP_IN_GAME },   /*WC*/
@@ -359,22 +362,22 @@ static struct Comp_Opt {
     { "boulder", "deprecated (use S_boulder in sym file instead)", 1,
       SET_IN_GAME },
 #endif
-    { "catbreed", "the breed of your (first) cat (e.g., catbreed:white persian)", 32, DISP_IN_GAME },
-    { "catgender", "the gender of your (first) cat (e.g., catgender:female)", 7, DISP_IN_GAME },
+    { "catbreed", "the breed of your (first) cat (e.g., catbreed:white persian)", 40, DISP_IN_GAME },
+    { "catgender", "the gender of your (first) cat (e.g., catgender:female)", 20, DISP_IN_GAME },
     { "catname", "the name of your (first) cat (e.g., catname:Tabby)",
       PL_PSIZ, DISP_IN_GAME },
-    { "crawl_interval", "crawl movement interval in milliseconds", 3, SET_IN_GAME },
+    { "crawl_interval", "crawl movement interval in milliseconds", 20, SET_IN_GAME },
     { "disclose", "the kinds of information to disclose at end of game",
       sizeof flags.end_disclose * 2, SET_IN_GAME },
-    { "dogbreed", "the breed of your (first) dog (e.g., dogbreed:black labrador)", 32, DISP_IN_GAME },
-    { "doggender", "the gender of your (first) dog (e.g., doggender:male)", 7, DISP_IN_GAME },
+    { "dogbreed", "the breed of your (first) dog (e.g., dogbreed:black labrador)", 40, DISP_IN_GAME },
+    { "doggender", "the gender of your (first) dog (e.g., doggender:male)", 20, DISP_IN_GAME },
     { "dogname", "the name of your (first) dog (e.g., dogname:Fang)", PL_PSIZ,
       DISP_IN_GAME },
     { "dungeon", "the symbols to use in drawing the dungeon map",
       MAX_DUNGEON_CHARS + 1, SET_IN_FILE },
     { "effects", "the symbols to use in drawing special effects",
       MAX_EFFECT_CHARS + 1, SET_IN_FILE },
-    { "engrave_quickstyle", "stylus selection style for engrave quick command", 3, SET_IN_GAME },
+    { "engrave_quickstyle", "stylus selection style for engrave quick command", 10, SET_IN_GAME },
     { "engrave_quicktext", "the preset text for engrave quick command", PL_ESIZ, SET_IN_GAME },
     { "font_map", "the font to use in the map window", 40,
       DISP_IN_GAME },                                              /*WC*/
@@ -395,20 +398,20 @@ static struct Comp_Opt {
     { "font_text", "the font to use in text windows", 40,
       DISP_IN_GAME }, /*WC*/
     { "fruit", "the name of a fruit you enjoy eating", PL_FSIZ, SET_IN_GAME },
-    { "gender", "your starting gender (male or female)", 8, DISP_IN_GAME },
+    { "gender", "your starting gender (male or female)", 20, DISP_IN_GAME },
     { "here_window_size",
       "number of rows in the here window",
       20, SET_IN_GAME
     }, /*WC2*/
-    { "horsegender", "the gender of your (first) horse (e.g., horsegender:female)", 7, DISP_IN_GAME },
+    { "horsegender", "the gender of your (first) horse (e.g., horsegender:female)", 20, DISP_IN_GAME },
     { "horsename", "the name of your (first) horse (e.g., horsename:Silver)",
       PL_PSIZ, DISP_IN_GAME },
-    { "last_item_show_duration", "duration for showing last item in context menu", 3,
+    { "last_item_show_duration", "duration for showing last item in context menu", 10,
       SET_IN_GAME },
     { "luggagename", "the name of your (first) luggage (e.g., luggagename:Albert)",
       PL_PSIZ, DISP_IN_GAME },
     { "map_mode", "map display mode under Windows", 20, DISP_IN_GAME }, /*WC*/
-    { "max_hint_difficulty", "maximum difficulty level for showing hints", 3,
+    { "max_hint_difficulty", "maximum game difficulty for showing hints (off, standard ... grand master)", 20,
       DISP_IN_GAME },
     { "menustyle", "user interface for object selection", MENUTYPELEN,
       SET_IN_GAME },
@@ -416,7 +419,7 @@ static struct Comp_Opt {
     { "menu_deselect_page", "deselect all items on this page of a menu", 4,
       SET_IN_FILE },
     { "menu_first_page", "jump to the first page in a menu", 4, SET_IN_FILE },
-    { "menu_headings", "text attribute for menu headings", 9, SET_IN_GAME },
+    { "menu_headings", "text attribute for menu headings", 20, SET_IN_GAME },
     { "menu_invert_all", "invert all items in a menu", 4, SET_IN_FILE },
     { "menu_invert_page", "invert all items on this page of a menu", 4,
       SET_IN_FILE },
@@ -427,11 +430,11 @@ static struct Comp_Opt {
     { "menu_select_all", "select all items in a menu", 4, SET_IN_FILE },
     { "menu_select_page", "select all items on this page of a menu", 4,
       SET_IN_FILE },
-    { "middle_click_command", "command upon clicking middle mouse button", 32, SET_IN_GAME },
+    { "middle_click_command", "command upon clicking middle mouse button", 40, SET_IN_GAME },
     { "monsters", "the symbols to use for monsters", MAX_MONSTER_CLASSES,
       SET_IN_FILE },
-    { "move_interval", "normal movement interval in milliseconds", 3, SET_IN_GAME },
-    { "msghistory", "number of top line messages to save", 5, DISP_IN_GAME },
+    { "move_interval", "normal movement interval in milliseconds", 20, SET_IN_GAME },
+    { "msghistory", "number of top line messages to save", 20, DISP_IN_GAME },
 #if defined(TTY_GRAPHICS) || defined(CURSES_GRAPHICS)
     { "msg_window", "the type of message window required", 1, SET_IN_GAME },
 #else
@@ -447,68 +450,68 @@ static struct Comp_Opt {
 #ifdef CHANGE_COLOR
     { "palette",
 #ifndef WIN32
-      "palette (00c/880/-fff is blue/yellow/reverse white)", 15, SET_IN_GAME
+      "palette (00c/880/-fff is blue/yellow/reverse white)", 40, SET_IN_GAME
 #else
-      "palette (adjust an RGB color in palette (color-R-G-B)", 15, SET_IN_FILE
+      "palette (adjust an RGB color in palette (color-R-G-B)", 40, SET_IN_FILE
 #endif
     },
 #if defined(MAC)
-    { "hicolor", "same as palette, only order is reversed", 15, SET_IN_FILE },
+    { "hicolor", "same as palette, only order is reversed", 40, SET_IN_FILE },
 #endif
 #endif
-    { "paranoid_confirmation", "extra prompting in certain situations", 28,
+    { "paranoid_confirmation", "extra prompting in certain situations", 256,
       SET_IN_GAME },
-    { "petattr",  "attributes for highlighting pets", 88, SET_IN_GAME },
-    { "pettype", "your preferred initial pet type", 4, DISP_IN_GAME },
+    { "petattr",  "attributes for highlighting pets", 128, SET_IN_GAME },
+    { "pettype", "your preferred initial pet type", 20, DISP_IN_GAME },
     { "pickup_burden", "maximum burden picked up before prompt", 20,
       SET_IN_GAME },
     { "pickup_types", "types of objects to pick up automatically",
       MAX_OBJECT_CLASSES, SET_IN_GAME },
-    { "pile_limit", "threshold for \"there are many objects here\"", 24,
+    { "pile_limit", "threshold for \"there are many objects here\"", 40,
       SET_IN_GAME },
-    { "playmode", "classic or modern play, non-scoring explore or casual mode, or debug mode", 8,
+    { "playmode", "classic or modern play, non-scoring explore or casual mode, or debug mode", 20,
       DISP_IN_GAME },
-    { "player_selection", "choose character via dialog or prompts", 12,
+    { "player_selection", "choose character via dialog or prompts", 20,
       DISP_IN_GAME },
 #ifdef USE_TILES
-    { "preferred_screen_scale", "preferred screen scale", 3,
+    { "preferred_screen_scale", "preferred screen scale", 20,
       SET_IN_GAME },
 #endif
     { "race", "your starting race (e.g., Human, Elf)", PL_CSIZ,
       DISP_IN_GAME },
-    { "ramgender", "the gender of your (first) ram (e.g., ramgender:male)", 7, DISP_IN_GAME },
+    { "ramgender", "the gender of your (first) ram (e.g., ramgender:male)", 20, DISP_IN_GAME },
     { "ramname", "the name of your (first) ram (e.g., ramname:Silver)",
       PL_PSIZ, DISP_IN_GAME },
-    { "right_click_command", "command upon clicking right mouse button", 32, SET_IN_GAME },
+    { "right_click_command", "command upon clicking right mouse button", 40, SET_IN_GAME },
     { "role", "your starting role (e.g., Barbarian, Valkyrie)", PL_CSIZ,
       DISP_IN_GAME },
     { "runmode", "display frequency when `running' or `travelling'",
-      sizeof "teleport", SET_IN_GAME },
-    { "run_spot_distance", "longest distance for spotting a monster to stop running or travelling", 3,
+      sizeof "teleport" + 10, SET_IN_GAME },
+    { "run_spot_distance", "longest distance for spotting a monster to stop running or travelling", 20,
       SET_IN_GAME },
-    { "scores", "the parts of the score list you wish to see", 32,
+    { "scores", "the parts of the score list you wish to see", 40,
       SET_IN_GAME },
     { "scroll_amount", "amount to scroll map when scroll_margin is reached",
       20, DISP_IN_GAME }, /*WC*/
     { "scroll_margin", "scroll map when this far from the edge", 20,
       DISP_IN_GAME }, /*WC*/
-    { "shield_effect_length", "shield effect length", 3,
+    { "shield_effect_length", "shield effect length", 20,
       SET_IN_GAME },
-    { "sortloot", "sort object selection lists by description", 4,
+    { "sortloot", "sort object selection lists by description", 20,
       SET_IN_GAME },
-    { "sound_volume_ambient", "ambient volume", 3,
+    { "sound_volume_ambient", "ambient volume", 20,
       SET_IN_GAME }, /*WC2*/
-    { "sound_volume_dialogue", "dialogue volume", 3,
+    { "sound_volume_dialogue", "dialogue volume", 20,
       SET_IN_GAME }, /*WC2*/
-    { "sound_volume_effects", "sound effect volume", 3,
+    { "sound_volume_effects", "sound effect volume", 20,
       SET_IN_GAME }, /*WC2*/
-    { "sound_volume_general", "general game volume", 3,
+    { "sound_volume_general", "general game volume", 20,
       SET_IN_GAME }, /*WC2*/
-    { "sound_volume_music", "music volume", 3,
+    { "sound_volume_music", "music volume", 20,
       SET_IN_GAME }, /*WC2*/
-    { "sound_volume_ui", "user interface sound volume", 3,
+    { "sound_volume_ui", "user interface sound volume", 20,
       SET_IN_GAME }, /*WC2*/
-    { "spellorder", "default spell sorting", 3,
+    { "spellorder", "default spell sorting", 20,
       SET_IN_GAME },
 #ifdef MSDOS
     { "soundcard", "type of sound card to use", 20, SET_IN_FILE },
@@ -536,11 +539,11 @@ static struct Comp_Opt {
       "load a set of rogue display symbols from the symbols file", 70,
       SET_IN_GAME },
 #ifdef WIN32
-    { "subkeyvalue", "override keystroke value", 7, SET_IN_FILE },
+    { "subkeyvalue", "override keystroke value", 10, SET_IN_FILE },
 #endif
-    { "suppress_alert", "suppress alerts about version-specific features", 8,
+    { "suppress_alert", "suppress alerts about version-specific features", 10,
       SET_IN_GAME },
-    { "talk_effect_length", "talk effect length", 3,
+    { "talk_effect_length", "talk effect length", 20,
       SET_IN_GAME },
     /* term_cols,term_rows -> WC2_TERM_SIZE (6: room to format 1..32767) */
     { "term_cols", "number of columns", 6, SET_IN_FILE }, /*WC2*/
@@ -548,6 +551,8 @@ static struct Comp_Opt {
     { "tile_width", "width of tiles", 20, DISP_IN_GAME },   /*WC*/
     { "tile_height", "height of tiles", 20, DISP_IN_GAME }, /*WC*/
     { "tile_file", "name of tile file", 70, DISP_IN_GAME }, /*WC*/
+    { "tigergender", "the gender of your (first) saber-tooth tiger (e.g., tigergender:female)", 20, DISP_IN_GAME },
+    { "tigername", "the name of your (first) saber-tooth tiger (e.g., tigername:Diego)", PL_PSIZ, DISP_IN_GAME },
     { "traps", "the symbols to use in drawing traps", MAX_TRAP_CHARS + 1,
       SET_IN_FILE },
     { "vary_msgcount", "show more old messages at a time", 20,
@@ -558,7 +563,7 @@ static struct Comp_Opt {
 #ifdef VIDEOSHADES
     { "videocolors", "color mappings for internal screen routines", 40,
       DISP_IN_GAME },
-    { "videoshades", "gray shades to map to black/gray/white", 32,
+    { "videoshades", "gray shades to map to black/gray/white", 40,
       DISP_IN_GAME },
 #endif
     { "whatis_coord", "show coordinates when auto-describing cursor position",
@@ -573,9 +578,8 @@ static struct Comp_Opt {
 #ifdef WINCHAIN
     { "windowchain", "window processor to use", WINTYPELEN, SET_IN_SYS },
 #endif
-    { "wolfgender", "the gender of your (first) direwolf (e.g., wolfgender:female)", 7, DISP_IN_GAME },
-    { "wolfname", "the name of your (first) direwolf (e.g., wolfname:Shadow)",
-        PL_PSIZ, DISP_IN_GAME },
+    { "wolfgender", "the gender of your (first) direwolf (e.g., wolfgender:female)", 20, DISP_IN_GAME },
+    { "wolfname", "the name of your (first) direwolf (e.g., wolfname:Shadow)", PL_PSIZ, DISP_IN_GAME },
 #ifdef BACKWARD_COMPAT
     { "DECgraphics", "load DECGraphics display symbols", 70, SET_IN_FILE },
     { "IBMgraphics", "load IBMGraphics display symbols", 70, SET_IN_FILE },
@@ -680,52 +684,52 @@ static short n_menu_mapped = 0;
 
 static boolean initial, from_file;
 
-STATIC_DCL void FDECL(nmcpy, (char *, const char *, int));
-STATIC_DCL void FDECL(escapes, (const char *, char *));
-STATIC_DCL void FDECL(escapes_ex, (const char*, void*, BOOLEAN_P));
-STATIC_DCL void FDECL(rejectoption, (const char *));
-STATIC_DCL char *FDECL(string_for_opt, (char *, BOOLEAN_P));
-STATIC_DCL char *FDECL(string_for_env_opt, (const char *, char *, BOOLEAN_P));
-STATIC_DCL void FDECL(bad_negation, (const char *, BOOLEAN_P));
-STATIC_DCL int FDECL(change_inv_order, (char *));
-STATIC_DCL boolean FDECL(warning_opts, (char *, const char *));
-STATIC_DCL int FDECL(feature_alert_opts, (char *, const char *));
-STATIC_DCL boolean FDECL(duplicate_opt_detection, (const char *, int));
-STATIC_DCL void FDECL(complain_about_duplicate, (const char *, int));
+static void nmcpy(char *, const char *, int);
+static void escapes(const char *, char *);
+static void escapes_ex(const char*, void*, boolean);
+static void rejectoption(const char *);
+static char *string_for_opt(char *, boolean);
+static char *string_for_env_opt(const char *, char *, boolean);
+static void bad_negation(const char *, boolean);
+static int change_inv_order(char *);
+static boolean warning_opts(char *, const char *);
+static int feature_alert_opts(char *, const char *);
+static boolean duplicate_opt_detection(const char *, int);
+static void complain_about_duplicate(const char *, int);
 
-STATIC_DCL const char *FDECL(attr2attrname, (int));
-STATIC_DCL const char * FDECL(msgtype2name, (int));
-STATIC_DCL int NDECL(query_msgtype);
-STATIC_DCL boolean FDECL(msgtype_add, (int, char *));
-STATIC_DCL void FDECL(free_one_msgtype, (int));
-STATIC_DCL int NDECL(msgtype_count);
-STATIC_DCL boolean FDECL(test_regex_pattern, (const char *, const char *));
-STATIC_DCL boolean FDECL(add_menu_coloring_parsed, (char *, int, int));
-STATIC_DCL void FDECL(free_one_menu_coloring, (int));
-STATIC_DCL int NDECL(count_menucolors);
-STATIC_DCL boolean FDECL(parse_role_opts, (BOOLEAN_P, const char *,
-                                           char *, char **));
+static const char *attr2attrname(int);
+static const char * msgtype2name(int);
+static int query_msgtype(void);
+static boolean msgtype_add(int, char *);
+static void free_one_msgtype(int);
+static int msgtype_count(void);
+static boolean test_regex_pattern(const char *, const char *);
+static boolean add_menu_coloring_parsed(char *, int, int);
+static void free_one_menu_coloring(int);
+static int count_menucolors(void);
+static boolean parse_role_opts(boolean, const char *,
+                                           char *, char **);
 
-STATIC_DCL void FDECL(doset_add_menu, (winid, const char *, int, int, int));
-STATIC_DCL void FDECL(opts_add_others, (winid, const char *, int,
-                                        char *, int));
-STATIC_DCL int FDECL(handle_add_list_remove, (const char *, int));
-STATIC_DCL boolean FDECL(special_handling, (const char *,
-                                            BOOLEAN_P, BOOLEAN_P));
-STATIC_DCL const char *FDECL(get_compopt_value, (const char *, char *));
-STATIC_DCL void FDECL(remove_autopickup_exception,
-                      (struct autopickup_exception *));
-STATIC_DCL int FDECL(count_ape_maps, (int *, int *));
+static void doset_add_menu(winid, const char *, int, int, int);
+static void opts_add_others(winid, const char *, int,
+                                        char *, int);
+static int handle_add_list_remove(const char *, int);
+static boolean special_handling(const char *,
+                                            boolean, boolean);
+static boolean parse_hint_difficulty(const char *, int *);
+static const char *get_compopt_value(const char *, char *);
+static void remove_autopickup_exception(struct autopickup_exception *);
+static int count_ape_maps(int *, int *);
 
-STATIC_DCL boolean FDECL(is_wc_option, (const char *));
-STATIC_DCL boolean FDECL(wc_supported, (const char *));
-STATIC_DCL boolean FDECL(is_wc2_option, (const char *));
-STATIC_DCL boolean FDECL(wc2_supported, (const char *));
-STATIC_DCL void FDECL(wc_set_font_name, (int, char *));
-STATIC_DCL int FDECL(wc_set_window_colors, (char *));
+static boolean is_wc_option(const char *);
+static boolean wc_supported(const char *);
+static boolean is_wc2_option(const char *);
+static boolean wc2_supported(const char *);
+static void wc_set_font_name(int, char *);
+static int wc_set_window_colors(char *);
 
 void
-reglyph_darkroom()
+reglyph_darkroom(void)
 {
     if (flags.dark_room && iflags.use_color)
     {
@@ -745,10 +749,7 @@ reglyph_darkroom()
    substring of a particular option name; option string might have
    a colon or equals sign and arbitrary value appended to it */
 boolean
-match_optname(user_string, opt_name, min_length, val_allowed)
-const char *user_string, *opt_name;
-size_t min_length;
-boolean val_allowed;
+match_optname(const char *user_string, const char *opt_name, size_t min_length, boolean val_allowed)
 {
     size_t len = strlen(user_string);
 
@@ -779,8 +780,7 @@ boolean val_allowed;
  * bounds-check itself.
  */
 char *
-nh_getenv(ev)
-const char *ev;
+nh_getenv(const char *ev)
 {
     char *getev = getenv(ev);
 
@@ -792,7 +792,7 @@ const char *ev;
 
 /* process options, possibly including SYSCF */
 void
-process_options_file()
+process_options_file(void)
 {
     init_options();
 #ifdef SYSCF
@@ -822,7 +822,7 @@ process_options_file()
 }
 
 void
-init_options()
+init_options(void)
 {
 #if (defined(UNIX) || defined(VMS)) && defined (TTY_GRAPHICS)
     char *opts;
@@ -869,7 +869,7 @@ init_options()
     flags.end_own = FALSE;
     flags.end_top = 3;
     flags.end_around = 2;
-    flags.paranoia_bits = PARANOID_PRAY | PARANOID_AUTOALL; /* old prayconfirm=TRUE */
+    flags.paranoia_bits = PARANOID_PRAY | PARANOID_AUTOALL | PARANOID_MULTISHOT | PARANOID_CORPSE; /* old prayconfirm=TRUE */
     flags.runmode = RUN_LEAP;
     iflags.msg_history = 20;
     /* msg_window has conflicting defaults for multi-interface binary */
@@ -882,6 +882,7 @@ init_options()
 #endif
     iflags.menu_headings = ATR_INVERSE;
     iflags.getpos_coords = GPCOORDS_NONE;
+    iflags.getpos_look_arrows = TRUE;
 
     /* hero's role, race, &c haven't been chosen yet */
     flags.initrole = flags.initrace = flags.initgend = flags.initalign
@@ -977,17 +978,22 @@ init_options()
     flags.spellorder = SORTBY_NONE;
     flags.auto_bag_in_style = 0;
     flags.force_hint = (CasualMode || ModernMode);
-    flags.max_hint_difficulty = DEFAULT_MAX_HINT_DIFFICULTY;
+    iflags.max_hint_difficulty = DEFAULT_MAX_HINT_DIFFICULTY;
     iflags.run_spot_distance = DEFAULT_RUN_SPOT_DISTANCE;
+    iflags.spell_hotbar_autoadd = FALSE;
+    iflags.spell_hotbar_autoadd_initial = FALSE;
 
     if (initial_flags.click_action_set)
         flags.self_click_action = initial_flags.click_action_value;
 
     if (initial_flags.metric_system_set)
-        flags.metric_system = initial_flags.metric_system_value;
+        iflags.metric_system = initial_flags.metric_system_value;
 
     if (initial_flags.dice_as_ranges_set)
         iflags.show_dice_as_ranges = initial_flags.dice_as_ranges_value;
+
+    if (initial_flags.damage_formula_set)
+        iflags.show_damage_formula = initial_flags.damage_formula_value;
 
     if (initial_flags.worn_shows_equipment_set)
         iflags.worn_shows_equipment = initial_flags.worn_shows_equipment_value;
@@ -997,6 +1003,12 @@ init_options()
 
     if (initial_flags.autodig_set)
         flags.autodig = initial_flags.autodig_value;
+
+    if (initial_flags.spell_hotbar_autoadd_set)
+        iflags.spell_hotbar_autoadd = initial_flags.spell_hotbar_autoadd_value;
+
+    if (initial_flags.spell_hotbar_autoadd_initial_set)
+        iflags.spell_hotbar_autoadd_initial = initial_flags.spell_hotbar_autoadd_initial_value;
 
     if (initial_flags.ignore_stopping_set)
         flags.ignore_stopping = initial_flags.ignore_stopping_value;
@@ -1019,6 +1031,9 @@ init_options()
 
     if (initial_flags.getpos_arrows_set)
         iflags.getpos_arrows = initial_flags.getpos_arrows_value;
+
+    if (initial_flags.getpos_look_arrows_set)
+        iflags.getpos_look_arrows = initial_flags.getpos_look_arrows_value;
 
     /* GUI setting will override anything in the default options file; if no GUI, options file will be used */
     if (initial_flags.engrave_quick_set)
@@ -1062,7 +1077,7 @@ init_options()
 }
 
 void
-finish_options()
+finish_options(void)
 {
 #ifndef MAC
     char *opts = getenv("NETHACKOPTIONS");
@@ -1146,11 +1161,8 @@ finish_options()
 
 /* copy up to maxlen-1 characters; 'dest' must be able to hold maxlen;
    treat comma as alternate end of 'src' */
-STATIC_OVL void
-nmcpy(dest, src, maxlen)
-char *dest;
-const char *src;
-int maxlen;
+static void
+nmcpy(char *dest, const char *src, int maxlen)
 {
     int count;
 
@@ -1162,6 +1174,11 @@ int maxlen;
     *dest = '\0';
 }
 
+/*
+ * Parameters:
+ *   cp: might be 'tp', updating in place
+ *   tp: result is never longer than 'cp'
+ */
 /*
  * escapes(): escape expansion for showsyms.  C-style escapes understood
  * include \n, \b, \t, \r, \xnnn (hex), \onnn (octal), \nnn (decimal).
@@ -1184,19 +1201,19 @@ int maxlen;
  * an appropriate digit will also fall through to \<other> and yield 'X'
  * or 'O', plus stop if the non-digit is end-of-string.
  */
-STATIC_OVL void
-escapes(cp, tp)
-const char* cp; /* might be 'tp', updating in place */
-char* tp; /* result is never longer than 'cp' */
+static void
+escapes(const char *cp, char *tp)
 {
     escapes_ex(cp, tp, FALSE);
 }
 
-STATIC_OVL void
-escapes_ex(cp, tp, tp_is_nhsym)
-const char *cp; /* might be 'tp', updating in place */
-void *tp; /* result is never longer than 'cp' */
-boolean tp_is_nhsym;
+/*
+ * Parameters:
+ *   cp: might be 'tp', updating in place
+ *   tp: result is never longer than 'cp'
+ */
+static void
+escapes_ex(const char *cp, void *tp, boolean tp_is_nhsym)
 {
     static NEARDATA const char oct[] = "01234567", dec[] = "0123456789",
                                hex[] = "00112233445566778899aAbBcCdDeEfF";
@@ -1283,9 +1300,8 @@ boolean tp_is_nhsym;
         *tp_char = '\0';
 }
 
-STATIC_OVL void
-rejectoption(optname)
-const char *optname;
+static void
+rejectoption(const char *optname)
 {
 #ifdef MICRO
     pline("\"%s\" settable only from %s.", optname, configfile);
@@ -1314,10 +1330,8 @@ OPTIONS=gender
 
 */
 
-STATIC_OVL char *
-string_for_opt(opts, val_optional)
-char *opts;
-boolean val_optional;
+static char *
+string_for_opt(char *opts, boolean val_optional)
 {
     char *colon, *equals;
 
@@ -1334,11 +1348,8 @@ boolean val_optional;
     return colon;
 }
 
-STATIC_OVL char *
-string_for_env_opt(optname, opts, val_optional)
-const char *optname;
-char *opts;
-boolean val_optional;
+static char *
+string_for_env_opt(const char *optname, char *opts, boolean val_optional)
 {
     if (!initial) {
         rejectoption(optname);
@@ -1347,10 +1358,8 @@ boolean val_optional;
     return string_for_opt(opts, val_optional);
 }
 
-STATIC_OVL void
-bad_negation(optname, with_parameter)
-const char *optname;
-boolean with_parameter;
+static void
+bad_negation(const char *optname, boolean with_parameter)
 {
     pline_The("%s option may not %sbe negated.", optname,
               with_parameter ? "both have a value and " : "");
@@ -1365,9 +1374,8 @@ boolean with_parameter;
  * This routine returns 1 unless there is a duplicate or bad char in
  * the string.
  */
-STATIC_OVL int
-change_inv_order(op)
-char *op;
+static int
+change_inv_order(char *op)
 {
     int oc_sym, num;
     char *sp, buf[QBUFSZ];
@@ -1413,10 +1421,8 @@ char *op;
     return retval;
 }
 
-STATIC_OVL boolean
-warning_opts(opts, optype)
-register char *opts;
-const char *optype;
+static boolean
+warning_opts(char *opts, const char *optype)
 {
     nhsym translate[WARNCOUNT];
     int length = 0, i;
@@ -1441,8 +1447,7 @@ const char *optype;
 }
 
 void
-assign_warnings(graph_chars)
-register nhsym *graph_chars;
+assign_warnings(nhsym *graph_chars)
 {
     int i;
 
@@ -1451,10 +1456,8 @@ register nhsym *graph_chars;
             warnsyms[i] = graph_chars[i];
 }
 
-STATIC_OVL int
-feature_alert_opts(op, optn)
-char *op;
-const char *optn;
+static int
+feature_alert_opts(char *op, const char *optn)
 {
     char buf[BUFSZ];
     uint64_t fnv = get_feature_notice_ver(op); /* version.c */
@@ -1484,8 +1487,7 @@ const char *optn;
 }
 
 void
-set_duplicate_opt_detection(on_or_off)
-int on_or_off;
+set_duplicate_opt_detection(int on_or_off)
 {
     int k, *optptr;
 
@@ -1515,10 +1517,12 @@ int on_or_off;
     }
 }
 
-STATIC_OVL boolean
-duplicate_opt_detection(opts, iscompound)
-const char *opts;
-int iscompound; /* 0 == boolean option, 1 == compound */
+/*
+ * Parameters:
+ *   iscompound: 0 == boolean option, 1 == compound
+ */
+static boolean
+duplicate_opt_detection(const char *opts, int iscompound)
 {
     int i, *optptr;
 
@@ -1549,10 +1553,12 @@ int iscompound; /* 0 == boolean option, 1 == compound */
     return FALSE;
 }
 
-STATIC_OVL void
-complain_about_duplicate(opts, iscompound)
-const char *opts;
-int iscompound; /* 0 == boolean option, 1 == compound */
+/*
+ * Parameters:
+ *   iscompound: 0 == boolean option, 1 == compound
+ */
+static void
+complain_about_duplicate(const char *opts, int iscompound)
 {
 #ifdef MAC
     /* the Mac has trouble dealing with the output of messages while
@@ -1567,7 +1573,7 @@ int iscompound; /* 0 == boolean option, 1 == compound */
 }
 
 /* paranoia[] - used by parseoptions() and special_handling() */
-STATIC_VAR const struct paranoia_opts {
+static const struct paranoia_opts {
     int flagmask;        /* which paranoid option */
     const char *argname; /* primary name */
     int argMinLen;       /* minimum number of letters to match */
@@ -1611,6 +1617,12 @@ STATIC_VAR const struct paranoia_opts {
       "yes vs y to tip a container" },
     { PARANOID_WIELDED_WEAPON, "Wielded-weapon", 1, (const char*)0, 0,
       "y to attack with a weapon" },
+    { PARANOID_VEGAN, "vegan", 1, (const char*)0, 0,
+      "y to eat non-vegan food" },
+    { PARANOID_MULTISHOT, "multishot", 1, (const char*)0, 0,
+      "y to continue firing after target is killed" },
+    { PARANOID_CORPSE, "corpse", 1, (const char*)0, 0,
+      "y to eat corpses of unknown freshness" },
       /* for config file parsing; interactive menu skips these */
     { 0, "none", 4, 0, 0, 0 }, /* require full word match */
     { ~0, "all", 3, 0, 0, 0 }, /* ditto */
@@ -1668,8 +1680,7 @@ static const struct {
 };
 
 const char *
-clr2colorname(clr)
-int clr;
+clr2colorname(int clr)
 {
     int i;
 
@@ -1681,8 +1692,7 @@ int clr;
 
 /* Note: compares only the const pointers, not the actual strings */
 int
-clrnameptr2color(clrnameptr)
-const char* clrnameptr;
+clrnameptr2color(const char *clrnameptr)
 {
     int i;
 
@@ -1693,8 +1703,7 @@ const char* clrnameptr;
 }
 
 int
-match_str2clr(str)
-char *str;
+match_str2clr(char *str)
 {
     int i, c = CLR_MAX;
 
@@ -1717,9 +1726,8 @@ char *str;
     return c;
 }
 
-STATIC_OVL const char *
-attr2attrname(attr)
-int attr;
+static const char *
+attr2attrname(int attr)
 {
     int i;
 
@@ -1730,9 +1738,7 @@ int attr;
 }
 
 int
-match_str2attr(str, complain)
-const char *str;
-boolean complain;
+match_str2attr(const char *str, boolean complain)
 {
     int i, a = -1;
 
@@ -1750,8 +1756,7 @@ boolean complain;
 }
 
 int
-query_color(prompt)
-const char *prompt;
+query_color(const char *prompt)
 {
     winid tmpwin;
     anything any;
@@ -1792,8 +1797,7 @@ const char *prompt;
    for status highlighting, multiple attributes are allowed [overkill;
    life would be much simpler if that were restricted to one also...] */
 int
-query_attr(prompt)
-const char *prompt;
+query_attr(const char *prompt)
 {
     winid tmpwin;
     anything any;
@@ -1805,7 +1809,7 @@ const char *prompt;
     if (prompt && strstri(prompt, "menu headings"))
         default_attr = iflags.menu_headings;
     tmpwin = create_nhwindow(NHW_MENU);
-    start_menu_ex(tmpwin, GHMENU_STYLE_CHOOSE_SIMPLE);
+    start_menu_style(tmpwin, GHMENU_STYLE_CHOOSE_SIMPLE);
     any = zeroany;
     for (i = 0; i < SIZE(attrnames); i++) {
         if (!attrnames[i].name)
@@ -1883,9 +1887,8 @@ static const struct {
     { "norep", MSGTYP_NOREP, "Do not repeat the message" }
 };
 
-STATIC_OVL const char *
-msgtype2name(typ)
-int typ;
+static const char *
+msgtype2name(int typ)
 {
     int i;
 
@@ -1896,7 +1899,7 @@ int typ;
 }
 
 int
-query_msgtype()
+query_msgtype(void)
 {
     winid tmpwin;
     anything any;
@@ -1923,10 +1926,8 @@ query_msgtype()
     return -1;
 }
 
-STATIC_OVL boolean
-msgtype_add(typ, pattern)
-int typ;
-char *pattern;
+static boolean
+msgtype_add(int typ, char *pattern)
 {
     struct plinemsg_type *tmp = (struct plinemsg_type *) alloc(sizeof *tmp);
 
@@ -1947,7 +1948,7 @@ char *pattern;
 }
 
 void
-msgtype_free()
+msgtype_free(void)
 {
     struct plinemsg_type *tmp, *tmp2 = 0;
 
@@ -1960,9 +1961,12 @@ msgtype_free()
     plinemsg_types = (struct plinemsg_type *) 0;
 }
 
-STATIC_OVL void
-free_one_msgtype(idx)
-int idx; /* 0 .. */
+/*
+ * Parameters:
+ *   idx: 0 ..
+ */
+static void
+free_one_msgtype(int idx)
 {
     struct plinemsg_type *tmp = plinemsg_types;
     struct plinemsg_type *prev = NULL;
@@ -1986,10 +1990,12 @@ int idx; /* 0 .. */
     }
 }
 
+/*
+ * Parameters:
+ *   norepeat: called from Norep(via pline)
+ */
 int
-msgtype_type(msg, norepeat)
-const char *msg;
-boolean norepeat; /* called from Norep(via pline) */
+msgtype_type(const char *msg, boolean norepeat)
 {
     struct plinemsg_type *tmp = plinemsg_types;
 
@@ -2006,9 +2012,7 @@ boolean norepeat; /* called from Norep(via pline) */
 /* negate one or more types of messages so that their type handling will
    be disabled or re-enabled; MSGTYPE_NORMAL (value 0) is not affected */
 void
-hide_unhide_msgtypes(hide, hide_mask)
-boolean hide;
-int hide_mask;
+hide_unhide_msgtypes(boolean hide, int hide_mask)
 {
     struct plinemsg_type *tmp;
     int mt;
@@ -2023,8 +2027,8 @@ int hide_mask;
     }
 }
 
-STATIC_OVL int
-msgtype_count(VOID_ARGS)
+static int
+msgtype_count(void)
 {
     int c = 0;
     struct plinemsg_type *tmp = plinemsg_types;
@@ -2037,8 +2041,7 @@ msgtype_count(VOID_ARGS)
 }
 
 boolean
-msgtype_parse_add(str)
-char *str;
+msgtype_parse_add(char *str)
 {
     char pattern[256];
     char msgtype[11];
@@ -2069,10 +2072,8 @@ char *str;
     return FALSE;
 }
 
-STATIC_OVL boolean
-test_regex_pattern(str, errmsg)
-const char *str;
-const char *errmsg;
+static boolean
+test_regex_pattern(const char *str, const char *errmsg)
 {
     static const char re_error[] = "Regex error";
     struct nhregex *match;
@@ -2097,9 +2098,7 @@ const char *errmsg;
 }
 
 boolean
-add_menu_coloring_parsed(str, c, a)
-char *str;
-int c, a;
+add_menu_coloring_parsed(char *str, int c, int a)
 {
     static const char re_error[] = "Menucolor regex error";
     struct menucoloring *tmp;
@@ -2128,10 +2127,13 @@ int c, a;
     }
 }
 
+/*
+ * Parameters:
+ *   tmpstr: never Null but could be empty
+ */
 /* parse '"regex_string"=color&attr' and add it to menucoloring */
 boolean
-add_menu_coloring(tmpstr)
-char *tmpstr; /* never Null but could be empty */
+add_menu_coloring(char *tmpstr)
 {
     int c = NO_COLOR, a = ATR_NONE;
     char *tmps, *cs, *amp;
@@ -2178,9 +2180,7 @@ char *tmpstr; /* never Null but could be empty */
 }
 
 boolean
-get_menu_coloring(str, color, attr)
-const char *str;
-int *color, *attr;
+get_menu_coloring(const char *str, int *color, int *attr)
 {
     struct menucoloring *tmpmc;
 
@@ -2195,8 +2195,7 @@ int *color, *attr;
 }
 
 int
-get_menu_coloring_index(str)
-const char* str;
+get_menu_coloring_index(const char *str)
 {
     int indx = 0;
     struct menucoloring* tmpmc;
@@ -2216,8 +2215,7 @@ const char* str;
 }
 
 boolean
-free_menu_coloring_str(str)
-const char* str;
+free_menu_coloring_str(const char *str)
 {
     int i = get_menu_coloring_index(str);
     if (i >= 0)
@@ -2231,7 +2229,7 @@ const char* str;
 
 
 void
-free_menu_coloring()
+free_menu_coloring(void)
 {
     struct menucoloring *tmp, *tmp2;
 
@@ -2248,9 +2246,12 @@ free_menu_coloring()
     menu_colorings = 0;
 }
 
-STATIC_OVL void
-free_one_menu_coloring(idx)
-int idx; /* 0 .. */
+/*
+ * Parameters:
+ *   idx: 0 ..
+ */
+static void
+free_one_menu_coloring(int idx)
 {
     struct menucoloring *tmp = menu_colorings;
     struct menucoloring *prev = NULL;
@@ -2274,8 +2275,8 @@ int idx; /* 0 .. */
     }
 }
 
-STATIC_OVL int
-count_menucolors(VOID_ARGS)
+static int
+count_menucolors(void)
 {
     struct menucoloring *tmp;
     int count = 0;
@@ -2286,8 +2287,7 @@ count_menucolors(VOID_ARGS)
 }
 
 boolean
-menu_style_allows_menu_coloring(style)
-int style;
+menu_style_allows_menu_coloring(int style)
 {
     switch (style)
     {
@@ -2334,12 +2334,8 @@ int style;
     }
 }
 
-STATIC_OVL boolean
-parse_role_opts(negated, fullname, opts, opp)
-boolean negated;
-const char *fullname;
-char *opts;
-char **opp;
+static boolean
+parse_role_opts(boolean negated, const char *fullname, char *opts, char **opp)
 {
     char *op = *opp;
 
@@ -2372,8 +2368,7 @@ char **opp;
 
 /* Check if character c is illegal as a menu command key */
 boolean
-illegal_menu_cmd_key(c)
-char c;
+illegal_menu_cmd_key(char c)
 {
     if (c == 0 || c == '\r' || c == '\n' || c == '\033'
         || c == ' ' || digit(c) || (letter(c) && c != '@')) {
@@ -2391,10 +2386,67 @@ char c;
     return FALSE;
 }
 
+/* accepts "off", a difficulty name ignoring case, spaces and underscores, or a number */
+static boolean
+parse_hint_difficulty(const char *str, int *val_p)
+{
+    char buf[BUFSZ], namebuf[BUFSZ];
+    const char *p;
+    int i, n;
+
+    n = 0;
+    for (p = str; *p && n < BUFSZ - 1; p++)
+    {
+        if (*p != ' ' && *p != '\t' && *p != '_')
+            buf[n++] = lowc(*p);
+    }
+    buf[n] = '\0';
+
+    if (!strcmp(buf, "off"))
+    {
+        *val_p = MIN_DIFFICULTY_LEVEL - 1;
+        return TRUE;
+    }
+
+    for (i = MIN_DIFFICULTY_LEVEL; i <= MAX_DIFFICULTY_LEVEL; i++)
+    {
+        n = 0;
+        for (p = get_game_difficulty_text(i); *p && n < BUFSZ - 1; p++)
+        {
+            if (*p != ' ' && *p != '_')
+                namebuf[n++] = lowc(*p);
+        }
+        namebuf[n] = '\0';
+        if (!strcmp(buf, namebuf))
+        {
+            *val_p = i;
+            return TRUE;
+        }
+    }
+
+    p = buf;
+    if (*p == '-')
+        p++;
+    if (!*p)
+        return FALSE;
+    for (; *p; p++)
+    {
+        if (!digit(*p))
+            return FALSE;
+    }
+    if (strlen(buf) > 3) /* keeps atoi() from overflowing */
+        return FALSE;
+
+    i = atoi(buf);
+    if (i < MIN_DIFFICULTY_LEVEL - 1 || i > MAX_DIFFICULTY_LEVEL)
+        return FALSE;
+
+    *val_p = i;
+    return TRUE;
+}
+
 boolean
-parseoptions(opts, tinitial, tfrom_file)
-register char *opts;
-boolean tinitial, tfrom_file;
+parseoptions(char *opts, boolean tinitial, boolean tfrom_file)
 {
     char *op;
     unsigned num;
@@ -2678,6 +2730,23 @@ boolean tinitial, tfrom_file;
         return retval;
     }
 
+    fullname = "tigername";
+    if (match_optname(opts, fullname, 9, TRUE)) {
+        if (duplicate)
+            complain_about_duplicate(opts, 1);
+        if (negated) {
+            bad_negation(fullname, FALSE);
+            return FALSE;
+        }
+        else if ((op = string_for_env_opt(fullname, opts, FALSE)) != 0) {
+            nmcpy(tigername, op, PL_PSIZ);
+        }
+        else
+            return FALSE;
+        sanitize_name(tigername);
+        return retval;
+    }
+
     fullname = "doggender";
     if (match_optname(opts, fullname, 9, TRUE)) {
         if (duplicate)
@@ -2821,6 +2890,36 @@ boolean tinitial, tfrom_file;
                 break;
             default:
                 config_error_add("Unrecognized wolf gender '%s'.", op);
+                return FALSE;
+                break;
+            }
+        }
+        return retval;
+    }
+
+    fullname = "tigergender";
+    if (match_optname(opts, fullname, 11, TRUE)) {
+        if (duplicate)
+            complain_about_duplicate(opts, 1);
+        if (negated) {
+            bad_negation(fullname, FALSE);
+            return FALSE;
+        }
+        if ((op = string_for_env_opt(fullname, opts, negated)) != 0) {
+            switch (lowc(*op)) {
+            case 'f': /* female */
+                tigergender = 2;
+                break;
+            case 'm': /* male */
+                tigergender = 1;
+                break;
+            case 'n': /* neuter or none */
+            case 'r': /* random */
+            case '*': /* random */
+                tigergender = 0;
+                break;
+            default:
+                config_error_add("Unrecognized tiger gender '%s'.", op);
                 return FALSE;
                 break;
             }
@@ -3921,7 +4020,7 @@ boolean tinitial, tfrom_file;
                 DISCLOSE_YES_WITHOUT_PROMPT, DISCLOSE_NO_WITHOUT_PROMPT,
                 DISCLOSE_SPECIAL_WITHOUT_PROMPT, '\0'
             };
-            register char c, *dop;
+            char c, *dop;
 
             c = lowc(*op);
             if (c == 'k')
@@ -4575,6 +4674,7 @@ boolean tinitial, tfrom_file;
             if (!initial)
             {
                 need_redraw = TRUE;
+                need_here_window = TRUE;
             }
         }
         return retval;
@@ -4676,7 +4776,7 @@ boolean tinitial, tfrom_file;
         if (negated)
         {
             bad_negation(fullname, TRUE);
-            itmp = GNH_DEF_TALK_COUNT;
+            itmp = DEF_LAST_ITEM_SHOW_DURATION;
             retval = FALSE;
         }
         else if (op)
@@ -4691,7 +4791,7 @@ boolean tinitial, tfrom_file;
         }
         else
         {
-            flags.talk_effect_length = itmp;
+            flags.last_item_show_duration = itmp;
         }
         return retval;
     }
@@ -5001,27 +5101,21 @@ boolean tinitial, tfrom_file;
     {
         int itmp = 0;
 
-        op = string_for_opt(opts, negated);
         if (negated)
         {
-            bad_negation(fullname, TRUE);
-            itmp = MIN_DIFFICULTY_LEVEL;
-            retval = FALSE;
+            iflags.max_hint_difficulty = MIN_DIFFICULTY_LEVEL - 1;
+            return retval;
         }
-        else if (op)
+        op = string_for_opt(opts, FALSE);
+        if (!op)
+            return FALSE;
+        if (!parse_hint_difficulty(op, &itmp))
         {
-            itmp = atoi(op);
+            config_error_add("'%s' requires off, a difficulty from standard to grand master, or a number between %d and %d",
+                             fullname, MIN_DIFFICULTY_LEVEL - 1, MAX_DIFFICULTY_LEVEL);
+            return FALSE;
         }
-
-        if (itmp < MIN_DIFFICULTY_LEVEL - 1 || itmp > MAX_DIFFICULTY_LEVEL)
-        {
-            config_error_add("'%s' requires a value between %d and %d", fullname, MIN_DIFFICULTY_LEVEL - 1, MAX_DIFFICULTY_LEVEL);
-            retval = FALSE;
-        }
-        else
-        {
-            flags.max_hint_difficulty = itmp;
-        }
+        iflags.max_hint_difficulty = (schar) itmp;
         return retval;
     }
 
@@ -5472,9 +5566,9 @@ boolean tinitial, tfrom_file;
             {
                 issue_boolean_gui_command(GUI_CMD_TOGGLE_CHARACTER_CLICK_ACTION, flags.self_click_action);
             }
-            else if (boolopt[i].addr == &flags.metric_system)
+            else if (boolopt[i].addr == &iflags.metric_system)
             {
-                issue_boolean_gui_command(GUI_CMD_TOGGLE_METRIC_SYSTEM, flags.metric_system);
+                issue_boolean_gui_command(GUI_CMD_TOGGLE_METRIC_SYSTEM, iflags.metric_system);
             }
             else if (boolopt[i].addr == &iflags.worn_shows_equipment)
             {
@@ -5487,6 +5581,10 @@ boolean tinitial, tfrom_file;
             else if (boolopt[i].addr == &iflags.show_dice_as_ranges)
             {
                 issue_boolean_gui_command(GUI_CMD_TOGGLE_DICE_AS_RANGES, iflags.show_dice_as_ranges);
+            }
+            else if (boolopt[i].addr == &iflags.show_damage_formula)
+            {
+                issue_boolean_gui_command(GUI_CMD_TOGGLE_DAMAGE_FORMULA, iflags.show_damage_formula);
             }
             else if (boolopt[i].addr == &flags.autodig)
             {
@@ -5598,8 +5696,7 @@ boolean tinitial, tfrom_file;
 
 /* parse key:command */
 boolean
-parsebindings(bindings)
-char* bindings;
+parsebindings(char *bindings)
 {
     char *bind;
     char key;
@@ -5650,27 +5747,26 @@ char* bindings;
     return TRUE;
 }
 
-STATIC_VAR NEARDATA const char *menutype[] = { "traditional", "combination",
+static NEARDATA const char *menutype[] = { "traditional", "combination",
                                            "full", "partial" };
 
-STATIC_VAR NEARDATA const char *burdentype[] = { "unencumbered", "burdened",
+static NEARDATA const char *burdentype[] = { "unencumbered", "burdened",
                                              "stressed",     "strained",
                                              "overtaxed",    "overloaded" };
 
-STATIC_VAR NEARDATA const char *runmodes[] = { "teleport", "run", "walk",
+static NEARDATA const char *runmodes[] = { "teleport", "run", "walk",
                                            "crawl" };
 
-STATIC_VAR NEARDATA const char *quickengravemodes[] = { "0 (always ask)", "1 (always finger)", "2 (last item)" };
+static NEARDATA const char *quickengravemodes[] = { "0 (always ask)", "1 (always finger)", "2 (last item)" };
 
-STATIC_VAR NEARDATA const char *sortltype[] = { "none", "loot", "full" };
+static NEARDATA const char *sortltype[] = { "none", "loot", "full" };
 
 /*
  * Convert the given string of object classes to a string of default object
  * symbols.
  */
 void
-oc_to_str(src, dest)
-char *src, *dest;
+oc_to_str(char *src, char *dest)
 {
     int i;
 
@@ -5688,8 +5784,7 @@ char *src, *dest;
  * maps valid C strings.
  */
 void
-add_menu_cmd_alias(from_ch, to_ch)
-char from_ch, to_ch;
+add_menu_cmd_alias(char from_ch, char to_ch)
 {
     if (n_menu_mapped >= MAX_MENU_MAPPED_CMDS) {
         pline("out of menu map space.");
@@ -5703,8 +5798,7 @@ char from_ch, to_ch;
 }
 
 char
-get_menu_cmd_key(ch)
-char ch;
+get_menu_cmd_key(char ch)
 {
     char *found = index(mapped_menu_op, ch);
 
@@ -5721,8 +5815,7 @@ char ch;
  * doesn't match anything, just return the original.
  */
 char
-map_menu_cmd(ch)
-char ch;
+map_menu_cmd(char ch)
 {
     char *found = index(mapped_menu_cmds, ch);
 
@@ -5735,9 +5828,7 @@ char ch;
 }
 
 void
-show_menu_controls(win, dolist)
-winid win;
-boolean dolist;
+show_menu_controls(winid win, boolean dolist)
 {
     char buf[BUFSZ];
 
@@ -5794,23 +5885,23 @@ boolean dolist;
 
 #define MAX_OPT_VALUE_LENGTH 20
 
-STATIC_VAR char fmtstr_doset_notab_buf[BUFSZ] = "%s%-15s [%s]   ";
-STATIC_VAR const char* fmtstr_doset_tab = "%s\t[%s]";
+static char fmtstr_doset_notab_buf[BUFSZ] = "%s%-15s [%s]   ";
+static const char* fmtstr_doset_tab = "%s\t[%s]";
 
+/*
+ * Parameters:
+ *   win: window to add to
+ *   option: option name
+ */
 /* doset('O' command) menu entries for compound options */
-STATIC_OVL void
-doset_add_menu(win, option, idx, indexoffset, notruncate)
-winid win;          /* window to add to */
-const char *option; /* option name */
-int indexoffset;    /* value to add to index in compopt[], or zero
-                       if option cannot be changed */
-int idx, notruncate;
+static void
+doset_add_menu(winid win, const char *option, int idx, int indexoffset, int notruncate)
 {
     if (!option)
         return;
 
     const char *value = "unknown"; /* current value */
-    char buf[BUFSZ] = "", buf2[BUFSZ] = "", buf3[BUFSZ] = "";
+    char buf[BUFSZ * 6] = "", buf2[BUFSZ * 4] = "", buf3[BUFSZ] = "";
     anything any;
     int i;
 
@@ -5839,7 +5930,13 @@ int idx, notruncate;
             Sprintf(eos(buf3), "\t%s", compopt[i].descr);
     }
 
-    issue_breadcrumb2("doset_add_menu", i);
+    char optbuf[BUFSZ];
+    Strncpy(optbuf, option ? option : "(null)", BUFSZ - 1);
+    optbuf[BUFSZ - 1] = 0;
+
+    //char bcbuf[BUFSZ * 2];
+    //Sprintf(bcbuf, "doset_add_menu: option: %s, %s", optbuf, compopt[i].name);
+    //issue_breadcrumb3(bcbuf, i, indexoffset);
     if (indexoffset == 0) {
         any.a_int = 0;
         value = get_compopt_value(option, buf2);
@@ -5856,13 +5953,15 @@ int idx, notruncate;
     }
     /* "    " replaces "a - " -- assumes menus follow that style */
 
-    char valuebuf[BUFSZ] = "";
+    char valuebuf[BUFSZ * 4] = "";
 #ifdef GNH_MOBILE
-    Strcpy(valuebuf, value ? value : "null");
+    Strncpy(valuebuf, value ? value : "null", BUFSZ * 4 - 1);
+    valuebuf[BUFSZ * 4 - 1] = 0;
 #else
     if (notruncate && !iflags.menu_tab_sep)
     {
-        Strcpy(valuebuf, value ? value : "null");
+        Strncpy(valuebuf, value ? value : "null", BUFSZ * 4 - 1);
+        valuebuf[BUFSZ * 4 - 1] = 0;
     }
     else
     {
@@ -5885,29 +5984,24 @@ int idx, notruncate;
         *p = 0;
         Strcat(buf4, "  ");
 
-        Sprintf(buf, fmtstr_doset_notab_buf, any.a_int ? "" : "    ", option, valuebuf);
+        Sprintf(buf, fmtstr_doset_notab_buf, any.a_int ? "" : "    ", optbuf, valuebuf);
         Strcat(buf, buf4);
     }
     else
     {
-        Sprintf(buf, fmtstr_doset_tab, option, valuebuf);
+        Sprintf(buf, fmtstr_doset_tab, optbuf, valuebuf);
     }
     Strcat(buf, buf3);
     add_menu(win, NO_GLYPH, &any, 0, 0, ATR_INDENT_AT_DOUBLE_SPACE | ATR_ALT_DIVISORS, NO_COLOR, buf, MENU_UNSELECTED);
 }
 
-STATIC_OVL void
-opts_add_others(win, name, id, bufx, nset)
-winid win;
-const char *name;
-int id;
-char *bufx;
-int nset;
+static void
+opts_add_others(winid win, const char *name, int id, char *bufx, int nset)
 {
     if (!name)
         return;
 
-    char buf[BUFSZ] = "", buf2[BUFSZ] = "";
+    char buf[BUFSZ * 2] = "", buf2[BUFSZ * 2] = "";
     anything any = zeroany;
 
     any.a_int = id;
@@ -5923,7 +6017,7 @@ int nset;
 }
 
 int
-count_apes(VOID_ARGS)
+count_apes(void)
 {
     return count_ape_maps((int *) 0, (int *) 0);
 }
@@ -5940,7 +6034,7 @@ static struct other_opts {
     const char *name;
     int optflags;
     enum opt_other_enums code;
-    int NDECL((*othr_count_func));
+    int (*othr_count_func)(void);
 } othropt[] = {
     { "autopickup exceptions", SET_IN_GAME, OPT_OTHER_APEXC, count_apes },
     { "menu colors", SET_IN_GAME, OPT_OTHER_MENUCOLOR, count_menucolors },
@@ -5954,10 +6048,8 @@ static struct other_opts {
 
 /* the 'O' command */
 int
-doset(VOID_ARGS) /* changing options via menu by Per Liboriussen */
+doset(void) /* changing options via menu by Per Liboriussen */
 {
-    issue_breadcrumb("Starting doset");
-
     static boolean made_fmtstr = FALSE;
     char buf[BUFSZ] = DUMMY, buf2[BUFSZ] = DUMMY;
     const char *name;
@@ -5971,7 +6063,7 @@ doset(VOID_ARGS) /* changing options via menu by Per Liboriussen */
     size_t longest_name_len;
 
     tmpwin = create_nhwindow(NHW_MENU);
-    start_menu_ex(tmpwin, GHMENU_STYLE_OPTIONS);
+    start_menu_style(tmpwin, GHMENU_STYLE_OPTIONS);
 
 #ifdef notyet /* SYSCF */
     /* XXX I think this is still fragile.  Fixing initial/from_file and/or
@@ -6243,6 +6335,7 @@ doset(VOID_ARGS) /* changing options via menu by Per Liboriussen */
                 }
             }
         }
+        issue_gui_command(GUI_CMD_REPORT_HERE_WINDOW_SIZE, iflags.wc2_here_window_size, iflags.wc2_herewindow ? 1 : 0, (const char*)0);
     }
 
     if (need_issue_gui_command)
@@ -6297,10 +6390,8 @@ doset(VOID_ARGS) /* changing options via menu by Per Liboriussen */
 }
 
 /* common to msg-types, menu-colors, autopickup-exceptions */
-STATIC_OVL int
-handle_add_list_remove(optname, numtotal)
-const char *optname;
-int numtotal;
+static int
+handle_add_list_remove(const char *optname, int numtotal)
 {
     winid tmpwin;
     anything any;
@@ -6347,10 +6438,8 @@ int numtotal;
 struct symsetentry *symset_list = 0; /* files.c will populate this with
                                       * list of available sets */
 
-STATIC_OVL boolean
-special_handling(optname, setinitial, setfromfile)
-const char *optname;
-boolean setinitial, setfromfile;
+static boolean
+special_handling(const char *optname, boolean setinitial, boolean setfromfile)
 {
     winid tmpwin;
     anything any;
@@ -6889,11 +6978,11 @@ boolean setinitial, setfromfile;
         }
         end_menu(tmpwin, "Select maximum hint difficulty level:");
         if (select_menu(tmpwin, PICK_ONE, &mode_pick) > 0) {
-            flags.max_hint_difficulty = mode_pick->item.a_int - 1 + (MIN_DIFFICULTY_LEVEL - 1);
+            iflags.max_hint_difficulty = mode_pick->item.a_int - 1 + (MIN_DIFFICULTY_LEVEL - 1);
             free((genericptr_t)mode_pick);
             multicolor_buffer[0] = CLR_MSG_HINT;
             multicolor_buffer[1] = CLR_COMPOUND_OPT_SET;
-            pline_multi_ex(ATR_NONE, NO_COLOR, no_multiattrs, multicolor_buffer, "Option \'%s\' is now %s.", optname, flags.max_hint_difficulty < MIN_DIFFICULTY_LEVEL ? "off" : get_game_difficulty_text(flags.max_hint_difficulty));
+            pline_multi_ex(ATR_NONE, NO_COLOR, no_multiattrs, multicolor_buffer, "Option \'%s\' is now %s.", optname, iflags.max_hint_difficulty < MIN_DIFFICULTY_LEVEL ? "off" : get_game_difficulty_text(iflags.max_hint_difficulty));
         }
         destroy_nhwindow(tmpwin);
     } else if (!strcmp("right_click_command", optname) || !strcmp("middle_click_command", optname)) {
@@ -7303,10 +7392,8 @@ boolean setinitial, setfromfile;
 
 /* This is ugly. We have all the option names in the compopt[] array,
    but we need to look at each option individually to get the value. */
-STATIC_OVL const char *
-get_compopt_value(optname, buf)
-const char *optname;
-char *buf;
+static const char *
+get_compopt_value(const char *optname, char *buf)
 {
     if (!buf)
         return buf;
@@ -7441,6 +7528,8 @@ char *buf;
         Sprintf(buf, "%s", luggagename[0] ? luggagename : none);
     else if (!strcmp(optname, "wolfname"))
         Sprintf(buf, "%s", wolfname[0] ? wolfname : none);
+    else if (!strcmp(optname, "tigername"))
+        Sprintf(buf, "%s", tigername[0] ? tigername : none);
     else if (!strcmp(optname, "map_mode")) {
         i = iflags.wc_map_mode;
         Sprintf(buf, "%s",
@@ -7584,6 +7673,10 @@ char *buf;
         Sprintf(buf, "%s", (wolfgender == 1) ? "male"
                            : (wolfgender == 2) ? "female"
                                  : "random");
+    } else if (!strcmp(optname, "tigergender")) {
+        Sprintf(buf, "%s", (tigergender == 1) ? "male"
+                           : (tigergender == 2) ? "female"
+                                 : "random");
     } else if (!strcmp(optname, "dogbreed")) {
         Sprintf(buf, "%s", !dogbreed ? "generic"
                            : (dogbreed >= NUM_DOG_BREEDS) ? "invalid breed"
@@ -7591,7 +7684,7 @@ char *buf;
     } else if (!strcmp(optname, "catbreed")) {
         Sprintf(buf, "%s", !catbreed ? "generic"
                            : (catbreed >= NUM_CAT_BREEDS) ? "invalid breed"
-                                 : cat_breed_definitions[dogbreed].name ? cat_breed_definitions[dogbreed].name : "unnamed breed");
+                                 : cat_breed_definitions[catbreed].name ? cat_breed_definitions[catbreed].name : "unnamed breed");
     } else if (!strcmp(optname, "pickup_burden")) {
         Sprintf(buf, "%s", burdentype[flags.pickup_burden]);
     } else if (!strcmp(optname, "pickup_types")) {
@@ -7718,8 +7811,8 @@ char *buf;
     else if (!strcmp(optname, "max_hint_difficulty"))
     {
         char dlbuf[BUFSZ];
-        Strcpy(dlbuf, flags.max_hint_difficulty < MIN_DIFFICULTY_LEVEL ? "off" : get_game_difficulty_text(flags.max_hint_difficulty));
-        Sprintf(buf, "%s (%d)", dlbuf, (int)flags.max_hint_difficulty);
+        Strcpy(dlbuf, iflags.max_hint_difficulty < MIN_DIFFICULTY_LEVEL ? "off" : get_game_difficulty_text(iflags.max_hint_difficulty));
+        Sprintf(buf, "%s (%d)", dlbuf, (int)iflags.max_hint_difficulty);
     }
     else if (!strcmp(optname, "right_click_command") || !strcmp(optname, "middle_click_command"))
     {
@@ -7866,7 +7959,7 @@ char *buf;
 }
 
 int
-dotogglepickup()
+dotogglepickup(void)
 {
     char buf[BUFSZ], ocl[MAX_OBJECT_CLASSES + 1];
     int color = NO_COLOR;
@@ -7894,8 +7987,7 @@ dotogglepickup()
 }
 
 int
-add_autopickup_exception(mapping)
-const char *mapping;
+add_autopickup_exception(const char *mapping)
 {
     static const char
         APE_regex_error[] = "regex error in AUTOPICKUP_EXCEPTION",
@@ -7943,9 +8035,8 @@ const char *mapping;
     return 1;
 }
 
-STATIC_OVL void
-remove_autopickup_exception(whichape)
-struct autopickup_exception *whichape;
+static void
+remove_autopickup_exception(struct autopickup_exception *whichape)
 {
     struct autopickup_exception *ape, *freeape, *prev = 0;
     int chain = whichape->grab ? AP_GRAB : AP_LEAVE;
@@ -7969,7 +8060,7 @@ struct autopickup_exception *whichape;
 }
 
 int
-dotoggledecorations()
+dotoggledecorations(void)
 {
     char buf[BUFSZ];
     int color = NO_COLOR;
@@ -7991,9 +8082,8 @@ dotoggledecorations()
     return 0;
 }
 
-STATIC_OVL int
-count_ape_maps(leave, grab)
-int *leave, *grab;
+static int
+count_ape_maps(int *leave, int *grab)
 {
     struct autopickup_exception *ape;
     int pass, totalapes, numapes[2];
@@ -8015,7 +8105,7 @@ int *leave, *grab;
 }
 
 void
-free_autopickup_exceptions()
+free_autopickup_exceptions(void)
 {
     struct autopickup_exception *ape;
     int pass;
@@ -8032,9 +8122,7 @@ free_autopickup_exceptions()
 
 /* bundle some common usage into one easy-to-use routine */
 int
-load_symset(s, which_set)
-const char *s;
-int which_set;
+load_symset(const char *s, int which_set)
 {
     clear_symsetentry(which_set, TRUE);
 
@@ -8052,7 +8140,7 @@ int which_set;
 }
 
 void
-free_symsets()
+free_symsets(void)
 {
     clear_symsetentry(PRIMARY, TRUE);
     clear_symsetentry(ROGUESET, TRUE);
@@ -8064,8 +8152,7 @@ free_symsets()
 
 /* Parse the value of a SYMBOLS line from a config file */
 boolean
-parsesymbols(opts)
-register char *opts;
+parsesymbols(char *opts)
 {
     nhsym val;
     char *op, *symname, *strval;
@@ -8102,8 +8189,7 @@ register char *opts;
 }
 
 struct symparse *
-match_sym(buf)
-char *buf;
+match_sym(char *buf)
 {
     size_t len = strlen(buf);
     const char *p = index(buf, ':'), *q = index(buf, '=');
@@ -8126,9 +8212,12 @@ char *buf;
     return (struct symparse *) 0;
 }
 
+/*
+ * Parameters:
+ *   strval: up to 4*BUFSZ-1 long; only first few chars matter
+ */
 nhsym
-sym_val(strval)
-const char *strval; /* up to 4*BUFSZ-1 long; only first few chars matter */
+sym_val(const char *strval)
 {
     nhsym buf[QBUFSZ];
     char tmp[QBUFSZ]; /* to hold trucated copy of 'strval' */
@@ -8198,10 +8287,10 @@ static const char *opt_epilog[] = {
 };
 
 void
-option_help()
+option_help(void)
 {
     char buf[BUFSZ], buf2[BUFSZ];
-    register int i;
+    int i;
     winid datawin;
 
     datawin = create_nhwindow(NHW_TEXT);
@@ -8244,9 +8333,7 @@ option_help()
  * line if not. End with next_opt("").
  */
 void
-next_opt(datawin, str)
-winid datawin;
-const char *str;
+next_opt(winid datawin, const char *str)
 {
     static char *buf = 0;
     size_t i;
@@ -8285,12 +8372,10 @@ const char *str;
  * adding a new entry--for user specified fruits only.
  */
 int
-fruitadd(str, replace_fruit)
-char *str;
-struct fruit *replace_fruit;
+fruitadd(char *str, struct fruit *replace_fruit)
 {
-    register int i;
-    register struct fruit *f;
+    int i;
+    struct fruit *f;
     int highest_fruit_id = 0, globpfx;
     char buf[PL_FSIZ], altname[PL_FSIZ];
     boolean user_specified = (str == pl_fruit);
@@ -8432,12 +8517,7 @@ struct fruit *replace_fruit;
  * Returns number selected.
  */
 int
-choose_classes_menu(prompt, category, way, class_list, class_select)
-const char *prompt;
-int category;
-boolean way;
-char *class_list;
-char *class_select;
+choose_classes_menu(const char *prompt, int category, boolean way, char *class_list, char *class_select)
 {
     menu_item *pick_list = (menu_item *) 0;
     winid win;
@@ -8604,9 +8684,7 @@ static const struct wc_Opt wc2_options[] = {
  * with the appropriate second argument.
  */
 void
-set_option_mod_status(optnam, status)
-const char *optnam;
-int status;
+set_option_mod_status(const char *optnam, int status)
 {
     int k;
 
@@ -8638,9 +8716,7 @@ int status;
  * SET_IN_GAME);
  */
 void
-set_wc_option_mod_status(optmask, status)
-uint64_t optmask;
-int status;
+set_wc_option_mod_status(uint64_t optmask, int status)
 {
     int k = 0;
 
@@ -8657,9 +8733,8 @@ int status;
     }
 }
 
-STATIC_OVL boolean
-is_wc_option(optnam)
-const char *optnam;
+static boolean
+is_wc_option(const char *optnam)
 {
     if (!optnam)
         return FALSE;
@@ -8673,9 +8748,8 @@ const char *optnam;
     return FALSE;
 }
 
-STATIC_OVL boolean
-wc_supported(optnam)
-const char *optnam;
+static boolean
+wc_supported(const char *optnam)
 {
     if (!optnam)
         return FALSE;
@@ -8700,9 +8774,7 @@ const char *optnam;
  */
 
 void
-set_wc2_option_mod_status(optmask, status)
-uint64_t optmask;
-int status;
+set_wc2_option_mod_status(uint64_t optmask, int status)
 {
     int k = 0;
 
@@ -8719,9 +8791,8 @@ int status;
     }
 }
 
-STATIC_OVL boolean
-is_wc2_option(optnam)
-const char *optnam;
+static boolean
+is_wc2_option(const char *optnam)
 {
     if (!optnam)
         return FALSE;
@@ -8735,9 +8806,8 @@ const char *optnam;
     return FALSE;
 }
 
-STATIC_OVL boolean
-wc2_supported(optnam)
-const char *optnam;
+static boolean
+wc2_supported(const char *optnam)
 {
     if (!optnam)
         return FALSE;
@@ -8751,10 +8821,8 @@ const char *optnam;
     return FALSE;
 }
 
-STATIC_OVL void
-wc_set_font_name(opttype, fontname)
-int opttype;
-char *fontname;
+static void
+wc_set_font_name(int opttype, char *fontname)
 {
     char **fn = (char **) 0;
 
@@ -8787,9 +8855,8 @@ char *fontname;
     return;
 }
 
-STATIC_OVL int
-wc_set_window_colors(op)
-char *op;
+static int
+wc_set_window_colors(char *op)
 {
     /* syntax:
      *  menu white/black message green/yellow status white/blue text
@@ -8888,7 +8955,7 @@ char *op;
    OPTIONS=playmode:debug, or from dorestore()'s restgamestate() if
    restoring a game which was saved in wizard mode */
 void
-set_playmode()
+set_playmode(void)
 {
 #ifndef ANDROID
     if (wizard) {

@@ -62,12 +62,12 @@ typedef struct lightsource_t {
 typedef struct soundsource_t {
     struct soundsource_t* next;
     xchar x, y;  /* source's position */
-    enum ghsound_types ghsound; /* played ghsound */
+    int32_t /* enum ghsound_types */ ghsound; /* played ghsound */
     float heard_volume; /* source's volume as heard by the player, range 0.0f to 1.0f */
     float source_volume; /* source's volume at origin, range 0.0f to 1.0f */
     short flags;
-    enum soundsource_types type;  /* type of sound source, monster, object, location */
-    enum soundsource_ambient_subtypes subtype; /* subtype of soundsource, produced always, or while lit */
+    int32_t /* enum soundsource_types */ type;  /* type of sound source, monster, object, location */
+    int32_t /* enum soundsource_ambient_subtypes */ subtype; /* subtype of soundsource, produced always, or while lit */
     anything id; /* source's identifier */
     void* ambient_ghsound_ptr; /* ambient sound pointer for storing */
 } sound_source;
@@ -103,8 +103,15 @@ struct save_game_stats {
 #define SAVEFLAGS_NONE              0x00
 #define SAVEFLAGS_NON_SCORING       0x01
 #define SAVEFLAGS_TOURNAMENT_MODE   0x02
-#define SAVEFLAGS_FILETRACK_SUPPORT 0x04
-#define SAVEFLAGS_FILETRACK_ON      0x08
+#define SAVEFLAGS_FILETRACK_VALID   0x04
+
+/* check_same_name_saves() results */
+#define SAME_NAME_SAVE_NONE         0x00
+#define SAME_NAME_SAVE_REGULAR      0x01 /* save or error save of this mode */
+#define SAME_NAME_SAVE_IMPORTED     0x02 /* imported save of this mode */
+#define SAME_NAME_SAVE_RUNNING      0x04 /* running or crashed game of this mode */
+#define SAME_NAME_SAVE_OTHER_MODE   0x08 /* any save or running game of the other mode */
+#define SAME_NAME_SAVE_OTHER_MODE_IMPORTED 0x10 /* with OTHER_MODE: an imported save among them */
 
 struct save_game_data {
     char* playername;

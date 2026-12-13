@@ -11,45 +11,42 @@
 /* croom->lx etc are schar (width <= int), so % arith ensures that */
 /* conversion of result to int is reasonable */
 
-STATIC_DCL void FDECL(mkfount, (int, struct mkroom *));
-STATIC_DCL void FDECL(mksink, (struct mkroom *));
-STATIC_DCL void FDECL(mkaltar, (struct mkroom *, BOOLEAN_P));
-STATIC_DCL void FDECL(mkgrave, (struct mkroom *));
-STATIC_DCL void NDECL(makevtele);
-STATIC_DCL void NDECL(clear_level_structures);
-STATIC_DCL void NDECL(makelevel);
-STATIC_DCL boolean FDECL(bydoor, (XCHAR_P, XCHAR_P));
-STATIC_DCL struct mkroom *FDECL(find_branch_room, (coord *));
-STATIC_DCL struct mkroom *FDECL(pos_to_room, (XCHAR_P, XCHAR_P));
-STATIC_DCL boolean FDECL(place_niche, (struct mkroom *, int *, int *, int *));
-STATIC_DCL void FDECL(makeniche, (int));
-STATIC_DCL void NDECL(make_niches);
-STATIC_PTR int FDECL(CFDECLSPEC do_comp, (const genericptr,
-                                          const genericptr));
-STATIC_DCL void FDECL(dosdoor, (XCHAR_P, XCHAR_P, struct mkroom *, int, UCHAR_P));
-STATIC_DCL void FDECL(join, (int, int, BOOLEAN_P));
-STATIC_DCL void FDECL(do_room_or_subroom, (struct mkroom *, int, int,
-                                           int, int, BOOLEAN_P,
-                                           SCHAR_P, BOOLEAN_P, int, int, int, int, SHORT_P, BOOLEAN_P));
-STATIC_DCL void NDECL(makerooms);
-STATIC_DCL void FDECL(finddpos, (coord *, XCHAR_P, XCHAR_P,
-                                 XCHAR_P, XCHAR_P));
-STATIC_DCL void FDECL(mkinvpos, (XCHAR_P, XCHAR_P, int));
-STATIC_DCL void FDECL(mk_knox_portal, (XCHAR_P, XCHAR_P));
-STATIC_DCL void FDECL(clear_nearby_fireplaces, (XCHAR_P, XCHAR_P));
+static void mkfount(int, struct mkroom *);
+static void mksink(struct mkroom *);
+static void mkaltar(struct mkroom *, boolean);
+static void mkgrave(struct mkroom *);
+static void makevtele(void);
+static void clear_level_structures(void);
+static void makelevel(void);
+static boolean bydoor(xchar, xchar);
+static struct mkroom *find_branch_room(coord *);
+static struct mkroom *pos_to_room(xchar, xchar);
+static boolean place_niche(struct mkroom *, int *, int *, int *);
+static void makeniche(int);
+static void make_niches(void);
+static int CFDECLSPEC do_comp(const genericptr, const genericptr);
+static void dosdoor(xchar, xchar, struct mkroom *, int, uchar);
+static void join(int, int, boolean);
+static void do_room_or_subroom(struct mkroom *, int, int,
+                                           int, int, boolean,
+                                           schar, boolean, int, int, int, int, short, boolean);
+static void makerooms(void);
+static void finddpos(coord *, xchar, xchar,
+                                 xchar, xchar);
+static void mkinvpos(xchar, xchar, int);
+static void mk_knox_portal(xchar, xchar);
+static void clear_nearby_fireplaces(xchar, xchar);
 
 #define create_vault() create_room(-1, -1, 2, 2, -1, -1, VAULT, TRUE, ROOM, 0, NON_PM, -1, 0)
 #define init_vault() vault_x = -1
 #define do_vault() (vault_x != -1)
-STATIC_VAR xchar vault_x, vault_y;
-STATIC_VAR boolean made_branch; /* used only during level creation */
+static xchar vault_x, vault_y;
+static boolean made_branch; /* used only during level creation */
 
 /* Args must be (const genericptr) so that qsort will always be happy. */
 
-STATIC_PTR int CFDECLSPEC
-do_comp(vx, vy)
-const genericptr vx;
-const genericptr vy;
+static int CFDECLSPEC
+do_comp(const genericptr vx, const genericptr vy)
 {
 #ifdef LINT
     /* lint complains about possible pointer alignment problems, but we know
@@ -58,7 +55,7 @@ const genericptr vy;
     */
     return (vx == vy) ? 0 : -1;
 #else
-    register const struct mkroom *x, *y;
+    const struct mkroom *x, *y;
 
     x = (const struct mkroom *) vx;
     y = (const struct mkroom *) vy;
@@ -68,12 +65,10 @@ const genericptr vy;
 #endif /* LINT */
 }
 
-STATIC_OVL void
-finddpos(cc, xl, yl, xh, yh)
-coord *cc;
-xchar xl, yl, xh, yh;
+static void
+finddpos(coord *cc, xchar xl, xchar yl, xchar xh, xchar yh)
 {
-    register xchar x, y;
+    xchar x, y;
 
     x = rn1(xh - xl + 1, xl);
     y = rn1(yh - yl + 1, yl);
@@ -99,7 +94,7 @@ xchar xl, yl, xh, yh;
 }
 
 void
-sort_rooms()
+sort_rooms(void)
 {
 #if defined(SYSV) || defined(DGUX)
 #define CAST_nroom (size_t) nroom
@@ -110,19 +105,10 @@ sort_rooms()
 #undef CAST_nroom
 }
 
-STATIC_OVL void
-do_room_or_subroom(croom, lowx, lowy, hix, hiy, lit, rtype, special, floortyp, floorsubtyp, mtype, tileset, decotyp, is_room)
-register struct mkroom *croom;
-int lowx, lowy;
-register int hix, hiy;
-boolean lit;
-schar rtype;
-boolean special;
-boolean is_room;
-short decotyp;
-int floortyp, floorsubtyp, mtype, tileset;
+static void
+do_room_or_subroom(struct mkroom *croom, int lowx, int lowy, int hix, int hiy, boolean lit, schar rtype, boolean special, int floortyp, int floorsubtyp, int mtype, int tileset, short decotyp, boolean is_room)
 {
-    register int x, y;
+    int x, y;
     struct rm *lev;
 
     /* locations might bump level edges in wall-less rooms */
@@ -142,7 +128,7 @@ int floortyp, floorsubtyp, mtype, tileset;
         {
             lev = &levl[x][max(lowy - 1, 0)];
             for (y = lowy - 1; y <= hiy + 1; y++)
-                lev++->lit = 1;
+                set_levl_lit(lev++, 1);
         }
         croom->rlit = 1;
     }
@@ -178,10 +164,10 @@ int floortyp, floorsubtyp, mtype, tileset;
                 levl[x][y].vartyp = levl[x][y].vartyp; /* Retain the vartyp setting from stone */
                 levl[x][y].special_quality = 0;
                 /* Retain floortype from stone */
-                levl[x][y].horizontal = 1; /* For open/secret doors. */
+                set_levl_horizontal(&levl[x][y], 1); /* For open/secret doors. */
                 if (tileset >= 0)
                 {
-                    levl[x][y].use_special_tileset = 1;
+                    set_levl_use_special_tileset(&levl[x][y], 1);
                     levl[x][y].special_tileset = (uchar)tileset;
                 }
             }
@@ -194,10 +180,10 @@ int floortyp, floorsubtyp, mtype, tileset;
                 levl[x][y].vartyp = levl[x][y].vartyp; /* Retain the vartyp setting from stone */
                 levl[x][y].special_quality = 0;
                 /* Retain floortype from stone */
-                levl[x][y].horizontal = 0; /* For open/secret doors. */
+                set_levl_horizontal(&levl[x][y], 0); /* For open/secret doors. */
                 if (tileset >= 0)
                 {
-                    levl[x][y].use_special_tileset = 1;
+                    set_levl_use_special_tileset(&levl[x][y], 1);
                     levl[x][y].special_tileset = (uchar)tileset;
                 }
             }
@@ -216,7 +202,7 @@ int floortyp, floorsubtyp, mtype, tileset;
                     lev->floortyp = lev->floorsubtyp = lev->floorvartyp = 0;
                     if (tileset >= 0)
                     {
-                        lev->use_special_tileset = 1;
+                        set_levl_use_special_tileset(lev, 1);
                         lev->special_tileset = (uchar)tileset;
                     }
                     lev++;
@@ -243,10 +229,10 @@ int floortyp, floorsubtyp, mtype, tileset;
 
             if (tileset >= 0)
             {
-                levl[lowx - 1][lowy - 1].use_special_tileset = 1;
-                levl[hix + 1][lowy - 1].use_special_tileset = 1;
-                levl[lowx - 1][hiy + 1].use_special_tileset = 1;
-                levl[hix + 1][hiy + 1].use_special_tileset = 1;
+                set_levl_use_special_tileset(&levl[lowx - 1][lowy - 1], 1);
+                set_levl_use_special_tileset(&levl[hix + 1][lowy - 1], 1);
+                set_levl_use_special_tileset(&levl[lowx - 1][hiy + 1], 1);
+                set_levl_use_special_tileset(&levl[hix + 1][hiy + 1], 1);
                 levl[lowx - 1][lowy - 1].special_tileset = (uchar)tileset;
                 levl[hix + 1][lowy - 1].special_tileset = (uchar)tileset;
                 levl[lowx - 1][hiy + 1].special_tileset = (uchar)tileset;
@@ -580,7 +566,7 @@ int floortyp, floorsubtyp, mtype, tileset;
                     }
                     if (tileset >= 0)
                     {
-                        lev->use_special_tileset = 1;
+                        set_levl_use_special_tileset(lev, 1);
                         lev->special_tileset = (uchar)tileset;
                     }
                     lev++;
@@ -591,15 +577,9 @@ int floortyp, floorsubtyp, mtype, tileset;
 }
 
 void
-add_room(lowx, lowy, hix, hiy, lit, rtype, special, floortyp, floorsubtyp, mtype, tileset, decotyp)
-int lowx, lowy, hix, hiy;
-boolean lit;
-schar rtype;
-boolean special;
-short decotyp;
-int floortyp, floorsubtyp, mtype, tileset;
+add_room(int lowx, int lowy, int hix, int hiy, boolean lit, schar rtype, boolean special, int floortyp, int floorsubtyp, int mtype, int tileset, short decotyp)
 {
-    register struct mkroom *croom;
+    struct mkroom *croom;
 
     croom = &rooms[nroom];
     do_room_or_subroom(croom, lowx, lowy, hix, hiy, lit, rtype, special, floortyp, floorsubtyp, mtype, tileset, decotyp,
@@ -610,16 +590,9 @@ int floortyp, floorsubtyp, mtype, tileset;
 }
 
 void
-add_subroom(proom, lowx, lowy, hix, hiy, lit, rtype, special, floortyp, floorsubtyp, mtype, tileset, decotyp)
-struct mkroom *proom;
-int lowx, lowy, hix, hiy;
-boolean lit;
-schar rtype;
-boolean special;
-short decotyp;
-int floortyp, floorsubtyp, mtype, tileset;
+add_subroom(struct mkroom *proom, int lowx, int lowy, int hix, int hiy, boolean lit, schar rtype, boolean special, int floortyp, int floorsubtyp, int mtype, int tileset, short decotyp)
 {
-    register struct mkroom *croom;
+    struct mkroom *croom;
 
     croom = &subrooms[nsubroom];
     do_room_or_subroom(croom, lowx, lowy, hix, hiy, lit, rtype, special, floortyp, floorsubtyp, mtype, tileset, decotyp,
@@ -630,8 +603,8 @@ int floortyp, floorsubtyp, mtype, tileset;
     nsubroom++;
 }
 
-STATIC_OVL void
-makerooms()
+static void
+makerooms(void)
 {
     boolean tried_vault = FALSE;
 
@@ -651,15 +624,13 @@ makerooms()
     return;
 }
 
-STATIC_OVL void
-join(a, b, nxcor)
-register int a, b;
-boolean nxcor;
+static void
+join(int a, int b, boolean nxcor)
 {
     coord cc, tt, org, dest;
-    register xchar tx, ty, xx, yy;
-    register struct mkroom *croom, *troom;
-    register int dx, dy;
+    xchar tx, ty, xx, yy;
+    struct mkroom *croom, *troom;
+    int dx, dy;
 
     croom = &rooms[a];
     troom = &rooms[b];
@@ -712,7 +683,7 @@ boolean nxcor;
     dest.x = tx;
     dest.y = ty;
 
-    if (!dig_corridor(&org, &dest, nxcor, level.flags.arboreal || level.flags.swampy ? GRASS : CORR, STONE))
+    if (!dig_corridor(&org, &dest, nxcor, is_levflag_arboreal(&level.flags) || is_levflag_swampy(&level.flags) ? GRASS : CORR, STONE))
         return;
 
     /* we succeeded in digging the corridor */
@@ -726,7 +697,7 @@ boolean nxcor;
 }
 
 void
-makecorridors()
+makecorridors(void)
 {
     int a, b, i;
     boolean any = TRUE;
@@ -758,12 +729,10 @@ makecorridors()
 }
 
 void
-add_door(x, y, aroom)
-register int x, y;
-register struct mkroom *aroom;
+add_door(int x, int y, struct mkroom *aroom)
 {
-    register struct mkroom *broom;
-    register int tmp;
+    struct mkroom *broom;
+    int tmp;
     int i;
 
     if (aroom->doorct == 0)
@@ -790,12 +759,8 @@ register struct mkroom *aroom;
     doors[aroom->fdoor].y = y;
 }
 
-STATIC_OVL void
-dosdoor(x, y, aroom, type, dmask)
-register xchar x, y;
-struct mkroom *aroom;
-int type;
-uchar dmask;
+static void
+dosdoor(xchar x, xchar y, struct mkroom *aroom, int type, uchar dmask)
 {
     boolean shdoor = *in_rooms(x, y, SHOPBASE) ? TRUE : FALSE;
 
@@ -851,7 +816,7 @@ uchar dmask;
                       && (mvitals[PM_CHAOS_MIMIC].mvflags & MV_GONE))) {
                 /* make a mimic instead */
                 levl[x][y].doormask = D_NODOOR;
-                mtmp = makemon(mkclass(S_MIMIC, 0), x, y, NO_MM_FLAGS);
+                mtmp = makemon(mkclass(S_MIMIC), x, y, NO_MM_FLAGS);
                 if (mtmp)
                     set_mimic_sym(mtmp);
             }
@@ -870,10 +835,8 @@ uchar dmask;
     add_door(x, y, aroom);
 }
 
-STATIC_OVL boolean
-place_niche(aroom, dy, xx, yy)
-register struct mkroom *aroom;
-int *dy, *xx, *yy;
+static boolean
+place_niche(struct mkroom *aroom, int *dy, int *xx, int *yy)
 {
     coord dd;
 
@@ -894,7 +857,7 @@ int *dy, *xx, *yy;
 }
 
 /* there should be one of these per trap, in the same order as trap.h */
-STATIC_VAR NEARDATA const char *trap_engravings[TRAPNUM] = {
+static NEARDATA const char *trap_engravings[TRAPNUM] = {
     (char *) 0,      (char *) 0,    (char *) 0,    (char *) 0, (char *) 0,
     (char *) 0,      (char *) 0,    (char *) 0,    (char *) 0, (char *) 0,
     (char *) 0,      (char *) 0,    (char *) 0,    (char *) 0,
@@ -903,11 +866,10 @@ STATIC_VAR NEARDATA const char *trap_engravings[TRAPNUM] = {
     (char *) 0,      (char *) 0,    (char *) 0,    (char *) 0, (char *) 0,
 };
 
-STATIC_OVL void
-makeniche(trap_type)
-int trap_type;
+static void
+makeniche(int trap_type)
 {
-    register struct mkroom *aroom;
+    struct mkroom *aroom;
     struct rm *rm;
     int vct = 8;
     int dy, xx, yy;
@@ -1041,7 +1003,7 @@ int trap_type;
                         levl[xx][yy].decoration_dir = 0;
                         levl[xx][yy].decoration_flags = 0;
                         /* HWALL .horizontal value retained */
-                        if (levl[xx][yy].horizontal && isok(xx, yy - 1) && IS_FLOOR(levl[xx][yy - 1].typ))
+                        if (is_levl_horizontal(&levl[xx][yy]) && isok(xx, yy - 1) && IS_FLOOR(levl[xx][yy - 1].typ))
                         {
                             levl[xx][yy].floortyp = levl[xx][yy - 1].typ;
                             levl[xx][yy].floorsubtyp = get_initial_location_subtype(levl[xx][yy].floortyp);
@@ -1050,10 +1012,10 @@ int trap_type;
 
                         if (rn2(3))
                             (void) mkcorpstat(CORPSE, (struct monst *) 0,
-                                              mkclass(S_HUMAN, 0), xx,
+                                              mkclass(S_HUMAN), xx,
                                               yy + dy, TRUE);
                     }
-                    if (!level.flags.noteleport)
+                    if (!is_levflag_noteleport(&level.flags))
                         (void) mksobj_at(SCR_TELEPORTATION, xx, yy + dy, TRUE,
                                          FALSE);
                     if (!rn2(3))
@@ -1065,11 +1027,11 @@ int trap_type;
     }
 }
 
-STATIC_OVL void
-make_niches()
+static void
+make_niches(void)
 {
     int ct = rnd((nroom >> 1) + 1), dep = depth(&u.uz);
-    boolean ltptr = (!level.flags.noteleport && dep > 15),
+    boolean ltptr = (!is_levflag_noteleport(&level.flags) && dep > 15),
             vamp = (dep > 5 && dep < 25);
 
     while (ct--) {
@@ -1084,8 +1046,8 @@ make_niches()
     }
 }
 
-STATIC_OVL void
-makevtele()
+static void
+makevtele(void)
 {
     makeniche(TELEP_TRAP);
 }
@@ -1095,13 +1057,13 @@ makevtele()
  * special) but it's easier to put it all in one place than make sure
  * each type initializes what it needs to separately.
  */
-STATIC_OVL void
-clear_level_structures()
+static void
+clear_level_structures(void)
 {
     static struct rm zerorm = { nul_layerinfo,
-                                0, 0, 0, 0, 0,  0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0,  0, 0, 0, 0, 0,  0, 0, 0, 0 };
-    register int x, y;
-    register struct rm *lev;
+                                0, 0, 0, 0, 0,  0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0 };
+    int x, y;
+    struct rm *lev;
 
     for (x = 0; x < COLNO; x++) {
         lev = &levl[x][0];
@@ -1125,42 +1087,43 @@ clear_level_structures()
     level.damagelist = (struct damage *) 0;
     level.bonesinfo = (struct cemetery *) 0;
 
-    level.flags.has_tileset = 0;
+    set_levflag_has_tileset(&level.flags, 0);
     level.flags.tileset = 0;
     level.flags.nmgeninfos = 0;
     memset(&level.flags.mon_gen_infos, 0, sizeof level.flags.mon_gen_infos);
     level.flags.nfountains = 0;
     level.flags.nsinks = 0;
-    level.flags.has_shop = 0;
-    level.flags.has_vault = 0;
-    level.flags.has_zoo = 0;
-    level.flags.has_court = 0;
-    level.flags.has_morgue = level.flags.graveyard = 0;
-    level.flags.has_beehive = 0;
-    level.flags.has_library = 0;
-    level.flags.has_dragonlair = 0;
-    level.flags.has_garden = 0;
-    level.flags.has_barracks = 0;
-    level.flags.has_armory = 0;
-    level.flags.has_temple = 0;
-    level.flags.has_smithy = 0;
-    level.flags.has_npc_room = 0;
-    level.flags.has_swamp = 0;
-    level.flags.noteleport = 0;
-    level.flags.hardfloor = 0;
-    level.flags.nommap = 0;
-    level.flags.hero_memory = 1;
-    level.flags.shortsighted = 0;
-    level.flags.sokoban_rules = 0;
-    level.flags.is_maze_lev = 0;
-    level.flags.is_cavernous_lev = 0;
-    level.flags.arboreal = 0;
-    level.flags.swampy = 0;
-    level.flags.desert = 0;
-    level.flags.wizard_bones = 0;
-    level.flags.corrmaze = 0;
-    level.flags.mapping_does_not_reveal_special = 0;
-    level.flags.no_special_level_naming_checks = 0;
+    set_levflag_has_shop(&level.flags, 0);
+    set_levflag_has_vault(&level.flags, 0);
+    set_levflag_has_zoo(&level.flags, 0);
+    set_levflag_has_court(&level.flags, 0);
+    set_levflag_graveyard(&level.flags, 0);
+    set_levflag_has_morgue(&level.flags, 0);
+    set_levflag_has_beehive(&level.flags, 0);
+    set_levflag_has_library(&level.flags, 0);
+    set_levflag_has_dragonlair(&level.flags, 0);
+    set_levflag_has_garden(&level.flags, 0);
+    set_levflag_has_barracks(&level.flags, 0);
+    set_levflag_has_armory(&level.flags, 0);
+    set_levflag_has_temple(&level.flags, 0);
+    set_levflag_has_smithy(&level.flags, 0);
+    set_levflag_has_npc_room(&level.flags, 0);
+    set_levflag_has_swamp(&level.flags, 0);
+    set_levflag_noteleport(&level.flags, 0);
+    set_levflag_hardfloor(&level.flags, 0);
+    set_levflag_nommap(&level.flags, 0);
+    set_levflag_hero_memory(&level.flags, 1);
+    set_levflag_shortsighted(&level.flags, 0);
+    set_levflag_sokoban_rules(&level.flags, 0);
+    set_levflag_is_maze_lev(&level.flags, 0);
+    set_levflag_is_cavernous_lev(&level.flags, 0);
+    set_levflag_arboreal(&level.flags, 0);
+    set_levflag_swampy(&level.flags, 0);
+    set_levflag_desert(&level.flags, 0);
+    set_levflag_wizard_bones(&level.flags, 0);
+    set_levflag_corrmaze(&level.flags, 0);
+    set_levflag_mapping_does_not_reveal_special(&level.flags, 0);
+    set_levflag_no_special_level_naming_checks(&level.flags, 0);
     Strcpy(level.flags.special_description, "");
     level.flags.special_naming_reveal_type = SPECIAL_LEVEL_NAMING_REVEALED_NEVER;
     level.flags.special_naming_seen_monster_type = NON_PM;
@@ -1182,12 +1145,12 @@ clear_level_structures()
     clear_regions();
 }
 
-STATIC_OVL void
-makelevel()
+static void
+makelevel(void)
 {
-    register struct mkroom *croom, *troom;
-    register int tryct;
-    register int x, y;
+    struct mkroom *croom, *troom;
+    int tryct;
+    int x, y;
     struct monst *tmonst; /* always put a web with a spider */
     branch *branchp;
     int room_threshold;
@@ -1209,7 +1172,7 @@ makelevel()
             }
 
     {
-        register s_level *slev = Is_special(&u.uz);
+        s_level *slev = Is_special(&u.uz);
 
         /* check for special levels */
         if (slev && !Is_rogue_level(&u.uz)) 
@@ -1315,12 +1278,12 @@ makelevel()
  fill_vault:
             add_room(vault_x, vault_y, vault_x + w, vault_y + h, TRUE, VAULT,
                      FALSE, ROOM, 0, NON_PM, -1, FALSE);
-            level.flags.has_vault = 1;
+            set_levflag_has_vault(&level.flags, 1);
             ++room_threshold;
             fill_room(&rooms[nroom - 1], FALSE);
             set_room_tileset(&rooms[nroom - 1]);
             mk_knox_portal(vault_x + w, vault_y + h);
-            if (!level.flags.noteleport && !rn2(2))
+            if (!is_levflag_noteleport(&level.flags) && !rn2(2))
                 makevtele();
         } else if (rnd_rect() && create_vault()) {
             vault_x = rooms[nroom].lx;
@@ -1333,7 +1296,7 @@ makelevel()
     }
 
     {
-        register int u_depth = depth(&u.uz);
+        int u_depth = depth(&u.uz);
 
         int res = 0;
 
@@ -1418,9 +1381,9 @@ makelevel()
     place_branch(branchp, 0, 0);
 
     /* for each room: put things inside */
-    register int altarsplaced = 0;
-    register int chance = 60;
-    register int u_depth = depth(&u.uz);
+    int altarsplaced = 0;
+    int chance = 60;
+    int u_depth = depth(&u.uz);
     int level_dif = level_difficulty();
 
     /* Put items and other stuff in the rooms */
@@ -1436,7 +1399,7 @@ makelevel()
            while a monster was on the stairs. Conclusion:
            we have to check for monsters on the stairs anyway. */
 
-        if (u.uhave.amulet || !rn2(3)) 
+        if (is_uhave_amulet() || !rn2(3)) 
         {
             x = somex(croom);
             y = somey(croom);
@@ -1536,9 +1499,9 @@ makelevel()
             struct obj* stash = mksobj_at(MAGIC_CHEST, x, y, FALSE, FALSE);
             if (stash)
             {
-                stash->olocked = FALSE;
-                stash->otrapped = FALSE;
-                stash->tknown = 1;
+                set_obj_olocked(stash, FALSE);
+                set_obj_otrapped(stash, FALSE);
+                set_obj_tknown(stash, 1);
                 stash->speflags |= SPEFLAGS_NO_PICKUP;
                 char namebuf[BUFSZ];
                 Sprintf(namebuf, "%s stash", s_suffix(plname));
@@ -1554,7 +1517,7 @@ makelevel()
                     otmp = mkobj(RANDOM_CLASS, FALSE, TRUE);
                     if (otmp)
                     {
-                        otmp->bknown = 1;
+                        set_obj_bknown(otmp, 1);
                         (void)add_to_magic_chest(otmp);
                     }
                 }
@@ -1565,7 +1528,7 @@ makelevel()
                     otmp = mksobj_with_flags(SPE_MANUAL, TRUE, FALSE, MKOBJ_TYPE_NORMAL, (struct monst*)0, MAT_NONE, !rn2(4) ? MANUAL_GUIDE_TO_ESSENTIAL_RESISTANCES_VOL_II : MANUAL_GUIDE_TO_ESSENTIAL_RESISTANCES_VOL_I, 0L, MKOBJ_FLAGS_PARAM_IS_TITLE);
                     if (otmp)
                     {
-                        otmp->bknown = 1;
+                        set_obj_bknown(otmp, 1);
                         (void)add_to_magic_chest(otmp);
                         if (otmp->manualidx >= 0)
                         {
@@ -1579,7 +1542,7 @@ makelevel()
                     otmp = mksobj_with_flags(SPE_MANUAL, TRUE, FALSE, MKOBJ_TYPE_NORMAL, (struct monst*)0, MAT_NONE, bits, bits2, MKOBJ_FLAGS_PARAM_IS_EXCLUDED_INDEX_BITS);
                     if (otmp)
                     {
-                        otmp->bknown = 1;
+                        set_obj_bknown(otmp, 1);
                         (void)add_to_magic_chest(otmp);
                     }
                 }
@@ -1604,7 +1567,7 @@ makelevel()
             croom->rtype = NPCROOM;
             croom->rsubtype = NPC_HERMIT;
             npcini(&u.uz, croom, x, y, NPC_HERMIT, NON_PM);
-            level.flags.has_npc_room = 1;
+            set_levflag_has_npc_room(&level.flags, 1);
         }
 
         x = 80 - (depth(&u.uz) * 2);
@@ -1735,9 +1698,7 @@ makelevel()
  *      mineralize(-1, -1, -1, -1, FALSE); => "default" behaviour
  */
 void
-mineralize(kelp_pool, kelp_moat, goldprob, gemprob, skip_lvl_checks)
-int kelp_pool, kelp_moat, goldprob, gemprob;
-boolean skip_lvl_checks;
+mineralize(int kelp_pool, int kelp_moat, int goldprob, int gemprob, boolean skip_lvl_checks)
 {
     s_level *sp;
     struct obj *otmp;
@@ -1761,7 +1722,7 @@ boolean skip_lvl_checks;
        almost all special levels are excluded */
     if (!skip_lvl_checks
         && (In_hell(&u.uz) || In_V_tower(&u.uz) || Is_really_rogue_level(&u.uz)
-            || level.flags.arboreal
+            || is_levflag_arboreal(&level.flags)
             || ((sp = Is_special(&u.uz)) != 0 && !Is_oracle_level(&u.uz)
                 && (!In_mines(&u.uz) || sp->flags.town))))
         return;
@@ -1834,7 +1795,7 @@ boolean skip_lvl_checks;
 }
 
 void
-mklev()
+mklev(void)
 {
     struct mkroom *croom;
     int ridx;
@@ -1859,9 +1820,9 @@ mklev()
     /* has_morgue gets cleared once morgue is entered; graveyard stays
        set (graveyard might already be set even when has_morgue is clear
        [see fixup_special()], so don't update it unconditionally) */
-    if (level.flags.has_morgue)
-        level.flags.graveyard = 1;
-    if (!level.flags.is_maze_lev) {
+    if (is_levflag_has_morgue(&level.flags))
+        set_levflag_graveyard(&level.flags, 1);
+    if (!is_levflag_is_maze_lev(&level.flags)) {
         for (croom = &rooms[0]; croom != &rooms[nroom]; croom++)
 #ifdef SPECIALIZATION
             topologize(croom, FALSE);
@@ -1884,15 +1845,12 @@ mklev()
 
 void
 #ifdef SPECIALIZATION
-topologize(croom, do_ordinary)
-struct mkroom *croom;
-boolean do_ordinary;
+topologize(struct mkroom *croom, boolean do_ordinary)
 #else
-topologize(croom)
-struct mkroom *croom;
+topologize(struct mkroom *croom)
 #endif
 {
-    register int x, y, roomno = (int) ((croom - rooms) + ROOMOFFSET);
+    int x, y, roomno = (int) ((croom - rooms) + ROOMOFFSET);
     int lowx = croom->lx, lowy = croom->ly;
     int hix = croom->hx, hiy = croom->hy;
 #ifdef SPECIALIZATION
@@ -1922,7 +1880,7 @@ struct mkroom *croom;
         /* top and bottom edges */
         for (x = lowx - 1; x <= hix + 1; x++)
             for (y = lowy - 1; y <= hiy + 1; y += (hiy - lowy + 2)) {
-                levl[x][y].edge = 1;
+                set_levl_edge(&levl[x][y], 1);
                 if (levl[x][y].roomno)
                     levl[x][y].roomno = SHARED;
                 else
@@ -1931,7 +1889,7 @@ struct mkroom *croom;
         /* sides */
         for (x = lowx - 1; x <= hix + 1; x += (hix - lowx + 2))
             for (y = lowy; y <= hiy; y++) {
-                levl[x][y].edge = 1;
+                set_levl_edge(&levl[x][y], 1);
                 if (levl[x][y].roomno)
                     levl[x][y].roomno = SHARED;
                 else
@@ -1948,9 +1906,8 @@ struct mkroom *croom;
 }
 
 /* Find an unused room for a branch location. */
-STATIC_OVL struct mkroom *
-find_branch_room(mp)
-coord *mp;
+static struct mkroom *
+find_branch_room(coord *mp)
 {
     struct mkroom *croom = 0;
 
@@ -1981,9 +1938,8 @@ coord *mp;
 }
 
 /* Find the room for (x,y).  Return null if not in a room. */
-STATIC_OVL struct mkroom *
-pos_to_room(x, y)
-xchar x, y;
+static struct mkroom *
+pos_to_room(xchar x, xchar y)
 {
     int i;
     struct mkroom *curr;
@@ -1997,9 +1953,7 @@ xchar x, y;
 
 /* If given a branch, randomly place a special stair or portal. */
 void
-place_branch(br, x, y)
-branch *br; /* branch to place */
-xchar x, y; /* location */
+place_branch(branch *br, xchar x, xchar y)
 {
     coord m;
     d_level *dest;
@@ -2075,14 +2029,14 @@ xchar x, y; /* location */
         if (sstairs.up)
         {
             if (!isok(x + 1, y) || levl[x + 1][y].typ < DOOR)
-                levl[x][y].facing_right = TRUE;
+                set_levl_facing_right(&levl[x][y], TRUE);
             if (isok(x - 1, y) && (IS_DOOR(levl[x - 1][y].typ) || levl[x - 1][y].typ == CORR))
-                levl[x][y].facing_right = TRUE;
+                set_levl_facing_right(&levl[x][y], TRUE);
         }
         else
         {
             if (!isok(x - 1, y) || levl[x - 1][y].typ < DOOR)
-                levl[x][y].facing_right = TRUE;
+                set_levl_facing_right(&levl[x][y], TRUE);
         }
         clear_nearby_fireplaces(x, y);
     }
@@ -2095,11 +2049,10 @@ xchar x, y; /* location */
     made_branch = TRUE;
 }
 
-STATIC_OVL boolean
-bydoor(x, y)
-register xchar x, y;
+static boolean
+bydoor(xchar x, xchar y)
 {
-    register int typ;
+    int typ;
 
     if (isok(x + 1, y)) {
         typ = levl[x + 1][y].typ;
@@ -2126,8 +2079,7 @@ register xchar x, y;
 
 /* see whether it is allowable to create a door at [x,y] */
 int
-okdoor(x, y)
-xchar x, y;
+okdoor(xchar x, xchar y)
 {
     boolean near_door = bydoor(x, y);
 
@@ -2136,9 +2088,7 @@ xchar x, y;
 }
 
 void
-dodoor(x, y, aroom)
-int x, y;
-struct mkroom *aroom;
+dodoor(int x, int y, struct mkroom *aroom)
 {
     if (doorindex >= DOORMAX) {
         impossible("DOORMAX exceeded?");
@@ -2150,8 +2100,7 @@ struct mkroom *aroom;
 }
 
 boolean
-occupied(x, y)
-register xchar x, y;
+occupied(xchar x, xchar y)
 {
     return (boolean) (t_at(x, y) || IS_FURNITURE(levl[x][y].typ)
                       || is_lava(x, y) || is_pool(x, y)
@@ -2161,12 +2110,9 @@ register xchar x, y;
 /* make a trap somewhere (in croom if mazeflag = 0 && !tm) */
 /* if tm != null, make trap at that location */
 struct trap*
-mktrap(num, mazeflag, croom, tm)
-int num, mazeflag;
-struct mkroom *croom;
-coord *tm;
+mktrap(int num, int mazeflag, struct mkroom *croom, coord *tm)
 {
-    register int kind;
+    int kind;
     struct trap *t = 0;
     unsigned lvl = level_difficulty();
     coord m;
@@ -2221,7 +2167,7 @@ coord *tm;
                         kind = NO_TRAP;
                     break;
                 case LEVEL_TELEP:
-                    if (lvl < MINIMUM_DGN_LEVEL_LEVELTELE || level.flags.noteleport)
+                    if (lvl < MINIMUM_DGN_LEVEL_LEVELTELE || is_levflag_noteleport(&level.flags))
                         kind = NO_TRAP;
                     break;
                 case SPIKED_PIT:
@@ -2246,7 +2192,7 @@ coord *tm;
                         kind = NO_TRAP;
                     break;
                 case TELEP_TRAP:
-                    if (level.flags.noteleport)
+                    if (is_levflag_noteleport(&level.flags))
                         kind = NO_TRAP;
                     break;
                 case HOLE:
@@ -2266,7 +2212,7 @@ coord *tm;
     if (tm) {
         m = *tm;
     } else {
-        register int tryct = 0;
+        int tryct = 0;
         boolean avoid_boulder = (is_pit(kind) || is_hole(kind));
 
         do {
@@ -2328,7 +2274,7 @@ coord *tm;
         switch (kind) {
         case ARROW_TRAP:
             otmp = mksobj(t ? get_shooting_trap_object(t) : ARROW, TRUE, FALSE, FALSE);
-            otmp->opoisoned = 0;
+            set_obj_opoisoned(otmp, 0);
             /* don't adjust the quantity; maybe the trap shot multiple
                times, there was an untrapping attempt, etc... */
             break;
@@ -2374,11 +2320,11 @@ coord *tm;
                by a dead adventurer, bones-pile-style) and for balance
                (less useful to use, and encourage pets to avoid the trap) */
             if (otmp) {
-                otmp->blessed = 0;
+                set_obj_blessed(otmp, 0);
                 if(is_obj_uncurseable(otmp))
-                    otmp->cursed = 0;
+                    set_obj_cursed(otmp, 0);
                 else
-                    otmp->cursed = 1;
+                    set_obj_cursed(otmp, 1);
                 otmp->owt = weight(otmp);
                 place_object(otmp, m.x, m.y);
             }
@@ -2444,11 +2390,7 @@ coord *tm;
 }
 
 void
-mkmodronportal(subtyp, tm, portal_tm, portal_flags)
-int subtyp;
-coord* tm;
-coord* portal_tm;
-uint64_t portal_flags;
+mkmodronportal(int subtyp, coord *tm, coord *portal_tm, uint64_t portal_flags)
 {
     struct trap* t;
 
@@ -2473,11 +2415,7 @@ uint64_t portal_flags;
 }
 
 void
-mkstairs(x, y, up, croom, subtyp)
-xchar x, y;
-char up;
-struct mkroom *croom;
-int subtyp;
+mkstairs(xchar x, xchar y, char up, struct mkroom *croom, int subtyp)
 {
     if (!x) {
         impossible("mkstairs:  bogus stair attempt at <%d,%d>", x, y);
@@ -2525,21 +2463,20 @@ int subtyp;
     if (up)
     {
         if (!isok(x + 1, y) || levl[x + 1][y].typ < DOOR)
-            levl[x][y].facing_right = TRUE;
+            set_levl_facing_right(&levl[x][y], TRUE);
         if (isok(x - 1, y) && (IS_DOOR(levl[x - 1][y].typ) || levl[x - 1][y].typ == CORR))
-            levl[x][y].facing_right = TRUE;
+            set_levl_facing_right(&levl[x][y], TRUE);
     }
     else
     {
         if (!isok(x - 1, y) || levl[x - 1][y].typ < DOOR)
-            levl[x][y].facing_right = TRUE;
+            set_levl_facing_right(&levl[x][y], TRUE);
     }
     clear_nearby_fireplaces(x, y);
 }
 
-STATIC_OVL void
-clear_nearby_fireplaces(x, y)
-xchar x, y;
+static void
+clear_nearby_fireplaces(xchar x, xchar y)
 {
     int i;
     for (i = 0; i < 4; i++)
@@ -2571,13 +2508,11 @@ xchar x, y;
     }
 }
 
-STATIC_OVL void
-mkfount(mazeflag, croom)
-int mazeflag;
-struct mkroom *croom;
+static void
+mkfount(int mazeflag, struct mkroom *croom)
 {
     coord m;
-    register int tryct = 0;
+    int tryct = 0;
 
     do {
         if (++tryct > 200)
@@ -2612,17 +2547,16 @@ struct mkroom *croom;
 
     /* Is it a "blessed" fountain? (affects drinking from fountain) */
     if (!rn2(7))
-        levl[m.x][m.y].blessedftn = 1;
+        set_levl_blessedftn(&levl[m.x][m.y], 1);
 
     level.flags.nfountains++;
 }
 
-STATIC_OVL void
-mksink(croom)
-struct mkroom *croom;
+static void
+mksink(struct mkroom *croom)
 {
     coord m;
-    register int tryct = 0;
+    int tryct = 0;
 
     do {
         if (++tryct > 200)
@@ -2652,13 +2586,11 @@ struct mkroom *croom;
     level.flags.nsinks++;
 }
 
-STATIC_OVL void
-mkaltar(croom, match_player_alignment)
-struct mkroom *croom;
-boolean match_player_alignment;
+static void
+mkaltar(struct mkroom *croom, boolean match_player_alignment)
 {
     coord m;
-    register int tryct = 0;
+    int tryct = 0;
     aligntyp al;
 
     if (croom->rtype != OROOM)
@@ -2698,13 +2630,12 @@ boolean match_player_alignment;
     levl[m.x][m.y].altarmask = Align2amask(al);
 }
 
-STATIC_OVL void
-mkgrave(croom)
-struct mkroom *croom;
+static void
+mkgrave(struct mkroom *croom)
 {
     coord m;
-    register int tryct = 0;
-    register struct obj *otmp;
+    int tryct = 0;
+    struct obj *otmp;
     boolean dobell = !rn2(10);
 
     if (croom->rtype != OROOM)
@@ -2763,12 +2694,12 @@ struct mkroom *croom;
  * to read the Book of the Dead.
  */
 void
-mkinvokearea()
+mkinvokearea(void)
 {
     int dist;
     xchar xmin = inv_pos.x, xmax = inv_pos.x;
     xchar ymin = inv_pos.y, ymax = inv_pos.y;
-    register xchar i;
+    xchar i;
 
     play_sfx_sound(SFX_RUMBLING_EARTH);
     pline_The_ex1(ATR_NONE, CLR_MSG_WARNING, "floor shakes violently under you!");
@@ -2816,15 +2747,13 @@ mkinvokearea()
 /* Change level topology.  Boulders in the vicinity are eliminated.
  * Temporarily overrides vision in the name of a nice effect.
  */
-STATIC_OVL void
-mkinvpos(x, y, dist)
-xchar x, y;
-int dist;
+static void
+mkinvpos(xchar x, xchar y, int dist)
 {
     struct trap *ttmp;
     struct obj *otmp;
     boolean make_rocks;
-    register struct rm *lev = &levl[x][y];
+    struct rm *lev = &levl[x][y];
     struct monst *mon;
 
     /* clip at existing map borders if necessary */
@@ -2858,9 +2787,9 @@ int dist;
     lev->seenv = 0;
     lev->doormask = 0;
     if (dist < 6)
-        lev->lit = TRUE;
-    lev->waslit = TRUE;
-    lev->horizontal = FALSE;
+        set_levl_lit(lev, TRUE);
+    set_levl_waslit(lev, TRUE);
+    set_levl_horizontal(lev, FALSE);
     /* short-circuit vision recalc */
     viz_array[y][x] = (dist < 6) ? (IN_SIGHT | COULD_SEE) : COULD_SEE;
 
@@ -2924,9 +2853,8 @@ int dist;
  *
  * Ludios will remain isolated until the branch is corrected by this function.
  */
-STATIC_OVL void
-mk_knox_portal(x, y)
-xchar x, y;
+static void
+mk_knox_portal(xchar x, xchar y)
 {
     extern int n_dgns; /* from dungeon.c */
     d_level *source;
@@ -2962,7 +2890,7 @@ xchar x, y;
 }
 
 void
-create_level_light_sources(VOID_ARGS)
+create_level_light_sources(void)
 {
     for (xchar x = 1; x < COLNO; x++)
     {
@@ -2978,15 +2906,14 @@ create_level_light_sources(VOID_ARGS)
                 c.y = y;
                 id.a_coord = c;
                 new_light_source(x, y, lr, LS_LOCATION, &id, ls);
-                levl[x][y].lamplit = TRUE;
+                set_levl_lamplit(&levl[x][y], TRUE);
             }
         }
     }
 }
 
 void
-maybe_create_location_light_source(x, y)
-xchar x, y;
+maybe_create_location_light_source(xchar x, xchar y)
 {
     int lr = get_location_light_range(x, y);
     if (lr != 0)
@@ -2998,12 +2925,12 @@ xchar x, y;
         c.y = y;
         id.a_coord = c;
         new_light_source(x, y, lr, LS_LOCATION, &id, ls);
-        levl[x][y].lamplit = TRUE;
+        set_levl_lamplit(&levl[x][y], TRUE);
     }
 }
 
 void
-create_level_sound_sources(VOID_ARGS)
+create_level_sound_sources(void)
 {
     for (xchar x = 1; x < COLNO; x++)
     {
@@ -3020,15 +2947,14 @@ create_level_sound_sources(VOID_ARGS)
                 c.y = y;
                 id.a_coord = c;
                 new_sound_source(x, y, sound_type, volume, SOUNDSOURCE_LOCATION, subtype, &id);
-                levl[x][y].makingsound = TRUE;
+                set_levl_makingsound(&levl[x][y], TRUE);
             }
         }
     }
 }
 
 void
-maybe_create_location_sound_source(x, y)
-xchar x, y;
+maybe_create_location_sound_source(xchar x, xchar y)
 {
     double volume = 0.0;
     enum soundsource_ambient_subtypes subtype = SOUNDSOURCE_AMBIENT_GENERAL;
@@ -3041,21 +2967,19 @@ xchar x, y;
         c.y = y;
         id.a_coord = c;
         new_sound_source(x, y, sound_type, volume, SOUNDSOURCE_LOCATION, subtype, &id);
-        levl[x][y].makingsound = TRUE;
+        set_levl_makingsound(&levl[x][y], TRUE);
     }
 }
 
 void
-maybe_create_location_light_and_sound_sources(x, y)
-xchar x, y;
+maybe_create_location_light_and_sound_sources(xchar x, xchar y)
 {
     maybe_create_location_light_source(x, y);
     maybe_create_location_sound_source(x, y);
 }
 
 void
-define_level_location_floor_types(fountain_on_grass, fountain_on_ground, tree_on_ground, throne_on_ground)
-boolean fountain_on_grass, fountain_on_ground, tree_on_ground, throne_on_ground;
+define_level_location_floor_types(boolean fountain_on_grass, boolean fountain_on_ground, boolean tree_on_ground, boolean throne_on_ground)
 {
     for (xchar x = 1; x < COLNO; x++)
     {

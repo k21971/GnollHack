@@ -13,59 +13,59 @@
 
 #define CONTAINED_SYM '>' /* from invent.c */
 
-STATIC_DCL void FDECL(simple_look, (struct obj *, BOOLEAN_P));
-STATIC_DCL boolean FDECL(query_classes, (char *, boolean *, boolean *,
+static void simple_look(struct obj *, boolean);
+static boolean query_classes(char *, boolean *, boolean *,
                                          const char *, struct obj *,
-                                         BOOLEAN_P, int *, int));
-STATIC_DCL boolean FDECL(fatal_corpse_mistake, (struct obj *, BOOLEAN_P));
-STATIC_DCL void FDECL(check_here, (BOOLEAN_P));
-STATIC_DCL boolean FDECL(n_or_more, (struct obj *));
-STATIC_DCL boolean FDECL(all_but_uchain, (struct obj *));
+                                         boolean, int *, int);
+static boolean fatal_corpse_mistake(struct obj *, boolean);
+static void check_here(boolean);
+static boolean n_or_more(struct obj *);
+static boolean all_but_uchain(struct obj *);
 #if 0 /* not used */
-STATIC_DCL boolean FDECL(allow_cat_no_uchain, (struct obj *));
+static boolean allow_cat_no_uchain(struct obj *);
 #endif
-STATIC_DCL int FDECL(autopick, (struct obj *, int, menu_item **));
-STATIC_DCL int FDECL(count_categories, (struct obj *, int));
-STATIC_DCL int FDECL(delta_cwt, (struct obj *, struct obj *));
-STATIC_DCL int64_t FDECL(carry_count, (struct obj *, struct obj *, int64_t,
-                                    BOOLEAN_P, int *, int *));
-STATIC_DCL int FDECL(lift_object, (struct obj *, struct obj *, int64_t *,
-                                   BOOLEAN_P));
-STATIC_DCL boolean FDECL(mbag_explodes, (struct obj *, struct obj*, int));
-STATIC_DCL int64_t FDECL(boh_loss, (struct obj *container, int));
-STATIC_PTR int FDECL(in_container_core, (struct obj*, BOOLEAN_P));
-STATIC_PTR int FDECL(out_container_core, (struct obj*, BOOLEAN_P, BOOLEAN_P, uchar*));
-STATIC_PTR int FDECL(move_container_core, (struct obj*, BOOLEAN_P));
-STATIC_PTR int FDECL(out_container_and_drop_core, (struct obj*, BOOLEAN_P));
-STATIC_PTR int FDECL(pickup_and_in_container_core, (struct obj*, BOOLEAN_P));
-STATIC_PTR int FDECL(in_container, (struct obj*));
-STATIC_PTR int FDECL(out_container, (struct obj*));
-STATIC_PTR int FDECL(move_container, (struct obj*));
-STATIC_PTR int FDECL(out_container_and_drop, (struct obj*));
-STATIC_PTR int FDECL(pickup_and_in_container, (struct obj*));
-STATIC_PTR int FDECL(out_container_and_autostash, (struct obj*));
-STATIC_PTR int FDECL(out_container_and_autostash_nobot, (struct obj*));
-STATIC_PTR int FDECL(in_container_nobot, (struct obj*));
-STATIC_PTR int FDECL(out_container_nobot, (struct obj*));
-STATIC_PTR int FDECL(move_container_nobot, (struct obj*));
-STATIC_PTR int FDECL(out_container_and_drop_nobot, (struct obj*));
-STATIC_PTR int FDECL(pickup_and_in_container_nobot, (struct obj*));
-STATIC_DCL void FDECL(removed_from_icebox, (struct obj *));
-STATIC_DCL int64_t FDECL(mbag_item_gone, (int, struct obj *));
-STATIC_DCL void FDECL(explain_container_prompt, (BOOLEAN_P));
-STATIC_DCL int FDECL(traditional_loot, (int, struct obj*, struct obj*, int));
-STATIC_DCL int FDECL(menu_loot, (int, int, struct obj*, struct obj*, int));
-STATIC_DCL char FDECL(in_or_out_menu, (const char *, struct obj *, BOOLEAN_P,
-                                       BOOLEAN_P, BOOLEAN_P, BOOLEAN_P, int));
-STATIC_DCL boolean FDECL(able_to_loot, (int, int, BOOLEAN_P));
-STATIC_DCL boolean NDECL(reverse_loot);
-//STATIC_DCL boolean FDECL(mon_beside, (int, int));
-STATIC_DCL int FDECL(do_loot_cont, (struct obj **, int, int, int));
-STATIC_DCL void FDECL(tipcontainer, (struct obj *));
-STATIC_DCL void FDECL(loot_decoration, (int, int, int, boolean*));
-STATIC_OVL boolean FDECL(check_nonmergeable_nobj, (struct obj*));
-STATIC_DCL boolean FDECL(check_nonmergeable_pick_list, (menu_item*, int, int));
-STATIC_DCL int FDECL(doloot_core, (int));
+static int autopick(struct obj *, int, menu_item **);
+static int count_categories(struct obj *, int);
+static int delta_cwt(struct obj *, struct obj *);
+static int64_t carry_count(struct obj *, struct obj *, int64_t,
+                                    boolean, int *, int *);
+static int lift_object(struct obj *, struct obj *, int64_t *,
+                                   boolean);
+static boolean mbag_explodes(struct obj *, struct obj*, int);
+static int64_t boh_loss(struct obj *container, int);
+static int in_container_core(struct obj*, boolean);
+static int out_container_core(struct obj*, boolean, boolean, uchar*);
+static int move_container_core(struct obj*, boolean);
+static int out_container_and_drop_core(struct obj*, boolean);
+static int pickup_and_in_container_core(struct obj*, boolean);
+static int in_container(struct obj*);
+static int out_container(struct obj*);
+static int move_container(struct obj*);
+static int out_container_and_drop(struct obj*);
+static int pickup_and_in_container(struct obj*);
+static int out_container_and_autostash(struct obj*);
+static int out_container_and_autostash_nobot(struct obj*);
+static int in_container_nobot(struct obj*);
+static int out_container_nobot(struct obj*);
+static int move_container_nobot(struct obj*);
+static int out_container_and_drop_nobot(struct obj*);
+static int pickup_and_in_container_nobot(struct obj*);
+static void removed_from_icebox(struct obj *);
+static int64_t mbag_item_gone(int, struct obj *);
+static void explain_container_prompt(boolean);
+static int traditional_loot(int, struct obj*, struct obj*, int);
+static int menu_loot(int, int, struct obj*, struct obj*, int);
+static char in_or_out_menu(const char *, struct obj *, boolean,
+                                       boolean, boolean, boolean, int);
+static boolean able_to_loot(int, int, boolean);
+static boolean reverse_loot(void);
+//static boolean mon_beside(int, int);
+static int do_loot_cont(struct obj **, int, int, int);
+static void tipcontainer(struct obj *);
+static void loot_decoration(int, int, int, boolean*);
+static boolean check_nonmergeable_nobj(struct obj*);
+static boolean check_nonmergeable_pick_list(menu_item*, int, int);
+static int doloot_core(int);
 
 /* define for query_objlist() and autopickup() */
 #define FOLLOW(curr, flags) \
@@ -78,23 +78,26 @@ STATIC_DCL int FDECL(doloot_core, (int));
 /* A variable set in use_container(), to be used by the callback routines
    in_container() and out_container() from askchain() and use_container().
    Also used by menu_loot() and container_gone(). */
-STATIC_VAR NEARDATA struct obj *current_container;
-STATIC_VAR NEARDATA struct obj* move_target_container;
-STATIC_VAR NEARDATA boolean abort_looting;
+static NEARDATA struct obj *current_container;
+static NEARDATA struct obj* move_target_container;
+static NEARDATA boolean abort_looting;
 #define Icebox (current_container->otyp == ICE_BOX)
 
-STATIC_VAR const char
+static const char
         moderateloadmsg[] = "You have a little trouble lifting",
         nearloadmsg[] = "You have much trouble lifting",
         overloadmsg[] = "You have extreme difficulty lifting";
 
+/*
+ * Parameters:
+ *   otmp: list of objects
+ *   here: flag for type of obj list linkage
+ */
 /* BUG: this lets you look at cockatrice corpses while blind without
    touching them */
 /* much simpler version of the look-here code; used by query_classes() */
-STATIC_OVL void
-simple_look(otmp, here)
-struct obj *otmp; /* list of objects */
-boolean here;     /* flag for type of obj list linkage */
+static void
+simple_look(struct obj *otmp, boolean here)
 {
     /* Neither of the first two cases is expected to happen, since
      * we're only called after multiple classes of objects have been
@@ -118,15 +121,10 @@ boolean here;     /* flag for type of obj list linkage */
 }
 
 int
-collect_obj_classes(ilets, otmp, here, filter, itemcount)
-char ilets[];
-register struct obj *otmp;
-boolean here;
-boolean FDECL((*filter), (OBJ_P));
-int *itemcount;
+collect_obj_classes(char ilets[], struct obj *otmp, boolean here, boolean (*filter)(struct obj*), int *itemcount)
 {
-    register int iletct = 0;
-    register char c;
+    int iletct = 0;
+    char c;
 
     *itemcount = 0;
     ilets[iletct] = '\0'; /* terminate ilets so that index() will work */
@@ -153,15 +151,8 @@ int *itemcount;
  *      "?/a" or "a?/" or "/a?",&c picks all '?' even though no '/'
  *          (ie, treated as if it had just been "?a").
  */
-STATIC_OVL boolean
-query_classes(oclasses, one_at_a_time, everything, action, objs, here, menu_on_demand, applymode)
-char oclasses[];
-boolean *one_at_a_time, *everything;
-const char *action;
-struct obj *objs;
-boolean here;
-int *menu_on_demand;
-int applymode;
+static boolean
+query_classes(char oclasses[], boolean *one_at_a_time, boolean *everything, const char *action, struct obj *objs, boolean here, int *menu_on_demand, int applymode)
 {
     char ilets[BUFSZ], inbuf[BUFSZ] = DUMMY; /* FIXME: hardcoded ilets[] length */
     int iletct, oclassct;
@@ -175,7 +166,7 @@ int applymode;
     *one_at_a_time = *everything = m_seen = FALSE;
     if (menu_on_demand)
         *menu_on_demand = 0;
-    iletct = collect_obj_classes(ilets, objs, here, (boolean FDECL((*), (OBJ_P))) 0, &itemcount);
+    iletct = collect_obj_classes(ilets, objs, here, (boolean (*)(struct obj *)) 0, &itemcount);
     if (iletct == 0)
         return FALSE;
 
@@ -250,7 +241,7 @@ int applymode;
                 /* if we just scanned the contents of a container
                    then mark it as having known contents */
                 if (objs->where == OBJ_CONTAINED)
-                    objs->ocontainer->cknown = 1;
+                    set_obj_cknown(objs->ocontainer, 1);
                 goto ask_again;
             }
             else if (sym == 'i') 
@@ -308,10 +299,8 @@ int applymode;
 }
 
 /* check whether hero is bare-handedly touching a cockatrice corpse */
-STATIC_OVL boolean
-fatal_corpse_mistake(obj, remotely)
-struct obj *obj;
-boolean remotely;
+static boolean
+fatal_corpse_mistake(struct obj *obj, boolean remotely)
 {
     if (uarmg || remotely || obj->otyp != CORPSE
         || (obj->corpsenm >= LOW_PM && !touch_petrifies(&mons[obj->corpsenm])) || Stone_resistance)
@@ -331,10 +320,7 @@ boolean remotely;
 
 /* attempting to manipulate a Rider's corpse triggers its revival */
 boolean
-rider_corpse_revival(obj, remotely, was_revived_ptr)
-struct obj *obj;
-boolean remotely;
-boolean* was_revived_ptr;
+rider_corpse_revival(struct obj *obj, boolean remotely, boolean *was_revived_ptr)
 {
     if (!obj || obj->otyp != CORPSE || obj->corpsenm < LOW_PM || !is_rider(&mons[obj->corpsenm]))
         return FALSE;
@@ -349,12 +335,11 @@ boolean* was_revived_ptr;
 }
 
 /* look at the objects at our location, unless there are too many of them */
-STATIC_OVL void
-check_here(picked_some)
-boolean picked_some;
+static void
+check_here(boolean picked_some)
 {
-    register struct obj *obj;
-    register int ct = 0;
+    struct obj *obj;
+    int ct = 0;
 
     /* count the objects here */
     for (obj = level.objects[u.ux][u.uy]; obj; obj = obj->nexthere) {
@@ -377,12 +362,11 @@ boolean picked_some;
 }
 
 /* Value set by query_objlist() for n_or_more(). */
-STATIC_VAR int64_t val_for_n_or_more;
+static int64_t val_for_n_or_more;
 
 /* query_objlist callback: return TRUE if obj's count is >= reference value */
-STATIC_OVL boolean
-n_or_more(obj)
-struct obj *obj;
+static boolean
+n_or_more(struct obj *obj)
 {
     if (obj == uchain)
         return FALSE;
@@ -391,20 +375,18 @@ struct obj *obj;
 
 /* list of valid menu classes for query_objlist() and allow_category callback
    (with room for all object classes, 'u'npaid, IK, BUCX, and terminator) */
-STATIC_VAR char valid_menu_classes[MAX_OBJECT_CLASSES + 3 + 4 + 1];
-STATIC_VAR boolean class_filter, bucx_filter, shop_filter, unidentified_filter, unknown_filter;
+static char valid_menu_classes[MAX_OBJECT_CLASSES + 3 + 4 + 1];
+static boolean class_filter, bucx_filter, shop_filter, unidentified_filter, unknown_filter;
 
 /* check valid_menu_classes[] for an entry; also used by askchain() */
 boolean
-menu_class_present(c)
-int c;
+menu_class_present(int c)
 {
     return (c && index(valid_menu_classes, c)) ? TRUE : FALSE;
 }
 
 void
-add_valid_menu_class(c)
-int c;
+add_valid_menu_class(int c)
 {
     static int vmc_count = 0;
 
@@ -439,24 +421,21 @@ int c;
 }
 
 /* query_objlist callback: return TRUE if not uchain */
-STATIC_OVL boolean
-all_but_uchain(obj)
-struct obj *obj;
+static boolean
+all_but_uchain(struct obj *obj)
 {
     return (boolean) (obj != uchain);
 }
 
 /* query_objlist callback: return TRUE if not a coin */
 boolean
-allow_all_but_coins(obj)
-struct obj* obj;
+allow_all_but_coins(struct obj *obj)
 {
     return (boolean)(obj->oclass != COIN_CLASS);
 }
 
 boolean
-allow_unicorn_horn(obj)
-struct obj* obj UNUSED;
+allow_unicorn_horn(struct obj *obj UNUSED)
 {
     return (boolean)(obj->otyp == UNICORN_HORN);
 }
@@ -464,15 +443,13 @@ struct obj* obj UNUSED;
 /* query_objlist callback: return TRUE */
 /*ARGUSED*/
 boolean
-allow_all(obj)
-struct obj *obj UNUSED;
+allow_all(struct obj *obj UNUSED)
 {
     return TRUE;
 }
 
 boolean
-allow_category(obj)
-struct obj *obj;
+allow_category(struct obj *obj)
 {
     /* For coins, if any class filter is specified, accept if coins
      * are included regardless of whether either unpaid or BUC-status
@@ -484,7 +461,7 @@ struct obj *obj;
         return class_filter
                  ? (index(valid_menu_classes, COIN_CLASS) ? TRUE : FALSE)
                  : shop_filter /* coins are never unpaid, but check anyway */
-                    ? (obj->unpaid ? TRUE : FALSE)
+                    ? (is_obj_unpaid(obj) ? TRUE : FALSE)
                     : bucx_filter
                        ? (index(valid_menu_classes, iflags.goldX ? 'X' : 'U')
                           ? TRUE : FALSE)
@@ -492,8 +469,8 @@ struct obj *obj;
                        : unknown_filter ? FALSE :
                           TRUE; /* catchall: no filters specified, so accept */
 
-    if (Role_if(PM_PRIEST))
-        obj->bknown = TRUE;
+    if (Role_if(PM_PRIEST) || See_blessedness)
+        set_obj_bknown(obj, TRUE);
 
     /*
      * There are three types of filters possible and the first and
@@ -517,7 +494,7 @@ struct obj *obj;
         return FALSE;
     /* if unpaid is expected and obj isn't unpaid, reject (treat a container
        holding any unpaid object as unpaid even if isn't unpaid itself) */
-    if (shop_filter && !obj->unpaid
+    if (shop_filter && !is_obj_unpaid(obj)
         && !(Has_contents(obj) && count_unpaid(obj->cobj, 0, FALSE) > 0))
         return FALSE;
     /* reject fully identified objects */
@@ -528,8 +505,8 @@ struct obj *obj;
     /* check for particular bless/curse state */
     if (bucx_filter) {
         /* first categorize this object's bless/curse state */
-        char bucx = !obj->bknown ? 'X'
-                      : obj->blessed ? 'B' : obj->cursed ? 'C' : 'U';
+        char bucx = !is_obj_bknown(obj) ? 'X'
+                      : is_obj_blessed(obj) ? 'B' : is_obj_cursed(obj) ? 'C' : 'U';
 
         /* if its category is not in the list, reject */
         if (!index(valid_menu_classes, bucx))
@@ -541,12 +518,11 @@ struct obj *obj;
 
 #if 0 /* not used */
 /* query_objlist callback: return TRUE if valid category (class), no uchain */
-STATIC_OVL boolean
-allow_cat_no_uchain(obj)
-struct obj *obj;
+static boolean
+allow_cat_no_uchain(struct obj *obj)
 {
     if (obj != uchain
-        && ((index(valid_menu_classes, 'u') && obj->unpaid)
+        && ((index(valid_menu_classes, 'u') && is_obj_unpaid(obj))
             || index(valid_menu_classes, obj->oclass)))
         return TRUE;
     return FALSE;
@@ -554,15 +530,13 @@ struct obj *obj;
 #endif
 
 boolean
-is_potion_of_water(obj)
-struct obj* obj;
+is_potion_of_water(struct obj *obj)
 {
     return (obj && obj->otyp == POT_WATER);
 }
 
 boolean
-is_scroll_of_remove_curse(obj)
-struct obj* obj;
+is_scroll_of_remove_curse(struct obj *obj)
 {
     return (obj && obj->otyp == SCR_REMOVE_CURSE);
 }
@@ -570,19 +544,21 @@ struct obj* obj;
 
 /* query_objlist callback: return TRUE if valid class and worn */
 boolean
-is_worn_by_type(otmp)
-register struct obj *otmp;
+is_worn_by_type(struct obj *otmp)
 {
     return (is_worn(otmp) && allow_category(otmp)) ? TRUE : FALSE;
 }
 
 boolean
-is_wearable_by_type(otmp)
-register struct obj* otmp;
+is_wearable_by_type(struct obj *otmp)
 {
     return (is_wearable(otmp) && allow_category(otmp)) ? TRUE : FALSE;
 }
 
+/*
+ * Parameters:
+ *   what: should be a int64_t
+ */
 /*
  * Have the hero pick things from the ground
  * or a monster's inventory if swallowed.
@@ -596,9 +572,7 @@ register struct obj* otmp;
  * or not it succeeded.
  */
 int
-pickup(what, do_auto_in_bag)
-int what; /* should be a int64_t */
-boolean do_auto_in_bag;
+pickup(int what, boolean do_auto_in_bag)
 {
     int i, n, res = 0, count, n_tried = 0, n_picked = 0;
     menu_item *pick_list = (menu_item *) 0;
@@ -608,6 +582,8 @@ boolean do_auto_in_bag;
     struct obj* last_container = 0;
     int container_cnt = count_other_containers(invent, (struct obj*)0, &last_container, FALSE);
     struct obj* used_container = 0;
+    boolean allow_stash = FALSE;
+    int stash_qflags = 0;
 
     /* we might have arrived here while fainted or sleeping, via
        random teleport or levitation timeout; if so, skip check_here
@@ -677,6 +653,10 @@ boolean do_auto_in_bag;
         objchain_p = &u.ustuck->minvent;
         traverse_how = 0; /* nobj */
     }
+    /* In Pick & Stash (do_auto_in_bag) the GUI's stash marks start on; a menu's marks replace do_auto_in_bag */
+    allow_stash = !autopickup && count_bags_for_stashing(invent, *objchain_p, FALSE, (traverse_how & BY_NEXTHERE) != 0) > 0;
+    if (allow_stash)
+        stash_qflags = ALLOW_STASH | (do_auto_in_bag ? STASH_BY_DEFAULT : 0);
     /*
      * Start the actual pickup process.  This is split into two main
      * sections, the newer menu and the older "traditional" methods.
@@ -709,8 +689,10 @@ boolean do_auto_in_bag;
         else 
         {
             n = query_objlist(do_auto_in_bag ? "Pick up and auto-stash what?" : "Pick up what?", objchain_p,
-                              (traverse_how | FEEL_COCKATRICE | OBJECT_COMPARISON | SHOW_QUICK),
+                              (traverse_how | FEEL_COCKATRICE | OBJECT_COMPARISON | SHOW_QUICK | stash_qflags),
                               &pick_list, PICK_ANY, all_but_uchain, SHOWWEIGHTS_PICKUP);
+            if (allow_stash)
+                do_auto_in_bag = FALSE;
         }
 
     menu_pickup:
@@ -719,7 +701,7 @@ boolean do_auto_in_bag;
         for (n_picked = i = 0; i < n; i++)
         {
             uchar obj_gone = FALSE;
-            res = pickup_object(pick_list[i].item.a_obj, pick_list[i].count, FALSE, do_auto_in_bag || (autopickup && flags.stash_on_autopickup && (!flags.pickup_thrown || !pick_list[i].item.a_obj->was_thrown)), &obj_gone);
+            res = pickup_object(pick_list[i].item.a_obj, pick_list[i].count, FALSE, do_auto_in_bag || (pick_list[i].itemflags & MENU_ITEMFLAGS_STASH) != 0 || (autopickup && flags.stash_on_autopickup && (!flags.pickup_thrown || !is_obj_was_thrown(pick_list[i].item.a_obj))), &obj_gone);
             if (res < 0)
                 break; /* can't continue */
             n_picked += res;
@@ -752,7 +734,7 @@ boolean do_auto_in_bag;
             obj = *objchain_p;
             lcount = min(obj->quan, (int64_t) count);
             n_tried++;
-            if (pickup_object(obj, lcount, FALSE, do_auto_in_bag || (autopickup && flags.stash_on_autopickup && (!flags.pickup_thrown || !obj->was_thrown)), (uchar*)0) > 0)
+            if (pickup_object(obj, lcount, FALSE, do_auto_in_bag || (autopickup && flags.stash_on_autopickup && (!flags.pickup_thrown || !is_obj_was_thrown(obj))), (uchar*)0) > 0)
                 n_picked++; /* picked something */
             goto end_query;
         } 
@@ -770,10 +752,12 @@ boolean do_auto_in_bag;
                     goto pickupdone;
                 if (selective)
                     traverse_how |= INVORDER_SORT;
-                n = query_objlist(do_auto_in_bag ? "Pick up and auto-stash what?" : "Pick up what?", objchain_p, traverse_how | OBJECT_COMPARISON | SHOW_QUICK,
+                n = query_objlist(do_auto_in_bag ? "Pick up and auto-stash what?" : "Pick up what?", objchain_p, traverse_how | OBJECT_COMPARISON | SHOW_QUICK | stash_qflags,
                                   &pick_list, PICK_ANY,
                                   (via_menu == -2) ? allow_all
                                                    : allow_category, SHOWWEIGHTS_PICKUP);
+                if (allow_stash)
+                    do_auto_in_bag = FALSE;
                 goto menu_pickup;
             }
         }
@@ -793,7 +777,7 @@ boolean do_auto_in_bag;
             {
                 char qbuf[BUFSZ];
 
-                (void) safe_qbuf(qbuf, do_auto_in_bag ? "Pick up " : "Pick up and auto-stash ", "?", obj, doname,
+                (void) safe_qbuf(qbuf, do_auto_in_bag ? "Pick up and auto-stash ": "Pick up ", "?", obj, doname,
                                  ansimpleoname, something);
                 switch ((obj->quan < 2L) ? ynaq(qbuf) : ynNaq(qbuf)) 
                 {
@@ -825,7 +809,7 @@ boolean do_auto_in_bag;
                 lcount = obj->quan;
 
             n_tried++;
-            if ((res = pickup_object(obj, lcount, FALSE, do_auto_in_bag || (autopickup && flags.stash_on_autopickup && (!flags.pickup_thrown || !obj->was_thrown)), (uchar*)0)) < 0)
+            if ((res = pickup_object(obj, lcount, FALSE, do_auto_in_bag || (autopickup && flags.stash_on_autopickup && (!flags.pickup_thrown || !is_obj_was_thrown(obj))), (uchar*)0)) < 0)
                 break;
             n_picked += res;
         }
@@ -858,18 +842,16 @@ boolean do_auto_in_bag;
 }
 
 int
-handle_knapsack_prefull(res, container_cnt, do_auto_in_bag_ptr, used_container_ptr, obj, i, n, noncoin_nonmergeable_found)
-int res, container_cnt, i, n;
-boolean* do_auto_in_bag_ptr;
-struct obj** used_container_ptr;
-struct obj* obj;
-uchar noncoin_nonmergeable_found;
+handle_knapsack_prefull(int res, int container_cnt, boolean *do_auto_in_bag_ptr, struct obj **used_container_ptr, struct obj *obj, int i, int n, uchar noncoin_nonmergeable_found)
 {
     if (res > 0 && container_cnt > 0 && !*do_auto_in_bag_ptr)
     {
         if (*used_container_ptr)
         {
-            if (stash_obj_in_container(obj, *used_container_ptr) <= 0) /* -1 if BoH blew up, 0 if couldn't do; stop in both cases */
+            int stashres = stash_obj_in_container(obj, *used_container_ptr);
+            if (stashres == -1) /* BoH blew up */
+                *used_container_ptr = 0;
+            if (stashres <= 0) /* -1 if BoH blew up, 0 if couldn't do; stop in both cases */
                 return -1;
         }
         else if (i < n - 1 && inv_cnt(FALSE) >= 52)
@@ -895,7 +877,10 @@ uchar noncoin_nonmergeable_found;
                         *used_container_ptr = select_other_container(invent, (struct obj*)0, FALSE);
                         if (*used_container_ptr)
                         {
-                            if (stash_obj_in_container(obj, *used_container_ptr) <= 0) /* -1 if BoH blew up, 0 if couldn't do; stop in both cases */
+                            int stashres = stash_obj_in_container(obj, *used_container_ptr);
+                            if (stashres == -1) /* BoH blew up */
+                                *used_container_ptr = 0;
+                            if (stashres <= 0) /* -1 if BoH blew up, 0 if couldn't do; stop in both cases */
                                 return -1;
                         }
                         else
@@ -916,7 +901,7 @@ uchar noncoin_nonmergeable_found;
 }
 
 int
-handle_knapsack_full(VOID_ARGS)
+handle_knapsack_full(void)
 {
     int more_action = 0;
     struct obj* last_container = 0;
@@ -932,7 +917,7 @@ handle_knapsack_full(VOID_ARGS)
                 struct obj* container = 0;
                 if (context.quick_bag_obj_oid)
                     container = o_on_open_inventory(context.quick_bag_obj_oid);
-                if (!container || !Is_proper_container(container) || container->olocked || Is_specialized_container(container) || Is_container_with_closed_lid(container))
+                if (!container || !Is_proper_container(container) || is_obj_olocked(container) || Is_specialized_container(container) || Is_container_with_closed_lid(container))
                     container = select_other_container(invent, (struct obj*)0, FALSE);
                 if (container)
                 {
@@ -971,10 +956,12 @@ handle_knapsack_full(VOID_ARGS)
     return more_action;
 }
 
+/*
+ * Parameters:
+ *   grab: forced pickup, rather than forced leave behind?
+ */
 boolean
-is_autopickup_exception(obj, grab)
-struct obj *obj;
-boolean grab; /* forced pickup, rather than forced leave behind? */
+is_autopickup_exception(struct obj *obj, boolean grab)
 {
     /*
      *  Does the text description of this match an exception?
@@ -996,9 +983,7 @@ boolean grab; /* forced pickup, rather than forced leave behind? */
 }
 
 boolean
-autopick_testobj(otmp, calc_costly)
-struct obj *otmp;
-boolean calc_costly;
+autopick_testobj(struct obj *otmp, boolean calc_costly)
 {
     static boolean costly = FALSE;
     const char *otypes = flags.pickup_types;
@@ -1010,7 +995,7 @@ boolean calc_costly;
                   && costly_spot(otmp->ox, otmp->oy));
 
     /* first check: reject if an unpaid item in a shop */
-    if (costly && !otmp->no_charge)
+    if (costly && !is_obj_no_charge(otmp))
         return FALSE;
 
     /* check for pickup_types */
@@ -1026,10 +1011,16 @@ boolean calc_costly;
         /* pickup_thrown overrides pickup_types and exceptions */
     }
     if (!pickit)
-        pickit = (flags.pickup_thrown && otmp->was_thrown);
+        pickit = (flags.pickup_thrown && is_obj_was_thrown(otmp));
     return pickit;
 }
 
+/*
+ * Parameters:
+ *   olist: the object list
+ *   follow: how to follow the object list
+ *   pick_list: list of objects and counts to pick up
+ */
 /*
  * Pick from the given list using flags.pickup_types.  Return the number
  * of items picked (not counts).  Create an array that returns pointers
@@ -1037,11 +1028,8 @@ boolean calc_costly;
  * picked is zero, the pickup list is left alone.  The caller of this
  * function must free the pickup list.
  */
-STATIC_OVL int
-autopick(olist, follow, pick_list)
-struct obj *olist;     /* the object list */
-int follow;            /* how to follow the object list */
-menu_item **pick_list; /* list of objects and counts to pick up */
+static int
+autopick(struct obj *olist, int follow, menu_item **pick_list)
 {
     menu_item *pi; /* pick item */
     struct obj *curr;
@@ -1061,6 +1049,7 @@ menu_item **pick_list; /* list of objects and counts to pick up */
             if (autopick_testobj(curr, FALSE)) {
                 pi[n].item.a_obj = curr;
                 pi[n].count = curr->quan;
+                pi[n].itemflags = MENU_ITEMFLAGS_NONE;
                 n++;
             }
         }
@@ -1069,8 +1058,7 @@ menu_item **pick_list; /* list of objects and counts to pick up */
 }
 
 boolean
-loadstone_weight_shown_correctly(show_weights)
-int show_weights;
+loadstone_weight_shown_correctly(int show_weights)
 {
     boolean loadstonecorrectly = FALSE;
 
@@ -1086,9 +1074,18 @@ int show_weights;
     default:
         break;
     }
-    return loadstonecorrectly;
+    return loadstonecorrectly || True_seeing;
 }
 
+/*
+ * Parameters:
+ *   qstr: query string
+ *   olist_p: the list to pick from
+ *   qflags: options to control the query
+ *   pick_list: return list of items picked
+ *   how: type of query
+ *   allow: allow function
+ */
 /*
  * Put up a menu using the given object list.  Only those objects on the
  * list that meet the approval of the allow function are displayed.  Return
@@ -1107,16 +1104,14 @@ int show_weights;
  *      SIGNAL_ESCAPE     - Return -1 rather than 0 if player uses ESC to
  *                          pick nothing.
  *      FEEL_COCKATRICE   - touch corpse.
+ *      ALLOW_STASH       - The window port may mark rows with
+ *                          MENU_ITEMFLAGS_STASH_TOGGLED; the returned items
+ *                          carry MENU_ITEMFLAGS_STASH.
+ *      STASH_BY_DEFAULT  - With ALLOW_STASH: rows are stashed unless the
+ *                          window port marks them toggled.
  */
 int
-query_objlist(qstr, olist_p, qflags, pick_list, how, allow, show_weights)
-const char *qstr;                 /* query string */
-struct obj **olist_p;             /* the list to pick from */
-int qflags;                       /* options to control the query */
-menu_item **pick_list;            /* return list of items picked */
-int how;                          /* type of query */
-boolean FDECL((*allow), (OBJ_P)); /* allow function */
-int show_weights;
+query_objlist(const char *qstr, struct obj **olist_p, int qflags, menu_item **pick_list, int how, boolean (*allow)(struct obj*), int show_weights)
 {
     int i, n;
     winid win;
@@ -1132,6 +1127,8 @@ int show_weights;
     Loot *sortedolist, *srtoli;
     int wtcount = 0;
     boolean loadstonecorrectly = loadstone_weight_shown_correctly(show_weights);
+    boolean allow_stash = (qflags & ALLOW_STASH) != 0;
+    boolean stash_default = allow_stash && (qflags & STASH_BY_DEFAULT) != 0;
 
     *pick_list = (menu_item *) 0;
     if (!olist && !engulfer)
@@ -1156,6 +1153,7 @@ int show_weights;
         *pick_list = (menu_item *) alloc(sizeof (menu_item));
         (*pick_list)->item.a_obj = last;
         (*pick_list)->count = last->quan;
+        (*pick_list)->itemflags = stash_default ? MENU_ITEMFLAGS_STASH : MENU_ITEMFLAGS_NONE;
         return 1;
     }
 
@@ -1169,7 +1167,9 @@ int show_weights;
                            (qflags & BY_NEXTHERE) ? TRUE : FALSE, allow);
 
     win = create_nhwindow(NHW_MENU);
-    start_menu_ex(win, GHMENU_STYLE_PICK_ITEM_LIST);
+    start_menu_ex(win, GHMENU_STYLE_PICK_ITEM_LIST, 0,
+        (allow_stash ? GHMENU_START_FLAGS_STASH_TOGGLES : GHMENU_START_FLAGS_NONE)
+        | (stash_default ? GHMENU_START_FLAGS_STASH_BY_DEFAULT : GHMENU_START_FLAGS_NONE));
     any = zeroany;
     /*
      * Run through the list and add the objects to the menu.  If
@@ -1296,6 +1296,9 @@ int show_weights;
         for (i = k = 0, mi = *pick_list; i < n; i++, mi++) {
             if (mi->item.a_obj == &fake_hero_object)
                 continue;
+            /* A row marked MENU_ITEMFLAGS_STASH_TOGGLED takes the opposite of the stash default */
+            mi->itemflags = (allow_stash && stash_default != ((mi->itemflags & MENU_ITEMFLAGS_STASH_TOGGLED) != 0))
+                ? MENU_ITEMFLAGS_STASH : MENU_ITEMFLAGS_NONE;
             if (mi->count == -1L || mi->count > mi->item.a_obj->quan)
                 mi->count = mi->item.a_obj->quan;
             if (k < i)
@@ -1311,6 +1314,7 @@ int show_weights;
             /* other stuff plus fake_hero; last slot is now unused */
             (*pick_list)[k].item = zeroany;
             (*pick_list)[k].count = 0L;
+            (*pick_list)[k].itemflags = MENU_ITEMFLAGS_NONE;
             n = k;
         }
     } else if (n < 0) {
@@ -1322,17 +1326,19 @@ int show_weights;
 }
 
 /*
+ * Parameters:
+ *   qstr: query string
+ *   olist: the list to pick from
+ *   qflags: behaviour modification flags
+ *   pick_list: return list of items picked
+ *   how: type of query
+ */
+/*
  * allow menu-based category (class) selection (for Drop,take off etc.)
  *
  */
 int
-query_category(qstr, olist, qflags, pick_list, how, applymode)
-const char *qstr;      /* query string */
-struct obj *olist;     /* the list to pick from */
-int qflags;            /* behaviour modification flags */
-menu_item **pick_list; /* return list of items picked */
-int how;               /* type of query */
-int applymode;
+query_category(const char *qstr, struct obj *olist, int qflags, menu_item **pick_list, int how, int applymode)
 {
     int n;
     winid win;
@@ -1342,7 +1348,7 @@ int applymode;
     boolean collected_type_name;
     char invlet;
     int ccount;
-    boolean FDECL((*ofilter), (OBJ_P)) = (boolean FDECL((*), (OBJ_P))) 0;
+    boolean (*ofilter)(struct obj *) = (boolean (*)(struct obj *)) 0;
     boolean do_unpaid = FALSE;
     boolean do_blessed = FALSE, do_cursed = FALSE, do_uncursed = FALSE,
             do_buc_unknown = FALSE, do_unidentified = FALSE, do_unknown = FALSE;
@@ -1420,7 +1426,7 @@ int applymode;
     }
 
     win = create_nhwindow(NHW_MENU);
-    start_menu_ex(win, GHMENU_STYLE_PICK_CATEGORY_LIST);
+    start_menu_style(win, GHMENU_STYLE_PICK_CATEGORY_LIST);
     pack = flags.inv_order;
     struct extended_menu_info info = zeroextendedmenuinfo;
     info.menu_flags |= MENU_FLAGS_USE_NUM_ITEMS;
@@ -1572,10 +1578,8 @@ int applymode;
     return n;
 }
 
-STATIC_OVL int
-count_categories(olist, qflags)
-struct obj *olist;
-int qflags;
+static int
+count_categories(struct obj *olist, int qflags)
 {
     char *pack;
     boolean counted_category;
@@ -1609,9 +1613,8 @@ int qflags;
  *  object is removed from it.  Use before and after weight amounts rather
  *  than trying to match the calculation used by weight() in mkobj.c.
  */
-STATIC_OVL int
-delta_cwt(container, obj)
-struct obj *container, *obj;
+static int
+delta_cwt(struct obj *container, struct obj *obj)
 {
     struct obj **prev;
     int owt, nwt;
@@ -1636,13 +1639,13 @@ struct obj *container, *obj;
     return owt - nwt;
 }
 
+/*
+ * Parameters:
+ *   obj, container: object to pick up, bag it's coming out of
+ */
 /* could we carry `obj'? if not, could we carry some of it/them? */
-STATIC_OVL int64_t
-carry_count(obj, container, count, telekinesis, wt_before, wt_after)
-struct obj *obj, *container; /* object to pick up, bag it's coming out of */
-int64_t count;
-boolean telekinesis;
-int *wt_before, *wt_after;
+static int64_t
+carry_count(struct obj *obj, struct obj *container, int64_t count, boolean telekinesis, int *wt_before, int *wt_after)
 {
     boolean adjust_wt = container && carried(container),
             is_gold = obj->oclass == COIN_CLASS;
@@ -1773,13 +1776,14 @@ int *wt_before, *wt_after;
     return 0L;
 }
 
+/*
+ * Parameters:
+ *   obj, container: object to pick up, bag it's coming out of
+ */
 /* determine whether character is able and player is willing to carry `obj' */
-STATIC_OVL
+static
 int
-lift_object(obj, container, cnt_p, telekinesis)
-struct obj *obj, *container; /* object to pick up, bag it's coming out of */
-int64_t *cnt_p;
-boolean telekinesis;
+lift_object(struct obj *obj, struct obj *container, int64_t *cnt_p, boolean telekinesis)
 {
     int result, old_wt, new_wt, prev_encumbr, next_encumbr;
 
@@ -1871,16 +1875,17 @@ boolean telekinesis;
 }
 
 /*
+ * Parameters:
+ *   telekinesis, do_auto_in_bag: not picking it up directly by hand
+ *   obj_gone_ptr: 1 = merged, 2 = put in bag, 3 = gone
+ */
+/*
  * Pick up <count> of obj from the ground and add it to the hero's inventory.
  * Returns -1 if caller should break out of its loop, 0 if nothing picked
  * up, 1 if otherwise.
  */
 int
-pickup_object(obj, count, telekinesis, do_auto_in_bag, obj_gone_ptr)
-struct obj *obj;
-int64_t count;
-boolean telekinesis, do_auto_in_bag; /* not picking it up directly by hand */
-uchar* obj_gone_ptr; /* 1 = merged, 2 = put in bag, 3 = gone */
+pickup_object(struct obj *obj, int64_t count, boolean telekinesis, boolean do_auto_in_bag, uchar *obj_gone_ptr)
 {
     int res, nearload;
     struct obj* origobj = obj;
@@ -1894,7 +1899,7 @@ uchar* obj_gone_ptr; /* 1 = merged, 2 = put in bag, 3 = gone */
     /* In case of auto-pickup, where we haven't had a chance
        to look at it yet; affects docall(SCR_SCARE_MONSTER). */
     if (!Blind)
-        obj->dknown = 1;
+        set_obj_dknown(obj, 1);
 
     if (obj == uchain)
     { /* do not pick up attached chain */
@@ -1916,12 +1921,14 @@ uchar* obj_gone_ptr; /* 1 = merged, 2 = put in bag, 3 = gone */
     } 
     else if (obj->otyp == SCR_SCARE_MONSTER) 
     {
-        if (obj->blessed)
-            obj->blessed = 0;
-        else if (obj->special_quality == 0 && !obj->cursed)
+        if (is_obj_blessed(obj))
+            set_obj_blessed(obj, 0);
+        else if (obj->special_quality == 0 && !is_obj_cursed(obj))
             obj->special_quality = SPEQUAL_WILL_TURN_TO_DUST_ON_PICKUP;
         else 
         {
+            issue_breadcrumb("Scroll of scare monster turned to dust");
+
             char dcbuf[BUFSZ] = "";
             play_sfx_sound(SFX_ITEM_CRUMBLES_TO_DUST);
             Sprintf(dcbuf, "The scroll%s %s to dust as you %s %s up.", plur(obj->quan),
@@ -1985,9 +1992,7 @@ uchar* obj_gone_ptr; /* 1 = merged, 2 = put in bag, 3 = gone */
 }
 
 int
-auto_bag_in(objchn_container, obj, bynexthere)
-struct obj* objchn_container, * obj;
-boolean bynexthere;
+auto_bag_in(struct obj *objchn_container, struct obj *obj, boolean bynexthere)
 {
     if (!objchn_container || !obj || Is_container(obj) || unfit_for_container(obj))
         return 0;
@@ -2000,39 +2005,43 @@ boolean bynexthere;
     struct obj* normal_bag = 0;
     struct obj* quick_bag = 0;
     /* Note: If you know cancellation, then you know all other similar wands such as Rod of Disjunction / wand of disjunction */
-    boolean maybe_cancellation = (objects[obj->otyp].oc_name_known || objects[WAN_CANCELLATION].oc_name_known ? (objects[obj->otyp].oc_flags5 & O5_MBAG_DESTROYING_ITEM) != 0 : obj->oclass == WAND_CLASS);
+    boolean maybe_cancellation = (objects[obj->otyp].oc_name_known || objects[WAN_CANCELLATION].oc_name_known ? is_obj_mbag_destroying(obj) : obj->oclass == WAND_CLASS);
+    boolean known_cancellation = (objects[obj->otyp].oc_name_known || objects[WAN_CANCELLATION].oc_name_known) && is_obj_mbag_destroying(obj);
+    boolean maybe_mbag = objects[obj->otyp].oc_name_known ? Is_mbag(obj) : obj->oclass == TOOL_CLASS && objects[obj->otyp].oc_subtyp == TOOLTYPE_BAG;
+    boolean known_mbag = objects[obj->otyp].oc_name_known && Is_mbag(obj);
 
     for (curr = objchn_container; curr; curr = (bynexthere ? curr->nexthere : curr->nobj))
     {
-        if (curr != obj && !curr->olocked)
+        if (curr != obj && !is_obj_olocked(curr))
         {
             if (context.quick_bag_obj_oid > 0 && curr->o_id == context.quick_bag_obj_oid &&
                 Is_proper_container(curr)
                 && !Is_specialized_container(curr)
                 && !Is_container_with_closed_lid(curr)
+                && !((known_cancellation || known_mbag) && objects[curr->otyp].oc_name_known && Is_mbag(curr)) /* With quick bags that are known to be magic bags, avoid known items that destroy magic bags */
                 )
                 quick_bag = curr;
 
             if (objects[curr->otyp].oc_name_known)
             {
-                if (curr->otyp == BAG_OF_HOLDING && curr->bknown && !curr->cursed && !maybe_cancellation)
+                if (curr->otyp == BAG_OF_HOLDING && is_obj_bknown(curr) && !is_obj_cursed(curr) && !maybe_cancellation && !maybe_mbag)
                 {
-                    if (!bag_of_holding || (curr->blessed && !bag_of_holding->blessed))
+                    if (!bag_of_holding || (is_obj_blessed(curr) && !is_obj_blessed(bag_of_holding)))
                         bag_of_holding = curr;
                 }
-                else if (curr->otyp == BAG_OF_THE_GLUTTON && curr->bknown && !curr->cursed && !maybe_cancellation)
+                else if (curr->otyp == BAG_OF_THE_GLUTTON && is_obj_bknown(curr) && !is_obj_cursed(curr) && !maybe_cancellation && !maybe_mbag)
                 {
-                    if (!bag_of_the_glutton || (curr->blessed && !bag_of_the_glutton->blessed))
+                    if (!bag_of_the_glutton || (is_obj_blessed(curr) && !is_obj_blessed(bag_of_the_glutton)))
                         bag_of_the_glutton = curr;
                 }
-                else if (curr->otyp == BAG_OF_TREASURE_HAULING && curr->bknown && !curr->cursed && !maybe_cancellation)
+                else if (curr->otyp == BAG_OF_TREASURE_HAULING && is_obj_bknown(curr) && !is_obj_cursed(curr) && !maybe_cancellation && !maybe_mbag)
                 {
-                    if (!bag_of_treasure_hauling || (curr->blessed && !bag_of_treasure_hauling->blessed))
+                    if (!bag_of_treasure_hauling || (is_obj_blessed(curr) && !is_obj_blessed(bag_of_treasure_hauling)))
                         bag_of_treasure_hauling = curr;
                 }
-                else if (curr->otyp == BAG_OF_WIZARDRY && curr->bknown && !curr->cursed && !maybe_cancellation)
+                else if (curr->otyp == BAG_OF_WIZARDRY && is_obj_bknown(curr) && !is_obj_cursed(curr) && !maybe_cancellation && !maybe_mbag)
                 {
-                    if (!bag_of_wizardry || (curr->blessed && !bag_of_wizardry->blessed))
+                    if (!bag_of_wizardry || (is_obj_blessed(curr) && !is_obj_blessed(bag_of_wizardry)))
                         bag_of_wizardry = curr;
                 }
                 else if (Is_proper_container(curr) && !Is_mbag(curr)
@@ -2088,7 +2097,7 @@ boolean bynexthere;
             used_container = bag_of_wizardry;
         if (!used_container && bag_of_the_glutton)
             used_container = bag_of_the_glutton;
-        if (used_container)
+        if (used_container && obj != used_container)
             return stash_obj_in_container(obj, used_container);
         break;
     }
@@ -2097,9 +2106,7 @@ boolean bynexthere;
 }
 
 int
-count_bags_for_stashing(objchn_container, objchn, bynexthere_container, bynexthere_obj)
-struct obj* objchn_container, *objchn;
-boolean bynexthere_container, bynexthere_obj;
+count_bags_for_stashing(struct obj *objchn_container, struct obj *objchn, boolean bynexthere_container, boolean bynexthere_obj)
 {
     if (!can_stash_objs())
         return 0;
@@ -2131,7 +2138,7 @@ boolean bynexthere_container, bynexthere_obj;
             /* No non-containers */
             continue;
         }
-        else if (Is_box(curr) && (!curr->lknown || curr->olocked))
+        else if (Is_box(curr) && (!is_obj_lknown(curr) || is_obj_olocked(curr)))
         {
             /* No (potentially) locked boxes */
             continue;
@@ -2153,19 +2160,19 @@ boolean bynexthere_container, bynexthere_obj;
         }
         else if (objects[curr->otyp].oc_name_known)
         {
-            if (curr->otyp == BAG_OF_HOLDING && curr->bknown && !curr->cursed && no_cancellation_cnt > 0)
+            if (curr->otyp == BAG_OF_HOLDING && is_obj_bknown(curr) && !is_obj_cursed(curr) && no_cancellation_cnt > 0)
             {
                 cnt++;
             }
-            else if (curr->otyp == BAG_OF_THE_GLUTTON && curr->bknown && !curr->cursed && no_cancellation_cnt > 0)
+            else if (curr->otyp == BAG_OF_THE_GLUTTON && is_obj_bknown(curr) && !is_obj_cursed(curr) && no_cancellation_cnt > 0)
             {
                 cnt++;
             }
-            else if (curr->otyp == BAG_OF_TREASURE_HAULING && curr->bknown && !curr->cursed && no_cancellation_cnt > 0)
+            else if (curr->otyp == BAG_OF_TREASURE_HAULING && is_obj_bknown(curr) && !is_obj_cursed(curr) && no_cancellation_cnt > 0)
             {
                 cnt++;
             }
-            else if (curr->otyp == BAG_OF_WIZARDRY && curr->bknown && !curr->cursed && no_cancellation_cnt > 0)
+            else if (curr->otyp == BAG_OF_WIZARDRY && is_obj_bknown(curr) && !is_obj_cursed(curr) && no_cancellation_cnt > 0)
             {
                 cnt++;
             }
@@ -2174,7 +2181,7 @@ boolean bynexthere_container, bynexthere_obj;
                 cnt++;
             }
         }
-        else if (curr->cknown && Is_proper_container(curr) && curr->bknown && !curr->cursed && no_cancellation_cnt > 0)
+        else if (is_obj_cknown(curr) && Is_proper_container(curr) && is_obj_bknown(curr) && !is_obj_cursed(curr) && no_cancellation_cnt > 0)
         {
             /* Is a real container based on contents, but it may or may not be a magic bag, so we need to know that it is not cursed */
             cnt++;
@@ -2183,6 +2190,10 @@ boolean bynexthere_container, bynexthere_obj;
     return cnt;
 }
 
+/* Turn and hero location of the last pickup sound in pick_obj() */
+static int64_t prev_sound_moves = -1L;
+static xchar prev_sound_x = 0, prev_sound_y = 0;
+
 /*
  * Do the actual work of picking otmp from the floor or monster's interior
  * and putting it in the hero's inventory.  Take care of billing.  Return a
@@ -2190,8 +2201,7 @@ boolean bynexthere_container, bynexthere_obj;
  * from otmp because of merging.
  */
 struct obj *
-pick_obj(otmp)
-struct obj *otmp;
+pick_obj(struct obj *otmp)
 {
     struct obj *result;
     int ox = otmp->ox, oy = otmp->oy;
@@ -2200,8 +2210,23 @@ struct obj *otmp;
     /* Play first so the location is still available */
     if (iflags.using_gui_sounds && !ui_has_input())
     {
-        play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_PICK_UP);
-        delay_output_milliseconds(ITEM_PICKUP_DROP_DELAY);
+        /* The first pickup sound never waits; later ones on one spot in one turn are spaced apart,
+           or skipped during a run or travel */
+        if (prev_sound_moves == moves && prev_sound_x == u.ux && prev_sound_y == u.uy)
+        {
+            if (!context.run)
+            {
+                delay_output_milliseconds(ITEM_PICKUP_DROP_DELAY);
+                play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_PICK_UP);
+            }
+        }
+        else
+        {
+            play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_PICK_UP);
+        }
+        prev_sound_moves = moves;
+        prev_sound_x = u.ux;
+        prev_sound_y = u.uy;
     }
 
     debugprint("pick_obj");
@@ -2209,7 +2234,7 @@ struct obj *otmp;
     newsym(ox, oy);
 
     /* for shop items, addinv() needs to be after addtobill() (so that
-       object merger can take otmp->unpaid into account) but before
+       object merger can take is_obj_unpaid(otmp) into account) but before
        remote_robbery() (which calls rob_shop() which calls setpaid()
        after moving costs of unpaid items to shop debt; setpaid()
        calls clear_unpaid() for lots of object chains, but 'otmp' isn't
@@ -2226,10 +2251,10 @@ struct obj *otmp;
         fakeshop[0] = *in_rooms(ox, oy, SHOPBASE);
         fakeshop[1] = '\0';
         Strcpy(u.ushops, fakeshop);
-        /* sets obj->unpaid if necessary */
+        /* sets is_obj_unpaid(obj) if necessary */
         addtobill(otmp, TRUE, FALSE, FALSE);
         Strcpy(u.ushops, saveushops);
-        robshop = otmp->unpaid && !index(u.ushops, *fakeshop);
+        robshop = is_obj_unpaid(otmp) && !index(u.ushops, *fakeshop);
     }
 
     result = addinv(otmp);
@@ -2246,7 +2271,7 @@ struct obj *otmp;
  * returns the new encumbrance value (from near_capacity()).
  */
 int
-encumber_msg()
+encumber_msg(void)
 {
     int oldcap = u.carrying_capacity_level;
     int newcap = near_capacity();
@@ -2299,9 +2324,7 @@ encumber_msg()
 
 /* Is there a container at x,y. Optional: return count of containers at x,y */
 int
-container_at(x, y, countem)
-int x, y;
-boolean countem;
+container_at(int x, int y, boolean countem)
 {
     struct obj *cobj, *nobj;
     int container_count = 0;
@@ -2317,10 +2340,12 @@ boolean countem;
     return container_count;
 }
 
-STATIC_OVL boolean
-able_to_loot(x, y, looting)
-int x, y;
-boolean looting; /* loot vs tip */
+/*
+ * Parameters:
+ *   looting: loot vs tip
+ */
+static boolean
+able_to_loot(int x, int y, boolean looting)
 {
     const char *verb = looting ? "loot" : "tip";
 
@@ -2357,9 +2382,8 @@ boolean looting; /* loot vs tip */
 }
 
 #if 0
-STATIC_OVL boolean
-mon_beside(x, y)
-int x, y;
+static boolean
+mon_beside(int x, int y)
 {
     int i, j, nx, ny;
 
@@ -2374,10 +2398,12 @@ int x, y;
 }
 #endif
 
+/*
+ * Parameters:
+ *   cindex, ccount, applymode: index of this container (1..N), number of them (N)
+ */
 int
-do_loot_cont(cobjp, cindex, ccount, applymode)
-struct obj **cobjp;
-int cindex, ccount, applymode; /* index of this container (1..N), number of them (N) */
+do_loot_cont(struct obj **cobjp, int cindex, int ccount, int applymode)
 {
     if (!cobjp)
         return 0;
@@ -2387,7 +2413,7 @@ int cindex, ccount, applymode; /* index of this container (1..N), number of them
     if (!cobj)
         return 0;
 
-    if (cobj->olocked)
+    if (is_obj_olocked(cobj))
     {
         play_simple_container_sound(cobj, CONTAINER_SOUND_TYPE_TRY_LOCKED);
         char lbuf[BUFSZ];
@@ -2396,13 +2422,13 @@ int cindex, ccount, applymode; /* index of this container (1..N), number of them
 
         if (ccount < 2)
             pline("%s locked%s.",
-                  cobj->lknown ? "It is" : "Hmmm, it turns out to be", lbuf);
-        else if (cobj->lknown)
+                  is_obj_lknown(cobj) ? "It is" : "Hmmm, it turns out to be", lbuf);
+        else if (is_obj_lknown(cobj))
             pline("%s is locked%s.", The(xname(cobj)), lbuf);
         else
             pline("Hmmm, %s turns out to be locked%s.", the(xname(cobj)), lbuf);
 
-        cobj->lknown = 1;
+        set_obj_lknown(cobj, 1);
 
         if (flags.autounlock
             && cobj->where == OBJ_FLOOR && cobj->ox == u.ux && cobj->oy == u.uy)
@@ -2424,7 +2450,7 @@ int cindex, ccount, applymode; /* index of this container (1..N), number of them
         return 0;
     }
 
-    cobj->lknown = 1;
+    set_obj_lknown(cobj, 1);
 #ifdef ANDROID
     if (flags.autokick && can_try_force())
         doforce();
@@ -2464,7 +2490,7 @@ int cindex, ccount, applymode; /* index of this container (1..N), number of them
     }
 
     if(!(objects[cobj->otyp].oc_flags4 & O4_CONTAINER_CONTENTS_VISIBLE) && !lidopened)
-        You("%s%s%s...", (!cobj->cknown || !cobj->lknown) ? "carefully " : "", (objects[cobj->otyp].oc_flags4 & O4_CONTAINER_PEEK_INTO) ? "peek into " : "open ",
+        You("%s%s%s...", (!is_obj_cknown(cobj) || !is_obj_lknown(cobj)) ? "carefully " : "", (objects[cobj->otyp].oc_flags4 & O4_CONTAINER_PEEK_INTO) ? "peek into " : "open ",
             the(xname(cobj)));
 
     if ((objects[cobj->otyp].oc_flags4 & O4_CONTAINER_MAY_CONTAIN_MONSTER))
@@ -2480,8 +2506,7 @@ int cindex, ccount, applymode; /* index of this container (1..N), number of them
 }
 
 boolean
-maybe_disturb_container_monster(cobj)
-struct obj* cobj;
+maybe_disturb_container_monster(struct obj *cobj)
 {
     if (!cobj)
         return FALSE;
@@ -2540,27 +2565,25 @@ struct obj* cobj;
 
 }
 
-STATIC_OVL void
-loot_decoration(x, y, itemnumber, got_something_ptr)
-int x, y, itemnumber;
-boolean* got_something_ptr;
+static void
+loot_decoration(int x, int y, int itemnumber, boolean *got_something_ptr)
 {
     if (itemnumber == 1)
     {
         boolean itemlit = FALSE;
         if ((decoration_type_definitions[levl[x][y].decoration_typ].dflags & DECORATION_TYPE_FLAGS_LIGHTABLE) != 0)
         {
-            if (levl[x][y].lamplit)
+            if (is_levl_lamplit(&levl[x][y]))
             {
                 debugprint("loot_decoration1");
                 itemlit = TRUE;
                 del_light_source(LS_LOCATION, xy_to_any(x, y));
-                levl[x][y].lamplit = 0;
+                set_levl_lamplit(&levl[x][y], 0);
             }
-            if (levl[x][y].makingsound)
+            if (is_levl_makingsound(&levl[x][y]))
             {
                 del_sound_source(SOUNDSOURCE_LOCATION, xy_to_any(x, y));
-                levl[x][y].makingsound = 0;
+                set_levl_makingsound(&levl[x][y], 0);
             }
         }
         if (decoration_type_definitions[levl[x][y].decoration_typ].lootable_item != STRANGE_OBJECT)
@@ -2575,7 +2598,7 @@ boolean* got_something_ptr;
                 *got_something_ptr = TRUE;
                 place_object(newobj, u.ux, u.uy);
                 //Light it up
-                if (itemlit && !newobj->lamplit)
+                if (itemlit && !is_obj_lamplit(newobj))
                 {
                     begin_burn(newobj, FALSE);
                 }
@@ -2621,32 +2644,31 @@ boolean* got_something_ptr;
 
 /* loot a container on the floor or loot saddle from mon. */
 int
-doloot(VOID_ARGS)
+doloot(void)
 {
     int res = doloot_core(0);
     return res;
 }
 
 int
-dolootout(VOID_ARGS)
+dolootout(void)
 {
     int res = doloot_core(1);
     return res;
 }
 
 int
-dolootin(VOID_ARGS)
+dolootin(void)
 {
     int res = doloot_core(2);
     return res;
 }
 
-STATIC_OVL int
-doloot_core(applymode)
-int applymode;
+static int
+doloot_core(int applymode)
 {
     struct obj *cobj, *nobj;
-    register int c = -1;
+    int c = -1;
     int timepassed = 0;
     coord cc;
     boolean underfoot = TRUE;
@@ -2728,7 +2750,7 @@ int applymode;
 
             any.a_void = 0;
             win = create_nhwindow(NHW_MENU);
-            start_menu_ex(win, GHMENU_STYLE_PICK_ITEM_LIST);
+            start_menu_style(win, GHMENU_STYLE_PICK_ITEM_LIST);
 
             for (cobj = level.objects[cc.x][cc.y]; cobj; cobj = cobj->nexthere)
                 if (Is_container(cobj)) 
@@ -2806,7 +2828,7 @@ int applymode;
     if (c != 'y' /* && mon_beside(u.ux, u.uy) */)
     {
         if (!get_adjacent_loc("Loot in what direction?",
-            "Invalid loot location", u.ux, u.uy, &cc))
+            "Invalid loot location", u.ux, u.uy, &cc, "Loot", (const char *) 0))
         {
             return 0;
         }
@@ -2867,7 +2889,7 @@ int applymode;
             default:
                 break;
             }
-            if (is_lootable_dir || Passes_walls || (cc.x == u.ux && cc.y == u.uy))
+            if (is_lootable_dir || Passwall || (cc.x == u.ux && cc.y == u.uy))
             {
                 boolean has_item1 = decoration_type_definitions[levl[cc.x][cc.y].decoration_typ].lootable_item != STRANGE_OBJECT && (levl[cc.x][cc.y].decoration_flags & DECORATION_FLAGS_ITEM_IN_HOLDER) != 0;
                 boolean has_item2 = decoration_type_definitions[levl[cc.x][cc.y].decoration_typ].lootable_item2 != STRANGE_OBJECT && (levl[cc.x][cc.y].decoration_flags & DECORATION_FLAGS_ITEM2_IN_HOLDER) != 0;
@@ -2896,7 +2918,7 @@ int applymode;
 
                         any = zeroany;
                         win = create_nhwindow(NHW_MENU);
-                        start_menu_ex(win, GHMENU_STYLE_OTHERS_INVENTORY);
+                        start_menu_style(win, GHMENU_STYLE_OTHERS_INVENTORY);
 
                         int item_count = 0;
                         if (has_item1)
@@ -3042,8 +3064,8 @@ int applymode;
 }
 
 /* called when attempting to #loot while confused */
-STATIC_OVL boolean
-reverse_loot()
+static boolean
+reverse_loot(void)
 {
     struct obj *goldob = 0, *coffers, *otmp, boxdummy;
     struct monst *mon;
@@ -3099,8 +3121,8 @@ reverse_loot()
             freeinv(goldob);
             (void) add_to_container(coffers, goldob);
             coffers->owt = weight(coffers);
-            coffers->cknown = 0;
-            if (!coffers->olocked) {
+            set_obj_cknown(coffers, 0);
+            if (!is_obj_olocked(coffers)) {
                 boxdummy = zeroobj;
                 boxdummy.otyp = SPE_WIZARD_LOCK;
                 boxdummy.oclass = objects[boxdummy.otyp].oc_class;
@@ -3124,11 +3146,7 @@ reverse_loot()
 /* loot_mon() returns amount of time passed.
  */
 int
-loot_mon(mtmp, passed_info, prev_loot, do_auto_in_bag)
-struct monst *mtmp;
-int *passed_info;
-boolean *prev_loot;
-boolean do_auto_in_bag;
+loot_mon(struct monst *mtmp, int *passed_info, boolean *prev_loot, boolean do_auto_in_bag)
 {
     int c = -1;
     int timepassed = 0;
@@ -3158,7 +3176,7 @@ boolean do_auto_in_bag;
                 You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "do that without limbs."); /* not body_part(HAND) */
                 return 0;
             }
-            if (otmp->cursed)
+            if (is_obj_cursed(otmp))
             {
                 You_ex(ATR_NONE, CLR_MSG_FAIL, "can't.  The saddle seems to be stuck to %s.",
                     x_monnam(mtmp, ARTICLE_THE, (char *) 0,
@@ -3205,10 +3223,8 @@ boolean do_auto_in_bag;
  * Decide whether an object being placed into a magic bag will cause
  * it to explode.  If the object is a bag itself, check recursively.
  */
-STATIC_OVL boolean
-mbag_explodes(obj, container, depthin)
-struct obj *obj, *container;
-int depthin;
+static boolean
+mbag_explodes(struct obj *obj, struct obj *container, int depthin)
 {
     /* these won't cause an explosion when they're empty */
     if (is_obj_mbag_destroying(obj) && obj->charges <= 0)
@@ -3241,13 +3257,11 @@ int depthin;
     return FALSE;
 }
 
-STATIC_OVL int64_t
-boh_loss(container, held)
-struct obj *container;
-int held;
+static int64_t
+boh_loss(struct obj *container, int held)
 {
     /* sometimes toss objects if a cursed magic bag */
-    if (Is_mbag(container) && container->cursed && Has_contents(container))
+    if (Is_mbag(container) && is_obj_cursed(container) && Has_contents(container))
     {
         int64_t loss = 0L;
         struct obj *curr, *otmp;
@@ -3269,38 +3283,37 @@ int held;
 
 /* Returns: -1 to stop, 1 item was inserted, 0 item was not inserted. */
 int
-stash_obj_in_container(obj, container)
-struct obj* obj, *container;
+stash_obj_in_container(struct obj *obj, struct obj *container)
 {
     if (!obj || !container)
         return -1;
+    if (obj == container)
+        return 0;
 
     struct obj* saved_container = current_container;
     current_container = container;
+    int trackid = add_to_obj_tracking(saved_container);
     int res = in_container(obj);
-    current_container = saved_container;
-    return res;
+    boolean saved_container_gone = finish_obj_tracking(trackid);
+    current_container = saved_container_gone ? (struct obj*)0 : saved_container;
+    return saved_container_gone ? -1 : res;
 }
 
 /* Returns: -1 to stop, 1 item was inserted, 0 item was not inserted. */
-STATIC_PTR int
-in_container(obj)
-register struct obj* obj;
+static int
+in_container(struct obj *obj)
 {
     return in_container_core(obj, TRUE);
 }
 
-STATIC_PTR int
-in_container_nobot(obj)
-register struct obj* obj;
+static int
+in_container_nobot(struct obj *obj)
 {
     return in_container_core(obj, FALSE);
 }
 
-STATIC_PTR int
-in_container_core(obj, dobot)
-register struct obj *obj;
-boolean dobot;
+static int
+in_container_core(struct obj *obj, boolean dobot)
 {
     int res = 0;
     if (!dobot)
@@ -3352,12 +3365,12 @@ boolean dobot;
         }
         goto default_incontainer_end_here;
     }
-    else if ((objects[obj->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && obj->cursed) 
+    else if ((objects[obj->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && is_obj_cursed(obj)) 
     {
         play_sfx_sound(SFX_GENERAL_WELDED);
-        if (!obj->bknown)
+        if (!is_obj_bknown(obj))
         {
-            obj->bknown = TRUE;
+            set_obj_bknown(obj, TRUE);
             update_inventory();
         }
         pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "The %s won't leave your person.", dobot && is_graystone(obj) ? (obj->quan == 1 ? "stone" : "stones") : cxname(obj));
@@ -3481,10 +3494,10 @@ boolean dobot;
         if (obj->oclass != COIN_CLASS) 
         {
             /* sellobj() will take an unpaid item off the shop bill */
-            was_unpaid = obj->unpaid ? TRUE : FALSE;
+            was_unpaid = is_obj_unpaid(obj) ? TRUE : FALSE;
             /* don't sell when putting the item into your own container,
              * but handle billing correctly */
-            sellobj_state(current_container->no_charge
+            sellobj_state(is_obj_no_charge(current_container)
                           ? SELL_DONTSELL : SELL_DELIBERATE);
             sellobj(obj, u.ux, u.uy);
             sellobj_state(SELL_NORMAL);
@@ -3523,6 +3536,10 @@ boolean dobot;
         if (was_unpaid)
             addtobill(obj, FALSE, FALSE, TRUE);
 
+        /* the blast's drops are not sales: unpaid goods go back off the bill,
+           the hero's own items stay the hero's */
+        sellobj_state(SELL_DONTSELL);
+
         boolean destroyobj = !(is_obj_indestructible(obj) || obj->oartifact);
         struct obj* curr;
         if (destroyobj)
@@ -3541,27 +3558,24 @@ boolean dobot;
             obj = 0;
         }
 
-        /* if carried, shop goods will be flagged 'unpaid' and obfree() will
-           handle bill issues, but if on floor, we need to put them on bill
-           before deleting them (non-shop items will be flagged 'no_charge') */
-        if (floor_container
-            && costly_spot(current_container->ox, current_container->oy)) 
-        {
-            struct obj save_no_charge;
-
-            save_no_charge.no_charge = current_container->no_charge;
-            addtobill(current_container, FALSE, FALSE, FALSE);
-            /* addtobill() clears no charge; we need to set it back
-               so that useupf() doesn't double bill */
-            current_container->no_charge = save_no_charge.no_charge;
-        }
+        /* a floor bag is billed, by itself, when useupf() uses it up below */
 
         /*delete_contents(current_container);*/
         debugprint("in_container_core: scattering the contents of current_container, otyp=%d", current_container->otyp);
-        while ((curr = current_container->cobj) != 0) {
+        while ((curr = current_container->cobj) != 0)
+        {
             obj_extract_self(curr);
-            if (!dropy(curr))
-                (void)scatter(curr->ox, curr->oy, 3, VIS_EFFECTS | MAY_HIT | MAY_DESTROY | MAY_FRACTURE, curr);
+            if (floor_container)
+            {
+                /* placed, not dropped: a floor bag's contents keep their
+                   owners and are not offered for sale */
+                place_object(curr, current_container->ox, current_container->oy);
+                (void) scatter(curr->ox, curr->oy, 3, VIS_EFFECTS | MAY_HIT | MAY_DESTROY | MAY_FRACTURE, curr);
+            }
+            else if (!dropy(curr))
+            {
+                (void) scatter(curr->ox, curr->oy, 3, VIS_EFFECTS | MAY_HIT | MAY_DESTROY | MAY_FRACTURE, curr);
+            }
         }
 
         boolean obj_gone = finish_obj_tracking(trackid_obj);
@@ -3575,19 +3589,25 @@ boolean dobot;
                 obj = 0;
         }
 
+        sellobj_state(SELL_NORMAL);
+
         boolean current_container_gone = finish_obj_tracking(trackid_container);
         if (!current_container_gone)
         {
         debugprint("in_container_core2: %d, %d", current_container->otyp, saved_otyp);
         //context.suppress_container_deletion_warning = 1;
-        if (!floor_container)
+        /* the blast can move the hero off the bag's square (a vapor-triggered change of form
+           throws a rider) or move the bag itself (autopickup, a dropped wielded bag) */
+        if (current_container->where == OBJ_INVENT)
             useup(current_container);
-        else if (obj_here(current_container, u.ux, u.uy))
+        else if (current_container->where == OBJ_FLOOR)
             useupf(current_container, current_container->quan);
         else
         {
-            panic("in_container:  bag not found.");
-            return 0;
+            impossible("in_container: exploding bag is no longer here (where %d).",
+                       (int) current_container->where);
+            obj_extract_self(current_container);
+            obfree(current_container, (struct obj *) 0);
         }
         }
         current_container = 0; /* baggone = TRUE; */
@@ -3607,7 +3627,7 @@ boolean dobot;
             delay_output_milliseconds(ITEM_PICKUP_DROP_DELAY);
         }
 
-        obj->bypass = 0; /* It will now leave the inventory */
+        set_obj_bypass(obj, 0); /* It will now leave the inventory */
 
         /* gold in container always needs to be added to credit */
         if (floor_container && obj->oclass == COIN_CLASS)
@@ -3636,49 +3656,44 @@ default_incontainer_end_here:
  * also used by getobj() when picking a single item to stash
  */
 int
-ck_bag(obj)
-struct obj *obj;
+ck_bag(struct obj *obj)
 {
     return (current_container && obj != current_container);
 }
 
 /* Returns: -1 to stop, 1 item was moved, 0 item was not moved. */
-STATIC_PTR int
-move_container(obj)
-register struct obj* obj;
+static int
+move_container(struct obj *obj)
 {
     return move_container_core(obj, TRUE);
 }
 
-STATIC_PTR int
-move_container_nobot(obj)
-register struct obj* obj;
+static int
+move_container_nobot(struct obj *obj)
 {
     return move_container_core(obj, FALSE);
 }
 
-STATIC_PTR int
-move_container_core(obj, dobot)
-register struct obj* obj;
-boolean dobot;
+static int
+move_container_core(struct obj *obj, boolean dobot)
 {
     if (!obj || !move_target_container)
         return -1;
 
-    obj->nomerge = 1;
+    set_obj_nomerge(obj, 1);
     int res = 0;
     uchar obj_gone = FALSE;
     if ((res = out_container_core(obj, dobot, FALSE, &obj_gone)) <= 0)
     {
         if (!obj_gone)
-            obj->nomerge = 0;
+            set_obj_nomerge(obj, 0);
         return res;
     }
 
     if (obj_gone)
         return res;
 
-    obj->nomerge = 0;
+    set_obj_nomerge(obj, 0);
 
     if (obj->where != OBJ_INVENT)
         return 0;
@@ -3698,42 +3713,38 @@ boolean dobot;
 }
 
 /* Returns: -1 to stop, 1 item was moved, 0 item was not moved. */
-STATIC_PTR int
-out_container_and_drop(obj)
-register struct obj* obj;
+static int
+out_container_and_drop(struct obj *obj)
 {
     return out_container_and_drop_core(obj, TRUE);
 }
 
-STATIC_PTR int
-out_container_and_drop_nobot(obj)
-register struct obj* obj;
+static int
+out_container_and_drop_nobot(struct obj *obj)
 {
     return out_container_and_drop_core(obj, FALSE);
 }
 
-STATIC_PTR int
-out_container_and_drop_core(obj, dobot)
-register struct obj* obj;
-boolean dobot;
+static int
+out_container_and_drop_core(struct obj *obj, boolean dobot)
 {
     if (!obj)
         return -1;
 
-    obj->nomerge = 1;
+    set_obj_nomerge(obj, 1);
     int res = 0;
     uchar obj_gone = FALSE;
     if ((res = out_container_core(obj, dobot, FALSE, &obj_gone)) <= 0)
     {
         if (!obj_gone)
-            obj->nomerge = 0;
+            set_obj_nomerge(obj, 0);
         return res;
     }
 
     if (obj_gone)
         return res;
 
-    obj->nomerge = 0;
+    set_obj_nomerge(obj, 0);
 
     if (obj->where != OBJ_INVENT)
         return 0;
@@ -3748,29 +3759,25 @@ boolean dobot;
 
 
 /* Returns: -1 to stop, 1 item was moved, 0 item was not moved. */
-STATIC_PTR int
-pickup_and_in_container(obj)
-register struct obj* obj;
+static int
+pickup_and_in_container(struct obj *obj)
 {
     return pickup_and_in_container_core(obj, TRUE);
 }
 
-STATIC_PTR int
-pickup_and_in_container_nobot(obj)
-register struct obj* obj;
+static int
+pickup_and_in_container_nobot(struct obj *obj)
 {
     return pickup_and_in_container_core(obj, FALSE);
 }
 
-STATIC_PTR int
-pickup_and_in_container_core(obj, dobot)
-register struct obj* obj;
-boolean dobot;
+static int
+pickup_and_in_container_core(struct obj *obj, boolean dobot)
 {
     if (!obj)
         return -1;
 
-    obj->nomerge = 1;
+    set_obj_nomerge(obj, 1);
     int res = 0;
     if (!dobot)
         context.skip_botl = TRUE;
@@ -3781,11 +3788,11 @@ boolean dobot;
         return res;
     if (res <= 0)
     {
-        obj->nomerge = 0;
+        set_obj_nomerge(obj, 0);
         return res;
     }
 
-    obj->nomerge = 0;
+    set_obj_nomerge(obj, 0);
 
     if (obj->where != OBJ_INVENT)
         return 0;
@@ -3795,44 +3802,37 @@ boolean dobot;
 }
 
 /* Returns: -1 to stop, 1 item was moved, 0 item was not moved. */
-STATIC_PTR int
-out_container_and_autostash(obj)
-register struct obj* obj;
+static int
+out_container_and_autostash(struct obj *obj)
 {
     return out_container_core(obj, TRUE, TRUE, (uchar*)0);
 }
 
 /* Returns: -1 to stop, 1 item was moved, 0 item was not moved. */
-STATIC_PTR int
-out_container_and_autostash_nobot(obj)
-register struct obj* obj;
+static int
+out_container_and_autostash_nobot(struct obj *obj)
 {
     return out_container_core(obj, FALSE, TRUE, (uchar*)0);
 }
 
 
 /* Returns: -1 to stop, 1 item was removed, 0 item was not removed. */
-STATIC_PTR int
-out_container(obj)
-register struct obj* obj;
+static int
+out_container(struct obj *obj)
 {
     return out_container_core(obj, TRUE, FALSE, (uchar*)0);
 }
 
-STATIC_PTR int
-out_container_nobot(obj)
-register struct obj* obj;
+static int
+out_container_nobot(struct obj *obj)
 {
     return out_container_core(obj, FALSE, FALSE, (uchar*)0);
 }
 
-STATIC_PTR int
-out_container_core(obj, dobot, do_auto_in_bag, obj_gone_ptr)
-register struct obj *obj;
-boolean dobot, do_auto_in_bag;
-uchar* obj_gone_ptr;
+static int
+out_container_core(struct obj *obj, boolean dobot, boolean do_auto_in_bag, uchar *obj_gone_ptr)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     boolean is_gold = (obj->oclass == COIN_CLASS);
     int res = 0, loadlev;
     int64_t count;
@@ -3873,7 +3873,7 @@ uchar* obj_gone_ptr;
     if (Icebox)
         removed_from_icebox(obj);
 
-    if (!obj->unpaid && !carried(current_container)
+    if (!is_obj_unpaid(obj) && !carried(current_container)
         && costly_spot(current_container->ox, current_container->oy)) 
     {
         obj->ox = current_container->ox;
@@ -3920,9 +3920,8 @@ default_outcountainer_end:
 }
 
 /* taking a corpse out of an ice box needs a couple of adjustments */
-STATIC_OVL void
-removed_from_icebox(obj)
-struct obj *obj;
+static void
+removed_from_icebox(struct obj *obj)
 {
     if (!age_is_relative(obj)) 
     {
@@ -3933,15 +3932,13 @@ struct obj *obj;
 }
 
 /* an object inside a cursed bag of holding is being destroyed */
-STATIC_OVL int64_t
-mbag_item_gone(held, item)
-int held;
-struct obj *item;
+static int64_t
+mbag_item_gone(int held, struct obj *item)
 {
     struct monst *shkp;
     int64_t loss = 0L;
 
-    if (item->dknown)
+    if (is_obj_dknown(item))
         pline("%s %s vanished!", Doname2(item), otense(item, "have"));
     else
         You("%s %s disappear!", Blind ? "notice" : "see", doname(item));
@@ -3949,7 +3946,7 @@ struct obj *item;
     debugprint_pos();
     if (*u.ushops && (shkp = shop_keeper(*u.ushops)) != 0)
     {
-        if (held ? (boolean) item->unpaid : costly_spot(u.ux, u.uy))
+        if (held ? (boolean) is_obj_unpaid(item) : costly_spot(u.ux, u.uy))
             loss = stolen_value(item, u.ux, u.uy, is_peaceful(shkp),
                                 TRUE);
     }
@@ -3960,11 +3957,9 @@ struct obj *item;
 
 /* used for #loot/apply, #tip, and final disclosure */
 void
-observe_quantum_cat(box, makecat, givemsg)
-struct obj *box;
-boolean makecat, givemsg;
+observe_quantum_cat(struct obj *box, boolean makecat, boolean givemsg)
 {
-    STATIC_VAR NEARDATA const char sc[] = "Schroedinger's Cat";
+    static NEARDATA const char sc[] = "Schroedinger's Cat";
     struct obj *deadcat;
     struct monst *livecat = 0;
     xchar ox, oy;
@@ -3987,7 +3982,7 @@ boolean makecat, givemsg;
                               MM_NO_MONSTER_INVENTORY | MM_ADJACENTOK);
         if (livecat) 
         {
-            livecat->mpeaceful = 1;
+            set_mon_mpeaceful(livecat, 1);
             livecat->mon_flags |= MON_FLAGS_SCHROEDINGERS_CAT;
             set_mhostility(livecat);
             if (givemsg) 
@@ -4000,7 +3995,7 @@ boolean makecat, givemsg;
                           Monnam(livecat));
             }
             (void) christen_monst(livecat, sc);
-            livecat->u_know_mname = TRUE; /* It is famous! */
+            set_mon_u_know_mname(livecat, TRUE); /* It is famous! */
             if (deadcat)
             {
                 debugprint("observe_quantum_cat: %d", deadcat->otyp);
@@ -4022,7 +4017,7 @@ boolean makecat, givemsg;
             deadcat->age = monstermoves;
             set_corpsenm(deadcat, PM_HOUSECAT);
             deadcat = oname(deadcat, sc);
-            deadcat->nknown = 1;
+            set_obj_nknown(deadcat, 1);
         }
         if (givemsg)
             pline_The_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s inside the box is dead!",
@@ -4036,8 +4031,7 @@ boolean makecat, givemsg;
 
 /* used by askchain() to check for magic bag explosion */
 boolean
-container_gone(fn)
-int FDECL((*fn), (OBJ_P));
+container_gone(int (*fn)(struct obj*))
 {
     /* result is only meaningful while use_container() is executing */
     return ((fn == in_container || fn == autobag || fn == out_container || fn == move_container || fn == pickup_and_in_container || fn == out_container_and_drop || fn == out_container_and_autostash
@@ -4045,9 +4039,8 @@ int FDECL((*fn), (OBJ_P));
             && !current_container);
 }
 
-STATIC_OVL void
-explain_container_prompt(more_containers)
-boolean more_containers;
+static void
+explain_container_prompt(boolean more_containers)
 {
     static const char *const explaintext[] = {
         "Container actions:",
@@ -4079,7 +4072,7 @@ boolean more_containers;
 }
 
 boolean
-u_handsy(VOID_ARGS)
+u_handsy(void)
 {
     if (nohands(youmonst.data)) {
         play_sfx_sound(SFX_GENERAL_CURRENT_FORM_DOES_NOT_ALLOW);
@@ -4093,14 +4086,15 @@ u_handsy(VOID_ARGS)
     return TRUE;
 }
 
-STATIC_VAR const char stashable[] = { ALLOW_COUNT, COIN_CLASS, ALL_CLASSES, 0 };
+static const char stashable[] = { ALLOW_COUNT, COIN_CLASS, ALL_CLASSES, 0 };
 
+/*
+ * Parameters:
+ *   more_containers: True iff #loot multiple and this isn't last one
+ *   applymode: 0 = normal, 1 = take out items, 2 = put in items
+ */
 int
-use_container(objp, held, more_containers, applymode)
-struct obj **objp;
-int held;
-boolean more_containers; /* True iff #loot multiple and this isn't last one */
-int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
+use_container(struct obj **objp, int held, boolean more_containers, int applymode)
 {
     struct obj *otmp, *obj = *objp;
     boolean quantum_cat, cursed_mbag, loot_out, loot_in, loot_in_first,
@@ -4127,21 +4121,21 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
         pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, "A mysterious force prevents you from opening %s.", thecxname(obj));
         return 0;
     }
-    else if (obj->olocked)
+    else if (is_obj_olocked(obj))
     {
         play_simple_container_sound(obj, CONTAINER_SOUND_TYPE_TRY_LOCKED);
         pline("%s locked.", Tobjnam(obj, "are"));
         if (held)
             You("must put it down to unlock.");
-        obj->lknown = 1;
+        set_obj_lknown(obj, 1);
         return 0;
     } 
-    else if (obj->otrapped) 
+    else if (is_obj_otrapped(obj)) 
     {
         if (held)
             You("open %s...", the(xname(obj)));
 
-        obj->lknown = 1;
+        set_obj_lknown(obj, 1);
         (void) chest_trap(obj, HAND, FALSE);
 
         /* even if the trap fails, you've used up this turn */
@@ -4156,8 +4150,8 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
         abort_looting = TRUE;
         return 1;
     }
-    obj->lknown = 1;
-    obj->tknown = 1;
+    set_obj_lknown(obj, 1);
+    set_obj_tknown(obj, 1);
 
     current_container = obj; /* for use by in/out_container */
     /*
@@ -4175,7 +4169,7 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
 
     cursed_mbag = Is_weight_changing_bag(current_container)
         && current_container->otyp != BAG_OF_WIZARDRY //Bag of wizardry does not lose items, other mbags may
-        && current_container->cursed
+        && is_obj_cursed(current_container)
         && Has_contents(current_container);
 
     if (cursed_mbag
@@ -4227,7 +4221,7 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
      */
     for (;;) 
     { /* repeats iff '?' or ":' gets chosen */
-        outmaybe = (outokay || !current_container->cknown);
+        outmaybe = (outokay || !is_obj_cknown(current_container));
 
         if (!outmaybe)
             (void) safe_qbuf(qbuf, (char *) 0, " is empty.  Do what with it?",
@@ -4288,8 +4282,8 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
             explain_container_prompt(more_containers);
         } 
         else if (c == ':') 
-        { /* note: will set obj->cknown */
-            if (!current_container->cknown)
+        { /* note: will set is_obj_cknown(obj) */
+            if (!is_obj_cknown(current_container))
                 used = 1; /* gaining info */
             display_cinventory(current_container);
             //container_contents(current_container, FALSE, FALSE, TRUE, 1);
@@ -4319,9 +4313,9 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
         {
             play_sfx_sound(SFX_GENERAL_THAT_DID_NOTHING);
             pline1(emptymsg); /* <whatever> is empty. */
-            if (!current_container->cknown)
+            if (!is_obj_cknown(current_container))
                 used = 1;
-            current_container->cknown = 1;
+            set_obj_cknown(current_container, 1);
         } 
         else 
         {
@@ -4404,9 +4398,9 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
         {
             play_sfx_sound(SFX_GENERAL_THAT_DID_NOTHING);
             pline1(emptymsg); /* <whatever> is empty. */
-            if (!current_container->cknown)
+            if (!is_obj_cknown(current_container))
                 used = 1;
-            current_container->cknown = 1;
+            set_obj_cknown(current_container, 1);
         } 
         else 
         {
@@ -4427,7 +4421,7 @@ containerdone:
            be helped unless we want to track things item by item and then
            deal with containers whose contents are "partly known". */
         if (current_container)
-            current_container->cknown = 1;
+            set_obj_cknown(current_container, 1);
         update_inventory();
         force_redraw_at(u.ux, u.uy);
     }
@@ -4439,12 +4433,8 @@ containerdone:
         abort_looting = TRUE;
     return used;
 }
-
-/* loot current_container (take things out or put things in), by prompting */
-STATIC_OVL int
-traditional_loot(command_id, applied_container, other_container, applymode)
-int command_id;
-/* 0 = take out,
+/* command_id:
+   0 = take out,
    1 = put in,
    2 = move items in a container to a(nother) container in inventory,
    3 = move items in a container to a(nother) container on floor,
@@ -4452,11 +4442,12 @@ int command_id;
    5 = take items out of a container and stash automatically, and
    6 = pick up items from floor and put them in a container
  */
-struct obj* applied_container;
-struct obj* other_container;
-int applymode;
+
+/* loot current_container (take things out or put things in), by prompting */
+static int
+traditional_loot(int command_id, struct obj *applied_container, struct obj *other_container, int applymode)
 {
-    int FDECL((*actionfunc), (OBJ_P)), FDECL((*checkfunc), (OBJ_P));
+    int (*actionfunc)(struct obj *), (*checkfunc)(struct obj *);
     struct obj **objlist;
     char selection[MAX_OBJECT_CLASSES + 10]; /* +10: room for B,U,C,X plus slop */
     const char *action;
@@ -4470,7 +4461,7 @@ int applymode;
         action = "take out";
         objlist = contained_object_chain_ptr(current_container);
         actionfunc = out_container;
-        checkfunc = (int FDECL((*), (OBJ_P))) 0;
+        checkfunc = (int (*)(struct obj *)) 0;
         break;
     case 1:
         action = "put in";
@@ -4495,7 +4486,7 @@ int applymode;
         action = "move to another container in inventory";
         objlist = contained_object_chain_ptr(current_container);
         actionfunc = move_container;
-        checkfunc = (int FDECL((*), (OBJ_P))) 0;
+        checkfunc = (int (*)(struct obj *)) 0;
         break;
     case 3:
 #if 0
@@ -4515,19 +4506,19 @@ int applymode;
         action = "move to another container on floor";
         objlist = contained_object_chain_ptr(current_container);
         actionfunc = move_container;
-        checkfunc = (int FDECL((*), (OBJ_P))) 0;
+        checkfunc = (int (*)(struct obj *)) 0;
         break;
     case 4:
         action = "take out and drop";
         objlist = contained_object_chain_ptr(current_container);
         actionfunc = out_container_and_drop;
-        checkfunc = (int FDECL((*), (OBJ_P))) 0;
+        checkfunc = (int (*)(struct obj *)) 0;
         break;
     case 5:
         action = "take out and auto-stash";
         objlist = contained_object_chain_ptr(current_container);
         actionfunc = out_container_and_autostash;
-        checkfunc = (int FDECL((*), (OBJ_P))) 0;
+        checkfunc = (int (*)(struct obj *)) 0;
         break;
     case 6:
         action = "pick up and put in";
@@ -4555,23 +4546,19 @@ int applymode;
 
     return used;
 }
-
-/* loot current_container (take things out or put things in), using a menu */
-STATIC_OVL int
-menu_loot(retry, command_id, applied_container, other_container, applymode)
-int retry;
-int command_id; 
-/* 0 = take out, 
-   1 = put in, 
-   2 = move items in a container to a(nother) container in inventory, 
+/* command_id:
+   0 = take out,
+   1 = put in,
+   2 = move items in a container to a(nother) container in inventory,
    3 = move items in a container to a(nother) container on floor,
    4 = take items out of a container and drop them on floor,
    5 = take items out of a container and stash them automatically, and
    6 = pick up items from the floor and put them in a container
  */
-struct obj* applied_container;
-struct obj* other_container UNUSED;
-int applymode;
+
+/* loot current_container (take things out or put things in), using a menu */
+static int
+menu_loot(int retry, int command_id, struct obj *applied_container, struct obj *other_container UNUSED, int applymode)
 {
     int n, i, n_looted = 0;
     boolean all_categories = TRUE, loot_everything = FALSE;
@@ -4699,7 +4686,7 @@ int applymode;
         switch (command_id)
         {
         case 0:
-            current_container->cknown = 1;
+            set_obj_cknown(current_container, 1);
             for (otmp = contained_object_chain(current_container), i = 0; otmp; otmp = otmp2, i++)
             {
                 otmp2 = otmp->nobj;
@@ -4728,7 +4715,7 @@ int applymode;
             bot();
             break;
         case 2:
-            current_container->cknown = 1;
+            set_obj_cknown(current_container, 1);
             for (otmp = contained_object_chain(current_container); otmp; otmp = otmp2)
             {
                 otmp2 = otmp->nobj;
@@ -4740,7 +4727,7 @@ int applymode;
             bot();
             break;
         case 3:
-            current_container->cknown = 1;
+            set_obj_cknown(current_container, 1);
             for (otmp = contained_object_chain(current_container); otmp; otmp = otmp2)
             {
                 otmp2 = otmp->nobj;
@@ -4752,7 +4739,7 @@ int applymode;
             bot();
             break;
         case 4:
-            current_container->cknown = 1;
+            set_obj_cknown(current_container, 1);
             for (otmp = contained_object_chain(current_container); otmp; otmp = otmp2)
             {
                 otmp2 = otmp->nobj;
@@ -4764,7 +4751,7 @@ int applymode;
             bot();
             break;
         case 5:
-            current_container->cknown = 1;
+            set_obj_cknown(current_container, 1);
             for (otmp = contained_object_chain(current_container); otmp; otmp = otmp2)
             {
                 otmp2 = otmp->nobj;
@@ -4776,7 +4763,7 @@ int applymode;
             bot();
             break;
         case 6:
-            current_container->cknown = 1;
+            set_obj_cknown(current_container, 1);
             for (otmp = level.objects[u.ux][u.uy]; otmp; otmp = otmp2)
             {
                 otmp2 = otmp->nexthere;
@@ -4799,8 +4786,11 @@ int applymode;
             mflags |= USE_INVLET;
         if (command_id == 6)
             mflags |= BY_NEXTHERE;
+        /* The same condition under which in_or_out_menu() offers taking out and auto-stashing */
+        if (command_id == 0 && container_cnt > 0 && current_container && !carried(current_container))
+            mflags |= ALLOW_STASH;
         if (command_id == 0 || command_id == 2)
-            current_container->cknown = 1;
+            set_obj_cknown(current_container, 1);
 
         char movebuf[BUFSZ] = "";
         if ((command_id == 2 || command_id == 3) && current_container && move_target_container)
@@ -4845,7 +4835,7 @@ int applymode;
                 switch (command_id)
                 {
                 case 0:
-                    res = out_container_core(otmp, FALSE, do_auto_in_bag, &obj_gone);
+                    res = out_container_core(otmp, FALSE, do_auto_in_bag || (pick_list[i].itemflags & MENU_ITEMFLAGS_STASH) != 0, &obj_gone);
                     if (res == -2 && flags.knapsack_prompt)
                     {
                         bot();
@@ -4910,10 +4900,9 @@ int applymode;
     return n_looted + more_action;
 }
 
-STATIC_OVL
+static
 boolean
-check_nonmergeable_nobj(objchn)
-struct obj* objchn;
+check_nonmergeable_nobj(struct obj *objchn)
 {
     struct obj* otmp;
     for (otmp = objchn; otmp; otmp = otmp->nobj)
@@ -4924,29 +4913,23 @@ struct obj* objchn;
     return FALSE;
 }
 
-STATIC_OVL
+static
 boolean
-check_nonmergeable_pick_list(pick_list, i, n)
-menu_item* pick_list;
-int i, n;
+check_nonmergeable_pick_list(menu_item *pick_list, int i, int n)
 {
     struct obj* otmp;
     int j;
     for (j = i; j < n; j++)
     {
         otmp = pick_list[j].item.a_obj;
-        if (otmp->oclass != COIN_CLASS && !merge_choice(invent, otmp))
+        if (otmp && otmp->oclass != COIN_CLASS && !merge_choice(invent, otmp))
             return TRUE;
     }
     return FALSE;
 }
 
-STATIC_OVL char
-in_or_out_menu(prompt, obj, outokay, inokay, alreadyused, more_containers, applymode)
-const char *prompt;
-struct obj *obj;
-boolean outokay, inokay, alreadyused, more_containers;
-int applymode;
+static char
+in_or_out_menu(const char *prompt, struct obj *obj, boolean outokay, boolean inokay, boolean alreadyused, boolean more_containers, int applymode)
 {
     /* underscore is not a choice; it's used to skip element [0] */
     static const char lootchars[] = "_:oibrsnqmcdpa", abc_chars[] = "_:abcdenqfghij";
@@ -4968,7 +4951,7 @@ int applymode;
 
     any = zeroany;
     win = create_nhwindow(NHW_MENU);
-    start_menu_ex(win, GHMENU_STYLE_GENERAL_COMMAND);
+    start_menu_style(win, GHMENU_STYLE_GENERAL_COMMAND);
 
     any.a_int = 1; /* ':' */
     Sprintf(buf, "Look inside %s", thesimpleoname(obj));
@@ -5079,11 +5062,11 @@ int applymode;
     return (n == 0 && more_containers) ? 'n' : 'q'; /* next or quit */
 }
 
-STATIC_VAR const char tippables[] = { ALL_CLASSES, TOOL_CLASS, 0 };
+static const char tippables[] = { ALL_CLASSES, TOOL_CLASS, 0 };
 
 /* #tip command -- empty container contents onto floor */
 int
-dotip(VOID_ARGS)
+dotip(void)
 {
     struct obj *cobj, *nobj;
     coord cc;
@@ -5116,7 +5099,7 @@ dotip(VOID_ARGS)
 
                 any = zeroany;
                 win = create_nhwindow(NHW_MENU);
-                start_menu_ex(win, GHMENU_STYLE_PICK_ITEM_LIST);
+                start_menu_style(win, GHMENU_STYLE_PICK_ITEM_LIST);
 
                 for (cobj = level.objects[cc.x][cc.y], i = 0; cobj;
                      cobj = cobj->nexthere)
@@ -5195,10 +5178,10 @@ dotip(VOID_ARGS)
         return 1;
     }
     /* assorted other cases */
-    if (is_candle(cobj) && cobj->lamplit) {
+    if (is_candle(cobj) && is_obj_lamplit(cobj)) {
         /* note "wax" even for tallow candles to avoid giving away info */
         spillage = "wax";
-    } else if ((cobj->otyp == POT_OIL && cobj->lamplit)
+    } else if ((cobj->otyp == POT_OIL && is_obj_lamplit(cobj))
                || (cobj->otyp == OIL_LAMP && cobj->age != 0L)
                || (cobj->otyp == MAGIC_LAMP && cobj->special_quality == SPEQUAL_MAGIC_LAMP_CONTAINS_DJINN)) {
         spillage = "oil";
@@ -5238,9 +5221,12 @@ dotip(VOID_ARGS)
     return 0;
 }
 
-STATIC_OVL void
-tipcontainer(box)
-struct obj *box; /* or bag */
+/*
+ * Parameters:
+ *   box: or bag
+ */
+static void
+tipcontainer(struct obj *box)
 {
     xchar ox = u.ux, oy = u.uy; /* #tip only works at hero's location */
     boolean empty_it = FALSE, maybeshopgoods;
@@ -5268,10 +5254,10 @@ struct obj *box; /* or bag */
     /* caveat: this assumes that cknown, lknown, olocked, and otrapped
        fields haven't been overloaded to mean something special for the
        non-standard "container" horn of plenty */
-    box->lknown = 1;
-    if (box->olocked) {
+    set_obj_lknown(box, 1);
+    if (is_obj_olocked(box)) {
         pline("It's locked.");
-    } else if (box->otrapped) {
+    } else if (is_obj_otrapped(box)) {
         /* we're not reaching inside but we're still handling it... */
         (void) chest_trap(box, HAND, FALSE);
         /* even if the trap fails, you've used up this turn */
@@ -5286,7 +5272,7 @@ struct obj *box; /* or bag */
         boolean bag = box->otyp == BAG_OF_TRICKS;
         int old_charges = box->charges, seen = 0;
 
-        if (maybeshopgoods && !box->no_charge)
+        if (maybeshopgoods && !is_obj_no_charge(box))
             addtobill(box, FALSE, FALSE, TRUE);
         /* apply this bag/horn until empty or monster/object creation fails
            (if the latter occurs, force the former...) */
@@ -5305,10 +5291,10 @@ struct obj *box; /* or bag */
             box->charges = old_charges;
             check_unpaid_usage(box, TRUE);
             box->charges = 0; /* empty */
-            box->cknown = 1;
+            set_obj_cknown(box, 1);
         }
         debugprint_pos();
-        if (maybeshopgoods && !box->no_charge)
+        if (maybeshopgoods && !is_obj_no_charge(box))
             subfrombill(box, shop_keeper(*in_rooms(ox, oy, SHOPBASE)));
     } else if (SchroedingersBox(box)) {
         char yourbuf[BUFSZ];
@@ -5319,9 +5305,9 @@ struct obj *box; /* or bag */
             pline("%sbox is now empty.", Shk_Your(yourbuf, box));
         else /* holds cat corpse */
             empty_it = TRUE;
-        box->cknown = 1;
+        set_obj_cknown(box, 1);
     } else if (!Has_contained_contents(box)) {
-        box->cknown = 1;
+        set_obj_cknown(box, 1);
         pline("It's empty.");
     } else {
         empty_it = TRUE;
@@ -5331,14 +5317,14 @@ struct obj *box; /* or bag */
         struct obj *otmp, *nobj;
         boolean terse, highdrop = !can_reach_floor(TRUE),
                 altarizing = IS_ALTAR(levl[ox][oy].typ),
-                cursed_mbag = (Is_mbag(box) && box->cursed);
+                cursed_mbag = (Is_mbag(box) && is_obj_cursed(box));
         int held = carried(box);
         int64_t loss = 0L;
 
         if (u.uswallow)
             highdrop = altarizing = FALSE;
         terse = !(highdrop || altarizing || costly_spot(box->ox, box->oy));
-        box->cknown = 1;
+        set_obj_cknown(box, 1);
         /* Terse formatting is
          * "Objects spill out: obj1, obj2, obj3, ..., objN."
          * If any other messages intervene between objects, we revert to
@@ -5396,19 +5382,19 @@ struct obj *box; /* or bag */
 }
 
 boolean
-can_stash_objs(VOID_ARGS)
+can_stash_objs(void)
 {
     struct obj* otmp;
     for (otmp = invent; otmp; otmp = otmp->nobj)
     {
-        if (Is_container(otmp) && !(otmp->dknown && ((objects[otmp->otyp].oc_name_known && !Is_proper_container(otmp)) || (Is_box(otmp) && otmp->lknown && otmp->olocked) || Is_container_with_closed_lid(otmp))))
+        if (Is_container(otmp) && !(is_obj_dknown(otmp) && ((objects[otmp->otyp].oc_name_known && !Is_proper_container(otmp)) || (Is_box(otmp) && is_obj_lknown(otmp) && is_obj_olocked(otmp)) || Is_container_with_closed_lid(otmp))))
             return TRUE;
     }
     return FALSE;
 }
 
 boolean
-can_floor_stash_objs(VOID_ARGS)
+can_floor_stash_objs(void)
 {
     if (!can_reach_floor(TRUE))
         return FALSE;
@@ -5416,31 +5402,31 @@ can_floor_stash_objs(VOID_ARGS)
     struct obj* otmp;
     for (otmp = level.objects[u.ux][u.uy]; otmp; otmp = otmp->nexthere)
     {
-        if (Is_container(otmp) && !(otmp->dknown && ((objects[otmp->otyp].oc_name_known && !Is_proper_container(otmp)) || (Is_box(otmp) && otmp->lknown && otmp->olocked) || Is_container_with_closed_lid(otmp))))
+        if (Is_container(otmp) && !(is_obj_dknown(otmp) && ((objects[otmp->otyp].oc_name_known && !Is_proper_container(otmp)) || (Is_box(otmp) && is_obj_lknown(otmp) && is_obj_olocked(otmp)) || Is_container_with_closed_lid(otmp))))
             return TRUE;
     }
     return FALSE;
 }
 
 
-STATIC_VAR struct obj dummy_container = { 0 };
+static struct obj dummy_container = { 0 };
 
 void
-set_current_container_to_dummyobj(VOID_ARGS)
+set_current_container_to_dummyobj(void)
 {
     current_container = &dummy_container;
 }
 
 
 void
-set_current_container_to_null(VOID_ARGS)
+set_current_container_to_null(void)
 {
     current_container = 0;
 }
 
 /* the stash command */
 int
-dostash(VOID_ARGS)
+dostash(void)
 {
     struct obj* otmp = (struct obj*)0;
 
@@ -5468,7 +5454,7 @@ dostash(VOID_ARGS)
     struct obj* container = 0;
     if (context.quick_bag_obj_oid)
         container = o_on_open_inventory(context.quick_bag_obj_oid);
-    if (!container || !Is_proper_container(container) || container->olocked || container == otmp || Is_specialized_container(container) || Is_container_with_closed_lid(container))
+    if (!container || !Is_proper_container(container) || is_obj_olocked(container) || container == otmp || Is_specialized_container(container) || Is_container_with_closed_lid(container))
         container = select_other_container(invent, (struct obj*)0, FALSE);
     if (!container)
     {
@@ -5487,7 +5473,7 @@ dostash(VOID_ARGS)
 
 /* the stashfloor command */
 int
-dostashfloor(VOID_ARGS)
+dostashfloor(void)
 {
     struct obj* otmp = (struct obj*)0;
 
@@ -5529,11 +5515,14 @@ dostashfloor(VOID_ARGS)
 }
 
 void
-reset_pickup(VOID_ARGS)
+reset_pickup(void)
 {
     current_container = 0;
     move_target_container = 0;
     abort_looting = FALSE;
     class_filter = bucx_filter = shop_filter = unidentified_filter = unknown_filter = FALSE;
+    prev_sound_moves = -1;
+    prev_sound_x = 0;
+    prev_sound_y = 0;
 }
 /*pickup.c*/

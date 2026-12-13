@@ -1,4 +1,4 @@
-﻿using SkiaSharp;
+using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -24,17 +24,12 @@ namespace GnollHackX
         public float scaled_tile_height;
         public bool is_inventory; 
         public bool drawwallends;
-        public ulong contents_no;
-        public ulong contents_id_sum;
-        public int item_charges;
-        public int item_special_quality;
-        public bool item_lit;
 
         public AutoDrawParameterDefinition(int autodrawInit, ObjectDataItem otmp_roundInit,
             int layer_idxInit, bool tileflag_halfsizeInit, bool tileflag_normalobjmissileInit, bool tileflag_fullsizeditemInit,
             float txInit, float tyInit, float widthInit, float heightInit,
             float scaleInit, float targetscaleInit, float scaled_x_paddingInit, float scaled_y_paddingInit, float scaled_tile_heightInit,
-            bool is_inventoryInit, bool drawwallendsInit, ulong contents_noInit, ulong contents_id_sumInit, int item_chargesInit, int item_special_qualityInit, bool item_litInit)
+            bool is_inventoryInit, bool drawwallendsInit)
         {
             autodraw = autodrawInit;
             otmp_round = otmp_roundInit;
@@ -53,15 +48,10 @@ namespace GnollHackX
             scaled_y_padding = scaled_y_paddingInit;
             is_inventory = is_inventoryInit;
             drawwallends = drawwallendsInit;
-            contents_no = contents_noInit;
-            contents_id_sum = contents_id_sumInit;
-            item_charges = item_chargesInit;
-            item_special_quality = item_special_qualityInit;
-            item_lit = item_litInit;
         }
     }
 
-    public sealed class GHDrawCommand
+    public struct GHDrawCommand
     {
         public SKMatrix Matrix;
         public SKRect SourceRect;
@@ -69,17 +59,13 @@ namespace GnollHackX
         public SKImage SourceBitmap;
         public SKColor PaintColor;
         public SKColorFilter PaintColorFilter;
-        public bool EndDarkening;
+        public int SheetIdx;
         public int MapX;
         public int MapY;
-        public bool IsAutoDraw { get; private set; }
-        public AutoDrawParameterDefinition AutoDrawParameters { get; private set; }
+        public bool IsAutoDraw;
+        public AutoDrawParameterDefinition AutoDrawParameters;
 
-        public GHDrawCommand()
-        {
-
-        }
-        public GHDrawCommand(SKMatrix matrix, SKRect sourceRect, SKRect destinationRect, SKImage sourceBitmap, SKColor paintColor, SKColorFilter paintColorFilter, int mapX, int mapY)
+        public GHDrawCommand(SKMatrix matrix, SKRect sourceRect, SKRect destinationRect, SKImage sourceBitmap, SKColor paintColor, SKColorFilter paintColorFilter, int sheetIdx, int mapX, int mapY)
         {
             Matrix = matrix;
             SourceRect = sourceRect;
@@ -87,22 +73,30 @@ namespace GnollHackX
             SourceBitmap = sourceBitmap;
             PaintColor = paintColor;
             PaintColorFilter = paintColorFilter;
+            SheetIdx = sheetIdx;
             MapX = mapX;
             MapY = mapY;
-        }
-        public GHDrawCommand(bool endDarkening)
-        {
-            EndDarkening = endDarkening;
+#if !GNH_MAUI
+            IsAutoDraw = false;
+            AutoDrawParameters = new AutoDrawParameterDefinition();
+#endif
         }
         public GHDrawCommand(SKMatrix matrix, SKColor paintColor, SKColorFilter paintColorFilter, int mapX, int mapY, AutoDrawParameterDefinition parameters)
         {
             Matrix = matrix;
+            SheetIdx = 0;
             MapX = mapX;
             MapY = mapY;
             PaintColor = paintColor;
             PaintColorFilter = paintColorFilter;
             AutoDrawParameters = parameters;
             IsAutoDraw = true;
+
+#if !GNH_MAUI
+            SourceRect = new SKRect();
+            DestinationRect = new SKRect();
+            SourceBitmap = null;
+#endif
         }
     }
 }

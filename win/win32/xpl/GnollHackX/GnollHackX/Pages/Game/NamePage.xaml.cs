@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -15,6 +15,7 @@ using Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;
 
 namespace GnollHackM
 #else
+using GnollHackX.Controls;
 using Xamarin.Forms;
 using Xamarin.Forms.PlatformConfiguration;
 using Xamarin.Forms.PlatformConfiguration.iOSSpecific;
@@ -24,8 +25,7 @@ using Xamarin.Essentials;
 namespace GnollHackX.Pages.Game
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
-    public partial class NamePage : ContentPage, ICloseablePage, ISpecialKeyPressHandlingPage
+    public partial class NamePage : CustomModalPage, ICloseablePage, ISpecialKeyPressHandlingPage, IGHGamepadHandlingPage
     {
         public Regex ValidationExpression { get; set; }
         private GHGame _currentGame;
@@ -35,10 +35,14 @@ namespace GnollHackX.Pages.Game
         public NamePage(GamePage gamePage, string modeName, string modeDescription, string replayEnteredPlayerName)
         {
             InitializeComponent();
-            On<iOS>().SetUseSafeArea(true);
-            UIUtils.AdjustRootLayout(RootGrid);
-            UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
-            UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
+//#if GNH_MAUI
+//            SafeAreaEdges = SafeAreaEdges.All;
+//#else
+//            On<iOS>().SetUseSafeArea(true);
+//#endif
+            //UIUtils.AdjustRootLayout(RootGrid);
+            //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
+            //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
 #if GNH_MAUI
             Loaded += ContentPage_Loaded;
 #else
@@ -83,18 +87,28 @@ namespace GnollHackX.Pages.Game
                 btnOK.IsEnabled = false;
                 btnCancel.IsEnabled = false;                
             }
+            InitializeGamepadNavigation();
         }
 
         private async void btnOK_Clicked(object sender, EventArgs e)
         {
-            await DoPressOk();
+            try
+            {
+                await DoPressOk();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                btnOK.IsEnabled = true;
+                btnCancel.IsEnabled = true;
+            }
         }
 
         private async Task DoPressOk()
         {
             btnOK.IsEnabled = false;
             btnCancel.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             if (string.IsNullOrWhiteSpace(eName.Text))
             {
                 lblError.TextColor = GHColors.Red;
@@ -120,18 +134,14 @@ namespace GnollHackX.Pages.Game
 
         private void ReplayDoEnterName()
         {
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                eName.Text = _replayEnteredName;
-            });
+            /* Callers are a dispatcher timer tick and the UI thread */
+            eName.Text = _replayEnteredName;
         }
 
         private void FocusToEnterName()
         {
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                eName.Focus();
-            });
+            /* Only caller is a dispatcher timer tick, which runs on the UI thread */
+            eName.Focus();
         }
 
         private bool _backPressed = false;
@@ -149,6 +159,7 @@ namespace GnollHackX.Pages.Game
         private void ContentPage_Appearing(object sender, EventArgs e)
         {
             GHApp.BackButtonPressed += BackButtonPressed;
+            _gamepadNavigator.Attach();
         }
 
         private void ContentPage_Loaded(object sender, EventArgs e)
@@ -189,6 +200,9 @@ namespace GnollHackX.Pages.Game
         private void ContentPage_Disappearing(object sender, EventArgs e)
         {
             GHApp.BackButtonPressed -= BackButtonPressed;
+            _gamepadNavigator.Detach();
+            /* Before unfocusing, which only marks the keyboard closed */
+            GHScreenKeyboard.Hide();
             eName.Unfocus();
             eName.IsEnabled = false;
         }
@@ -209,7 +223,14 @@ namespace GnollHackX.Pages.Game
 
         private async void btnCancel_Clicked(object sender, EventArgs e)
         {
-            await DoPressCancel();
+            try
+            {
+                await DoPressCancel();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         public void PressCancel()
@@ -224,7 +245,7 @@ namespace GnollHackX.Pages.Game
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(ex);
+                        GHApp.ReportCaughtException(ex);
                     }
                 });
             }
@@ -238,7 +259,7 @@ namespace GnollHackX.Pages.Game
         {
             btnOK.IsEnabled = false;
             btnCancel.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             await GHApp.PopModalPageAsync();
             _currentGame?.ResponseQueue.Enqueue(new GHResponse(_currentGame, GHRequestType.AskName, ""));
@@ -249,32 +270,44 @@ namespace GnollHackX.Pages.Game
             bool handled = false;
             try
             {
-                MainThread.BeginInvokeOnMainThread(async () =>
+                /* handled is read as soon as this method returns, so it is set here rather
+                   than inside the dispatched lambda, which yields at its first await */
+                if (key == GHSpecialKey.Escape)
                 {
-                    try
+                    if (btnCancel.IsEnabled)
                     {
-                        if (key == GHSpecialKey.Escape)
+                        handled = true;
+                        MainThread.BeginInvokeOnMainThread(async () =>
                         {
-                            if (btnCancel.IsEnabled)
+                            try
                             {
                                 await DoPressCancel();
-                                handled = true;
                             }
-                        }
-                        else if (key == GHSpecialKey.Enter)
+                            catch (Exception ex)
+                            {
+                                GHApp.ReportCaughtException(ex);
+                            }
+                        });
+                    }
+                }
+                else if (key == GHSpecialKey.Enter)
+                {
+                    if (btnOK.IsEnabled)
+                    {
+                        handled = true;
+                        MainThread.BeginInvokeOnMainThread(async () =>
                         {
-                            if (btnOK.IsEnabled)
+                            try
                             {
                                 await DoPressOk();
-                                handled = true;
                             }
-                        }
+                            catch (Exception ex)
+                            {
+                                GHApp.ReportCaughtException(ex);
+                            }
+                        });
                     }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine(ex);
-                    }
-                });
+                }
             }
             catch (Exception ex)
             {
@@ -290,15 +323,54 @@ namespace GnollHackX.Pages.Game
 
         private async void eName_Completed(object sender, EventArgs e)
         {
-            if (btnOK.IsEnabled)
+            try
             {
-                await DoPressOk();
+                if (btnOK.IsEnabled)
+                {
+                    await DoPressOk();
+                }
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                btnOK.IsEnabled = true;
+                btnCancel.IsEnabled = true;
             }
         }
 
         protected override bool OnBackButtonPressed()
         {
             return true;
+        }
+
+        /* Gamepad focus: the name field, OK and Cancel, starting on the field. A on the field opens the on-screen
+           keyboard, whose Enter submits through Completed as OK does; B while the field is being edited ends the
+           edit, otherwise it cancels as Escape does. */
+        private readonly GHGamepadPageNavigator _gamepadNavigator = new GHGamepadPageNavigator();
+
+        private void InitializeGamepadNavigation()
+        {
+            GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
+            main.AddEntry(eName, null, GHScreenKeyboardMode.SingleLine);
+            main.AddButton(btnOK);
+            main.AddButton(btnCancel);
+            main.HorizontalMoves = true;
+            main.SetInitialFocus(eName);
+            main.Back = () =>
+            {
+                ClosePage();
+                return true;
+            };
+        }
+
+        public bool HandleGamepadButton(GHGamepadButtonEvent e)
+        {
+            return _gamepadNavigator.HandleButton(e);
+        }
+
+        public void UpdateGamepadSticks(GHGamepadSticks sticks, double dtSeconds)
+        {
+            _gamepadNavigator.UpdateSticks(sticks, dtSeconds);
         }
     }
 }

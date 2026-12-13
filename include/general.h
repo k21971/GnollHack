@@ -139,13 +139,32 @@ enum worm_tile_types
 #define MENU_FLAGS_MONOSPACE_FONT_REQUESTED     0x00000004
 #define MENU_FLAGS_COUNT_DISALLOWED             0x00000008
 #define MENU_FLAGS_USE_SKILL_MENU_DATA          0x00000010
-#define MENU_FLAGS_USE_SPELL_MENU_DATA          0x00000020
+#define MENU_FLAGS_USE_SPELL_MENU_DATA          0x00000020 /* the row's spell school and level are in info.style */
 #define MENU_FLAGS_ACTIVE                       0x00000040
 #define MENU_FLAGS_USE_COLOR_FOR_SUFFIXES       0x00000080
 #define MENU_FLAGS_USE_SPECIAL_SYMBOLS          0x00000100
 #define MENU_FLAGS_USE_NUM_ITEMS                0x00000200
 #define MENU_FLAGS_BUTTON_STYLE                 0x00000400
 #define MENU_FLAGS_AUTO_CLICK_OK                0x00000800
+#define MENU_FLAGS_HOTBAR_SLOT                  0x00001000 /* the row's spell is on the hotbar, its slot in the low bits of info.style */
+#define MENU_FLAGS_RADIAL_ONLY                  0x00002000 /* only the gamepad radial shows this row */
+#define MENU_FLAGS_LONG_TAP_ONLY                0x00004000 /* only a long tap acts on the row; a tap is refused */
+#define MENU_FLAGS_LIST_ONLY                    0x00008000 /* no gamepad radial shows this row */
+#define MENU_FLAGS_CONTENTS_KNOWN               0x00010000 /* the row's container holds info.num_items items, 0 if empty; sent as style */
+
+/* info.style of a spell row: the hotbar slot with MENU_FLAGS_HOTBAR_SLOT; the school and level with
+   MENU_FLAGS_USE_SPELL_MENU_DATA */
+#define MENU_SPELL_STYLE_HOTBAR_SLOT_MASK       0x3F    /* slot 1..63; 0 none */
+#define MENU_SPELL_STYLE_SCHOOL_SHIFT           6
+#define MENU_SPELL_STYLE_SCHOOL_MASK            0x0F    /* skill - P_FIRST_SPELL + 1; 0 unknown */
+#define MENU_SPELL_STYLE_LEVEL_SHIFT            10
+#define MENU_SPELL_STYLE_LEVEL_MASK             0x0F    /* level + 2: minor cantrip -1 is 1; 0 unknown */
+
+/* mflags of start_menu_ex */
+#define GHMENU_START_FLAGS_NONE                 0x00000000UL
+#define GHMENU_START_FLAGS_SPELL_CAST           0x00000001UL /* doaltspellmenu, SPELLMENU_CAST */
+#define GHMENU_START_FLAGS_STASH_TOGGLES        0x00000002UL /* query_objlist(ALLOW_STASH): per-row stash marks */
+#define GHMENU_START_FLAGS_STASH_BY_DEFAULT     0x00000004UL /* query_objlist(STASH_BY_DEFAULT): the marks start on */
 
 #define MENU_DATAFLAGS_HAS_OBJECT_DATA          0x01
 #define MENU_DATAFLAGS_HAS_MONSTER_DATA         0x02
@@ -431,6 +450,7 @@ enum screen_text_types {
     SCREEN_TEXT_BOSS_FIGHT,
     SCREEN_TEXT_EXTRA_LIFE_SPENT,
     SCREEN_TEXT_SNAPSHOT,
+    SCREEN_TEXT_ACTION_INTERRUPTED,
 };
 
 enum popup_text_types {
@@ -480,6 +500,8 @@ enum getline_types {
     GETLINE_MONSTER_CLASS,
     GETLINE_TUNE,
     GETLINE_QUESTION,
+    GETLINE_GENERAL_PREFILLED, /* As GETLINE_GENERAL; the input buffer holds the starting text */
+    GETLINE_GENERAL_PREFILLED_SELECTED, /* As GETLINE_GENERAL_PREFILLED, with the starting text selected */
 };
 
 #define POPUP_FLAGS_NONE        0x00000000UL
@@ -631,9 +653,10 @@ enum context_menu_styles {
 #define DONAME_HIDE_UNPAID                  0x0400
 #define DONAME_USE_SPECIAL_QUAN             0x0800
 #define DONAME_SHOW_QUICK_ITEMS             0x1000
+#define DONAME_HIDE_BLESSEDNESS             0x2000
 
 /* Moved from shk.c */
-#define NOTANGRY(mon) ((mon)->mpeaceful)
+#define NOTANGRY(mon) (is_mon_mpeaceful((mon)))
 #define ANGRY(mon) (!NOTANGRY(mon))
 #define IS_SHOP(x) (rooms[x].rtype >= SHOPBASE)
 
@@ -731,6 +754,13 @@ enum gui_command_types {
     GUI_CMD_REPORT_ENGRAVE_QUICK_TEXT,
     GUI_CMD_REPORT_ENGRAVE_QUICK_STYLE,
     GUI_CMD_TOGGLE_METRIC_SYSTEM,
+    GUI_CMD_TOGGLE_DAMAGE_FORMULA,
+    GUI_CMD_CLEAR_TEXT_CACHES,
+    GUI_CMD_REPORT_ROLE_CLICK_COMMAND,
+    GUI_CMD_CALLBACK_WARM_UP_START,
+    GUI_CMD_CALLBACK_WARM_UP_END,
+    GUI_CMD_REPORT_HERE_WINDOW_SIZE,
+    GUI_CMD_TOGGLE_GETPOS_LOOK_ARROWS,
 };
 
 enum gui_achievement_types
@@ -1119,7 +1149,19 @@ enum debug_log_types
     DEBUGLOG_FILE_DESCRIPTOR,
     DEBUGLOG_PANIC,
     DEBUGLOG_IMPOSSIBLE,
+    DEBUGLOG_CRASH_CONTEXT,
+    DEBUGLOG_ERROR,
 };
+
+/* Severity carried as the extra parameter of issue_debuglog_error(). */
+#define DEBUGLOG_ERROR_NONFATAL 0
+#define DEBUGLOG_ERROR_SILENT   1
+#define DEBUGLOG_ERROR_FATAL    2
+
+/* Parameter of GUI_CMD_WAIT_FOR_RESUME: what the save attempt produced. */
+#define SAVE_RESUME_FAILED     0
+#define SAVE_RESUME_SAVED      1
+#define SAVE_RESUME_CHECKPOINT 2
 
 
 enum takeoff_wear_commands {
@@ -1222,6 +1264,14 @@ enum spl_sort_types {
     SORTRETAINORDER,
 
     NUM_SPELL_SORTBY
+};
+
+/* status buttons whose availability is sent with update_status_button */
+enum status_button_types {
+    STATUS_BUTTON_NONE = 0,
+    STATUS_BUTTON_MONSTER_ABILITIES,
+    STATUS_BUTTON_EFFECTS,
+    MAX_STATUS_BUTTONS
 };
 
 struct multishot_result {
@@ -1351,12 +1401,13 @@ enum cat_breeds {
 #define CAVEMAN_PER_AMULET_OF_LIFE_SAVING_SCORE 75000L
 #define CAVEMAN_PER_OTHER_AMULET_SCORE 15000L
 #define HEALER_PER_SPELL_LEVEL_SCORE 2000L
-#define KNIGHT_UNIQUE_MONSTER_PER_LEVEL_SCORE 200L
-#define KNIGHT_NORMAL_MONSTER_PER_LEVEL_SCORE 50L
+#define KNIGHT_UNIQUE_MONSTER_PER_LEVEL_SCORE 750L
+#define KNIGHT_NORMAL_MONSTER_PER_LEVEL_SCORE 100L
 #define MONK_EXTRA_CONDUCT_SCORE_MULTIPLIER 5000L
 #define PRIEST_PER_SPELL_LEVEL_SCORE 1500L
 #define RANGER_PER_LAUNCHER_SCORE 40000L
 #define RANGER_PER_AMMO_SCORE 2000L
+#define ROGUE_PER_GOLD_SCORE 5L
 #define SAMURAI_PER_ITEM_SCORE 50000L
 #define SAMURAI_PER_AMMO_SCORE 1500L
 #define TOURIST_SELFIE_PER_LEVEL_SCORE 200L
@@ -1370,7 +1421,7 @@ enum cat_breeds {
 #define BARBARIAN_ROLE_ACHIEVEMENT_SCORE 60000L
 #define CAVEMAN_ROLE_ACHIEVEMENT_SCORE 40000L
 #define HEALER_ROLE_ACHIEVEMENT_SCORE 50000L
-#define KNIGHT_ROLE_ACHIEVEMENT_SCORE 50000L
+#define KNIGHT_ROLE_ACHIEVEMENT_SCORE 60000L
 #define MONK_ROLE_ACHIEVEMENT_SCORE 60000L
 #define PRIEST_ROLE_ACHIEVEMENT_SCORE 50000L
 #define RANGER_ROLE_ACHIEVEMENT_SCORE 40000L
@@ -1388,7 +1439,27 @@ enum cat_breeds {
 #define INVENTORY_SWAP_RESULT   -2
 
 #define XRAY_VISION_RANGE 3
-#define ASTRAL_VISION_RANGE 4
+#define ASTRAL_VISION_RANGE 5
+#define MAX_DURATION_CONSTANT_MULTIPLIER 2
+#define MIN_CONTROLLED_POLYMORPH_LEVEL 12
+#define TELEPATHY_RANGE 8
+#define WARNING_RANGE 10
+#define DELAYED_PETRIFICATION_TURNS 5
+#define CLAIRVOYANCE_WIDTH 19
+#define CLAIRVOYANCE_HEIGHT 11
+#define CALL_GHOUL_NUMBER_DICE 2
+#define CALL_GHOUL_NUMBER_DIESIZE 4
+#define HEAVENLY_ARMY_NUMBER_DICE 2
+#define HEAVENLY_ARMY_NUMBER_DIESIZE 4
+#define GREAT_YENDORIAN_SUMMONING_NUMBER_DICE 1
+#define GREAT_YENDORIAN_SUMMONING_NUMBER_DIESIZE 2
+#define THREE_FOURTHS_MAGIC_RESISTANCE_REDUCTION 25
+#define HALVED_MAGIC_RESISTANCE_REDUCTION 50
+#define ONE_FOURTH_MAGIC_RESISTANCE_REDUCTION 75
+#define THREE_FOURTHS_MAGIC_RESISTANCE_SAVING_THROW_PENALTY 4
+#define HALVED_MAGIC_RESISTANCE_SAVING_THROW_PENALTY 8
+#define ONE_FOURTH_MAGIC_RESISTANCE_SAVING_THROW_PENALTY 12
+#define NO_MAGIC_RESISTANCE_SAVING_THROW_PENALTY 20
 
 #endif /* GENERAL_H */
 

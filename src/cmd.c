@@ -31,10 +31,10 @@
 
 
 #ifdef ALTMETA
-STATIC_VAR boolean alt_esc = FALSE;
+static boolean alt_esc = FALSE;
 #endif
-STATIC_VAR boolean escape_sequence_key_start_allowed = FALSE;
-STATIC_VAR NEARDATA int last_multi;
+static boolean escape_sequence_key_start_allowed = FALSE;
+static NEARDATA int last_multi;
 
 struct cmd Cmd = { 0 }; /* flag.h */
 
@@ -62,210 +62,216 @@ extern const char *enc_stat[]; /* encumbrance status from botl.c */
  /* Meta-DB available */
 
 #ifdef DEBUG
-extern int NDECL(wiz_debug_cmd_bury);
+extern int wiz_debug_cmd_bury(void);
 #endif
 
 #ifdef DUMB /* stuff commented out in extern.h, but needed here */
-extern int NDECL(doapply);            /**/
-extern int NDECL(dorub);              /**/
-extern int NDECL(dojump);             /**/
-extern int NDECL(doextlist);          /**/
-extern int NDECL(enter_explore_mode); /**/
-extern int NDECL(dodrop);             /**/
-extern int NDECL(doddrop);            /**/
-extern int NDECL(dodropmany);         /**/
-extern int NDECL(doautostash);        /**/
-extern int NDECL(dodown);             /**/
-extern int NDECL(doup);               /**/
-extern int NDECL(donull);             /**/
-extern int NDECL(dowipe);             /**/
-extern int NDECL(docallcnd);          /**/
-extern int NDECL(dotakeoff);          /**/
-extern int NDECL(doremring);          /**/
-extern int NDECL(dowear);             /**/
-extern int NDECL(doputon);            /**/
-extern int NDECL(doddoremarm);        /**/
-extern int NDECL(ddowear);            /**/
-extern int NDECL(dokick);             /**/
-extern int NDECL(dofire);             /**/
-extern int NDECL(dothrow);            /**/
-extern int NDECL(doeat);              /**/
-extern int NDECL(done2);              /**/
-extern int NDECL(vanquished);         /**/
-extern int NDECL(doengrave);          /**/
-extern int NDECL(dopickup);           /**/
-extern int NDECL(ddoinv);             /**/
-extern int NDECL(dotypeinv);          /**/
-extern int NDECL(dolook);             /**/
-extern int NDECL(doprgold);           /**/
-extern int NDECL(doprwep);            /**/
-extern int NDECL(doprarm);            /**/
-extern int NDECL(doprring);           /**/
-extern int NDECL(dopramulet);         /**/
-extern int NDECL(doprtool);           /**/
-extern int NDECL(dosuspend);          /**/
-extern int NDECL(doforce);            /**/
-extern int NDECL(doopen);             /**/
-extern int NDECL(doclose);            /**/
-extern int NDECL(dosh);               /**/
-extern int NDECL(dodiscovered);       /**/
-extern int NDECL(doclassdisco);       /**/
-extern int NDECL(doset);              /**/
-extern int NDECL(dotogglepickup);     /**/
-extern int NDECL(dotoggledecorations);/**/
-extern int NDECL(dowhatis);           /**/
-extern int NDECL(doquickwhatis);      /**/
-extern int NDECL(dowhatdoes);         /**/
-extern int NDECL(dohelp);             /**/
-extern int NDECL(dohistory);          /**/
-extern int NDECL(doloot);             /**/
-extern int NDECL(dodrink);            /**/
-extern int NDECL(dodip);              /**/
-extern int NDECL(dosacrifice);        /**/
-extern int NDECL(dopray);             /**/
-extern int NDECL(dotip);              /**/
-extern int NDECL(doturn);             /**/
-extern int NDECL(doredraw);           /**/
-extern int NDECL(doread);             /**/
-extern int NDECL(dosave);             /**/
-extern int NDECL(dosearch);           /**/
-extern int NDECL(doidtrap);           /**/
-extern int NDECL(dopay);              /**/
-extern int NDECL(dosit);              /**/
-extern int NDECL(dotalk);             /**/
-extern int NDECL(docast);             /**/
-extern int NDECL(dovspell);           /**/
-extern int NDECL(dosortspell);        /**/
-extern int NDECL(dotelecmd);          /**/
-extern int NDECL(dountrap);           /**/
-extern int NDECL(doversion);          /**/
-extern int NDECL(doextversion);       /**/
-extern int NDECL(doswapweapon);       /**/
-extern int NDECL(dowield);            /**/
-extern int NDECL(dowieldquiver);      /**/
-extern int NDECL(dounwield);          /**/
-extern int NDECL(dostash);            /**/
-extern int NDECL(dostashfloor);       /**/
-extern int NDECL(dozap);              /**/
-extern int NDECL(doorganize);         /**/
+extern int doapply(void);            /**/
+extern int dorub(void);              /**/
+extern int dojump(void);             /**/
+extern int doextlist(void);          /**/
+extern int enter_explore_mode(void); /**/
+extern int dodrop(void);             /**/
+extern int doddrop(void);            /**/
+extern int dodropmany(void);         /**/
+extern int doautostash(void);        /**/
+extern int dodown(void);             /**/
+extern int doup(void);               /**/
+extern int donull(void);             /**/
+extern int dowipe(void);             /**/
+extern int docallcnd(void);          /**/
+extern int dotakeoff(void);          /**/
+extern int doremring(void);          /**/
+extern int dowear(void);             /**/
+extern int doputon(void);            /**/
+extern int doddoremarm(void);        /**/
+extern int ddowear(void);            /**/
+extern int dokick(void);             /**/
+extern int dofire(void);             /**/
+extern int dothrow(void);            /**/
+extern int doeat(void);              /**/
+extern int done2(void);              /**/
+extern int vanquished(void);         /**/
+extern int doengrave(void);          /**/
+extern int dopickup(void);           /**/
+extern int ddoinv(void);             /**/
+extern int dotypeinv(void);          /**/
+extern int dolook(void);             /**/
+extern int doprgold(void);           /**/
+extern int doprwep(void);            /**/
+extern int doprarm(void);            /**/
+extern int doprring(void);           /**/
+extern int dopramulet(void);         /**/
+extern int doprtool(void);           /**/
+extern int dosuspend(void);          /**/
+extern int doforce(void);            /**/
+extern int doopen(void);             /**/
+extern int doclose(void);            /**/
+extern int dosh(void);               /**/
+extern int dodiscovered(void);       /**/
+extern int doclassdisco(void);       /**/
+extern int doset(void);              /**/
+extern int dotogglepickup(void);     /**/
+extern int dotoggledecorations(void);/**/
+extern int dowhatis(void);           /**/
+extern int doquickwhatis(void);      /**/
+extern int dowhatdoes(void);         /**/
+extern int dohelp(void);             /**/
+extern int dohistory(void);          /**/
+extern int doloot(void);             /**/
+extern int dodrink(void);            /**/
+extern int dodip(void);              /**/
+extern int dosacrifice(void);        /**/
+extern int dopray(void);             /**/
+extern int dotip(void);              /**/
+extern int doturn(void);             /**/
+extern int doredraw(void);           /**/
+extern int doread(void);             /**/
+extern int dosave(void);             /**/
+extern int dosearch(void);           /**/
+extern int doidtrap(void);           /**/
+extern int dopay(void);              /**/
+extern int dosit(void);              /**/
+extern int dotalk(void);             /**/
+extern int docast(void);             /**/
+extern int dovspell(void);           /**/
+extern int dosortspell(void);        /**/
+extern int dotelecmd(void);          /**/
+extern int dountrap(void);           /**/
+extern int doversion(void);          /**/
+extern int doextversion(void);       /**/
+extern int doswapweapon(void);       /**/
+extern int dowield(void);            /**/
+extern int dowieldquiver(void);      /**/
+extern int dounwield(void);          /**/
+extern int dostash(void);            /**/
+extern int dostashfloor(void);       /**/
+extern int dozap(void);              /**/
+extern int doorganize(void);         /**/
 #endif /* DUMB */
 
 #ifdef ANDROID
-extern void NDECL(quit_possible);
+extern void quit_possible(void);
 #endif
 
-STATIC_DCL int NDECL((*timed_occ_fn));
+static int (*timed_occ_fn)(void);
 
-STATIC_PTR int NDECL(dosuspend_core);
-STATIC_PTR int NDECL(dosh_core);
-STATIC_PTR int NDECL(doherecmdmenu);
-STATIC_PTR int NDECL(dotherecmdmenu);
-STATIC_PTR int NDECL(doprev_message);
-STATIC_PTR int NDECL(dolight);
-STATIC_PTR int NDECL(timed_occupation);
-STATIC_PTR int NDECL(doextcmd);
-STATIC_PTR int NDECL(dotravel);
-STATIC_PTR int NDECL(doterrain);
-STATIC_PTR int NDECL(wiz_wish);
-STATIC_PTR int NDECL(wiz_identify);
-STATIC_PTR int NDECL(wiz_intrinsic);
-STATIC_PTR int NDECL(wiz_map);
-STATIC_PTR int NDECL(wiz_makemap);
-STATIC_PTR int NDECL(wiz_files);
-STATIC_PTR int NDECL(wiz_genesis);
-STATIC_PTR int NDECL(wiz_where);
-STATIC_PTR int NDECL(wiz_detect);
+static int dosuspend_core(void);
+static int dosh_core(void);
+static int doherecmdmenu(void);
+static int dotherecmdmenu(void);
+static int doprev_message(void);
+static int dolight(void);
+static int timed_occupation(void);
+static int doextcmd(void);
+static int dotravel(void);
+static int doterrain(void);
+static int wiz_wish(void);
+static int wiz_identify(void);
+static int wiz_intrinsic(void);
+static int wiz_map(void);
+static int wiz_makemap(void);
+static int wiz_files(void);
+static int wiz_genesis(void);
+static int wiz_where(void);
+static int wiz_detect(void);
 #if defined(DEBUG)
-STATIC_PTR int NDECL(wiz_panic);
-STATIC_PTR int NDECL(wiz_debug);
-STATIC_PTR int NDECL(wiz_deleteitem);
+static int wiz_panic(void);
+static int wiz_crashtest(void);
+static int wiz_debug(void);
+static int wiz_deleteitem(void);
 #endif
-STATIC_PTR int NDECL(wiz_polyself);
-STATIC_PTR int NDECL(wiz_level_tele);
-STATIC_PTR int NDECL(wiz_level_change);
-STATIC_PTR int NDECL(wiz_show_seenv);
-STATIC_PTR int NDECL(wiz_show_vision);
-STATIC_PTR int NDECL(wiz_smell);
-STATIC_PTR int NDECL(wiz_intrinsic);
-STATIC_PTR int NDECL(wiz_show_wmodes);
-STATIC_DCL void NDECL(wiz_map_levltyp);
+static int wiz_polyself(void);
+static int wiz_level_tele(void);
+static int wiz_level_change(void);
+static int wiz_show_seenv(void);
+static int wiz_show_vision(void);
+static int wiz_smell(void);
+static int wiz_intrinsic(void);
+static int wiz_show_wmodes(void);
+static void wiz_map_levltyp(void);
 #if !defined(GNH_MOBILE) && defined(DEBUG)
-STATIC_DCL int NDECL(wiz_save_monsters);
-STATIC_DCL int NDECL(wiz_save_tiledata);
-STATIC_DCL int NDECL(wiz_count_tiles);
-STATIC_DCL int NDECL(wiz_save_glyph2tiles);
-STATIC_DCL int NDECL(wiz_save_quest_texts);
+static int wiz_save_monsters(void);
+static int wiz_save_tiledata(void);
+static int wiz_count_tiles(void);
+static int wiz_save_glyph2tiles(void);
+static int wiz_save_quest_texts(void);
 #endif
-STATIC_DCL void NDECL(wiz_levltyp_legend);
+static void wiz_levltyp_legend(void);
 #if defined(__BORLANDC__) && !defined(_WIN32)
-extern void FDECL(show_borlandc_stats, (winid));
+extern void show_borlandc_stats(winid);
 #endif
 #ifdef DEBUG_MIGRATING_MONS
-STATIC_PTR int NDECL(wiz_migrate_mons);
+static int wiz_migrate_mons(void);
 #endif
-STATIC_DCL size_t FDECL(size_monst, (struct monst *, BOOLEAN_P));
-STATIC_DCL size_t FDECL(size_obj, (struct obj *));
-STATIC_DCL void FDECL(count_obj, (struct obj *, int64_t *, size_t *,
-                                  BOOLEAN_P, BOOLEAN_P));
-STATIC_DCL void FDECL(obj_chain, (winid, const char *, struct obj *,
-                                  BOOLEAN_P, int64_t *, size_t *));
-STATIC_DCL void FDECL(mon_invent_chain, (winid, const char *, struct monst *,
-                                         int64_t *, size_t *));
-STATIC_DCL void FDECL(mon_chain, (winid, const char *, struct monst *,
-                                  BOOLEAN_P, int64_t *, size_t *));
-STATIC_DCL void FDECL(contained_stats, (winid, const char *, int64_t *, size_t *));
-STATIC_DCL void FDECL(misc_stats, (winid, int64_t *, size_t *));
-STATIC_PTR int NDECL(wiz_show_stats);
-STATIC_DCL boolean FDECL(accept_menu_prefix, (int NDECL((*))));
-STATIC_PTR int NDECL(wiz_rumor_check);
-STATIC_PTR int NDECL(doattributes);
-STATIC_PTR int NDECL(dopolyformstatistics);
-STATIC_DCL int FDECL(doviewpetstatistics, (struct monst*));
+static size_t size_monst(struct monst *, boolean);
+static size_t size_obj(struct obj *);
+static void count_obj(struct obj *, int64_t *, size_t *,
+                                  boolean, boolean);
+static void obj_chain(winid, const char *, struct obj *,
+                                  boolean, int64_t *, size_t *);
+static void mon_invent_chain(winid, const char *, struct monst *,
+                                         int64_t *, size_t *);
+static void mon_chain(winid, const char *, struct monst *,
+                                  boolean, int64_t *, size_t *);
+static void contained_stats(winid, const char *, int64_t *, size_t *);
+static void misc_stats(winid, int64_t *, size_t *);
+static int wiz_show_stats(void);
+static boolean accept_menu_prefix(int (*)(void));
+static int wiz_rumor_check(void);
+static int doattributes(void);
+static int dopolyformstatistics(void);
+static int doviewpetstatistics(struct monst*);
+static void clear_available_ability_list(void);
 
-STATIC_DCL void FDECL(enlght_out, (const char *, int));
-STATIC_DCL void FDECL(enlght_line, (const char *, const char *, const char *,
-                                    const char *, BOOLEAN_P));
-STATIC_DCL char *FDECL(enlght_combatinc, (const char *, int, int, char *));
-STATIC_DCL void FDECL(enlght_halfdmg, (int, int));
-STATIC_DCL boolean NDECL(walking_on_water);
-STATIC_DCL boolean FDECL(cause_known, (int));
-STATIC_DCL char *FDECL(attrval, (int, int, char *));
-STATIC_DCL void FDECL(background_enlightenment, (int, int));
-STATIC_DCL void FDECL(basics_enlightenment, (int, int));
-STATIC_DCL void FDECL(game_enlightenment, (int, int));
-STATIC_DCL void FDECL(characteristics_enlightenment, (int, int));
-STATIC_DCL void FDECL(one_characteristic, (int, int, int));
-STATIC_DCL void FDECL(status_enlightenment, (int, int));
-STATIC_DCL void FDECL(attributes_enlightenment, (int, int));
+static void enlght_out(const char *, int);
+static void enlght_line(const char *, const char *, const char *,
+                                    const char *, boolean);
+static char *enlght_combatinc(const char *, int, int, char *);
+static void enlght_halfdmg(int, int);
+static boolean walking_on_water(void);
+static boolean cause_known(int);
+static char *attrval(int, int, char *);
+static void background_enlightenment(int, int);
+static void basics_enlightenment(int, int);
+static void game_enlightenment(int, int);
+static void characteristics_enlightenment(int, int);
+static void one_characteristic(int, int, int);
+static boolean innate_attribute_value_hidden(int, int);
+static void attribute_loss_line(int, int, int, int);
+static void losses_enlightenment(int, int);
+static void status_enlightenment(int, int);
+static void known_properties_enlightenment(void);
+static void attributes_enlightenment(int, int);
 
-STATIC_DCL void FDECL(add_herecmd_menuitem, (winid, int NDECL((*)),
-                                             const char *));
-STATIC_DCL char FDECL(here_cmd_menu, (BOOLEAN_P));
-STATIC_DCL char FDECL(there_cmd_menu, (BOOLEAN_P, int, int));
-STATIC_DCL char *NDECL(parse);
-STATIC_DCL void FDECL(show_direction_keys, (winid, CHAR_P, BOOLEAN_P));
-STATIC_DCL boolean FDECL(help_dir, (CHAR_P, int, const char *));
-STATIC_DCL void FDECL(add_command_menu_items, (winid, int));
-STATIC_DCL void NDECL(check_gui_special_effect);
-STATIC_DCL int FDECL(print_monster_abilities, (winid, int));
-STATIC_DCL int FDECL(print_steed_abilities, (winid, int));
-STATIC_DCL void FDECL(print_weapon_skill_line_core, (enum p_skills, BOOLEAN_P, int));
-STATIC_DCL void FDECL(print_weapon_skill_line, (struct obj*, BOOLEAN_P, int));
+static void add_herecmd_menuitem(winid, int (*)(void),
+                                             const char *);
+static char here_cmd_menu(boolean);
+static char there_cmd_menu(boolean, int, int);
+static char *parse(void);
+static void show_direction_keys(winid, char, boolean);
+static boolean help_dir(char, int, const char *);
+static void add_command_menu_items(winid, int);
+static void check_gui_special_effect(void);
+static int print_monster_abilities(winid, int);
+static int print_steed_abilities(winid, int);
+static void print_weapon_skill_line_core(enum p_skills, boolean, int);
+static void print_weapon_skill_line(struct obj*, boolean, int);
 
-STATIC_VAR const char *readchar_queue = "";
-STATIC_VAR coord clicklook_cc;
-STATIC_VAR coord clickpole_cc;
-STATIC_VAR boolean special_effect_shown = FALSE;
+static const char *readchar_queue = "";
+static coord clicklook_cc;
+static coord clickpole_cc;
+static boolean special_effect_shown = FALSE;
 
-STATIC_PTR int
-doprev_message(VOID_ARGS)
+static int
+doprev_message(void)
 {
     return nh_doprev_message();
 }
 
 /* Count down by decrementing multi */
-STATIC_PTR int
-timed_occupation(VOID_ARGS)
+static int
+timed_occupation(void)
 {
     (*timed_occ_fn)();
     if (multi > 0)
@@ -288,24 +294,27 @@ timed_occupation(VOID_ARGS)
  *                      Setting traps.
  */
 void
-reset_occupations(VOID_ARGS)
+reset_occupations(void)
 {
     reset_remarm();
     reset_pick();
     reset_trapset();
 }
 
+/* values last sent with update_status_button, indexed by status_button_types */
+static int last_status_button_values[MAX_STATUS_BUTTONS] = { 0 };
+
+void
+reset_cmd(void)
+{
+    memset((genericptr_t)last_status_button_values, 0, sizeof(last_status_button_values));
+}
+
 /* If a time is given, use it to timeout this function, otherwise the
  * function times out by its own means.
  */
 void
-set_occupation(fn, txt, attr, color, soundset_id, occ_type, sound_type, xtime)
-int NDECL((*fn));
-const char *txt;
-enum object_soundset_types soundset_id;
-enum object_occupation_types occ_type;
-enum occupation_sound_types sound_type;
-int xtime, attr, color;
+set_occupation(int (*fn)(void), const char *txt, int attr, int color, enum object_soundset_types soundset_id, enum object_occupation_types occ_type, enum occupation_sound_types sound_type, int xtime)
 {
     if (xtime) 
     {
@@ -331,7 +340,7 @@ int xtime, attr, color;
     return;
 }
 
-STATIC_DCL char NDECL(popch);
+static char popch(void);
 
 /* Provide a means to redo the last command.  The flag `in_doagain' is set
  * to true while redoing the command.  This flag is tested in commands that
@@ -340,11 +349,11 @@ STATIC_DCL char NDECL(popch);
  * TRUE, no keystrokes can be saved into the saveq.
  */
 #define BSIZE 20
-STATIC_VAR char pushq[BSIZE], saveq[BSIZE];
-STATIC_VAR NEARDATA int phead, ptail, shead, stail;
+static char pushq[BSIZE], saveq[BSIZE];
+static NEARDATA int phead, ptail, shead, stail;
 
-STATIC_OVL char
-popch(VOID_ARGS)
+static char
+popch(void)
 {
     /* If occupied, return '\0', letting tgetch know a character should
      * be read from the keyboard.  If the character read is not the
@@ -360,9 +369,9 @@ popch(VOID_ARGS)
 }
 
 char
-pgetchar(VOID_ARGS) /* courtesy of aeb@cwi.nl */
+pgetchar(void) /* courtesy of aeb@cwi.nl */
 {
-    register int ch;
+    int ch;
 
     if (iflags.debug_fuzzer)
         return randomkey();
@@ -373,8 +382,7 @@ pgetchar(VOID_ARGS) /* courtesy of aeb@cwi.nl */
 
 /* A ch == 0 resets the pushq */
 void
-pushch(ch)
-char ch;
+pushch(char ch)
 {
     if (!ch)
         phead = ptail = 0;
@@ -387,8 +395,7 @@ char ch;
  * replaying a previous command.
  */
 void
-savech(ch)
-char ch;
+savech(char ch)
 {
     if (!in_doagain && !skip_savech) {
         if (!ch)
@@ -400,11 +407,11 @@ char ch;
 }
 
 /* here after # - now read a full-word command */
-STATIC_PTR int
-doextcmd(VOID_ARGS)
+static int
+doextcmd(void)
 {
     int idx, retval;
-    int NDECL((*func));
+    int (*func)(void);
 
     /* keep repeating until we don't run help or quit */
     do {
@@ -438,9 +445,9 @@ doextcmd(VOID_ARGS)
 /* here after #? - now list all full-word commands and provid
    some navigation capability through the long list */
 int
-doextlist(VOID_ARGS)
+doextlist(void)
 {
-    register const struct ext_func_tab *efp;
+    const struct ext_func_tab *efp;
     char buf[BUFSZ], searchbuf[BUFSZ], promptbuf[QBUFSZ];
     winid menuwin;
     anything any;
@@ -459,7 +466,7 @@ doextlist(VOID_ARGS)
     while (redisplay) {
         redisplay = FALSE;
         any = zeroany;
-        start_menu_ex(menuwin, GHMENU_STYLE_CHOOSE_COMMAND);
+        start_menu_style(menuwin, GHMENU_STYLE_CHOOSE_COMMAND);
 #ifndef GNH_MOBILE
         add_menu(menuwin, NO_GLYPH, &any, 0, 0, ATR_TITLE, NO_COLOR,
                  "Extended Commands List", MENU_UNSELECTED);
@@ -637,7 +644,7 @@ doextlist(VOID_ARGS)
  * Here after # - now show pick-list of possible commands.
  */
 int
-extcmd_via_menu()
+extcmd_via_menu(void)
 {
     const struct ext_func_tab *efp;
     menu_item *pick_list = (menu_item *) 0;
@@ -781,10 +788,24 @@ struct available_ability
     struct monst* target_mtmp;
 };
 
-STATIC_VAR struct available_ability available_ability_list[MAXABILITYNUM] = { {"", 0, 0, 0} };
+static struct available_ability available_ability_list[MAXABILITYNUM] = { {"", 0, 0, 0} };
+
+/* Empties every slot so that a menu build starts from a table with no leftover entries */
+static void
+clear_available_ability_list(void)
+{
+    int i;
+    for (i = 0; i < MAXABILITYNUM; i++)
+    {
+        available_ability_list[i].name[0] = '\0';
+        available_ability_list[i].function_ptr = 0;
+        available_ability_list[i].function_mtmp_ptr = 0;
+        available_ability_list[i].target_mtmp = 0;
+    }
+}
 
 int
-doability(VOID_ARGS)
+doability(void)
 {
     int i;
     int res = 0;
@@ -799,9 +820,11 @@ doability(VOID_ARGS)
         glyph = player_to_glyph_index(urole.rolenum, urace.racenum, Ufemale, u.ualign.type, 0) + GLYPH_PLAYER_OFF;
         int gui_glyph = maybe_get_replaced_glyph(glyph, u.ux, u.uy, data_to_replacement_info(glyph, LAYER_MONSTER, (struct obj*)0, &youmonst, 0UL, 0UL, 0UL, MAT_NONE, 0));
 
+        clear_available_ability_list();
+
         any = zeroany;
         win = create_nhwindow_ex(NHW_MENU, GHWINDOW_STYLE_CHARACTER_MENU_SCREEN, gui_glyph, extended_create_window_info_from_mon(&youmonst));
-        start_menu_ex(win, GHMENU_STYLE_CHARACTER);
+        start_menu_style(win, GHMENU_STYLE_CHARACTER);
 
         /* CHARACTER ABILITY INFORMATION */
         any = zeroany;
@@ -882,6 +905,22 @@ doability(VOID_ARGS)
 
                 abilitynum++;
             }
+        }
+
+        if (has_controllable_spell_effects())
+        {
+            /* Spell effects */
+            Strcpy(available_ability_list[abilitynum].name, "Spell effects");
+            available_ability_list[abilitynum].function_ptr = &doeffects;
+            available_ability_list[abilitynum].target_mtmp = 0;
+
+            any = zeroany;
+            any.a_int = abilitynum + 1;
+
+            add_active_menu(win, EFFECTS_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF, &any,
+                0, 0, ATR_NONE, NO_COLOR, available_ability_list[abilitynum].name, MENU_UNSELECTED);
+
+            abilitynum++;
         }
 
 #ifndef GNH_MOBILE
@@ -1049,7 +1088,7 @@ doability(VOID_ARGS)
                         umnbuf[min(MAXNAMELENGTH, PL_PSIZ) - 1] = '\0'; /* Limit the length of the name */
                         Strcpy(namebuf, umnbuf);
                     }
-                    else if (MNAME(mtmp) && mtmp->u_know_mname)
+                    else if (MNAME(mtmp) && is_mon_u_know_mname(mtmp))
                     {
                         char mnbuf[BUFSZ * 2];
                         Strcpy(mnbuf, MNAME(mtmp));
@@ -1116,13 +1155,13 @@ doability(VOID_ARGS)
         else
             return 0;
     } while (!res);
-    issue_gui_command(GUI_CMD_COLLECT_GARBAGE, 1, 0, (char*)0);
+    //issue_gui_command(GUI_CMD_COLLECT_GARBAGE, 1, 0, (char*)0);
     return res;
 }
 
 /* #monster command - use special monster ability while polymorphed */
 int
-domonsterability(VOID_ARGS)
+domonsterability(void)
 {
     int i = '\0';
 
@@ -1134,7 +1173,8 @@ domonsterability(VOID_ARGS)
 
     struct extended_create_window_info createinfo = extended_create_window_info_from_mon(&youmonst);
     win = create_nhwindow_ex(NHW_MENU, GHWINDOW_STYLE_MONSTER_COMMAND_MENU, gui_glyph, createinfo);
-    start_menu_ex(win, GHMENU_STYLE_MONSTER_ABILITY);
+    start_menu_style(win, GHMENU_STYLE_MONSTER_ABILITY);
+    clear_available_ability_list();
     int abilitynum = print_monster_abilities(win, 0);
     end_menu(win, "Monster Abilities");
 
@@ -1166,11 +1206,29 @@ domonsterability(VOID_ARGS)
     return res;
 }
 
-STATIC_OVL
+/* sends whether the Monster and Effects status buttons apply; only changed values unless force is set */
+void
+update_status_buttons(boolean force)
+{
+    int monster_val = ((Upolyd || u.usteed) && print_monster_abilities(WIN_ERR, 0) > 0) ? 1 : 0;
+    int effects_val = has_controllable_spell_effects() ? 1 : 0;
+
+    if (force || monster_val != last_status_button_values[STATUS_BUTTON_MONSTER_ABILITIES])
+    {
+        last_status_button_values[STATUS_BUTTON_MONSTER_ABILITIES] = monster_val;
+        update_status_button((int)(uchar)M('M'), STATUS_BUTTON_MONSTER_ABILITIES, monster_val, 0UL);
+    }
+
+    if (force || effects_val != last_status_button_values[STATUS_BUTTON_EFFECTS])
+    {
+        last_status_button_values[STATUS_BUTTON_EFFECTS] = effects_val;
+        update_status_button((int)(uchar)M('Z'), STATUS_BUTTON_EFFECTS, effects_val, 0UL);
+    }
+}
+
+static
 int
-print_monster_abilities(win, abilitynum)
-winid win;
-int abilitynum;
+print_monster_abilities(winid win, int abilitynum)
 {
     anything any;
     int glyph = 0, gui_glyph = 0;
@@ -1489,11 +1547,9 @@ int abilitynum;
     return abilitynum;
 }
 
-STATIC_OVL
+static
 int
-print_steed_abilities(win, abilitynum)
-winid win;
-int abilitynum;
+print_steed_abilities(winid win, int abilitynum)
 {
     if (!u.usteed)
         return 0;
@@ -1545,7 +1601,7 @@ int abilitynum;
 
 /* #monster command - use special monster ability while polymorphed -- OBSOLETE --JG, use domonsterability instead */
 int
-domonability(VOID_ARGS)
+domonability(void)
 {
     if (can_breathe(youmonst.data))
         return dobreathe();
@@ -1587,7 +1643,7 @@ domonability(VOID_ARGS)
 }
 
 int
-enter_explore_mode(VOID_ARGS)
+enter_explore_mode(void)
 {
     if (wizard)
     {
@@ -1646,8 +1702,8 @@ enter_explore_mode(VOID_ARGS)
 }
 
 /* ^W command - wish for something */
-STATIC_PTR int
-wiz_wish(VOID_ARGS) /* Unlimited wishes for debug mode by Paul Polderman */
+static int
+wiz_wish(void) /* Unlimited wishes for debug mode by Paul Polderman */
 {
     if (wizard) {
         boolean save_verbose = flags.verbose;
@@ -1662,8 +1718,8 @@ wiz_wish(VOID_ARGS) /* Unlimited wishes for debug mode by Paul Polderman */
 }
 
 /* ^I command - reveal and optionally identify hero's inventory */
-STATIC_PTR int
-wiz_identify(VOID_ARGS)
+static int
+wiz_identify(void)
 {
     if (wizard) {
         iflags.override_ID = (int) cmd_from_func(wiz_identify);
@@ -1683,8 +1739,8 @@ wiz_identify(VOID_ARGS)
 }
 
 /* #wizmakemap - discard current dungeon level and replace with a new one */
-STATIC_PTR int
-wiz_makemap(VOID_ARGS)
+static int
+wiz_makemap(void)
 {
     if (wizard) {
         struct monst *mtmp;
@@ -1692,13 +1748,13 @@ wiz_makemap(VOID_ARGS)
 
         rm_mapseen(ledger_no(&u.uz));
         for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
-            if (mtmp->isgd) { /* vault is going away; get rid of guard */
-                mtmp->isgd = 0;
+            if (is_mon_isgd(mtmp)) { /* vault is going away; get rid of guard */
+                set_mon_isgd(mtmp, 0);
                 mongone(mtmp);
             }
             if (DEADMONSTER(mtmp))
                 continue;
-            if (mtmp->isshk)
+            if (is_mon_isshk(mtmp))
                 setpaid(mtmp);
             /* TODO?
              *  Reduce 'born' tally for each monster about to be discarded
@@ -1743,7 +1799,7 @@ wiz_makemap(VOID_ARGS)
         cls();
         /* was using safe_teleds() but that doesn't honor arrival region
            on levels which have such; we don't force stairs, just area */
-        u_on_rndspot((u.uhave.amulet ? 1 : 0) /* 'going up' flag */
+        u_on_rndspot((is_uhave_amulet() ? 1 : 0) /* 'going up' flag */
                      | (was_in_W_tower ? 2 : 0));
         arrival_from_mydogs_and_migrating_mons();
         /* u_on_rndspot() might pick a spot that has a monster, or arrival_from_mydogs_and_migrating_mons()
@@ -1771,8 +1827,8 @@ wiz_makemap(VOID_ARGS)
 }
 
 /* ^F command - reveal the level map and any traps on it */
-STATIC_PTR int
-wiz_map(VOID_ARGS)
+static int
+wiz_map(void)
 {
     if (wizard) {
         struct trap *t;
@@ -1792,8 +1848,8 @@ wiz_map(VOID_ARGS)
 }
 
 /* ^G command - generate monster(s); a count prefix will be honored */
-STATIC_PTR int
-wiz_genesis(VOID_ARGS)
+static int
+wiz_genesis(void)
 {
     if (wizard)
         (void) create_particular();
@@ -1803,8 +1859,8 @@ wiz_genesis(VOID_ARGS)
 }
 
 /* ^O command - display dungeon layout */
-STATIC_PTR int
-wiz_where(VOID_ARGS)
+static int
+wiz_where(void)
 {
     if (wizard)
         (void) print_dungeon(FALSE, (schar *) 0, (xchar *) 0);
@@ -1813,8 +1869,8 @@ wiz_where(VOID_ARGS)
     return 0;
 }
 
-STATIC_PTR int
-wiz_files(VOID_ARGS)
+static int
+wiz_files(void)
 {
     if (wizard)
         list_files();
@@ -1824,8 +1880,8 @@ wiz_files(VOID_ARGS)
 }
 
 /* ^E command - detect unseen (secret doors, traps, hidden monsters) */
-STATIC_PTR int
-wiz_detect(VOID_ARGS)
+static int
+wiz_detect(void)
 {
     if (wizard)
         (void) findit();
@@ -1835,8 +1891,8 @@ wiz_detect(VOID_ARGS)
 }
 
 /* ^V command - level teleport */
-STATIC_PTR int
-wiz_level_tele(VOID_ARGS)
+static int
+wiz_level_tele(void)
 {
     if (wizard)
         level_tele(1, TRUE, zerodlevel, 0);
@@ -1846,8 +1902,8 @@ wiz_level_tele(VOID_ARGS)
 }
 
 /* #levelchange command - adjust hero's experience level */
-STATIC_PTR int
-wiz_level_change(VOID_ARGS)
+static int
+wiz_level_change(void)
 {
     char buf[BUFSZ] = DUMMY;
     int newlevel = 0;
@@ -1891,8 +1947,8 @@ wiz_level_change(VOID_ARGS)
 
 /* #panic command - test program's panic handling */
 #if defined(DEBUG)
-STATIC_PTR int
-wiz_panic(VOID_ARGS)
+static int
+wiz_panic(void)
 {
     if (wizard)
     {
@@ -1909,8 +1965,30 @@ wiz_panic(VOID_ARGS)
     return 0;
 }
 
-STATIC_PTR int
-wiz_debug(VOID_ARGS)
+/* #crashtest command - test the native crash reporter */
+static int
+wiz_crashtest(void)
+{
+    volatile int *volatile crash_ptr = (volatile int *)0;
+    char c;
+
+    if (!wizard)
+    {
+        pline(unavailcmd, visctrl((int)cmd_from_func(wiz_crashtest)));
+        return 0;
+    }
+
+    c = yn_function("Crash the game with a segmentation fault or an abort?", "saq", 'q',
+                    "Seg fault\nAbort\nCancel");
+    if (c == 's')
+        *crash_ptr = 0;
+    else if (c == 'a')
+        abort();
+    return 0;
+}
+
+static int
+wiz_debug(void)
 {
     if (wizard)
     {
@@ -1939,7 +2017,7 @@ wiz_debug(VOID_ARGS)
         {
             //context.suppress_container_deletion_warning = 1;
             int i;
-            issue_debuglog(DEBUGLOG_DEBUG_ONLY, "Starting mimics");
+            issue_debuglog(0, "Starting mimics");
             for (i = 0; i < 2000; i++)
             {
                 //context.suppress_container_deletion_warning = 1;
@@ -1952,11 +2030,11 @@ wiz_debug(VOID_ARGS)
                     *descbuf = 0;
                     nhsym ch = 0;
                     int color = 0;
-                    uint64_t special;
+                    uint64_t special = 0;
                     cc.x = mon->mx;
                     cc.y = mon->my;
                     int subset = TER_MAP | TER_TRP | TER_OBJ | TER_MON;
-                    int default_glyph = base_cmap_to_glyph(level.flags.arboreal ? S_tree : S_unexplored);
+                    int default_glyph = base_cmap_to_glyph(is_levflag_arboreal(&level.flags) ? S_tree : S_unexplored);
                     int glyph = reveal_terrain_getglyph(cc.x, cc.y, FALSE, u.uswallow,
                         default_glyph, subset);
 
@@ -1964,15 +2042,15 @@ wiz_debug(VOID_ARGS)
                     layers.glyph = glyph;
                     (void) mapglyph(layers, &ch, &color, &special, cc.x, cc.y);
 
-                    Sprintf(descbuf, "Mimic %d, m_ap_type=%d, mappearance=%d, has_mobj=%d, otyp=%d, mobj_corpsenm=%d, MCORPSENM=%d", i, mon->m_ap_type, mon->mappearance, has_mobj(mon), has_mobj(mon) ? MOBJ(mon)->otyp : 0, has_mobj(mon) ? MOBJ(mon)->corpsenm : -2, has_mcorpsenm(mon) ? MCORPSENM(mon) : -2);
-                    issue_debuglog(DEBUGLOG_DEBUG_ONLY, descbuf);
+                    Sprintf(descbuf, "Mimic %d, m_ap_type=%d, mappearance=%u, has_mobj=%d, otyp=%d, mobj_corpsenm=%d, MCORPSENM=%d", i, mon->m_ap_type, mon->mappearance, has_mobj(mon), has_mobj(mon) ? MOBJ(mon)->otyp : 0, has_mobj(mon) ? MOBJ(mon)->corpsenm : -2, has_mcorpsenm(mon) ? MCORPSENM(mon) : -2);
+                    issue_debuglog(0, descbuf);
                     *descbuf = 0;
                     (void) do_screen_description(cc, TRUE, ch, descbuf, &firstmatch, (struct permonst**)0);
                     //context.suppress_container_deletion_warning = 1;
                     mongone(mon);
                 }
             }
-            issue_debuglog(DEBUGLOG_DEBUG_ONLY, "Starting items");
+            issue_debuglog(0, "Starting items");
             for (i = 0; i < 3000; i++)
             {
                 //context.suppress_container_deletion_warning = 1;
@@ -1989,9 +2067,9 @@ wiz_debug(VOID_ARGS)
                         *descbuf = 0;
                         nhsym ch = 0;
                         int color = 0;
-                        uint64_t special;
+                        uint64_t special = 0;
                         int subset = TER_MAP | TER_TRP | TER_OBJ | TER_MON;
-                        int default_glyph = base_cmap_to_glyph(level.flags.arboreal ? S_tree : S_unexplored);
+                        int default_glyph = base_cmap_to_glyph(is_levflag_arboreal(&level.flags) ? S_tree : S_unexplored);
                         int glyph = reveal_terrain_getglyph(cc.x, cc.y, FALSE, u.uswallow,
                             default_glyph, subset);
 
@@ -2000,7 +2078,7 @@ wiz_debug(VOID_ARGS)
                         (void) mapglyph(layers, &ch, &color, &special, cc.x, cc.y);
 
                         Sprintf(descbuf, "Item %d, otyp=%d", i, otmp->otyp);
-                        issue_debuglog(DEBUGLOG_DEBUG_ONLY, descbuf);
+                        issue_debuglog(0, descbuf);
                         *descbuf = 0;
                         (void) do_screen_description(cc, TRUE, ch, descbuf, &firstmatch, (struct permonst**)0);
                         //context.suppress_container_deletion_warning = 1;
@@ -2057,8 +2135,8 @@ wiz_debug(VOID_ARGS)
         pline(unavailcmd, visctrl((int)cmd_from_func(wiz_debug)));
     return 0;
 }
-STATIC_PTR int
-wiz_deleteitem(VOID_ARGS)
+static int
+wiz_deleteitem(void)
 {
     if (wizard)
     {
@@ -2077,8 +2155,8 @@ wiz_deleteitem(VOID_ARGS)
 #endif
 
 /* #polyself command - change hero's form */
-STATIC_PTR int
-wiz_polyself(VOID_ARGS)
+static int
+wiz_polyself(void)
 {
     if (wizard)
         polyself(1);
@@ -2088,8 +2166,8 @@ wiz_polyself(VOID_ARGS)
 }
 
 /* #seenv command */
-STATIC_PTR int
-wiz_show_seenv(VOID_ARGS)
+static int
+wiz_show_seenv(void)
 {
     winid win;
     int x, y, v, startx, stopx, curx;
@@ -2132,8 +2210,8 @@ wiz_show_seenv(VOID_ARGS)
 }
 
 /* #vision command */
-STATIC_PTR int
-wiz_show_vision(VOID_ARGS)
+static int
+wiz_show_vision(void)
 {
     winid win;
     int x, y, v;
@@ -2170,8 +2248,8 @@ wiz_show_vision(VOID_ARGS)
 }
 
 /* #wmode command */
-STATIC_PTR int
-wiz_show_wmodes(VOID_ARGS)
+static int
+wiz_show_wmodes(void)
 {
     winid win;
     int x, y;
@@ -2206,8 +2284,8 @@ wiz_show_wmodes(VOID_ARGS)
 }
 
 /* wizard mode variant of #terrain; internal levl[][].typ values in base-36 */
-STATIC_OVL void
-wiz_map_levltyp(VOID_ARGS)
+static void
+wiz_map_levltyp(void)
 {
     winid win;
     int x, y, terrain;
@@ -2267,54 +2345,54 @@ wiz_map_levltyp(VOID_ARGS)
         if (level.flags.nsinks)
             Sprintf(eos(dsc), " %c:%d", defsyms[S_sink].sym,
                     (int) level.flags.nsinks);
-        if (level.flags.has_vault)
+        if (is_levflag_has_vault(&level.flags))
             Strcat(dsc, " vault");
-        if (level.flags.has_shop)
+        if (is_levflag_has_shop(&level.flags))
             Strcat(dsc, " shop");
-        if (level.flags.has_temple)
+        if (is_levflag_has_temple(&level.flags))
             Strcat(dsc, " temple");
-        if (level.flags.has_smithy)
+        if (is_levflag_has_smithy(&level.flags))
             Strcat(dsc, " smithy");
-        if (level.flags.has_npc_room)
+        if (is_levflag_has_npc_room(&level.flags))
             Strcat(dsc, " residence");
-        if (level.flags.has_court)
+        if (is_levflag_has_court(&level.flags))
             Strcat(dsc, " throne");
-        if (level.flags.has_zoo)
+        if (is_levflag_has_zoo(&level.flags))
             Strcat(dsc, " zoo");
-        if (level.flags.has_morgue)
+        if (is_levflag_has_morgue(&level.flags))
             Strcat(dsc, " morgue");
-        if (level.flags.has_barracks)
+        if (is_levflag_has_barracks(&level.flags))
             Strcat(dsc, " barracks");
-        if (level.flags.has_armory)
+        if (is_levflag_has_armory(&level.flags))
             Strcat(dsc, " armory");
-        if (level.flags.has_beehive)
+        if (is_levflag_has_beehive(&level.flags))
             Strcat(dsc, " hive");
-        if (level.flags.has_garden)
+        if (is_levflag_has_garden(&level.flags))
             Strcat(dsc, " garden");
-        if (level.flags.has_library)
+        if (is_levflag_has_library(&level.flags))
             Strcat(dsc, " library");
-        if (level.flags.has_dragonlair)
+        if (is_levflag_has_dragonlair(&level.flags))
             Strcat(dsc, " dragonlair");
-        if (level.flags.has_swamp)
+        if (is_levflag_has_swamp(&level.flags))
             Strcat(dsc, " swamp");
         /* level flags */
-        if (level.flags.noteleport)
+        if (is_levflag_noteleport(&level.flags))
             Strcat(dsc, " noTport");
-        if (level.flags.hardfloor)
+        if (is_levflag_hardfloor(&level.flags))
             Strcat(dsc, " noDig");
-        if (level.flags.nommap)
+        if (is_levflag_nommap(&level.flags))
             Strcat(dsc, " noMMap");
-        if (!level.flags.hero_memory)
+        if (!is_levflag_hero_memory(&level.flags))
             Strcat(dsc, " noMem");
-        if (level.flags.shortsighted)
+        if (is_levflag_shortsighted(&level.flags))
             Strcat(dsc, " shortsight");
-        if (level.flags.graveyard)
+        if (is_levflag_graveyard(&level.flags))
             Strcat(dsc, " graveyard");
-        if (level.flags.is_maze_lev)
+        if (is_levflag_is_maze_lev(&level.flags))
             Strcat(dsc, " maze");
-        if (level.flags.is_cavernous_lev)
+        if (is_levflag_is_cavernous_lev(&level.flags))
             Strcat(dsc, " cave");
-        if (level.flags.arboreal)
+        if (is_levflag_arboreal(&level.flags))
             Strcat(dsc, " tree");
         if (Sokoban)
             Strcat(dsc, " sokoban-rules");
@@ -2364,8 +2442,8 @@ wiz_map_levltyp(VOID_ARGS)
 
 #if !defined(GNH_MOBILE) && defined(DEBUG)
 /* Save monster list */
-STATIC_PTR int
-wiz_save_monsters(VOID_ARGS) /* Save a csv file for monsters */
+static int
+wiz_save_monsters(void) /* Save a csv file for monsters */
 {
     if (wizard) 
     {
@@ -2513,8 +2591,8 @@ wiz_save_monsters(VOID_ARGS) /* Save a csv file for monsters */
 
 
 /* Save tile data */
-STATIC_PTR int
-wiz_save_tiledata(VOID_ARGS) /* Save a csv file for tile data */
+static int
+wiz_save_tiledata(void) /* Save a csv file for tile data */
 {
 #ifdef USE_TILES
     if (wizard)
@@ -2531,8 +2609,8 @@ wiz_save_tiledata(VOID_ARGS) /* Save a csv file for tile data */
 }
 
 /* Count tiles */
-STATIC_PTR int
-wiz_count_tiles(VOID_ARGS) /* Save a csv file for tile data */
+static int
+wiz_count_tiles(void) /* Save a csv file for tile data */
 {
 #ifdef USE_TILES
     if (wizard)
@@ -2546,8 +2624,8 @@ wiz_count_tiles(VOID_ARGS) /* Save a csv file for tile data */
     return 0;
 }
 
-STATIC_PTR int
-wiz_save_glyph2tiles(VOID_ARGS) /* Save a csv file for tile data */
+static int
+wiz_save_glyph2tiles(void) /* Save a csv file for tile data */
 {
 #ifdef USE_TILES
     if (wizard)
@@ -2790,8 +2868,8 @@ wiz_save_glyph2tiles(VOID_ARGS) /* Save a csv file for tile data */
 
 
 /* Save monster list */
-STATIC_PTR int
-wiz_save_quest_texts(VOID_ARGS) /* Save a csv file for monsters */
+static int
+wiz_save_quest_texts(void) /* Save a csv file for monsters */
 {
     if (wizard)
     {
@@ -2818,8 +2896,8 @@ wiz_save_quest_texts(VOID_ARGS) /* Save a csv file for monsters */
 }
 
 /* Save spells into .md files */
-STATIC_PTR int
-wiz_save_spells(VOID_ARGS)
+static int
+wiz_save_spells(void)
 {
     if (wizard)
     {
@@ -2832,8 +2910,8 @@ wiz_save_spells(VOID_ARGS)
 }
 
 /* Save monsters into .md files */
-STATIC_PTR int
-wiz_save_monsters_md(VOID_ARGS)
+static int
+wiz_save_monsters_md(void)
 {
     if (wizard)
     {
@@ -2846,8 +2924,8 @@ wiz_save_monsters_md(VOID_ARGS)
 }
 
 /* Save items into .md files */
-STATIC_PTR int
-wiz_save_items_md(VOID_ARGS)
+static int
+wiz_save_items_md(void)
 {
     if (wizard)
     {
@@ -2863,7 +2941,7 @@ wiz_save_items_md(VOID_ARGS)
 
 /* temporary? hack, since level type codes aren't the same as screen
    symbols and only the latter have easily accessible descriptions */
-STATIC_VAR const char *levltyp[MAX_LEVTYPE + 2] = {
+static const char *levltyp[MAX_LEVTYPE + 2] = {
     "stone", 
     "vertical wall", 
     "horizontal wall", 
@@ -2913,8 +2991,8 @@ STATIC_VAR const char *levltyp[MAX_LEVTYPE + 2] = {
 };
 
 /* explanation of base-36 output from wiz_map_levltyp() */
-STATIC_OVL void
-wiz_levltyp_legend(VOID_ARGS)
+static void
+wiz_levltyp_legend(void)
 {
     winid win;
     int i, j, last, c;
@@ -2953,8 +3031,8 @@ wiz_levltyp_legend(VOID_ARGS)
 }
 
 /* #wizsmell command - test usmellmon(). */
-STATIC_PTR int
-wiz_smell(VOID_ARGS)
+static int
+wiz_smell(void)
 {
     int ans = 0;
     int mndx;  /* monster index */
@@ -2993,8 +3071,8 @@ wiz_smell(VOID_ARGS)
 }
 
 /* #wizinstrinsic command to set some intrinsics for testing */
-STATIC_PTR int
-wiz_intrinsic(VOID_ARGS)
+static int
+wiz_intrinsic(void)
 {
     if (wizard) 
     {
@@ -3110,6 +3188,7 @@ wiz_intrinsic(VOID_ARGS)
                 }
                 goto def_feedback;
             case LEVITATION:
+            case LEVITATION_FROM_SPELL:
             case FLYING:
                 float_vs_flight();
                 /*FALLTHRU*/
@@ -3134,16 +3213,16 @@ wiz_intrinsic(VOID_ARGS)
 }
 
 /* #wizrumorcheck command - verify each rumor access */
-STATIC_PTR int
-wiz_rumor_check(VOID_ARGS)
+static int
+wiz_rumor_check(void)
 {
     rumor_check();
     return 0;
 }
 
 /* #terrain command -- show known map, inspired by crawl's '|' command */
-STATIC_PTR int
-doterrain(VOID_ARGS)
+static int
+doterrain(void)
 {
     winid men;
     menu_item *sel;
@@ -3162,7 +3241,7 @@ doterrain(VOID_ARGS)
      *  a legend for the levl[][].typ codes dump
      */
     men = create_nhwindow(NHW_MENU);
-    start_menu_ex(men, GHMENU_STYLE_CHOOSE_COMMAND);
+    start_menu_style(men, GHMENU_STYLE_CHOOSE_COMMAND);
     any = zeroany;
     any.a_int = 1;
     add_menu(men, NO_GLYPH, &any, 0, 0, ATR_NONE, NO_COLOR,
@@ -3234,12 +3313,12 @@ doterrain(VOID_ARGS)
 }
 
 /* -enlightenment and conduct- */
-STATIC_VAR winid en_win = WIN_ERR;
-STATIC_VAR boolean en_via_menu = FALSE;
-STATIC_VAR const char You_[] = "You ", are[] = "are ", were[] = "were ",
+static winid en_win = WIN_ERR;
+static boolean en_via_menu = FALSE;
+static const char You_[] = "You ", are[] = "are ", were[] = "were ",
                   have[] = "have ", had[] = "had ", can[] = "can ",
                   could[] = "could ", cannot[] = "cannot ", could_not[] = "could not ";
-STATIC_VAR const char have_been[] = "have been ", have_never[] = "have never ", have_not[] = "have not ", had_not[] = "had not ",
+static const char have_been[] = "have been ", have_never[] = "have never ", have_not[] = "have not ", had_not[] = "had not ",
                   never[] = "never ";
 
 #define enl_msg(prefix, present, past, suffix, ps) \
@@ -3258,10 +3337,8 @@ STATIC_VAR const char have_been[] = "have been ", have_never[] = "have never ", 
 #define you_have_X(something) \
     enl_msg(You_, have, (const char *) "", something, "")
 
-STATIC_OVL void
-enlght_out(buf, attr)
-const char *buf;
-int attr;
+static void
+enlght_out(const char *buf, int attr)
 {
     if (en_via_menu) {
         anything any;
@@ -3272,10 +3349,8 @@ int attr;
         putstr(en_win, attr, buf);
 }
 
-STATIC_OVL void
-enlght_line(start, middle, end, ps, parentheses)
-const char *start, *middle, *end, *ps;
-boolean parentheses;
+static void
+enlght_line(const char *start, const char *middle, const char *end, const char *ps, boolean parentheses)
 {
     char buf[BUFSZ];
 
@@ -3284,11 +3359,8 @@ boolean parentheses;
 }
 
 /* format increased chance to hit or damage or defense (Protection) */
-STATIC_OVL char *
-enlght_combatinc(inctyp, incamt, final, outbuf)
-const char *inctyp;
-int incamt, final;
-char *outbuf;
+static char *
+enlght_combatinc(const char *inctyp, int incamt, int final, char *outbuf)
 {
     const char *modif, *bonus;
     boolean invrt;
@@ -3324,10 +3396,8 @@ char *outbuf;
 }
 
 /* report half physical or half spell damage */
-STATIC_OVL void
-enlght_halfdmg(category, final)
-int category;
-int final;
+static void
+enlght_halfdmg(int category, int final)
 {
     const char *category_name;
     char buf[BUFSZ];
@@ -3352,8 +3422,8 @@ int final;
 }
 
 /* is hero actively using water walking capability on water (or lava)? */
-STATIC_OVL boolean
-walking_on_water()
+static boolean
+walking_on_water(void)
 {
     if (u.uinwater || Moves_above_ground)
         return FALSE;
@@ -3361,14 +3431,17 @@ walking_on_water()
                       && (is_pool(u.ux, u.uy) || is_lava(u.ux, u.uy)));
 }
 
+/*
+ * Parameters:
+ *   propindx: index of a property which can be conveyed by worn item
+ */
 /* check whether hero is wearing something that player definitely knows
    confers the target property; item must have been seen and its type
    discovered but it doesn't necessarily have to be fully identified */
-STATIC_OVL boolean
-cause_known(propindx)
-int propindx; /* index of a property which can be conveyed by worn item */
+static boolean
+cause_known(int propindx)
 {
-    register struct obj *o;
+    struct obj *o;
 
     /* simpler than from_what()/what_gives(); we don't attempt to
        handle artifacts and we deliberately ignore wielded items */
@@ -3384,24 +3457,41 @@ int propindx; /* index of a property which can be conveyed by worn item */
     return FALSE;
 }
 
+/* appends a cause from from_what() to an enlightenment cause list, joined with " and"; truncates at bufsize */
+static void
+append_enlightenment_cause(char *buf, size_t bufsize, const char *cause)
+{
+    size_t len = strlen(buf);
+
+    if (!cause || !*cause || len + 1 >= bufsize)
+        return;
+    if (len > 0)
+    {
+        (void) strncat(buf, " and", bufsize - len - 1);
+        len = strlen(buf);
+    }
+    (void) strncat(buf, cause, bufsize - len - 1);
+}
+
 boolean 
-object_stats_known(obj)
-struct obj* obj;
+object_stats_known(struct obj *obj)
 {
     if (!obj)
         return FALSE;
 
-    boolean statsknown = obj->oartifact ? obj->aknown && obj->nknown : objects[obj->otyp].oc_name_known;
-    boolean dknown = obj->dknown;
+    boolean statsknown = obj->oartifact ? is_obj_aknown(obj) && is_obj_nknown(obj) : objects[obj->otyp].oc_name_known;
+    boolean dknown = is_obj_dknown(obj);
     return (statsknown && dknown);
 }
 
 
+/*
+ * Parameters:
+ *   resultbuf: should be at least [7] to hold "18/100\0"
+ */
 /* format a characteristic value, accommodating Strength's strangeness */
-STATIC_OVL char *
-attrval(attrindx, attrvalue, resultbuf)
-int attrindx, attrvalue;
-char resultbuf[]; /* should be at least [7] to hold "18/100\0" */
+static char *
+attrval(int attrindx, int attrvalue, char resultbuf[])
 {
     if (attrindx != A_STR || attrvalue <= 18)
         Sprintf(resultbuf, "%d", attrvalue);
@@ -3412,10 +3502,93 @@ char resultbuf[]; /* should be at least [7] to hold "18/100\0" */
     return resultbuf;
 }
 
+/* AI snapshot: every property the player knows the hero to have, with where
+   it comes from; the set the character statistics screen lists */
+static void
+known_properties_enlightenment(void)
+{
+    char buf[BUFSZ * 2];
+    boolean known_props[MAX_PROPS];
+    struct propname pn;
+    struct obj *otmp;
+    const char *nam, *sep;
+    int64_t innate;
+    int prop;
+    boolean found = FALSE, anyitem;
+
+    get_known_props(known_props);
+    enlght_out(" ", ATR_HALF_SIZE);
+    enlght_out("Known properties:", ATR_SUBHEADING);
+    for (prop = 1; prop <= LAST_PROP; prop++)
+    {
+        if (!known_props[prop])
+            continue;
+        pn = get_property_name_ex(prop);
+        if (!pn.prop_noun || !*pn.prop_noun)
+            continue;
+
+        Sprintf(buf, " %s", pn.prop_noun);
+        *(buf + 1) = highc(*(buf + 1));
+        if (pn.prop_desc)
+            Sprintf(eos(buf), " (%s)", pn.prop_desc);
+
+        sep = ": ";
+        innate = u.uprops[prop].intrinsic & (INTRINSIC | FROM_FORM);
+        if (innate)
+        {
+            Sprintf(eos(buf), "%sfrom %s", sep,
+                    (innate & FROM_RACE) ? "race"
+                    : (innate & FROM_ROLE) ? "role"
+                    : (innate & FROM_ACQUIRED) ? "an acquired intrinsic"
+                    : "polymorphed form");
+            sep = "; ";
+        }
+
+        anyitem = FALSE;
+        if (u.uprops[prop].extrinsic)
+        {
+            for (otmp = invent; otmp; otmp = otmp->nobj)
+            {
+                if (!item_is_giving_known_power(otmp, prop))
+                    continue;
+                nam = cxname(otmp);
+                /* "; from x - ", the name, and room for the clause below */
+                if (strlen(buf) + strlen(nam) + 40 >= sizeof buf)
+                    break;
+                Sprintf(eos(buf), "%sfrom %c - %s", sep, otmp->invlet, nam);
+                sep = "; ";
+                anyitem = TRUE;
+            }
+            /* get_known_props() goes by what_gives(), which also covers
+               carried and invoked artifacts */
+            if (!anyitem && (otmp = what_gives(prop, TRUE)) != 0 
+                && (nam = cxname(otmp)) != 0 && strlen(buf) + strlen(nam) + 40 < sizeof buf)
+            {
+                Sprintf(eos(buf), "%sfrom %c - %s", sep, otmp->invlet, nam);
+                sep = "; ";
+            }
+        }
+
+        if ((u.uprops[prop].intrinsic & TIMEOUT) != 0
+            && !property_definitions[prop].recurring)
+            Sprintf(eos(buf), "%stemporary effect", sep);
+
+        enlght_out(buf, ATR_NONE);
+        found = TRUE;
+    }
+    if (!found)
+        enlght_out(" None known to the player.", ATR_NONE);
+    enlght_out(" Properties the player has not learned of are not listed.",
+               ATR_NONE);
+}
+
+/*
+ * Parameters:
+ *   mode: BASICENLIGHTENMENT | MAGICENLIGHTENMENT | GAMEENLIGHTENMENT
+ *   final: ENL_GAMEINPROGRESS:0, ENL_GAMEOVERALIVE, ENL_GAMEOVERDEAD
+ */
 void
-enlightenment(mode, final)
-int mode;  /* BASICENLIGHTENMENT | MAGICENLIGHTENMENT | GAMEENLIGHTENMENT  */
-int final; /* ENL_GAMEINPROGRESS:0, ENL_GAMEOVERALIVE, ENL_GAMEOVERDEAD */
+enlightenment(int mode, int final)
 {
     char buf[BUFSZ], tmpbuf[BUFSZ];
     int glyph = player_to_glyph_index(urole.rolenum, urace.racenum, Ufemale, u.ualign.type, 0) + GLYPH_PLAYER_OFF;
@@ -3424,7 +3597,7 @@ int final; /* ENL_GAMEINPROGRESS:0, ENL_GAMEOVERALIVE, ENL_GAMEOVERDEAD */
     en_win = create_nhwindow_ex(NHW_MENU, GHWINDOW_STYLE_ENLIGHTENMENT_SCREEN, gui_glyph, extended_create_window_info_from_mon(&youmonst));
     en_via_menu = !final && !iflags.in_dumplog;
     if (en_via_menu)
-        start_menu_ex(en_win, GHMENU_STYLE_ATTRIBUTES);
+        start_menu_style(en_win, GHMENU_STYLE_ATTRIBUTES);
 
     Strcpy(tmpbuf, plname);
     *tmpbuf = highc(*tmpbuf); /* same adjustment as bottom line */
@@ -3452,12 +3625,17 @@ int final; /* ENL_GAMEINPROGRESS:0, ENL_GAMEOVERALIVE, ENL_GAMEOVERDEAD */
         /* strength, dexterity, &c */
         characteristics_enlightenment(mode, final);
     }
+    /* lost levels, drained maximums and lowered attributes, if any;
+       shown for both basic and magic enlightenment */
+    losses_enlightenment(mode, final);
     /* expanded status line information, including things which aren't
        included there due to space considerations--such as obvious
        alternative movement indicators (riding, levitation, &c), and
        various troubles (turning to stone, trapped, confusion, &c);
        shown for both basic and magic enlightenment */
     status_enlightenment(mode, final);
+    if (iflags.dumping_ai_snapshot)
+        known_properties_enlightenment();
     /* remaining attributes; shown for potion,&c or wizard mode and
        explore mode ^X or end of game disclosure */
     if (mode & MAGICENLIGHTENMENT) {
@@ -3505,10 +3683,8 @@ int final; /* ENL_GAMEINPROGRESS:0, ENL_GAMEOVERALIVE, ENL_GAMEOVERDEAD */
 
 /*ARGSUSED*/
 /* display role, race, alignment and such to en_win */
-STATIC_OVL void
-background_enlightenment(unused_mode, final)
-int unused_mode UNUSED;
-int final;
+static void
+background_enlightenment(int unused_mode UNUSED, int final)
 {
     const char *role_titl, *rank_titl;
     int innategend, difgend, difalgn;
@@ -3702,10 +3878,8 @@ int final;
 /* hit points, energy points, armor class -- essential information which
    doesn't fit very well in other categories */
 /*ARGSUSED*/
-STATIC_OVL void
-basics_enlightenment(mode, final)
-int mode UNUSED;
-int final;
+static void
+basics_enlightenment(int mode UNUSED, int final)
 {
     static const char Power[] = "mana";
     char buf[BUFSZ];
@@ -3791,10 +3965,8 @@ int final;
     enl_msg("Autopickup ", "is ", "was ", buf, "");
 }
 
-STATIC_OVL void
-game_enlightenment(mode, final)
-int mode UNUSED;
-int final;
+static void
+game_enlightenment(int mode UNUSED, int final)
 {
     char buf[BUFSZ];
 
@@ -3820,42 +3992,45 @@ int final;
     Sprintf(buf, "%s", modebuf);
     enl_msg("You ", "have been playing the game for ", "had been playing the game for ", buf, "");
 
-    if (iflags.save_file_secure)
+    /* where the save file lives and whether it is tracked has no bearing
+       on play, so the AI snapshot leaves it out */
+    if (!iflags.dumping_ai_snapshot)
     {
-        enl_msg("You ", "are ", "were ", "playing the game on a secure server", "");
-    }
-    else
-    {
-        if (!iflags.save_file_tracking_supported)
-            enl_msg("Save file tracking ", "is ", "was ", "not supported on your platform", "");
+        if (iflags.save_file_secure)
+        {
+            enl_msg("You ", "are ", "were ", "playing the game on a secure server", "");
+        }
         else
         {
-            if (wizard || discover || CasualMode)
-            {
-                enl_msg("Your game mode ", "is ", "was ", "not eligible for save file tracking", "");
-            }
+            if (!iflags.save_file_tracking_supported)
+                enl_msg("Save file tracking ", "is ", "was ", "not supported on your platform", "");
             else
             {
-                if (!iflags.save_file_tracking_needed)
+                if (wizard || discover || CasualMode)
                 {
-                    enl_msg("Save file tracking ", "is ", "was ", "supported but not needed on your platform", "");
+                    enl_msg("Your game mode ", "is ", "was ", "not eligible for save file tracking", "");
                 }
                 else
                 {
-                    enl_msg("Save file tracking ", "is ", "was ", "supported and needed on your platform", "");
-                    enl_msg("Save file tracking ", "is ", "was ", iflags.save_file_tracking_on ? "on" : "off", "");
+                    if (!iflags.save_file_tracking_needed)
+                    {
+                        enl_msg("Save file tracking ", "is ", "was ", "supported but not needed on your platform", "");
+                    }
+                    else
+                    {
+                        enl_msg("Save file tracking ", "is ", "was ", "supported and needed on your platform", "");
+                        enl_msg("Save file tracking ", "is ", "was ", iflags.save_file_tracking_on ? "on" : "off", "");
+                    }
+                    enl_msg("Your save file ", "has been ", "had been ", flags.save_file_tracking_value ? "successfully " : "unsuccessfully ", "tracked");
                 }
-                enl_msg("Your save file ", "has been ", "had been ", flags.save_file_tracking_value ? "successfully " : "unsuccessfully ", "tracked");
             }
         }
     }
 }
 
 /* characteristics: expanded version of bottom line strength, dexterity, &c */
-STATIC_OVL void
-characteristics_enlightenment(mode, final)
-int mode;
-int final;
+static void
+characteristics_enlightenment(int mode, int final)
 {
     char buf[BUFSZ];
 
@@ -3873,37 +4048,16 @@ int final;
 }
 
 /* display one attribute value for characteristics_enlightenment() */
-STATIC_OVL void
-one_characteristic(mode, final, attrindx)
-int mode, final, attrindx;
+static void
+one_characteristic(int mode, int final, int attrindx)
 {
     extern const char *const attrname[]; /* attrib.c */
-    boolean hide_innate_value = FALSE, interesting_alimit;
+    boolean hide_innate_value = innate_attribute_value_hidden(mode, attrindx);
+    boolean interesting_alimit;
     int acurrent, abase, apeak, alimit;
     const char *paren_pfx;
     char subjbuf[BUFSZ], valubuf[BUFSZ], valstring[32];
     boolean parenthesis_open = FALSE;
-
-    /* being polymorphed or wearing certain cursed items prevents
-       hero from reliably tracking changes to characteristics so
-       we don't show base & peak values then; when the items aren't
-       cursed, hero could take them off to check underlying values
-       and we show those in such case so that player doesn't need
-       to actually resort to doing that */
-    if (Upolyd) {
-        hide_innate_value = TRUE;
-    } else if (Fixed_abil) {
-        if (stuck_ring(uleft, RIN_SUSTAIN_ABILITY)
-            || stuck_ring(uright, RIN_SUSTAIN_ABILITY))
-            hide_innate_value = TRUE;
-    }
-
-    if (AFIXMIN(attrindx) > 0 || AFIXMAX(attrindx) > 0)
-        hide_innate_value = TRUE;
-
-    /* note: final disclosure includes MAGICENLIGHTENTMENT */
-    if ((mode & MAGICENLIGHTENMENT) && !Upolyd)
-        hide_innate_value = FALSE;
 
     acurrent = ACURR(attrindx);
     (void) attrval(attrindx, acurrent, valubuf); /* Sprintf(valubuf,"%d",) */
@@ -4004,11 +4158,136 @@ int mode, final, attrindx;
     enl_msg(subjbuf, "is ", "was ", valubuf, "");
 }
 
+/* whether one_characteristic() hides the base and peak values of attrindx */
+static boolean
+innate_attribute_value_hidden(int mode, int attrindx)
+{
+    boolean hide_innate_value = FALSE;
+
+    /* being polymorphed or wearing certain cursed items prevents
+       hero from reliably tracking changes to characteristics so
+       we don't show base & peak values then; when the items aren't
+       cursed, hero could take them off to check underlying values
+       and we show those in such case so that player doesn't need
+       to actually resort to doing that */
+    if (Upolyd) {
+        hide_innate_value = TRUE;
+    } else if (Fixed_abil) {
+        if (stuck_ring(uleft, RIN_SUSTAIN_ABILITY)
+            || stuck_ring(uright, RIN_SUSTAIN_ABILITY))
+            hide_innate_value = TRUE;
+    }
+
+    if (AFIXMIN(attrindx) > 0 || AFIXMAX(attrindx) > 0)
+        hide_innate_value = TRUE;
+
+    /* note: final disclosure includes MAGICENLIGHTENTMENT */
+    if ((mode & MAGICENLIGHTENMENT) && !Upolyd)
+        hide_innate_value = FALSE;
+
+    return hide_innate_value;
+}
+
+/* one attribute below its peak, for losses_enlightenment() */
+static void
+attribute_loss_line(int final, int attrindx, int peak, int base)
+{
+    extern const char *const attrname[]; /* attrib.c */
+    char subjbuf[BUFSZ], buf[BUFSZ], peakbuf[32], basebuf[32];
+
+    Sprintf(subjbuf, "Your %s ", attrname[attrindx]);
+    Sprintf(buf, "from %s to %s", attrval(attrindx, peak, peakbuf), attrval(attrindx, base, basebuf));
+    enl_msg(subjbuf, "has been reduced ", "had been reduced ", buf, "");
+}
+
+/* losses that restore ability can undo: experience levels, maximum hit point
+   and mana drain, and attribute points below their peak; while polymorphed,
+   ABASE and AMAX belong to the current form and the normal form's attributes
+   are saved in u.macurr and u.mamax until rehumanize(), so its losses get a
+   section of their own */
+static void
+losses_enlightenment(int mode, int final)
+{
+    static const int attr_order[A_MAX] = { A_STR, A_DEX, A_CON, A_INT, A_WIS, A_CHA };
+    boolean show_attr[A_MAX], show_normal_attr[A_MAX];
+    boolean any_attr = FALSE, any_normal_attr = FALSE;
+    int lostlevels = u.ulevelmax - u.ulevel;
+    int hpdrain = Upolyd ? u.basemhdrain : u.ubasehpdrain;
+    int i, attrindx;
+    char buf[BUFSZ], psbuf[BUFSZ];
+
+    for (i = 0; i < A_MAX; i++)
+    {
+        attrindx = attr_order[i];
+        show_attr[i] = ABASE(attrindx) < AMAX(attrindx)
+            && ((mode & MAGICENLIGHTENMENT) || !innate_attribute_value_hidden(mode, attrindx));
+        show_normal_attr[i] = Upolyd && (mode & MAGICENLIGHTENMENT)
+            && MCURR(attrindx) < MMAX(attrindx);
+        if (show_attr[i])
+            any_attr = TRUE;
+        if (show_normal_attr[i])
+            any_normal_attr = TRUE;
+    }
+
+    if (lostlevels > 0 || hpdrain < 0 || u.ubaseendrain < 0 || any_attr)
+    {
+        enlght_out(" ", ATR_HALF_SIZE);
+        enlght_out("Restorable Losses:", ATR_SUBHEADING);
+
+        if (lostlevels > 0)
+        {
+            Sprintf(buf, "lost %d experience level%s", lostlevels, plur(lostlevels));
+            Sprintf(psbuf, " (maximum level %d)", u.ulevelmax);
+            you_have(buf, psbuf);
+        }
+
+        if (hpdrain < 0)
+        {
+            Sprintf(buf, "%d", -hpdrain);
+            enl_msg("Your maximum hit points ", "have been drained by ", "had been drained by ", buf, "");
+        }
+
+        if (u.ubaseendrain < 0)
+        {
+            Sprintf(buf, "%d", -u.ubaseendrain);
+            enl_msg("Your maximum mana ", "has been drained by ", "had been drained by ", buf, "");
+        }
+
+        for (i = 0; i < A_MAX; i++)
+        {
+            if (!show_attr[i])
+                continue;
+
+            attrindx = attr_order[i];
+            attribute_loss_line(final, attrindx, AMAX(attrindx), ABASE(attrindx));
+        }
+    }
+
+    if (Upolyd && (u.ubasehpdrain < 0 || any_normal_attr))
+    {
+        enlght_out(" ", ATR_HALF_SIZE);
+        enlght_out("Restorable Losses in Your Normal Form:", ATR_SUBHEADING);
+
+        if (u.ubasehpdrain < 0)
+        {
+            Sprintf(buf, "%d", -u.ubasehpdrain);
+            enl_msg("Your maximum hit points ", "have been drained by ", "had been drained by ", buf, "");
+        }
+
+        for (i = 0; i < A_MAX; i++)
+        {
+            if (!show_normal_attr[i])
+                continue;
+
+            attrindx = attr_order[i];
+            attribute_loss_line(final, attrindx, MMAX(attrindx), MCURR(attrindx));
+        }
+    }
+}
+
 /* status: selected obvious capabilities, assorted troubles */
-STATIC_OVL void
-status_enlightenment(mode, final)
-int mode;
-int final;
+static void
+status_enlightenment(int mode, int final)
 {
     boolean magic = (mode & MAGICENLIGHTENMENT) ? TRUE : FALSE;
     int cap;
@@ -4048,11 +4327,24 @@ int final;
         Sprintf(eos(youtoo), "and %s ", steedname);
     }
     /* other movement situations that hero should always know */
-    if (Levitation) {
+    if (Levitating) {
         if (Lev_at_will && magic)
             you_are("levitating, at will", "");
         else
-            enl_msg(youtoo, are, were, "levitating", !(magic || is_innate(LEVITATION) || cause_known(LEVITATION)) ? "" : from_what(LEVITATION));
+        {
+            /* normal and spell levitation are reported as separate causes */
+            char levbuf[BUFSZ] = "";
+            boolean show_cause = (magic || is_innate(LEVITATION) || cause_known(LEVITATION));
+            /* the hero cast a timed spell part; an item granting the invocation must have a known power */
+            boolean show_spell_cause = (magic || (HLevitation_from_spell & TIMEOUT)
+                || is_innate(LEVITATION_INVOCATION) || cause_known(LEVITATION_INVOCATION));
+
+            if (show_cause && Levitation)
+                append_enlightenment_cause(levbuf, sizeof levbuf, from_what(LEVITATION));
+            if (show_spell_cause && Levitation_from_spell)
+                append_enlightenment_cause(levbuf, sizeof levbuf, from_what(LEVITATION_FROM_SPELL));
+            enl_msg(youtoo, are, were, "levitating", levbuf);
+        }
     } else if (Flying) { /* can only fly when not levitating */
         enl_msg(youtoo, are, were, "flying", !(magic || is_innate(FLYING) || cause_known(FLYING)) ? "" : from_what(FLYING));
     }
@@ -4175,7 +4467,7 @@ int final;
     if (Riding) {
         struct obj *saddle = which_armor(u.usteed, W_SADDLE);
 
-        if (saddle && saddle->cursed) {
+        if (saddle && is_obj_cursed(saddle)) {
             Sprintf(buf, "stuck to %s %s", s_suffix(steedname),
                     simpleonames(saddle));
             you_are(buf, "");
@@ -4348,8 +4640,8 @@ int final;
         /* "you have no/basic/expert/master/grand-master skill with <skill>"
            or "you are unskilled/skilled in <skill>" */
 
-        int hitbonus = weapon_skill_hit_bonus(uwep, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE); /* Gives only pure skill bonuses */
-        int dmgbonus = weapon_skill_dmg_bonus(uwep, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE); /* Gives only pure skill bonuses */
+        int hitbonus = weapon_skill_hit_bonus(uwep, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE, FALSE, TRUE); /* Gives only pure skill bonuses */
+        int dmgbonus = weapon_skill_dmg_bonus(uwep, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE, FALSE, TRUE); /* Gives only pure skill bonuses */
 
         Sprintf(buf, "%s %s %s%s (%s%d to hit and %s%d to damage)", sklvlbuf,
             hav ? "skill with" : "in", skill_name(wtype, TRUE), 
@@ -4376,7 +4668,7 @@ int final;
         Strcpy(mbuf, "");
         if (martial_bonus())
         {
-            int multihitchance = martial_arts_multishot_percentage_chance(adjusted_limited_skill_level(wtype, FALSE, TRUE));
+            int multihitchance = martial_arts_multishot_percentage_chance(adjusted_limited_skill_level(wtype, FALSE, TRUE, TRUE));
             Sprintf(mbuf, ", %d%% double-hit chance", multihitchance); // due to% s", multihitchance, skill_name(wtype, TRUE));
         }
         Sprintf(buf, "fighting weaponless (%s%s)", martial_bonus() ? "full strength bonus" : "half strength damage bonus", mbuf);
@@ -4390,29 +4682,60 @@ int final;
     {
         wtype = P_DUAL_WEAPON_COMBAT;
         char sklvlbuf[20];
-        int sklvl = P_SKILL_LEVEL(wtype);
+        int sklvl = effective_twoweap_skill_level(TRUE); // P_SKILL_LEVEL(wtype);
         boolean hav = (sklvl != P_UNSKILLED && sklvl != P_SKILLED);
+        boolean eff_different = sklvl != P_SKILL_LEVEL(wtype);
+        Strcpy(sklvlbuf, skill_level_name_core(sklvl));
 
         if (sklvl == P_ISRESTRICTED)
             Strcpy(sklvlbuf, "no");
         else
-            (void)lcase(skill_level_name(wtype, sklvlbuf, FALSE));
+        {
+            Strcpy(sklvlbuf, skill_level_name_core(sklvl));
+            (void)lcase(sklvlbuf);
+        }
         /* "you have no/basic/expert/master/grand-master skill with <skill>"
            or "you are unskilled/skilled in <skill>" */
 
-        int hitbonus = weapon_skill_hit_bonus(uwep, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE); /* Gives only pure skill bonuses */
-        int dmgbonus = weapon_skill_dmg_bonus(uwep, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE); /* Gives only pure skill bonuses */
+        int hitbonus = weapon_skill_hit_bonus(uwep, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE, FALSE, TRUE); /* Gives only pure skill bonuses */
+        int dmgbonus = weapon_skill_dmg_bonus(uwep, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE, FALSE, TRUE); /* Gives only pure skill bonuses */
 
         Sprintf(buf, "%s %s %s (%s%d to hit and %s%d to damage)", sklvlbuf,
             hav ? "skill with" : "in", skill_name(wtype, TRUE), hitbonus >= 0 ? "+" : "", hitbonus, dmgbonus >= 0 ? "+" : "", dmgbonus);
 
-        if (can_advance(wtype, FALSE))
+        if (!eff_different && can_advance(wtype, FALSE))
             Sprintf(eos(buf), " and %s that",
                 !final ? "can enhance" : "could have enhanced");
         if (hav)
             you_have(buf, "");
         else
             you_are(buf, "");
+
+        if (eff_different)
+        {
+            sklvl = effective_twoweap_skill_level(FALSE);
+            if (sklvl == P_ISRESTRICTED)
+                Strcpy(sklvlbuf, "no");
+            else
+            {
+                Strcpy(sklvlbuf, skill_level_name_core(sklvl));
+                (void)lcase(sklvlbuf);
+            }
+
+            hitbonus = weapon_skill_hit_bonus(uwep, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE, FALSE, FALSE); /* Gives only pure skill bonuses */
+            dmgbonus = weapon_skill_dmg_bonus(uwep, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE, FALSE, FALSE); /* Gives only pure skill bonuses */
+
+            Sprintf(buf, "latently %s %s %s (%s%d to hit and %s%d to damage)", sklvlbuf,
+                hav ? "skill with" : "in", skill_name(wtype, TRUE), hitbonus >= 0 ? "+" : "", hitbonus, dmgbonus >= 0 ? "+" : "", dmgbonus);
+
+            if (can_advance(wtype, FALSE))
+                Sprintf(eos(buf), " and %s that",
+                    !final ? "can enhance" : "could have enhanced");
+            if (hav)
+                you_have(buf, "");
+            else
+                you_are(buf, "");
+        }
     }
 
     /* report 'nudity' */
@@ -4431,12 +4754,9 @@ int final;
     }
 }
 
-STATIC_OVL
+static
 void
-print_weapon_skill_line_core(wtype, printweaponstats, final)
-enum p_skills wtype;
-boolean printweaponstats;
-int final;
+print_weapon_skill_line_core(enum p_skills wtype, boolean printweaponstats, int final)
 {
     char buf[BUFSZ];
     if (wtype != P_NONE)
@@ -4458,8 +4778,8 @@ int final;
         char ebuf[BUFSZ] = "";
         if (printweaponstats)
         {
-            int hitbonus = weapon_skill_hit_bonus((struct obj*)0, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE); /* Gives only pure skill bonuses */
-            int dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE); /* Gives only pure skill bonuses */
+            int hitbonus = weapon_skill_hit_bonus((struct obj*)0, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE, FALSE, TRUE); /* Gives only pure skill bonuses */
+            int dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, wtype, FALSE, FALSE, FALSE, 0, TRUE, FALSE, FALSE, TRUE); /* Gives only pure skill bonuses */
             Sprintf(ebuf, "%s%d to hit%s%s%d to damage",
                 hitbonus >= 0 ? "+" : "", hitbonus,
                 wtype == P_SHIELD ? ", " : " and ",
@@ -4498,12 +4818,9 @@ int final;
     }
 }
 
-STATIC_OVL
+static
 void
-print_weapon_skill_line(wep, printweaponstats, final)
-struct obj* wep;
-boolean printweaponstats;
-int final;
+print_weapon_skill_line(struct obj *wep, boolean printweaponstats, int final)
 {
     if (!wep)
         return;
@@ -4514,9 +4831,7 @@ int final;
 
 /* attributes: intrinsics and the like, other non-obvious capabilities */
 void
-attributes_enlightenment(unused_mode, final)
-int unused_mode UNUSED;
-int final;
+attributes_enlightenment(int unused_mode UNUSED, int final)
 {
     static NEARDATA const char if_surroundings_permitted[] =
         " if surroundings permitted";
@@ -4675,24 +4990,38 @@ int final;
     if (Protection_from_armor_destruction)
         you_are("protected from armor destruction", from_what(PROTECTION_FROM_ARMOR_DESTRUCTION));
     
-    if (u.uedibility || maybe_polyd(is_gnoll(youmonst.data), Race_if(PM_GNOLL)))
+    if (u.uedibility || u_innate_edibility_appraisal())
         you_can("recognize detrimental food", "");
     else if (Edibility_appraisal)
         you_can("recognize detrimental food", from_what(EDIBILITY_APPRAISAL));
     
-    if (maybe_polyd(is_gnoll(youmonst.data), Race_if(PM_GNOLL)) || Role_if(PM_HEALER))
+    if (u_innate_corpse_appraisal())
         you_can("recognize corpse properties", "");
     else if (Corpse_property_appraisal)
         you_can("recognize corpse properties", from_what(CORPSE_PROPERTY_APPRAISAL));
 
 
     /*** Vision and senses ***/
-    if (See_invisible) {
-        if (!Blind)
-            enl_msg(You_, "see", "saw", " invisible", from_what(SEE_INVISIBLE));
-        else
-            enl_msg(You_, "will see", "would have seen",
+    if (True_seeing)
+        you_have("true seeing", from_what(TRUE_SEEING));
+    if (See_invisible) 
+    {
+        if (True_seeing)
+        {
+            if (!Blind)
+                enl_msg("You latently ", "see", "saw", " invisible", from_what(SEE_INVISIBLE));
+            else
+                enl_msg("You latently ", "will see", "would have seen",
                     " invisible when not blind", from_what(SEE_INVISIBLE));
+        }
+        else
+        {
+            if (!Blind)
+                enl_msg(You_, "see", "saw", " invisible", from_what(SEE_INVISIBLE));
+            else
+                enl_msg(You_, "will see", "would have seen",
+                    " invisible when not blind", from_what(SEE_INVISIBLE));
+        }
     }
     if (Enhanced_vision)
         you_have("enhanced vision", from_what(ENHANCED_VISION));
@@ -4790,6 +5119,8 @@ int final;
         you_are("sensing the presence of monsters", "");
     if (Enhanced_untrap)
         you_have("enhanced untrapping", from_what(ENHANCED_UNTRAP));
+    if (See_blessedness)
+        you_can("see blessedness of items", from_what(SEE_BLESSEDNESS));
     if (u.umconf)
         you_are("going to confuse monsters", "");
 
@@ -4808,12 +5139,18 @@ int final;
                 (adorn > 0) ? "more " : (adorn < 0) ? "less " : "");
         you_are(buf, from_what(ADORNED));
     }
+    /* normal and spell invisibility are reported as separate causes */
+    char invisbuf[BUFSZ] = "";
+    if (Invisibility)
+        append_enlightenment_cause(invisbuf, sizeof invisbuf, from_what(INVISIBILITY));
+    if (Invisibility_from_spell)
+        append_enlightenment_cause(invisbuf, sizeof invisbuf, from_what(INVISIBILITY_FROM_SPELL));
     if (Invisib)
-        you_are("invisible", from_what(INVISIBILITY));
+        you_are("invisible", invisbuf);
     if (Blocks_Invisibility)
         you_are("blocking invisibility ", from_what(BLOCKS_INVISIBILITY));
     else if (Invis)
-        you_are("invisible to others", from_what(INVISIBILITY));
+        you_are("invisible to others", invisbuf);
     /* ordinarily "visible" is redundant; this is a special case for
        the situation when invisibility would be an expected attribute */
     if (Displaced)
@@ -4831,13 +5168,16 @@ int final;
     /*** Transportation ***/
     if (Jumping)
         you_can("jump", from_what(JUMPING));
+    if (Knight_jumping)
+        you_can(Jumping ? "latently jump like a chess knight" : "jump like a chess knight",
+                from_what(KNIGHT_JUMPING));
     if (Teleportation)
         you_can("teleport", from_what(TELEPORT));
     if (Teleport_control)
         you_have("teleport control", from_what(TELEPORT_CONTROL));
     /* actively levitating handled earlier as a status condition */
     if (Blocks_Levitation) { /* levitation is blocked */
-        if (ELevitation || HLevitation) {
+        if (Levitation || Levitation_from_spell) {
             /* either trapped in the floor or inside solid rock
                (or both if chained to buried iron ball and have
                moved one step into solid rock somehow) */
@@ -4853,6 +5193,10 @@ int final;
     }
     if (Levitation_control)
         you_have("levitation control", from_what(LEVITATION_CONTROL));
+    if (Levitation_invocation)
+        you_can("pause and resume levitation", from_what(LEVITATION_INVOCATION));
+    if (Passes_walls_invocation)
+        you_can("pause and resume passwall", from_what(PASSES_WALLS_INVOCATION));
     /* actively flying handled earlier as a status condition */
     if (Blocks_Flying) { /* flight is blocked */
         if (HFlying || EFlying) {
@@ -4862,7 +5206,7 @@ int final;
                        "had permitted" better than "permitted"), but
                        "weren't" and "permitted" are adequate so the
                        extra complexity to handle that isn't worth it */
-                    Levitation
+                    Levitating
                        ? " if you weren't levitating"
                        : (HBlocks_Flying == I_SPECIAL)
                           /* this is an oversimpliction; being trapped
@@ -4887,8 +5231,16 @@ int final;
         you_can("survive without air", from_what(MAGICAL_BREATHING));
     else if (Amphibious)
         you_can("breathe water", from_what(MAGICAL_BREATHING));
-    if (Passes_walls)
-        you_can("walk through walls", from_what(PASSES_WALLS));
+    if (Passwall)
+    {
+        /* normal and spell passwall are reported as separate causes */
+        char passwallbuf[BUFSZ] = "";
+        if (Passes_walls)
+            append_enlightenment_cause(passwallbuf, sizeof passwallbuf, from_what(PASSES_WALLS));
+        if (Passes_walls_from_spell)
+            append_enlightenment_cause(passwallbuf, sizeof passwallbuf, from_what(PASSES_WALLS_FROM_SPELL));
+        you_can("walk through walls", passwallbuf);
+    }
 
     /*** Physical attributes ***/
     if (Divine_regeneration)
@@ -5288,15 +5640,15 @@ int final;
 }
 
 #if 0  /* no longer used */
-STATIC_DCL boolean NDECL(minimal_enlightenment);
+static boolean minimal_enlightenment(void);
 
 /*
  * Courtesy function for non-debug, non-explorer mode players
  * to help refresh them about who/what they are.
  * Returns FALSE if menu cancelled (dismissed with ESC), TRUE otherwise.
  */
-STATIC_OVL boolean
-minimal_enlightenment()
+static boolean
+minimal_enlightenment(void)
 {
     winid tmpwin;
     menu_item *selected;
@@ -5401,14 +5753,14 @@ minimal_enlightenment()
 #endif /*0*/
 
 
-STATIC_PTR int
-dopolyformstatistics(VOID_ARGS)
+static int
+dopolyformstatistics(void)
 {
     issue_breadcrumb("dopolyformstatistics");
     return monsterdescription(&youmonst);
 }
 
-STATIC_PTR int
+static int
 doviewpetstatistics(struct monst* mon)
 {
     issue_breadcrumb("doviewpetstatistics");
@@ -5417,8 +5769,8 @@ doviewpetstatistics(struct monst* mon)
 
 
 /* ^X command */
-STATIC_PTR int
-doattributes(VOID_ARGS)
+static int
+doattributes(void)
 {
     int mode = BASICENLIGHTENMENT | GAMEENLIGHTENMENT;
 
@@ -5432,14 +5784,14 @@ doattributes(VOID_ARGS)
 
 /* M('c') command */
 int
-docommandmenu(VOID_ARGS)
+docommandmenu(void)
 {
     winid menuwin;
     menu_item* selected = (menu_item*)0;
     int n = 0;
 
     menuwin = create_nhwindow(NHW_MENU);
-    start_menu_ex(menuwin, GHMENU_STYLE_GENERAL_COMMAND);
+    start_menu_style(menuwin, GHMENU_STYLE_GENERAL_COMMAND);
 
     add_command_menu_items(menuwin, INCMDMENU);
 
@@ -5462,14 +5814,14 @@ docommandmenu(VOID_ARGS)
 
 /* '+' command */
 int
-dospellmainmenu(VOID_ARGS)
+dospellmainmenu(void)
 {
     winid menuwin;
     menu_item* selected = (menu_item*)0;
     int n = 0;
 
     menuwin = create_nhwindow(NHW_MENU);
-    start_menu_ex(menuwin, GHMENU_STYLE_GENERAL_COMMAND);
+    start_menu_style(menuwin, GHMENU_STYLE_GENERAL_COMMAND);
 
     add_command_menu_items(menuwin, INSPELLMENU);
 
@@ -5488,13 +5840,11 @@ dospellmainmenu(VOID_ARGS)
     return 0;
 }
 
-STATIC_OVL
+static
 void
-add_command_menu_items(menuwin, cmdflag)
-winid menuwin;
-int cmdflag;
+add_command_menu_items(winid menuwin, int cmdflag)
 {
-    register const struct ext_func_tab* efp;
+    const struct ext_func_tab* efp;
     int n = 0;
     size_t maxcommandlength = 0;
     size_t maxdesclength = 0;
@@ -5571,10 +5921,13 @@ int cmdflag;
 }
 
 
+/*
+ * Parameters:
+ *   via_enlghtmt: englightment line vs topl message
+ *   msgflag: for variant message phrasing
+ */
 void
-youhiding(via_enlghtmt, msgflag)
-boolean via_enlghtmt; /* englightment line vs topl message */
-int msgflag;          /* for variant message phrasing */
+youhiding(boolean via_enlghtmt, int msgflag)
 {
     char *bp, buf[BUFSZ];
 
@@ -5631,7 +5984,7 @@ int msgflag;          /* for variant message phrasing */
 }
 
 int
-dodeletesavedgame(VOID_ARGS)
+dodeletesavedgame(void)
 {
     if (wizard || discover || CasualMode)
     {
@@ -5640,10 +5993,7 @@ dodeletesavedgame(VOID_ARGS)
         {
             if (yn_query_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Delete Save File", "Are you sure to delete the save file?") == 'y')
             {
-                delete_tmp_backup_savefile();
-                delete_backup_savefile();
-                delete_error_savefile();
-                delete_savefile();
+                delete_character_savefiles();
                 pline1("Save file has been deleted.");
             }
             else
@@ -5664,15 +6014,14 @@ dodeletesavedgame(VOID_ARGS)
  * (shares enlightenment's tense handling)
  */
 int
-doconduct(VOID_ARGS)
+doconduct(void)
 {
     show_conduct(0);
     return 0;
 }
 
 void
-show_conduct(final)
-int final;
+show_conduct(int final)
 {
     char buf[BUFSZ];
     char goalbuf[BUFSZ];
@@ -5690,23 +6039,23 @@ int final;
     dumpwin = en_win;
 #endif
     boolean added_goals = FALSE;
-    if (!u.uachieve.ascended || !u.uachieve.amulet)
+    if (!is_uachieve_ascended() || !is_uachieve_amulet())
     {
         added_goals = TRUE;
         putstr(en_win, ATR_TITLE, "Goals:");
         if (!final && !iflags.in_dumplog)
             putstr(en_win, ATR_HALF_SIZE, " ");
 
-        if (!u.uachieve.amulet)
+        if (!is_uachieve_amulet())
         {
             Sprintf(goalbuf, "on a mission to recover the Amulet of Yendor for %s", u_gname());
             you_are(goalbuf, "");
         }
-        else if (!u.uachieve.ascended)
+        else if (!is_uachieve_ascended())
         {
             Sprintf(goalbuf, "on a mission to sacrifice the Amulet of Yendor on the high altar to %s on the Astral Plane", u_gname());
             you_are(goalbuf, "");
-            if (!u.uachieve.entered_elemental_planes && !u.uachieve.entered_astral_plane)
+            if (!is_uachieve_entered_elemental_planes() && !is_uachieve_entered_astral_plane())
             {
                 Strcpy(goalbuf, "seeking to exit the Dungeons of Doom on level 1 in order to enter the Elemental Planes");
                 you_are(goalbuf, "");
@@ -5714,16 +6063,16 @@ int final;
         }
     }
 
-    boolean looking_for_menorah = !u.uachieve.menorah && (context.quest_flags & QUEST_FLAGS_HEARD_OF_MENORAH);
-    boolean looking_for_bell = !u.uachieve.bell && (context.quest_flags & QUEST_FLAGS_HEARD_OF_BELL);
-    boolean looking_for_book = !u.uachieve.book && (context.quest_flags & QUEST_FLAGS_HEARD_OF_BOOK);
-    boolean seeking_to_enter_sanctum = !u.uevent.invoked && ((context.quest_flags & QUEST_FLAGS_HEARD_OF_AMULET_IN_SANCTUM) || u.uevent.heard_of_invocation_ritual || u.uevent.invocation_ritual_known);
-    boolean seeking_to_enter_gehennom = !u.uevent.invoked && !u.uevent.gehennom_entered && (context.quest_flags & QUEST_FLAGS_HEARD_OF_AMULET_IN_GEHENNOM);
-    boolean on_nh_quest = ((quest_status.got_quest || quest_status.met_leader || u.uevent.qcalled) && !(u.uevent.qcompleted || u.uevent.qexpelled || quest_status.leader_is_dead));
+    boolean looking_for_menorah = !is_uachieve_menorah() && (context.quest_flags & QUEST_FLAGS_HEARD_OF_MENORAH);
+    boolean looking_for_bell = !is_uachieve_bell() && (context.quest_flags & QUEST_FLAGS_HEARD_OF_BELL);
+    boolean looking_for_book = !is_uachieve_book() && (context.quest_flags & QUEST_FLAGS_HEARD_OF_BOOK);
+    boolean seeking_to_enter_sanctum = !is_uevent_invoked() && ((context.quest_flags & QUEST_FLAGS_HEARD_OF_AMULET_IN_SANCTUM) || is_uevent_heard_of_invocation_ritual() || is_uevent_invocation_ritual_known());
+    boolean seeking_to_enter_gehennom = !is_uevent_invoked() && !is_uevent_gehennom_entered() && (context.quest_flags & QUEST_FLAGS_HEARD_OF_AMULET_IN_GEHENNOM);
+    boolean on_nh_quest = ((is_qstatus_got_quest() || is_qstatus_met_leader() || is_uevent_qcalled()) && !(is_uevent_qcompleted() || is_uevent_qexpelled() || is_qstatus_leader_is_dead()));
     boolean added_quests = FALSE;
 
     if (!final /* Do not print intermediate quests / related game hints / spoilers in dumplog */
-        && (!u.uachieve.role_achievement || looking_for_menorah || looking_for_bell || looking_for_book || seeking_to_enter_sanctum || seeking_to_enter_gehennom || on_nh_quest))
+        && (!is_uachieve_role_achievement() || looking_for_menorah || looking_for_bell || looking_for_book || seeking_to_enter_sanctum || seeking_to_enter_gehennom || on_nh_quest))
     {
         added_quests = TRUE;
         if(added_goals)
@@ -5732,21 +6081,21 @@ int final;
         if (!final && !iflags.in_dumplog)
             putstr(en_win, ATR_HALF_SIZE, " ");
 
-        if (!(u.uevent.qcompleted || u.uevent.qexpelled || quest_status.leader_is_dead))
+        if (!(is_uevent_qcompleted() || is_uevent_qexpelled() || is_qstatus_leader_is_dead() || is_qstatus_killed_leader()))
         {
-            if (quest_status.got_quest)
+            if (is_qstatus_got_quest())
             {
-                if (quest_status.killed_nemesis && quest_status.touched_artifact)
+                if (is_qstatus_killed_nemesis() && is_qstatus_touched_artifact())
                 {
                     Sprintf(goalbuf, "defeated %s and %s to return %s to %s", neminame(), final ? "needed" : "need", the(artiname(urole.questarti)), ldrname());
                     you_have(goalbuf, "");
                 }
-                else if (quest_status.killed_nemesis)
+                else if (is_qstatus_killed_nemesis())
                 {
                     Sprintf(goalbuf, "defeated %s and %s to recover %s", neminame(), final ? "needed" : "need", the(artiname(urole.questarti)));
                     you_have(goalbuf, "");
                 }
-                else if (quest_status.touched_artifact)
+                else if (is_qstatus_touched_artifact())
                 {
                     Sprintf(goalbuf, "on a quest to defeat %s but already %s recovered %s", neminame(), final ? "had" : "have", the(artiname(urole.questarti)));
                     you_are(goalbuf, "");
@@ -5757,7 +6106,7 @@ int final;
                     you_are(goalbuf, "");
                 }
             }
-            else if (quest_status.met_leader)
+            else if (is_qstatus_met_leader())
             {
                 if (is_pure(FALSE) <= 0)
                 {
@@ -5775,7 +6124,7 @@ int final;
                     you_have(goalbuf, "");
                 }
             }
-            else if (u.uevent.qcalled)
+            else if (is_uevent_qcalled())
             {
                 Sprintf(goalbuf, "been summoned by %s to %s", ldrname(), urole.homebase);
                 you_have(goalbuf, "");
@@ -5813,7 +6162,7 @@ int final;
             you_are(goalbuf, "");
             if (context.quest_flags & QUEST_FLAGS_HEARD_OF_RITUAL)
             {
-                if (!u.uevent.invocation_ritual_known && context.quest_flags & QUEST_FLAGS_HEARD_ORACLE_KNOWS_MORE_DETAILS)
+                if (!is_uevent_invocation_ritual_known() && context.quest_flags & QUEST_FLAGS_HEARD_ORACLE_KNOWS_MORE_DETAILS)
                 {
                     putstr(en_win, ATR_INDENT_AT_DASH, "  - Consult the Oracle of Delphi for details of the Ritual.");
                 }
@@ -5822,7 +6171,7 @@ int final;
                 Sprintf(invocbuf, "  - Perform the Invocation Ritual%s.", (context.quest_flags & QUEST_FLAGS_HEARD_OF_VIBRATING_SQUARE) ? " at the Vibrating Square at the bottom of Gehennom" : "");
                 putstr(en_win, ATR_INDENT_AT_DASH, invocbuf);
 
-                if (u.uevent.invocation_ritual_known)
+                if (is_uevent_invocation_ritual_known())
                 {
                     putstr(en_win, ATR_INDENT_AT_DASH, "  - Use the Candelabrum of Invocation, Silver Bell, and Book of the Dead to enter the Sanctum.");
                 }
@@ -5835,7 +6184,7 @@ int final;
             you_are(goalbuf, "");
         }
 
-        if (!u.uachieve.role_achievement)
+        if (!is_uachieve_role_achievement())
         {
             Sprintf(goalbuf, "an optional quest to %s", get_role_achievement_description(0));
             you_have(goalbuf, "");
@@ -5851,157 +6200,157 @@ int final;
         putstr(en_win, ATR_HALF_SIZE, " ");
     
     /* Major achievements */
-    if (u.uachieve.ascended)
+    if (is_uachieve_ascended())
     {
         you_have("ascended to demigodhood", "");
         num_achievements++;
     }
-    if (u.uachieve.amulet)
+    if (is_uachieve_amulet())
     {
         you_have("found the Amulet of Yendor", "");
         num_achievements++;
     }
-    if (u.uachieve.crowned && u.uevent.uhand_of_elbereth > 0)
+    if (is_uachieve_crowned() && u.uevent.uhand_of_elbereth > 0)
     {
         Sprintf(goalbuf, "become %s", hofe_titles[u.uevent.uhand_of_elbereth - 1]);
         you_have(goalbuf, "");
         num_achievements++;
     }
-    if (u.uevent.qcompleted)
+    if (is_uevent_qcompleted())
     {
         Sprintf(goalbuf, "completed your quest by defeating %s and recovering %s", neminame(), the(artiname(urole.questarti)));
         you_have(goalbuf, "");
         num_achievements++;
     }
-    if (u.uachieve.role_achievement)
+    if (is_uachieve_role_achievement())
     {
         Sprintf(goalbuf, "completed your optional quest by %s", get_role_achievement_description(2));
         you_have(goalbuf, "");
         num_achievements++;
     }
-    if (u.uachieve.bell)
+    if (is_uachieve_bell())
     {
         you_have("found the Bell of Opening", "");
         num_achievements++;
     }
-    if (u.uachieve.book)
+    if (is_uachieve_book())
     {
         you_have("found the Book of the Dead", "");
         num_achievements++;
     }
-    if (u.uachieve.menorah)
+    if (is_uachieve_menorah())
     {
         you_have("found the Candelabrum of Invocation", "");
         num_achievements++;
     }
-    if (u.uevent.invoked)
+    if (is_uevent_invoked())
     {
         you_have("performed the Invocation Ritual", "");
         num_achievements++;
     }
-    if (u.uachieve.prime_codex)
+    if (is_uachieve_prime_codex())
     {
         you_have("found the Prime Codex", "");
         num_achievements++;
     }
-    if (u.uachieve.entered_astral_plane)
+    if (is_uachieve_entered_astral_plane())
     {
         you_have("entered the Astral Plane", "");
         num_achievements++;
     }
-    if (u.uachieve.entered_elemental_planes)
+    if (is_uachieve_entered_elemental_planes())
     {
         you_have("entered the Elemental Planes", "");
         num_achievements++;
     }
-    if (u.uachieve.killed_medusa)
+    if (is_uachieve_killed_medusa())
     {
         you_have("defeated Medusa", "");
         num_achievements++;
     }
-    if (u.uachieve.learned_castle_tune)
+    if (is_uachieve_learned_castle_tune())
     {
         you_have("solved the castle tune", "");
         num_achievements++;
     }
-    if (u.uachieve.killed_demogorgon)
+    if (is_uachieve_killed_demogorgon())
     {
         you_have("defeated Demogorgon, the Prince of Demons", "");
         num_achievements++;
     }
 
     /* Minor achievements + a couple of related major ones */
-    if (u.uachieve.enter_gehennom)
+    if (is_uachieve_enter_gehennom())
     {
         you_have("entered Gehennom", "");
         num_achievements++;
     }
-    if (u.uachieve.consulted_oracle)
+    if (is_uachieve_consulted_oracle())
     {
         you_have("consulted the Oracle", "");
         num_achievements++;
     }
-    if (u.uachieve.read_discworld_novel)
+    if (is_uachieve_read_discworld_novel())
     {
         you_have("read a Discworld novel", "");
         num_achievements++;
     }
-    if (u.uachieve.entered_gnomish_mines)
+    if (is_uachieve_entered_gnomish_mines())
     {
         you_have("descended to the Gnomish Mines", "");
         num_achievements++;
     }
-    if (u.uachieve.entered_mine_town)
+    if (is_uachieve_entered_mine_town())
     {
         you_have("visited Mine Town", "");
         num_achievements++;
     }
-    if (u.uachieve.mines_luckstone)
+    if (is_uachieve_mines_luckstone())
     {
         you_have("found the Gladstone", "");
         num_achievements++;
     }
-    if (u.uachieve.entered_shop)
+    if (is_uachieve_entered_shop())
     {
         you_have("visited a shop", "");
         num_achievements++;
     }
-    if (u.uachieve.entered_temple)
+    if (is_uachieve_entered_temple())
     {
         you_have("visited a temple", "");
         num_achievements++;
     }
-    if (u.uachieve.entered_sokoban)
+    if (is_uachieve_entered_sokoban())
     {
         you_have("found Sokoban", "");
         num_achievements++;
     }
-    if (u.uachieve.finish_sokoban)
+    if (is_uachieve_finish_sokoban())
     {
         you_have("solved Sokoban", "");
         num_achievements++;
     }
-    if (u.uachieve.entered_bigroom)
+    if (is_uachieve_entered_bigroom())
     {
         you_have("found the Big Room", "");
         num_achievements++;
     }
-    if (u.uachieve.entered_large_circular_dungeon)
+    if (is_uachieve_entered_large_circular_dungeon())
     {
         you_have("entered the Large Circular Dungeon", "");
         num_achievements++;
     }
-    if (u.uachieve.entered_plane_of_modron)
+    if (is_uachieve_entered_plane_of_modron())
     {
         you_have("entered the Plane of the Modron", "");
         num_achievements++;
     }
-    if (u.uachieve.entered_hellish_pastures)
+    if (is_uachieve_entered_hellish_pastures())
     {
         you_have("entered Hellish Pastures", "");
         num_achievements++;
     }
-    if (u.uachieve.killed_yacc)
+    if (is_uachieve_killed_yacc())
     {
         you_have("defeated Yacc, the Demon Lord of Bovines", "");
         num_achievements++;
@@ -6106,7 +6455,7 @@ int final;
                     " for any artifacts", "");
     }
 
-    if (u.uevent.elbereth_known)
+    if (is_uevent_elbereth_known())
     {
         if (!u.uconduct.elbereths) {
             you_have_never("engraved Elbereth");
@@ -6153,7 +6502,7 @@ int final;
     if (!final && !iflags.in_dumplog)
         putstr(en_win, ATR_HALF_SIZE, " ");
 
-    if (u.uachieve.role_achievement)
+    if (is_uachieve_role_achievement())
     {
         you_have("completed your role's optional quest", "");
         if (Role_if(PM_KNIGHT) || Role_if(PM_TOURIST))
@@ -6173,7 +6522,7 @@ int final;
         struct item_score_count_result wrappings2 = count_mummy_wrappings(magic_objs);
         struct item_score_count_result artobjects = count_valuable_art_objects(invent);
         struct item_score_count_result artobjects2 = count_valuable_art_objects(magic_objs);
-        int64_t score_percentage = ((artifacts.score + artifacts2.score + statues.score + statues2.score + (artobjects.score + artobjects2.score) * ARCHAEOLOGIST_ART_OBJECT_SCORE_MULTIPLIER + (int64_t)u.uachieve.role_achievement * ARCHAEOLOGIST_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage = ((artifacts.score + artifacts2.score + statues.score + statues2.score + (artobjects.score + artobjects2.score) * ARCHAEOLOGIST_ART_OBJECT_SCORE_MULTIPLIER + (int64_t)is_uachieve_role_achievement() * ARCHAEOLOGIST_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
         score_percentage = min(100, score_percentage);
         Sprintf(goalbuf, "%lld %sartifact%s with you", (long long)artifacts.quantity, program_state.gameover ? "" : "known ", plur(artifacts.quantity));
         you_have(goalbuf, "");
@@ -6205,7 +6554,7 @@ int final;
     {
         struct item_score_count_result valuables = count_powerful_melee_weapon_score(invent);
         struct item_score_count_result valuables2 = count_powerful_melee_weapon_score(magic_objs);
-        int64_t score_percentage = ((valuables.score + valuables2.score + (int64_t)u.uachieve.role_achievement * BARBARIAN_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage = ((valuables.score + valuables2.score + (int64_t)is_uachieve_role_achievement() * BARBARIAN_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
         score_percentage = min(100, score_percentage);
         Sprintf(goalbuf, "%lld %smelee weapon%s of artifact or legendary quality with you", (long long)valuables.quantity, program_state.gameover ? "" : "known ", plur(valuables.quantity));
         you_have(goalbuf, "");
@@ -6218,7 +6567,7 @@ int final;
     {
         struct amulet_count_result amulets = count_amulets(invent);
         struct amulet_count_result amulets2 = count_amulets(magic_objs);
-        int64_t score_percentage = ((amulets.score + amulets2.score + (int64_t)u.uachieve.role_achievement * CAVEMAN_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage = ((amulets.score + amulets2.score + (int64_t)is_uachieve_role_achievement() * CAVEMAN_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
         score_percentage = min(100, score_percentage);
         Sprintf(goalbuf, "%lld amulet%s of life saving with you", (long long)amulets.amulets_of_life_saving, plur(amulets.amulets_of_life_saving));
         you_have(goalbuf, "");
@@ -6243,7 +6592,7 @@ int final;
     {
         struct item_score_count_result valuables = count_powerful_ranged_weapon_score(invent);
         struct item_score_count_result valuables2 = count_powerful_ranged_weapon_score(magic_objs);
-        int64_t score_percentage = ((valuables.score + valuables2.score + (int64_t)u.uachieve.role_achievement * RANGER_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage = ((valuables.score + valuables2.score + (int64_t)is_uachieve_role_achievement() * RANGER_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
         score_percentage = min(100, score_percentage);
         Sprintf(goalbuf, "%lld %sranged weapon%s of at least artifact, elite, or mythic quality with you", (long long)valuables.quantity_nonammo, program_state.gameover ? "" : "known ", plur(valuables.quantity_nonammo));
         you_have(goalbuf, "");
@@ -6262,7 +6611,7 @@ int final;
         struct item_score_count_result cnt2 = count_valuable_art_objects(magic_objs);
         int64_t valuableworth = money_cnt(invent) + hidden_gold() + carried_gem_value() + cnt.score;
         int64_t valuableworth2 =  magic_gold() + magic_gem_value() + cnt2.score;
-        int64_t score_percentage = ((valuableworth + valuableworth2 + (int64_t)u.uachieve.role_achievement * ROGUE_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage = ((ROGUE_PER_GOLD_SCORE * (valuableworth + valuableworth2) + (int64_t)is_uachieve_role_achievement() * ROGUE_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
         score_percentage = min(100, score_percentage);
         Sprintf(goalbuf, "%lld %s worth of %svaluables with you", (long long)valuableworth, currency(valuableworth), program_state.gameover ? "" : "known ");
         you_have(goalbuf, "");
@@ -6275,7 +6624,7 @@ int final;
     {
         struct item_score_count_result valuables = count_powerful_Japanese_item_score(invent);
         struct item_score_count_result valuables2 = count_powerful_Japanese_item_score(magic_objs);
-        int64_t score_percentage = ((valuables.score + valuables2.score + (int64_t)u.uachieve.role_achievement * SAMURAI_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage = ((valuables.score + valuables2.score + (int64_t)is_uachieve_role_achievement() * SAMURAI_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
         score_percentage = min(100, score_percentage);
         Sprintf(goalbuf, "%lld Japanese non-ammo item%s of at least artifact, exceptional, or mythic quality with you", (long long)valuables.quantity_nonammo, plur(valuables.quantity_nonammo));
         you_have(goalbuf, "");
@@ -6300,7 +6649,7 @@ int final;
     {
         struct item_score_count_result valuables = count_powerful_valkyrie_item_score(invent);
         struct item_score_count_result valuables2 = count_powerful_valkyrie_item_score(magic_objs);
-        int64_t score_percentage = ((valuables.score + valuables2.score + (int64_t)u.uachieve.role_achievement * VALKYRIE_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage = ((valuables.score + valuables2.score + (int64_t)is_uachieve_role_achievement() * VALKYRIE_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
         score_percentage = min(100, score_percentage);
         Sprintf(goalbuf, "%lld non-ammo item%s of %s quality with you", (long long)valuables.quantity_nonammo, plur(valuables.quantity_nonammo), u.ualign.type == A_CHAOTIC ? "infernal" : u.ualign.type == A_LAWFUL ? "celestial" : "primordial");
         you_have(goalbuf, "");
@@ -6326,7 +6675,7 @@ int final;
                 score_gained += (Role_if(PM_HEALER) ? HEALER_PER_SPELL_LEVEL_SCORE : Role_if(PM_PRIEST) ? PRIEST_PER_SPELL_LEVEL_SCORE : WIZARD_PER_SPELL_LEVEL_SCORE) * (int64_t)(spl_book[i].sp_lev + 2);
             }
         }
-        int64_t score_percentage = ((score_gained + (int64_t)u.uachieve.role_achievement * (Role_if(PM_HEALER) ? HEALER_ROLE_ACHIEVEMENT_SCORE : Role_if(PM_PRIEST) ? PRIEST_ROLE_ACHIEVEMENT_SCORE : WIZARD_ROLE_ACHIEVEMENT_SCORE)) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage = ((score_gained + (int64_t)is_uachieve_role_achievement() * (Role_if(PM_HEALER) ? HEALER_ROLE_ACHIEVEMENT_SCORE : Role_if(PM_PRIEST) ? PRIEST_ROLE_ACHIEVEMENT_SCORE : WIZARD_ROLE_ACHIEVEMENT_SCORE)) * 100) / MAXIMUM_ROLE_SCORE;
         score_percentage = min(100, score_percentage);
         Sprintf(goalbuf, "learnt %lld new spell%s in unrestricted schools", (long long)newspells, plur(newspells));
         you_have(goalbuf, "");
@@ -6336,16 +6685,16 @@ int final;
     else if (Role_if(PM_MONK))
     {
         int64_t score_upon_ascension = get_conduct_score_upon_ascension() * MONK_EXTRA_CONDUCT_SCORE_MULTIPLIER;
-        int64_t score_percentage = ((0L + (int64_t)u.uachieve.role_achievement * MONK_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
-        int64_t score_percentage_upon_ascension = ((score_upon_ascension + (int64_t)u.uachieve.role_achievement * MONK_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage = ((0L + (int64_t)is_uachieve_role_achievement() * MONK_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage_upon_ascension = ((score_upon_ascension + (int64_t)is_uachieve_role_achievement() * MONK_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
         score_percentage = max(0, min(100, score_percentage));
         score_percentage_upon_ascension = max(0, min(100, score_percentage_upon_ascension));
-        if(u.uachieve.ascended)
+        if(is_uachieve_ascended())
             Sprintf(goalbuf, "gained %lld%% of your maximum role score", (long long)score_percentage_upon_ascension);
         else
             Sprintf(goalbuf, "gained %lld%% of your maximum role score", (long long)score_percentage);
         you_have(goalbuf, "");
-        if (!u.uachieve.ascended)
+        if (!is_uachieve_ascended())
         {
             Sprintf(goalbuf, "%lld%% of your maximum role score upon ascension with current conducts intact", (long long)score_percentage_upon_ascension);
             enl_msg(You_, "will gain ", "would have gained ", goalbuf, "");
@@ -6363,7 +6712,7 @@ struct ext_func_tab extcmdlist[] = {
     { '#', "#", "perform an extended command", doextcmd, IFBURIED | GENERALCMD },
     { M('?'), "?", "list all extended commands", doextlist, IFBURIED | GENERALCMD },
     { 'A', "ability", "view and use skills and abilities", doability, IFBURIED | AUTOCOMPLETE },
-    { M('a'), "adjust", "adjust inventory letters", doorganize, IFBURIED | AUTOCOMPLETE | INCMDMENU },
+    { M('a'), "adjust", "adjust inventory letters", doorganize, IFBURIED | AUTOCOMPLETE | INCMDMENU | SINGLE_OBJ_CMD_GENERAL | ALLOW_RETURN_TO_INVENTORY, ATR_NONE, NO_COLOR, 0, 0, "adjust inventory letter", "adjust inventory letter" },
     { M('A'), "annotate", "name current level", donamelevel, IFBURIED | AUTOCOMPLETE },
     { 'a', "apply", "apply (use) a tool (pick-axe, key, lamp...)", doapply, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, 0, "use or apply" },
     { M(2), "attributes", "show your attributes", doattributes, IFBURIED | AUTOCOMPLETE },
@@ -6386,6 +6735,9 @@ struct ext_func_tab extcmdlist[] = {
     { 'c', "close", "close a door", doclose },
     { M('c'), "commands", "list of additional actions", docommandmenu, IFBURIED | GENERALCMD | AUTOCOMPLETE },
     { M(3) /*M('c')*/, "conduct", "list voluntary challenges you have maintained", doconduct, IFBURIED | AUTOCOMPLETE },
+#if defined(DEBUG)
+    { '\0', "crashtest", "crash the game to test crash reporting", wiz_crashtest, IFBURIED | AUTOCOMPLETE | WIZMODECMD },
+#endif
     { '\0', "decorations", "toggle display of decorations on and off", dotoggledecorations, IFBURIED | AUTOCOMPLETE },
     { M(6), "deletesavedgame", "delete saved game if it exists", dodeletesavedgame, IFBURIED | CASUALMODECMD | AUTOCOMPLETE },
     { C('g'), "dig", "dig the ground", dodig, INCMDMENU },
@@ -6395,6 +6747,7 @@ struct ext_func_tab extcmdlist[] = {
     { '%', "dropmany", "drop many items", dodropmany },
     { 'D', "droptype", "drop specific item types", doddrop },
     { 'e', "eat", "eat something", doeat, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, getobj_allobj, "eat" },
+    { M('Z'), "effects", "pause, resume, or end spell effects", doeffects, IFBURIED | AUTOCOMPLETE | INSPELLMENU },
     { 'E', "engrave", "engrave writing on the floor", doengrave, SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0, getobj_styluses, "write with" },
     { M('E'), "engravequick", "engrave the preset writing on the floor", doengravequick },
     { '\0', "enhance", "advance or check weapon and spell skills", enhance_weapon_skill, IFBURIED | AUTOCOMPLETE },
@@ -6494,13 +6847,13 @@ struct ext_func_tab extcmdlist[] = {
     { WEAPON_SYM, "seeweapon", "show the weapon currently wielded", doprwep, IFBURIED },
     { ILLOBJ_SYM, "seeworn", "show the currently worn items", doseeworn, IFBURIED },
     { '\0', "setquickbag", "set as quick bag",
-        dosetquickbag, IFBURIED | SINGLE_OBJ_CMD_GENERAL, ATR_NONE, NO_COLOR, 0,
+        dosetquickbag, IFBURIED | SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0,
         getobj_quick_bags, "set as quick bag", "set as quick bag" },
     { '\0', "setquickengrave", "set as quick engrave item",
-        dosetquickengraveitem, IFBURIED | SINGLE_OBJ_CMD_GENERAL | SPECIAL_SHOW_CONDITIONS, ATR_NONE, NO_COLOR, 0,
+        dosetquickengraveitem, IFBURIED | SINGLE_OBJ_CMD_SPECIFIC | SPECIAL_SHOW_CONDITIONS, ATR_NONE, NO_COLOR, 0,
         getobj_styluses, "set as quick engrave item", "set as quick engrave item" },
     { '\0', "setquickpickaxe", "set as quick pick-axe",
-        dosetquickpickaxeitem, IFBURIED | SINGLE_OBJ_CMD_GENERAL | SPECIAL_SHOW_CONDITIONS, ATR_NONE, NO_COLOR, 0,
+        dosetquickpickaxeitem, IFBURIED | SINGLE_OBJ_CMD_SPECIFIC | SPECIAL_SHOW_CONDITIONS, ATR_NONE, NO_COLOR, 0,
         getobj_quick_pickaxes, "set as quick pick-axe", "set as quick pick-axe" },
     { M(4), "setquickspell", "set quick spell", dosetquickspell, IFBURIED | AUTOCOMPLETE | INSPELLMENU },
     { '\0', "setquickwand", "set quick wand",
@@ -6554,13 +6907,13 @@ struct ext_func_tab extcmdlist[] = {
     { M(':'), "umark", "toggle tile player mark graphics on/off", dotoggleumark, IFBURIED | AUTOCOMPLETE },
 #endif
     { '\0', "unsetquickbag", "unset as quick bag",
-        dounsetquickbag, IFBURIED | SINGLE_OBJ_CMD_GENERAL, ATR_NONE, NO_COLOR, 0,
+        dounsetquickbag, IFBURIED | SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0,
         getobj_quick_bags, "unset as quick bag", "unset as quick bag" },
     { '\0', "unsetquickengrave", "unset as quick engrave item",
-        dounsetquickengraveitem, IFBURIED | SINGLE_OBJ_CMD_GENERAL, ATR_NONE, NO_COLOR, 0,
+        dounsetquickengraveitem, IFBURIED | SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0,
         getobj_styluses, "unset as quick engrave item", "unset as quick engrave item" },
     { '\0', "unsetquickpickaxe", "unset as quick pick-axe",
-        dounsetquickpickaxeitem, IFBURIED | SINGLE_OBJ_CMD_GENERAL, ATR_NONE, NO_COLOR, 0,
+        dounsetquickpickaxeitem, IFBURIED | SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0,
         getobj_quick_pickaxes, "unset as quick pick-axe", "unset as quick pick-axe" },
     { '\0', "unsetquickwand", "unset quick wand",
         dounsetquickwand, IFBURIED | SINGLE_OBJ_CMD_SPECIFIC, ATR_NONE, NO_COLOR, 0,
@@ -6665,8 +7018,7 @@ struct ext_func_tab extcmdlist[] = {
 int extcmdlist_length = SIZE(extcmdlist) - 1;
 
 const char *
-key2extcmddesc(key)
-uchar key;
+key2extcmddesc(uchar key)
 {
     if (Cmd.commands[key] && Cmd.commands[key]->ef_txt)
         return Cmd.commands[key]->ef_desc;
@@ -6674,8 +7026,7 @@ uchar key;
 }
 
 uchar
-cmd_from_txt(command)
-const char* command;
+cmd_from_txt(const char *command)
 {
     if (!command)
         return '\0';
@@ -6689,8 +7040,7 @@ const char* command;
 }
 
 int
-ext_cmd_from_txt(ext_command)
-const char* ext_command;
+ext_cmd_from_txt(const char *ext_command)
 {
     if (!ext_command)
         return -1;
@@ -6705,9 +7055,7 @@ const char* ext_command;
 
 
 boolean
-bind_key(key, command)
-uchar key;
-const char *command;
+bind_key(uchar key, const char *command)
 {
     if (!command)
         return FALSE;
@@ -6740,7 +7088,7 @@ const char *command;
 
 /* initialize all keyboard commands */
 void
-commands_init(VOID_ARGS)
+commands_init(void)
 {
     struct ext_func_tab *extcmd;
 
@@ -6793,20 +7141,22 @@ commands_init(VOID_ARGS)
     /* M('O') is overview */
     /* M('P') is apply a polearm */
     /* M('R') is ride nearby */
+    /* M('T') is tip */
+    /* M('W') is previous weapon */
     /* M('X') is apply a pickaxe */
     /* M('Y') is toggle buff timers */
-    /* M('W') is previous weapon */
+    /* M('Z') is effects */
     /* M('<') is last item */
 
     update_bindings_list();
 }
 
+/*
+ * Parameters:
+ *   keys_used: boolean keys_used[256]
+ */
 int
-dokeylist_putcmds(datawin, docount, cmdflags, exflags, keys_used)
-winid datawin;
-boolean docount;
-int cmdflags, exflags;
-boolean *keys_used; /* boolean keys_used[256] */
+dokeylist_putcmds(winid datawin, boolean docount, int cmdflags, int exflags, boolean *keys_used)
 {
     int i;
     char buf[BUFSZ];
@@ -6841,7 +7191,7 @@ boolean *keys_used; /* boolean keys_used[256] */
 
 /* list all keys and their bindings, like dat/hh but dynamic */
 void
-dokeylist(VOID_ARGS)
+dokeylist(void)
 {
     char buf[BUFSZ], buf2[BUFSZ];
     uchar key;
@@ -6970,8 +7320,7 @@ dokeylist(VOID_ARGS)
 }
 
 char
-cmd_from_func(fn)
-int NDECL((*fn));
+cmd_from_func(int (*fn)(void))
 {
     int i;
 
@@ -6982,8 +7331,7 @@ int NDECL((*fn));
 }
 
 char
-cmd_unctrl(c)
-char c;
+cmd_unctrl(char c)
 {
     // C(c) (0x40 & (c) ? 0x1f & (c) : (0x80 | (0x1f & (c))))
     if (c > 0 && c < 32) /* 1-26 are letters, map them back to small letters */
@@ -6999,8 +7347,7 @@ char c;
 }
 
 char
-nondir_cmd_from_func(fn)
-int NDECL((*fn));
+nondir_cmd_from_func(int (*fn)(void))
 {
     int i;
 
@@ -7015,13 +7362,12 @@ int NDECL((*fn));
  * wizard mode sanity_check code
  */
 
-STATIC_VAR const char template[] = "%-27s  %4ld  %6zu";
-STATIC_VAR const char stats_hdr[] = "                             count  bytes";
-STATIC_VAR const char stats_sep[] = "---------------------------  ----- -------";
+static const char template[] = "%-27s  %4ld  %6zu";
+static const char stats_hdr[] = "                             count  bytes";
+static const char stats_sep[] = "---------------------------  ----- -------";
 
-STATIC_OVL size_t
-size_obj(otmp)
-struct obj *otmp;
+static size_t
+size_obj(struct obj *otmp)
 {
     size_t sz = sizeof (struct obj);
 
@@ -7043,13 +7389,8 @@ struct obj *otmp;
     return sz;
 }
 
-STATIC_OVL void
-count_obj(chain, total_count, total_size, top, recurse)
-struct obj *chain;
-int64_t *total_count;
-size_t *total_size;
-boolean top;
-boolean recurse;
+static void
+count_obj(struct obj *chain, int64_t *total_count, size_t *total_size, boolean top, boolean recurse)
 {
     int64_t count;
     size_t size;
@@ -7067,14 +7408,8 @@ boolean recurse;
     *total_size += size;
 }
 
-STATIC_OVL void
-obj_chain(win, src, chain, force, total_count, total_size)
-winid win;
-const char *src;
-struct obj *chain;
-boolean force;
-int64_t *total_count;
-size_t *total_size;
+static void
+obj_chain(winid win, const char *src, struct obj *chain, boolean force, int64_t *total_count, size_t *total_size)
 {
     char buf[BUFSZ];
     int64_t count = 0L;
@@ -7090,13 +7425,8 @@ size_t *total_size;
     }
 }
 
-STATIC_OVL void
-mon_invent_chain(win, src, chain, total_count, total_size)
-winid win;
-const char *src;
-struct monst *chain;
-int64_t *total_count;
-size_t *total_size;
+static void
+mon_invent_chain(winid win, const char *src, struct monst *chain, int64_t *total_count, size_t *total_size)
 {
     char buf[BUFSZ];
     int64_t count = 0;
@@ -7114,12 +7444,8 @@ size_t *total_size;
     }
 }
 
-STATIC_OVL void
-contained_stats(win, src, total_count, total_size)
-winid win;
-const char *src;
-int64_t *total_count;
-size_t *total_size;
+static void
+contained_stats(winid win, const char *src, int64_t *total_count, size_t *total_size)
 {
     char buf[BUFSZ];
     int64_t count = 0;
@@ -7146,10 +7472,8 @@ size_t *total_size;
     }
 }
 
-STATIC_OVL size_t
-size_monst(mtmp, incl_wsegs)
-struct monst *mtmp;
-boolean incl_wsegs;
+static size_t
+size_monst(struct monst *mtmp, boolean incl_wsegs)
 {
     size_t sz = sizeof (struct monst);
 
@@ -7185,14 +7509,8 @@ boolean incl_wsegs;
     return sz;
 }
 
-STATIC_OVL void
-mon_chain(win, src, chain, force, total_count, total_size)
-winid win;
-const char *src;
-struct monst *chain;
-boolean force;
-int64_t *total_count;
-size_t *total_size;
+static void
+mon_chain(winid win, const char *src, struct monst *chain, boolean force, int64_t *total_count, size_t *total_size)
 {
     char buf[BUFSZ];
     int64_t count = 0L;
@@ -7213,11 +7531,8 @@ size_t *total_size;
     }
 }
 
-STATIC_OVL void
-misc_stats(win, total_count, total_size)
-winid win;
-int64_t *total_count;
-size_t *total_size;
+static void
+misc_stats(winid win, int64_t *total_count, size_t *total_size)
 {
     char buf[BUFSZ], hdrbuf[QBUFSZ];
     int64_t count = 0L;
@@ -7353,8 +7668,8 @@ size_t *total_size;
 /*
  * Display memory usage of all monsters and objects on the level.
  */
-STATIC_OVL int
-wiz_show_stats(VOID_ARGS)
+static int
+wiz_show_stats(void)
 {
     char buf[BUFSZ];
     winid win;
@@ -7439,7 +7754,7 @@ wiz_show_stats(VOID_ARGS)
 }
 
 void
-sanity_check(VOID_ARGS)
+sanity_check(void)
 {
     obj_sanity_check();
     timer_sanity_check();
@@ -7450,8 +7765,8 @@ sanity_check(VOID_ARGS)
 }
 
 #ifdef DEBUG_MIGRATING_MONS
-STATIC_OVL int
-wiz_migrate_mons()
+static int
+wiz_migrate_mons(void)
 {
     int mcount = 0;
     char inbuf[BUFSZ] = DUMMY;
@@ -7540,9 +7855,7 @@ struct {
 };
 
 boolean
-bind_specialkey(key, command)
-char key;
-const char *command;
+bind_specialkey(char key, const char *command)
 {
     if (!command)
         return FALSE;
@@ -7560,8 +7873,7 @@ const char *command;
 /* returns a one-byte character from the text (it may massacre the txt
  * buffer) */
 char
-txt2key(txt)
-char *txt;
+txt2key(char *txt)
 {
     if (!txt)
         return '\0';
@@ -7619,12 +7931,14 @@ char *txt;
     return '\0';
 }
 
+/*
+ * Parameters:
+ *   txt: sufficiently long buffer
+ */
 /* returns the text for a one-byte encoding;
  * must be shorter than a tab for proper formatting */
 char *
-key2txt(c, txt)
-uchar c;
-char *txt; /* sufficiently long buffer */
+key2txt(uchar c, char *txt)
 {
     /* should probably switch to "SPC", "ESC", "RET"
        since GnollHack's documentation uses ESC for <escape> */
@@ -7643,12 +7957,10 @@ char *txt; /* sufficiently long buffer */
 
 
 void
-parseautocomplete(autocomplete, condition)
-char *autocomplete;
-boolean condition;
+parseautocomplete(char *autocomplete, boolean condition)
 {
     struct ext_func_tab *efp;
-    register char *autoc;
+    char *autoc;
 
     /* break off first autocomplete from the rest; parse the rest */
     if ((autoc = index(autocomplete, ',')) != 0
@@ -7689,12 +8001,11 @@ boolean condition;
     wait_synch();
 }
 
-STATIC_VAR boolean backed_dir_cmd = FALSE;
+static boolean backed_dir_cmd = FALSE;
 
 /* called at startup and after number_pad is twiddled */
 void
-reset_commands(initial)
-boolean initial;
+reset_commands(boolean initial)
 {
     static const char sdir[] = "hykulnjb><",
                       sdir_swap_yz[] = "hzkulnjb><",
@@ -7845,7 +8156,7 @@ boolean initial;
 }
 
 void
-update_bindings_list(VOID_ARGS)
+update_bindings_list(void)
 {
     struct ext_func_tab* efp;
     for (efp = extcmdlist; efp->ef_txt; efp++) 
@@ -7869,10 +8180,104 @@ update_bindings_list(VOID_ARGS)
     }
 }
 
+#if defined (DUMPLOG) || defined (DUMPHTML)
+/* Spell 'key' the way the command menus do: "k", "Ctrl-d", "Alt-p".
+   Returns FALSE for a key that has no such spelling. */
+static boolean
+ai_key_text(uchar key, char *outbuf)
+{
+    const uchar altmask = 0x80;
+    const uchar ctrlmask = 0x20 | 0x40;
+    const char *prefix = "";
+    uchar ch = key;
+
+    *outbuf = '\0';
+    /* M(0)..M(9) are internal keypad codes, not keys */
+    if (!key || (key >= (uchar) M(0) && key <= (uchar) M(9)))
+        return FALSE;
+
+    if ((key & ctrlmask) == 0)
+    {
+        prefix = "Ctrl-";
+        ch = (uchar) (key | ctrlmask);
+    }
+    else if ((key & altmask) == altmask)
+    {
+        prefix = "Alt-";
+        ch = (uchar) (key & ~altmask);
+    }
+
+    if (ch < 0x21 || ch > 0x7E)
+        return FALSE;
+
+    Sprintf(outbuf, "%s%c", prefix, (char) ch);
+    return TRUE;
+}
+
+/* AI snapshot: one line naming the keys currently bound to a fixed list of
+   common commands.  Read from Cmd.commands[], so number_pad and the player's
+   own bindings are reflected.  A command with no key is left out. */
+void
+dump_key_bindings_ai(void)
+{
+    /* cmd is looked up with ext_cmd_from_txt(); note, if any, is printed
+       after it in parentheses */
+    static const struct ai_key_cmd {
+        const char *cmd, *note;
+    } ai_key_cmds[] = {
+        { "ability", 0 }, { "apply", 0 }, { "cast", 0 }, { "engrave", 0 },
+        { "invoke", 0 }, { "itemsin", "put items in a container" },
+        { "itemsout", "take items out of a container" }, { "kick", 0 },
+        { "light", 0 }, { "pray", 0 }, { "quaff", 0 }, { "read", 0 },
+        { "zap", 0 }
+    };
+    char linebuf[BUFSZ * 2], piece[BUFSZ], keybuf[16];
+    int i, key, idx, nkeys, ncmds = 0;
+
+    Sprintf(linebuf,
+            "Keys (for a player with a keyboard; on a touch screen use the"
+            " command of the same name instead): number_pad is %s.",
+            iflags.num_pad ? "on" : "off");
+
+    for (i = 0; i < SIZE(ai_key_cmds); i++)
+    {
+        idx = ext_cmd_from_txt(ai_key_cmds[i].cmd);
+        if (idx < 0)
+            continue;
+
+        Sprintf(piece, "%s %s", ncmds ? "," : "", ai_key_cmds[i].cmd);
+        if (ai_key_cmds[i].note)
+            Sprintf(eos(piece), " (%s)", ai_key_cmds[i].note);
+        nkeys = 0;
+        for (key = 1; key < 256; key++)
+        {
+            if (Cmd.commands[key] != &extcmdlist[idx]
+                || !ai_key_text((uchar) key, keybuf))
+                continue;
+            if (strlen(piece) + strlen(keybuf) + 5 >= sizeof piece)
+                break;
+            Sprintf(eos(piece), "%s%s", nkeys ? " or " : " ", keybuf);
+            nkeys++;
+        }
+        if (!nkeys)
+            continue;
+        /* room for the closing period */
+        if (strlen(linebuf) + strlen(piece) + 2 >= sizeof linebuf)
+            break;
+        Strcat(linebuf, piece);
+        ncmds++;
+    }
+
+    if (!ncmds)
+        return;
+    Strcat(linebuf, ".");
+    putstr(0, ATR_NONE, linebuf);
+}
+#endif /* DUMPLOG || DUMPHTML */
+
 /* non-movement commands which accept 'm' prefix to request menu operation */
-STATIC_OVL boolean
-accept_menu_prefix(cmd_func)
-int NDECL((*cmd_func));
+static boolean
+accept_menu_prefix(int (*cmd_func)(void))
 {
     if (cmd_func == dopickup || cmd_func == doput2bag || cmd_func == dotip
         /* eat, #offer, and apply tinning-kit all use floorfood() to pick
@@ -7893,7 +8298,7 @@ int NDECL((*cmd_func));
 }
 
 char
-randomkey(VOID_ARGS)
+randomkey(void)
 {
     static int i = 0;
     char c;
@@ -7916,9 +8321,7 @@ randomkey(VOID_ARGS)
 }
 
 void
-random_response(buf, sz)
-char *buf;
-int sz;
+random_response(char *buf, int sz)
 {
     char c;
     int count = 0;
@@ -7938,15 +8341,13 @@ int sz;
 }
 
 int
-rnd_extcmd_idx(VOID_ARGS)
+rnd_extcmd_idx(void)
 {
     return rn2(extcmdlist_length + 1) - 1;
 }
 
 int
-ch2spkeys(c, start, end)
-char c;
-int start,end;
+ch2spkeys(char c, int start, int end)
 {
     int i;
 
@@ -7957,8 +8358,7 @@ int start,end;
 }
 
 void
-rhack(cmd)
-register char *cmd;
+rhack(char *cmd)
 {
     int spkey;
     boolean prefix_seen, bad_command,
@@ -7986,7 +8386,7 @@ register char *cmd;
     if (program_state.done_hup)
         end_of_input();
 #endif
-    if (firsttime) 
+    if (firsttime)
     {
         context.nopick = 0;
         cmd = parse();
@@ -8117,11 +8517,14 @@ register char *cmd;
         return;
     case NHKF_CLICKPOLE:
     {
+        struct obj* pole;
+
         if (!(uwep && is_appliable_pole_type_weapon(uwep)) && (uswapwep && is_appliable_pole_type_weapon(uswapwep)))
             (void)doswapweapon();
-        if (uwep && is_appliable_pole_type_weapon(uwep))
+        pole = uwep && is_appliable_pole_type_weapon(uwep) ? uwep : carried_pole_type_weapon();
+        if (pole)
         {
-            if (!use_pole2(uwep, &clickpole_cc))
+            if (!use_pole2(pole, &clickpole_cc))
             {
                 context.move = FALSE;
                 readchar_queue = ""; //Prevent movement if using polearm failed.
@@ -8215,7 +8618,7 @@ register char *cmd;
     {
         /* (for func_tab cast, see below) */
         const struct ext_func_tab *ft = Cmd.commands[cmd[1] & 0xff];
-        int NDECL((*func)) = ft ? ((struct ext_func_tab *) ft)->ef_funct : 0;
+        int (*func)(void) = ft ? ((struct ext_func_tab *) ft)->ef_funct : 0;
 
         if (func && accept_menu_prefix(func)) 
         {
@@ -8266,8 +8669,8 @@ register char *cmd;
     } 
     else
     {
-        register const struct ext_func_tab *tlist;
-        int res = 0, NDECL((*func));
+        const struct ext_func_tab *tlist;
+        int res = 0, (*func)(void);
 
         /* current - use *cmd to directly index cmdlist array */
         if ((tlist = Cmd.commands[(unsigned char)(*cmd & 0xff)]) != 0)
@@ -8297,6 +8700,7 @@ register char *cmd;
                 func = ((struct ext_func_tab *) tlist)->ef_funct;
                 if (func)
                 {
+                    debugprint("cmd:%u=%s", tlist->key, tlist->ef_txt ? tlist->ef_txt : "?");
                     context.first_time_cmd = TRUE;
                     if (tlist->f_text && !occupation && multi)
                         set_occupation(func, tlist->f_text, tlist->attr, tlist->color, 0, 0, 0, multi);
@@ -8334,8 +8738,8 @@ register char *cmd;
 }
 
 
-STATIC_OVL void
-check_gui_special_effect()
+static void
+check_gui_special_effect(void)
 {
     if (u.uz.dnum != mines_dnum && depth(&u.uz) > GUI_SPECIAL_EFFECT_LEVEL_DEPTH_THRESHOLD)
     {
@@ -8352,10 +8756,9 @@ check_gui_special_effect()
 
 /* convert an x,y pair into a direction code */
 int
-xytod(x, y)
-schar x, y;
+xytod(schar x, schar y)
 {
-    register int dd;
+    int dd;
 
     for (dd = 0; dd < 8; dd++)
         if (x == xdir[dd] && y == ydir[dd])
@@ -8365,9 +8768,7 @@ schar x, y;
 
 /* convert a direction code into an x,y pair */
 void
-dtoxy(cc, dd)
-coord *cc;
-register int dd;
+dtoxy(coord *cc, int dd)
 {
     cc->x = xdir[dd];
     cc->y = ydir[dd];
@@ -8376,10 +8777,9 @@ register int dd;
 
 /* also sets u.dz, but returns false for <> */
 int
-movecmd(sym)
-char sym;
+movecmd(char sym)
 {
-    register const char *dp = index(Cmd.dirchars, sym);
+    const char *dp = index(Cmd.dirchars, sym);
 
     u.dz = 0;
     if (!dp || !*dp)
@@ -8398,7 +8798,7 @@ char sym;
 
 /* grid bug handling which used to be in movecmd() */
 int
-dxdy_moveok(VOID_ARGS)
+dxdy_moveok(void)
 {
     if (u.dx && u.dy && NODIAG(u.umonnum))
         u.dx = u.dy = 0;
@@ -8407,16 +8807,14 @@ dxdy_moveok(VOID_ARGS)
 
 /* decide whether a character (user input keystroke) requests screen repaint */
 boolean
-redraw_cmd(c)
-char c;
+redraw_cmd(char c)
 {
     return (boolean) (c == Cmd.spkeys[NHKF_REDRAW]
                       || (Cmd.num_pad && c == Cmd.spkeys[NHKF_REDRAW2]));
 }
 
 boolean
-prefix_cmd(c)
-char c;
+prefix_cmd(char c)
 {
     return (c == Cmd.spkeys[NHKF_RUSH]
             || c == Cmd.spkeys[NHKF_RUN]
@@ -8438,13 +8836,11 @@ char c;
  * Returns non-zero if coordinates in cc are valid.
  */
 int
-get_adjacent_loc(prompt, emsg, x, y, cc)
-const char *prompt, *emsg;
-xchar x, y;
-coord *cc;
+get_adjacent_loc(const char *prompt, const char *emsg, xchar x, xchar y, coord *cc,
+                 const char *cmdname, const char *objname)
 {
     xchar new_x, new_y;
-    if (!getdir(prompt)) {
+    if (!getdir(prompt, cmdname, objname)) {
         pline1(Never_mind);
         return 0;
     }
@@ -8462,19 +8858,30 @@ coord *cc;
 }
 
 int
-getdir(s)
-const char* s;
+getdir(const char *s, const char *cmdname, const char *objname)
 {
-    return getdir_ex(s, FALSE);
+    return getdir_ex(s, FALSE, cmdname, objname);
 }
 
 int
-getdir_ex(s, self_always_ok)
-const char *s;
-boolean self_always_ok;
+getdir_ex(const char *s, boolean self_always_ok, const char *cmdname, const char *objname)
 {
     char dirsym;
     int is_mov;
+    char cmdbuf[BUFSZ], objbuf[BUFSZ];
+
+    cmdbuf[0] = objbuf[0] = '\0';
+    if (cmdname)
+    {
+        Strncpy(cmdbuf, cmdname, BUFSZ - 1);
+        cmdbuf[BUFSZ - 1] = '\0';
+    }
+    if (objname)
+    {
+        Strncpy(objbuf, objname, BUFSZ - 1);
+        objbuf[BUFSZ - 1] = '\0';
+    }
+    debugprint_pos();
 
 retry:
     create_context_menu(CREATE_CONTEXT_MENU_IN_GETDIR);
@@ -8482,8 +8889,13 @@ retry:
     if (in_doagain || *readchar_queue)
         dirsym = readchar();
     else
-        dirsym = yn_function((s && *s != '^') ? s : "In what direction?",
-                             (char *) 0, '\0', (char*)0);
+    {
+        /* A direction prompt carries the command name as introline and the object name as resp_desc */
+        dirsym = yn_function_core(YN_STYLE_GENERAL, ATR_NONE, NO_COLOR, NO_GLYPH, (const char *) 0,
+                                  (s && *s != '^') ? s : "In what direction?", (char *) 0, '\0',
+                                  *objbuf ? objbuf : (const char *) 0,
+                                  *cmdbuf ? cmdbuf : (const char *) 0, 0UL);
+    }
     
     escape_sequence_key_start_allowed = 0;
     /* remove the prompt string so caller won't have to */
@@ -8541,11 +8953,24 @@ retry:
     return 1;
 }
 
-STATIC_OVL void
-show_direction_keys(win, centerchar, nodiag)
-winid win; /* should specify a window which is using a fixed-width font... */
-char centerchar; /* '.' or '@' or ' ' */
-boolean nodiag;
+/* One object of obj, as a message names it: "an elven arrow", "the Longbow of Diana" */
+char *
+getdir_objname(struct obj *obj)
+{
+    if (!obj)
+        return (char *) 0;
+    if (obj->oartifact && is_obj_aknown(obj))
+        return the(cxname_singular(obj));
+    return an(cxname_singular(obj));
+}
+
+/*
+ * Parameters:
+ *   win: should specify a window which is using a fixed-width font...
+ *   centerchar: '.' or '@' or ' '
+ */
+static void
+show_direction_keys(winid win, char centerchar, boolean nodiag)
 {
     char buf[BUFSZ];
 
@@ -8577,14 +9002,15 @@ boolean nodiag;
     };
 }
 
+/*
+ * Parameters:
+ *   spkey: NHKF_ code for prefix key, if one was used, or for ESC
+ */
 /* explain choices if player has asked for getdir() help or has given
    an invalid direction after a prefix key ('F', 'g', 'm', &c), which
    might be bogus but could be up, down, or self when not applicable */
-STATIC_OVL boolean
-help_dir(sym, spkey, msg)
-char sym;
-int spkey; /* NHKF_ code for prefix key, if one was used, or for ESC */
-const char *msg;
+static boolean
+help_dir(char sym, int spkey, const char *msg)
 {
     static const char wiz_only_list[] = "EFGIVW";
     char ctrl;
@@ -8754,9 +9180,9 @@ const char *msg;
 }
 
 void
-confdir(VOID_ARGS)
+confdir(void)
 {
-    register int x = NODIAG(u.umonnum) ? 2 * rn2(4) : rn2(8);
+    int x = NODIAG(u.umonnum) ? 2 * rn2(4) : rn2(8);
 
     u.dx = xdir[x];
     u.dy = ydir[x];
@@ -8764,8 +9190,7 @@ confdir(VOID_ARGS)
 }
 
 const char *
-directionname(dir)
-int dir;
+directionname(int dir)
 {
     static NEARDATA const char *const dirnames[] = {
         "west",      "northwest", "north",     "northeast", "east",
@@ -8780,16 +9205,15 @@ int dir;
 }
 
 int
-isok(x, y)
-register int x, y;
+isok(int x, int y)
 {
     /* x corresponds to curx, so x==1 is the first column. Ach. %% */
     return x >= 1 && x <= COLNO - 1 && y >= 0 && y <= ROWNO - 1;
 }
 
 /* #herecmdmenu command */
-STATIC_PTR int
-doherecmdmenu(VOID_ARGS)
+static int
+doherecmdmenu(void)
 {
     char ch = here_cmd_menu(TRUE);
 
@@ -8797,12 +9221,13 @@ doherecmdmenu(VOID_ARGS)
 }
 
 /* #therecmdmenu command, a way to test there_cmd_menu without mouse */
-STATIC_PTR int
-dotherecmdmenu(VOID_ARGS)
+static int
+dotherecmdmenu(void)
 {
     char ch;
 
-    if (!getdir((const char *) 0) || !isok(u.ux + u.dx, u.uy + u.dy))
+    debugprint_pos();
+    if (!getdir((const char *) 0, (const char *) 0, (const char *) 0) || !isok(u.ux + u.dx, u.uy + u.dy))
         return 0;
 
     if (u.dx || u.dy)
@@ -8813,11 +9238,8 @@ dotherecmdmenu(VOID_ARGS)
     return ch ? 1 : 0;
 }
 
-STATIC_OVL void
-add_herecmd_menuitem(win, func, text)
-winid win;
-int NDECL((*func));
-const char *text;
+static void
+add_herecmd_menuitem(winid win, int (*func)(void), const char *text)
 {
     char ch;
     anything any;
@@ -8829,10 +9251,8 @@ const char *text;
     }
 }
 
-STATIC_OVL char
-there_cmd_menu(doit, x, y)
-boolean doit;
-int x, y;
+static char
+there_cmd_menu(boolean doit, int x, int y)
 {
     winid win;
     char ch;
@@ -8844,7 +9264,7 @@ int x, y;
     struct monst *mtmp;
 
     win = create_nhwindow(NHW_MENU);
-    start_menu_ex(win, GHMENU_STYLE_CHOOSE_COMMAND);
+    start_menu_style(win, GHMENU_STYLE_CHOOSE_COMMAND);
 
     if (IS_DOOR(typ)) {
         boolean key_or_pick, card;
@@ -8923,7 +9343,7 @@ int x, y;
     destroy_nhwindow(win);
     ch = '\0';
     if (npick > 0) {
-        int NDECL((*func)) = picks->item.a_nfunc;
+        int (*func)(void) = picks->item.a_nfunc;
         free((genericptr_t) picks);
 
         if (doit) {
@@ -8937,9 +9357,8 @@ int x, y;
     return ch;
 }
 
-STATIC_OVL char
-here_cmd_menu(doit)
-boolean doit;
+static char
+here_cmd_menu(boolean doit)
 {
     winid win;
     char ch;
@@ -8949,7 +9368,7 @@ boolean doit;
     menu_item *picks = (menu_item *) 0;
 
     win = create_nhwindow(NHW_MENU);
-    start_menu_ex(win, GHMENU_STYLE_CHOOSE_COMMAND);
+    start_menu_style(win, GHMENU_STYLE_CHOOSE_COMMAND);
 
     if (IS_FOUNTAIN(typ) || IS_SINK(typ)) 
     {
@@ -9036,7 +9455,7 @@ boolean doit;
     ch = '\0';
     if (npick > 0) 
     {
-        int NDECL((*func)) = picks->item.a_nfunc;
+        int (*func)(void) = picks->item.a_nfunc;
         free((genericptr_t) picks);
 
         if (doit) 
@@ -9058,8 +9477,7 @@ boolean doit;
  * convert a MAP window position into a movecmd
  */
 const char *
-click_to_cmd(x, y, mod)
-int x, y, mod;
+click_to_cmd(int x, int y, int mod)
 {
     int dir;
     static char cmd[4];
@@ -9069,7 +9487,7 @@ int x, y, mod;
     memset(cmd, 0, sizeof(cmd));
 
     char dbgbuf[BUFSZ];
-    Sprintf(dbgbuf, "click_to_cmd: x=%d, y=%d, mod=%d, ux=%d, uy=%d", x, y, mod, u.ux, u.uy);
+    Sprintf(dbgbuf, "click_to_cmd: x=%d, y=%d, mod=%d, ux=%d, uy=%d, moves=%lld", x, y, mod, u.ux, u.uy, (long long)moves);
     issue_breadcrumb(dbgbuf);
 
     /* mod can be any value except CLICK_OFF */
@@ -9117,7 +9535,7 @@ int x, y, mod;
     if (mtmp)
     {
         mon_mimic = (M_AP_TYPE(mtmp) != M_AP_NOTHING);
-        sensed = (mon_mimic && (Protection_from_shape_changers || sensemon(mtmp)));
+        sensed = (mon_mimic && Can_detect_mimic(mtmp));
     }
     boolean is_mtmp_spotted = mtmp && canspotmon(mtmp) && !is_peaceful(mtmp) && !is_tame(mtmp) && (!mon_mimic || sensed);
 
@@ -9148,7 +9566,11 @@ int x, y, mod;
             cmd[0] = Cmd.spkeys[NHKF_CLICKCAST];
             if (!x && !y)
             {
-                cmd[1] = Cmd.spkeys[NHKF_GETDIR_SELF];
+                if (is_corpse_animation_spell((int) spl_book[context.quick_cast_spell_no].sp_id)
+                    && sobj_at(CORPSE, u.ux, u.uy))
+                    cmd[1] = cmd_from_func(dodown);
+                else
+                    cmd[1] = Cmd.spkeys[NHKF_GETDIR_SELF];
             }
             else
             {
@@ -9334,9 +9756,11 @@ int x, y, mod;
     }
 
     boolean has_launcher = (uwep && is_launcher(uwep));
+    boolean has_launcher_and_ammo = (has_launcher && ammo_and_launcher(uquiver, uwep));
     boolean has_swapped_launcher_and_ammo = (uswapwep && is_launcher(uswapwep) && ammo_and_launcher(uquiver, uswapwep));
-    boolean has_throwing_weapon_quivered = (uquiver && throwing_weapon(uquiver));
+    boolean has_throwing_weapon_quivered = (uquiver && throwing_weapon(uquiver) && !is_ammo(uquiver));
     boolean cursed_weapon_blocks_swap = (uswapwep && objects[uswapwep->otyp].oc_bimanual) || (uswapwep && uswapwep2 && !flags.swap_rhand_only) ? ((uwep && welded(uwep, &youmonst)) || (uarms && welded(uarms, &youmonst))) : (uwep && welded(uwep, &youmonst));
+    boolean use_fire_verb = has_launcher_and_ammo || (iflags.autoswap_launchers && has_swapped_launcher_and_ammo);
 
     /* Fire a bow */
     if (mod == CLICK_FIRE)
@@ -9367,26 +9791,26 @@ int x, y, mod;
                     else if (!path_is_clear)
                     {
                         play_sfx_sound(SFX_GENERAL_CANNOT);
-                        pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; the path to it is not clear.", uwep && is_launcher(uwep) ? "fire" : "throw", mon_nam(mtmp));
+                        pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; the path to it is not clear.", use_fire_verb ? "fire" : "throw", mon_nam(mtmp));
                         cmd[0] = '\0';
                     }
                     else if (mtmpinway)
                     {
                         play_sfx_sound(SFX_GENERAL_CANNOT);
-                        pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; %s is in the way.", uwep && is_launcher(uwep) ? "fire" : "throw", mon_nam(mtmp), mon_nam(mtmpinway));
+                        pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; %s is in the way.", use_fire_verb ? "fire" : "throw", mon_nam(mtmp), mon_nam(mtmpinway));
                         cmd[0] = '\0';
                     }
                     else
                     {
                         play_sfx_sound(SFX_GENERAL_CANNOT);
-                        pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; there is something in the way.", uwep && is_launcher(uwep) ? "fire" : "throw", mon_nam(mtmp));
+                        pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; there is something in the way.", use_fire_verb ? "fire" : "throw", mon_nam(mtmp));
                         cmd[0] = '\0';
                     }
                 }
                 else
                 {
                     play_sfx_sound(SFX_GENERAL_CANNOT);
-                    pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; it is not lined up.", uwep && is_launcher(uwep) ? "fire" : "throw", mon_nam(mtmp));
+                    pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; it is not lined up.", use_fire_verb ? "fire" : "throw", mon_nam(mtmp));
                     cmd[0] = '\0';
                 }
             }
@@ -9446,13 +9870,148 @@ int x, y, mod;
         {
             if (is_mtmp_spotted)
             {
-                if (iflags.clickfire && dist2(u.ux, u.uy, target_x, target_y) > 2 &&
-                    (has_launcher || (iflags.autoswap_launchers && has_swapped_launcher_and_ammo && !cursed_weapon_blocks_swap) || has_throwing_weapon_quivered))
+                int distance2 = distu(target_x, target_y);
+                boolean can_fire = iflags.clickfire && distance2 > 2 &&
+                    (has_launcher || (iflags.autoswap_launchers && has_swapped_launcher_and_ammo && !cursed_weapon_blocks_swap) || has_throwing_weapon_quivered);
+                boolean can_fire2 = iflags.clickfire && distance2 > 2 &&
+                    (has_launcher_and_ammo || (iflags.autoswap_launchers && has_swapped_launcher_and_ammo && !cursed_weapon_blocks_swap) || has_throwing_weapon_quivered);
+                boolean straight_or_diagonal = !x || !y || abs(x) == abs(y);
+                boolean path_data_set = FALSE;
+                boolean path_is_clear = FALSE;
+                struct monst* mtmpinway = FALSE;
+
+                if (iflags.clickpole && distance2 > 2)
                 {
-                    if (!x || !y || abs(x) == abs(y)) /* straight line or diagonal */
+                    if (iflags.autoswap_polearms)
                     {
-                        boolean path_is_clear = clear_path(u.ux, u.uy, target_x, target_y);
-                        struct monst* mtmpinway = spotted_linedup_monster_in_way(u.ux, u.uy, target_x, target_y);
+                        boolean has_already_wielded_pole = uwep && is_appliable_pole_type_weapon(uwep);
+                        boolean already_wielded_pole_inrange = FALSE;
+                        if (has_already_wielded_pole)
+                        {
+                            int max_range = 2, min_range = 1;
+                            get_pole_type_weapon_min_max_distances(uwep, &youmonst, &min_range, &max_range);
+                            if (distance2 >= min_range && distance2 <= max_range)
+                                already_wielded_pole_inrange = TRUE;
+                        }
+                        if (!has_already_wielded_pole || !already_wielded_pole_inrange)
+                        {
+                            if (uswapwep && is_appliable_pole_type_weapon(uswapwep))
+                            {
+                                boolean swapped_pole_inrange = FALSE;
+                                boolean swapped_too_far = FALSE;
+                                int max_range = 2, min_range = 1;
+                                get_pole_type_weapon_min_max_distances(uswapwep, &youmonst, &min_range, &max_range);
+                                if (distance2 >= min_range && distance2 <= max_range)
+                                    swapped_pole_inrange = TRUE;
+                                else
+                                    swapped_too_far = distance2 > max_range;
+
+                                if (swapped_pole_inrange && !cursed_weapon_blocks_swap)
+                                {
+                                    boolean doswap; /* Check that you could not fire instead */
+                                    if (!can_fire2 || !straight_or_diagonal)
+                                    {
+                                        doswap = TRUE;
+                                    }
+                                    else
+                                    {
+                                        path_is_clear = clear_path(u.ux, u.uy, target_x, target_y);
+                                        mtmpinway = spotted_linedup_monster_in_way(u.ux, u.uy, target_x, target_y);
+                                        path_data_set = TRUE;
+                                        doswap = !path_is_clear || mtmpinway;
+                                    }
+
+                                    if (doswap)
+                                    {
+                                        if (uswapwep && objects[uswapwep->otyp].oc_bimanual)
+                                            (void)doswapweapon();
+                                        else
+                                            (void)doswapweapon_right_or_both();
+                                    }
+                                }
+                                else
+                                {
+                                    if (!can_fire2)
+                                    {
+                                        if (!swapped_pole_inrange)
+                                        {
+                                            play_sfx_sound(SFX_GENERAL_CANNOT);
+                                            pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot swap and hit %s with %s; it is too %s.", mon_nam(mtmp), yname(uswapwep), swapped_too_far ? "far" : "close");
+                                            cmd[0] = '\0';
+                                            return cmd;
+                                        }
+                                        else if (cursed_weapon_blocks_swap)
+                                        {
+                                            play_sfx_sound(SFX_GENERAL_CANNOT);
+                                            pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot swap and hit %s with %s; a cursed weapon blocks swapping.", mon_nam(mtmp), yname(uswapwep));
+                                            cmd[0] = '\0';
+                                            return cmd;
+                                        }
+                                    }
+                                    else
+                                    {
+                                        if (!straight_or_diagonal)
+                                        {
+                                            if (!swapped_pole_inrange)
+                                            {
+                                                play_sfx_sound(SFX_GENERAL_CANNOT);
+                                                pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot swap and hit %s with %s; it is too %s. Nor is it lined up for %s.", mon_nam(mtmp), yname(uswapwep), swapped_too_far ? "far" : "close", use_fire_verb ? "firing" : "throwing");
+                                                cmd[0] = '\0';
+                                                return cmd;
+                                            }
+                                            else if (cursed_weapon_blocks_swap)
+                                            {
+                                                play_sfx_sound(SFX_GENERAL_CANNOT);
+                                                pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot swap and hit %s with %s; a cursed weapon blocks swapping. Nor is it lined up for %s.", mon_nam(mtmp), yname(uswapwep), use_fire_verb ? "firing" : "throwing");
+                                                cmd[0] = '\0';
+                                                return cmd;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    /* Polearm */
+                    if (uwep && is_appliable_pole_type_weapon(uwep))
+                    {
+                        boolean pole_inrange = FALSE;
+                        boolean too_far = FALSE;
+                        int max_range = 2, min_range = 1;
+                        get_pole_type_weapon_min_max_distances(uwep, &youmonst, &min_range, &max_range);
+                        if (distance2 >= min_range && distance2 <= max_range)
+                            pole_inrange = TRUE;
+                        else
+                            too_far = distance2 > max_range;
+
+                        if (pole_inrange)
+                        {
+                            clickpole_cc.x = target_x;
+                            clickpole_cc.y = target_y;
+                            cmd[0] = Cmd.spkeys[NHKF_CLICKPOLE];
+                            return cmd;
+                        }
+                        else if (!can_fire2)
+                        {
+                            play_sfx_sound(SFX_GENERAL_CANNOT);
+                            pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot hit %s with %s; it is too %s.", mon_nam(mtmp), yname(uwep), too_far ? "far" : "close");
+                            cmd[0] = '\0';
+                            return cmd;
+                        }
+                    }
+                }
+
+                if (can_fire)
+                {
+                    if (straight_or_diagonal) /* straight line or diagonal */
+                    {
+                        if (!path_data_set)
+                        {
+                            path_is_clear = clear_path(u.ux, u.uy, target_x, target_y);
+                            mtmpinway = spotted_linedup_monster_in_way(u.ux, u.uy, target_x, target_y);
+                            path_data_set = TRUE;
+                        }
                         if (path_is_clear && !mtmpinway)
                         {
                             if (iflags.autoswap_launchers && !has_launcher && has_swapped_launcher_and_ammo && !cursed_weapon_blocks_swap)
@@ -9471,26 +10030,26 @@ int x, y, mod;
                         else if(!path_is_clear)
                         {
                             play_sfx_sound(SFX_GENERAL_CANNOT);
-                            pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; the path to it is not clear.", uwep && is_launcher(uwep) ? "fire" : "throw", mon_nam(mtmp));
+                            pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; the path to it is not clear.", use_fire_verb ? "fire" : "throw", mon_nam(mtmp));
                             cmd[0] = '\0';
                         }
                         else if (mtmpinway)
                         {
                             play_sfx_sound(SFX_GENERAL_CANNOT);
-                            pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; %s is in the way.", uwep && is_launcher(uwep) ? "fire" : "throw", mon_nam(mtmp), mon_nam(mtmpinway));
+                            pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; %s is in the way.", use_fire_verb ? "fire" : "throw", mon_nam(mtmp), mon_nam(mtmpinway));
                             cmd[0] = '\0';
                         }
                         else
                         {
                             play_sfx_sound(SFX_GENERAL_CANNOT);
-                            pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; there is something in the way.", uwep && is_launcher(uwep) ? "fire" : "throw", mon_nam(mtmp));
+                            pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; there is something in the way.", use_fire_verb ? "fire" : "throw", mon_nam(mtmp));
                             cmd[0] = '\0';
                         }
                     }
                     else
                     {
                         play_sfx_sound(SFX_GENERAL_CANNOT);
-                        pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; it is not lined up.", uwep && is_launcher(uwep) ? "fire" : "throw", mon_nam(mtmp));
+                        pline_ex(ATR_NONE, CLR_MSG_FAIL, "You cannot %s at %s; it is not lined up.", use_fire_verb ? "fire" : "throw", mon_nam(mtmp));
                         cmd[0] = '\0';
                     }
                 }
@@ -9606,9 +10165,9 @@ int x, y, mod;
                 }
                 if (door->doormask & D_LOCKED)
                 {
-                    if (has_fitting_key || !door->click_kick_ok || u.usteed)
+                    if (has_fitting_key || !is_levl_click_kick_ok(door) || u.usteed)
                     {
-                        if (!door->click_kick_ok && !u.usteed)
+                        if (!is_levl_click_kick_ok(door) && !u.usteed)
                             context.click_kick_query = 1;
 
                         cmd[0] = cmd_from_func(doopen);
@@ -9673,13 +10232,12 @@ int x, y, mod;
     return cmd;
 }
 
+/*
+ * Parameters:
+ *   historical: whether to include in message history: True => yes
+ */
 char
-get_count(allowchars, inkey, maxcount, count, historical)
-char *allowchars;
-char inkey;
-int64_t maxcount;
-int64_t *count;
-boolean historical; /* whether to include in message history: True => yes */
+get_count(char *allowchars, char inkey, int64_t maxcount, int64_t *count, boolean historical)
 {
     char qbuf[QBUFSZ];
     int key;
@@ -9735,8 +10293,8 @@ boolean historical; /* whether to include in message history: True => yes */
 }
 
 
-STATIC_OVL char *
-parse(VOID_ARGS)
+static char *
+parse(void)
 {
 #ifdef LINT /* static char in_line[COLNO]; */
     char in_line[COLNO];
@@ -9749,6 +10307,7 @@ parse(VOID_ARGS)
     multi = 0;
     context.move = 1;
     flush_screen(1); /* Flush screen buffer. Put the cursor on the hero. */
+    maybe_post_crash_context();
 
 #ifdef ALTMETA
     alt_esc = iflags.altmeta; /* readchar() hack */
@@ -9839,8 +10398,7 @@ parse(VOID_ARGS)
    the return value so we should be safe using `void' unconditionally */
 /*ARGUSED*/
 void
-hangup(sig_unused) /* called as signal() handler, so sent at least one arg */
-int sig_unused UNUSED;
+hangup(int sig_unused UNUSED) /* called as signal() handler, so sent at least one arg */
 {
     if (program_state.exiting)
         program_state.in_moveloop = 0;
@@ -9861,7 +10419,7 @@ int sig_unused UNUSED;
 }
 
 void
-end_of_input(VOID_ARGS)
+end_of_input(void)
 {
 #ifdef NOSAVEONHANGUP
 #ifdef INSURANCE
@@ -9890,9 +10448,9 @@ end_of_input(VOID_ARGS)
 #endif /* HANGUPHANDLING */
 
 char
-readchar(VOID_ARGS)
+readchar(void)
 {
-    register int sym;
+    int sym;
     int x = u.ux, y = u.uy, mod = 0;
 
     if (iflags.debug_fuzzer)
@@ -9904,7 +10462,7 @@ readchar(VOID_ARGS)
 
 #ifdef NR_OF_EOFS
     if (sym == EOF) {
-        register int cnt = NR_OF_EOFS;
+        int cnt = NR_OF_EOFS;
         /*
          * Some SYSV systems seem to return EOFs for various reasons
          * (?like when one hits break or for interrupted systemcalls?),
@@ -9984,8 +10542,8 @@ readchar(VOID_ARGS)
 }
 
 /* '_' command, #travel, via keyboard rather than mouse click */
-STATIC_PTR int
-dotravel(VOID_ARGS)
+static int
+dotravel(void)
 {
     static char cmd[2];
     coord cc;
@@ -10034,16 +10592,16 @@ dotravel(VOID_ARGS)
 }
 
 /*
+ * Parameters:
+ *   ynflags: 1 means use upper side for half-sized tile
+ */
+/*
  *   Parameter validator for generic yes/no function to prevent
  *   the core from sending too long a prompt string to the
  *   window port causing a buffer overflow there.
  */
 char
-yn_function_core(style, attr, color, glyph, title, query, resp, def, resp_desc, introline, ynflags)
-int style, attr, color, glyph;
-const char *title, *query, *resp, *resp_desc, * introline;
-char def;
-uint64_t ynflags; /* 1 means use upper side for half-sized tile */
+yn_function_core(int style, int attr, int color, int glyph, const char *title, const char *query, const char *resp, char def, const char *resp_desc, const char *introline, uint64_t ynflags)
 {
     char res, qbuf[QBUFSZ];
 #if defined(DUMPLOG) || defined(DUMPHTML)
@@ -10053,7 +10611,7 @@ uint64_t ynflags; /* 1 means use upper side for half-sized tile */
     char dumplog_buf[QBUFSZ + 1 + 15]; /* [QBUFSZ+1+7] should suffice */
 #endif
 
-    issue_breadcrumb3(query ? query : "yn_function_core: no query", style, (int)def);
+    issue_breadcrumb3(query ? query : "yn_function_core: no query", (int)def, (int)moves);
 
     iflags.last_msg = PLNMSG_UNKNOWN; /* most recent pline is clobbered */
 
@@ -10082,27 +10640,19 @@ uint64_t ynflags; /* 1 means use upper side for half-sized tile */
 }
 
 char
-yn_function(query, resp, def, resp_desc)
-const char* query, *resp, *resp_desc;
-char def;
+yn_function(const char *query, const char *resp, char def, const char *resp_desc)
 {
     return yn_function_core(YN_STYLE_GENERAL, ATR_NONE, NO_COLOR, NO_GLYPH, (const char*)0, query, resp, def, resp_desc, (const char*)0, 0UL);
 }
 
 char
-yn_function_end(query, resp, def, resp_desc)
-const char* query, * resp, * resp_desc;
-char def;
+yn_function_end(const char *query, const char *resp, char def, const char *resp_desc)
 {
     return yn_function_core(YN_STYLE_END, ATR_NONE, NO_COLOR, NO_GLYPH, (const char*)0, query, resp, def, resp_desc, (const char*)0, 0UL);
 }
 
 char
-yn_function_mon(mtmp, query, chars, def, descs)
-struct monst* mtmp;
-const char* query;
-const char* chars, *descs;
-char def;
+yn_function_mon(struct monst *mtmp, const char *query, const char *chars, char def, const char *descs)
 {
     if (!mtmp)
         return yn_query(query);
@@ -10115,44 +10665,33 @@ char def;
 }
 
 char
-yn_query_mon(mtmp, query)
-struct monst* mtmp;
-const char* query;
+yn_query_mon(struct monst *mtmp, const char *query)
 {
     return yn_function_mon(mtmp, query, ynchars, 'n', yndescs);
 }
 
 char
-ynq_mon(mtmp, query)
-struct monst* mtmp;
-const char* query;
+ynq_mon(struct monst *mtmp, const char *query)
 {
     return yn_function_mon(mtmp, query, ynqchars, 'q', ynqdescs);
 }
 
 char
-ynaq_mon(mtmp, query)
-struct monst* mtmp;
-const char* query;
+ynaq_mon(struct monst *mtmp, const char *query)
 {
     return yn_function_mon(mtmp, query, ynaqchars, 'q', ynaqdescs);
 }
 
 /* for paranoid_confirm:quit,die,attack prompting */
 boolean
-paranoid_query(be_paranoid, prompt)
-boolean be_paranoid;
-const char* prompt;
+paranoid_query(boolean be_paranoid, const char *prompt)
 {
     return paranoid_query_ex(ATR_NONE, CLR_MSG_WARNING, be_paranoid, (char*)0, prompt);
 }
 
 /* for paranoid_confirm:quit,die,attack prompting */
 boolean
-paranoid_query_ex(attr, color, be_paranoid, title, prompt)
-int attr, color;
-boolean be_paranoid;
-const char *prompt, *title;
+paranoid_query_ex(int attr, int color, boolean be_paranoid, const char *title, const char *prompt)
 {
     boolean confirmed_ok;
 
@@ -10187,8 +10726,8 @@ const char *prompt, *title;
 }
 
 /* ^Z command, #suspend */
-STATIC_PTR int
-dosuspend_core(VOID_ARGS)
+static int
+dosuspend_core(void)
 {
 #if defined(SUSPEND) && !defined(GNH_MOBILE)
     /* Does current window system support suspend? */
@@ -10202,8 +10741,8 @@ dosuspend_core(VOID_ARGS)
 }
 
 /* '!' command, #shell */
-STATIC_PTR int
-dosh_core(VOID_ARGS)
+static int
+dosh_core(void)
 {
 #ifdef SHELL
     /* access restrictions, if any, are handled in port code */
@@ -10216,7 +10755,7 @@ dosh_core(VOID_ARGS)
 
 
 int
-dozoomnormal(VOID_ARGS)
+dozoomnormal(void)
 {
     issue_simple_gui_command(GUI_CMD_ZOOM_NORMAL);
     stretch_window();
@@ -10224,7 +10763,7 @@ dozoomnormal(VOID_ARGS)
 }
 
 int
-dozoomin(VOID_ARGS)
+dozoomin(void)
 {
     issue_simple_gui_command(GUI_CMD_ZOOM_IN);
     stretch_window();
@@ -10232,7 +10771,7 @@ dozoomin(VOID_ARGS)
 }
 
 int
-dozoomout(VOID_ARGS)
+dozoomout(void)
 {
     issue_simple_gui_command(GUI_CMD_ZOOM_OUT);
     stretch_window();
@@ -10240,7 +10779,7 @@ dozoomout(VOID_ARGS)
 }
 
 int
-dozoommini(VOID_ARGS)
+dozoommini(void)
 {
     issue_simple_gui_command(GUI_CMD_ZOOM_MINI);
     stretch_window();
@@ -10248,7 +10787,7 @@ dozoommini(VOID_ARGS)
 }
 
 int
-dozoomhalf(VOID_ARGS)
+dozoomhalf(void)
 {
     issue_simple_gui_command(GUI_CMD_ZOOM_HALF);
     stretch_window();
@@ -10256,30 +10795,29 @@ dozoomhalf(VOID_ARGS)
 }
 
 void
-zoomtoscale(scale)
-double scale;
+zoomtoscale(double scale)
 {
     issue_gui_command(GUI_CMD_ZOOM_TO_SCALE, (int)(scale * 10000), 0, (char*)0);
     stretch_window();
 }
 
 int
-doviewpet(VOID_ARGS)
+doviewpet(void)
 {
     if (context.view_pet_mid > 0)
     {
         struct monst* mtmp;
         for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
         {
-            if (mtmp->m_id == context.view_pet_mid && is_tame(mtmp))
+            if (mtmp->m_id == context.view_pet_mid && !DEADMONSTER(mtmp) && is_tame(mtmp))
             {
                 if (abs(mtmp->mx - u.ux) <= 1 && abs(mtmp->my - u.uy) <= 1 && !mtmp->meating && mon_can_move(mtmp))
                     return dochatmon(mtmp);
                 else
                 {
                     int res = doviewpetstatistics(mtmp);
-                    if (!res)
-                        issue_gui_command(GUI_CMD_COLLECT_GARBAGE, 1, 0, (char*)0);
+                    //if (!res)
+                    //    issue_gui_command(GUI_CMD_COLLECT_GARBAGE, 1, 0, (char*)0);
                     return res;
                 }
             }
@@ -10290,12 +10828,12 @@ doviewpet(VOID_ARGS)
 }
 
 
-STATIC_PTR int
-dolight(VOID_ARGS)
+static int
+dolight(void)
 {
     if (get_location_light_range(u.ux, u.uy) != 0)
     {
-        if (levl[u.ux][u.uy].lamplit == 0)
+        if (!is_levl_lamplit(&levl[u.ux][u.uy]))
         {
             char qbuf[BUFSZ];
             if (levl[u.ux][u.uy].typ == ALTAR)
@@ -10325,7 +10863,7 @@ dolight(VOID_ARGS)
             if (ans == 'y')
             {
                 debugprint("dolight1");
-                levl[u.ux][u.uy].lamplit = FALSE;
+                set_levl_lamplit(&levl[u.ux][u.uy], FALSE);
                 del_light_source(LS_LOCATION, xy_to_any(u.ux, u.uy));
                 newsym(u.ux, u.uy);
                 play_simple_location_sound(u.ux, u.uy, LOCATION_SOUND_TYPE_APPLY2);
@@ -10363,7 +10901,7 @@ dolight(VOID_ARGS)
                     {
                         char qsfx[QBUFSZ];
                         boolean one = (otmp->quan == 1L);
-                        boolean snuffout = (otmp->lamplit);
+                        boolean snuffout = (is_obj_lamplit(otmp));
 
                         /* "There is <an object> here; <verb> it?" or
                             "There are <N objects> here; <verb> one?" */
@@ -10399,7 +10937,7 @@ dolight(VOID_ARGS)
 
     /* Light in a direction */
     coord cc;
-    if (!get_adjacent_loc((char*)0, (char*)0, u.ux, u.uy, &cc))
+    if (!get_adjacent_loc((char*)0, (char*)0, u.ux, u.uy, &cc, "Light", (const char *) 0))
         return 0;
 
     if (get_location_light_range(cc.x, cc.y) != 0)
@@ -10409,7 +10947,7 @@ dolight(VOID_ARGS)
         if(levl[cc.x][cc.y].typ == ALTAR)
             Strcpy(ebuf, "fires on the ");
 
-        if (levl[cc.x][cc.y].lamplit == 0)
+        if (!is_levl_lamplit(&levl[cc.x][cc.y]))
         {
             maybe_create_location_light_source(cc.x, cc.y);
             newsym(cc.x, cc.y);
@@ -10420,7 +10958,7 @@ dolight(VOID_ARGS)
         else
         {
             debugprint("dolight2");
-            levl[cc.x][cc.y].lamplit = FALSE;
+            set_levl_lamplit(&levl[cc.x][cc.y], FALSE);
             del_light_source(LS_LOCATION, xy_to_any(cc.x, cc.y));
             newsym(cc.x, cc.y);
             play_simple_location_sound(cc.x, cc.y, LOCATION_SOUND_TYPE_APPLY2);
@@ -10438,7 +10976,7 @@ dolight(VOID_ARGS)
 }
 
 void
-reset_found_this_turn(VOID_ARGS)
+reset_found_this_turn(void)
 {
     /* Clear out finds from last turn */
     struct obj* otmp;
@@ -10447,8 +10985,7 @@ reset_found_this_turn(VOID_ARGS)
 }
 
 void
-clear_found_this_turn_at(x, y)
-int x, y;
+clear_found_this_turn_at(int x, int y)
 {
     if (!isok(x, y))
         return;
@@ -10461,8 +10998,7 @@ int x, y;
 
 
 void
-create_context_menu(menu_type)
-enum create_context_menu_types menu_type;
+create_context_menu(enum create_context_menu_types menu_type)
 {
     if (!clear_context_menu)
         return;
@@ -10572,7 +11108,7 @@ enum create_context_menu_types menu_type;
                     if (!loot_out_added && !is_known_improper)
                     {
                         boolean isknownempty = FALSE;
-                        if (otmp_here->cknown && (otmp_here->otyp == BAG_OF_TRICKS ? (otmp_here->charges == 0) : !Has_contained_contents(otmp_here)))
+                        if (is_obj_cknown(otmp_here) && (otmp_here->otyp == BAG_OF_TRICKS ? (otmp_here->charges == 0) : !Has_contained_contents(otmp_here)))
                             isknownempty = TRUE;
 
                         if (!isknownempty)
@@ -10639,7 +11175,7 @@ enum create_context_menu_types menu_type;
             add_context_menu('>', cmd_from_func(dodown), CONTEXT_MENU_STYLE_GENERAL, back_to_glyph(u.ux, u.uy), "Go Down",
                 (u.ux == xdnladder && u.uy == ydnladder) ? "Ladder" : "Stairs", 0, NO_COLOR);
         }
-        else if ((Flying || (Levitation && Levitation_control)) && t && t->tseen && is_hole(t->ttyp)
+        else if ((Flying || (Levitating && Levitation_control)) && t && t->tseen && is_hole(t->ttyp)
             && Can_fall_thru(&u.uz))
         {
             add_context_menu('>', cmd_from_func(dodown), CONTEXT_MENU_STYLE_GENERAL, back_to_glyph(u.ux, u.uy), "Go Down",
@@ -10651,14 +11187,14 @@ enum create_context_menu_types menu_type;
             {
                 /* Climb out of the pit */
                 add_context_menu('<', cmd_from_func(doup), CONTEXT_MENU_STYLE_GENERAL, back_to_glyph(u.ux, u.uy), 
-                    Flying ? "Fly out" : (Levitation && Levitation_control) ? "Levitate out" : "Climb out",
+                    Flying ? "Fly out" : (Levitating && Levitation_control) ? "Levitate out" : "Climb out",
                     "Pit", 0, NO_COLOR);
             }
             else
             {
                 /* Go down to the pit */
                 add_context_menu('>', cmd_from_func(dodown), CONTEXT_MENU_STYLE_GENERAL, back_to_glyph(u.ux, u.uy),
-                    Flying ? "Fly down" : (Levitation && Levitation_control) ? "Levitate down" : has_pitwalk(youmonst.data) ? "Climb down" : "Jump down",
+                    Flying ? "Fly down" : (Levitating && Levitation_control) ? "Levitate down" : has_pitwalk(youmonst.data) ? "Climb down" : "Jump down",
                     "Pit", 0, NO_COLOR);
             }
         }
@@ -10709,7 +11245,7 @@ enum create_context_menu_types menu_type;
                         //otmp = level.objects[x][y];
                         //if (otmp)
                         //{
-                        //    if (Is_proper_container(otmp) && otmp->olocked && !otmp->obroken && otmp->lknown)
+                        //    if (Is_proper_container(otmp) && is_obj_olocked(otmp) && !is_obj_obroken(otmp) && is_obj_lknown(otmp))
                         //    {
                         //        kickotmp = otmp;
                         //        addkickmenu = TRUE;
@@ -10745,7 +11281,7 @@ enum create_context_menu_types menu_type;
 }
 
 int
-dofavorite(VOID_ARGS)
+dofavorite(void)
 {
     struct obj* obj = getobj(getobj_favorites, "mark as favorite", 0, "");
     if (!obj)
@@ -10773,7 +11309,7 @@ dofavorite(VOID_ARGS)
 }
 
 int
-dounfavorite(VOID_ARGS)
+dounfavorite(void)
 {
     struct obj* obj = getobj(getobj_favorites, "unmark as favorite", 0, "");
     if (!obj)
@@ -10793,7 +11329,7 @@ dounfavorite(VOID_ARGS)
 }
 
 int
-dosetquickengraveitem(VOID_ARGS)
+dosetquickengraveitem(void)
 {
     struct obj* obj = getobj(getobj_styluses, "set as quick engrave item", 0, "");
     if (!obj)
@@ -10816,7 +11352,7 @@ dosetquickengraveitem(VOID_ARGS)
 }
 
 int
-dounsetquickengraveitem(VOID_ARGS)
+dounsetquickengraveitem(void)
 {
     struct obj* obj = getobj(getobj_styluses, "unset as quick engrave item", 0, "");
     if (!obj)
@@ -10839,7 +11375,7 @@ dounsetquickengraveitem(VOID_ARGS)
 }
 
 int
-dosetquickpickaxeitem(VOID_ARGS)
+dosetquickpickaxeitem(void)
 {
     struct obj* obj = getobj(getobj_quick_pickaxes, "set as quick pick-axe", 0, "");
     if (!obj)
@@ -10867,7 +11403,7 @@ dosetquickpickaxeitem(VOID_ARGS)
 }
 
 int
-dounsetquickpickaxeitem(VOID_ARGS)
+dounsetquickpickaxeitem(void)
 {
     struct obj* obj = getobj(getobj_quick_pickaxes, "unset as quick pick-axe", 0, "");
     if (!obj)
@@ -10890,7 +11426,7 @@ dounsetquickpickaxeitem(VOID_ARGS)
 }
 
 int
-dosetquickbag(VOID_ARGS)
+dosetquickbag(void)
 {
     struct obj* obj = getobj(getobj_quick_bags, "set as quick bag", 0, "");
     if (!obj)
@@ -10908,12 +11444,12 @@ dosetquickbag(VOID_ARGS)
         play_sfx_sound(SFX_GENERAL_CANNOT);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s is not a container.", The(cxname(obj)));
     }
-    else if (Is_box(obj) && !obj->lknown)
+    else if (Is_box(obj) && !is_obj_lknown(obj))
     {
         play_sfx_sound(SFX_GENERAL_CANNOT);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s cannot be set as a quick bag without first knowing whether it is locked.", The(cxname(obj)));
     }
-    else if (Is_box(obj) && obj->lknown && obj->olocked)
+    else if (Is_box(obj) && is_obj_lknown(obj) && is_obj_olocked(obj))
     {
         play_sfx_sound(SFX_GENERAL_CANNOT);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s cannot be set as a quick bag; it is locked!", The(cxname(obj)));
@@ -10928,7 +11464,7 @@ dosetquickbag(VOID_ARGS)
         play_sfx_sound(SFX_GENERAL_CANNOT);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s cannot be set as a quick bag without opening its lid first.", The(cxname(obj)));
     }
-    else if (!objects[obj->otyp].oc_name_known && !obj->cknown) /* This should prevent checking out which are non-containers */
+    else if (!objects[obj->otyp].oc_name_known && !is_obj_cknown(obj)) /* This should prevent checking out which are non-containers */
     {
         play_sfx_sound(SFX_GENERAL_CANNOT);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s cannot be set as a quick bag without investigating its contents or determining its nature first.", The(cxname(obj)));
@@ -10948,7 +11484,7 @@ dosetquickbag(VOID_ARGS)
 }
 
 int
-dounsetquickbag(VOID_ARGS)
+dounsetquickbag(void)
 {
     struct obj* obj = getobj(getobj_quick_bags, "unset as quick bag", 0, "");
     if (!obj)
@@ -10972,8 +11508,7 @@ dounsetquickbag(VOID_ARGS)
 
 
 struct monst*
-spotted_linedup_monster_in_way(x1, y1, x2, y2)
-int x1, y1, x2, y2;
+spotted_linedup_monster_in_way(int x1, int y1, int x2, int y2)
 {
     if(!isok(x1, y1) || !isok(x2,y2))
         return 0;
@@ -11014,7 +11549,7 @@ int x1, y1, x2, y2;
 
 /* #chronicle command */
 int
-do_gamelog(VOID_ARGS)
+do_gamelog(void)
 {
     if (gamelog) {
         show_gamelog(ENL_GAMEINPROGRESS);

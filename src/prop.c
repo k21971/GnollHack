@@ -37,6 +37,11 @@ const struct propname propertynames[] = {
     { DETECT_MONSTERS, "detecting monsters", "monster detection" },
     { SEE_INVISIBLE, "seeing invisible", "see invisible" },
     { INVISIBILITY, "invisible", "invisibility" },
+    { LEVITATION_INVOCATION, "able to pause and resume levitation", "levitation toggling" },
+    { PASSES_WALLS_INVOCATION, "able to pause and resume passwall", "passwall toggling" },
+    { LEVITATION_FROM_SPELL, "levitating by a spell", "levitation by a spell" },
+    { INVISIBILITY_FROM_SPELL, "invisible by a spell", "invisibility by a spell" },
+    { PASSES_WALLS_FROM_SPELL, "passing thru walls by a spell", "passwall by a spell" },
     /* properties beyond here don't have timed values during normal play,
        so there's not much point in trying to order them sensibly;
        they're either on or off based on equipment, role, actions, &c */
@@ -191,6 +196,9 @@ const struct propname propertynames[] = {
     { PROTECTION_FROM_ARMOR_DESTRUCTION, "protected from armor destruction", "protection from armor destruction" },
     { EDIBILITY_APPRAISAL, "recognizing detrimental food", "recognition of detrimental food" },
     { CORPSE_PROPERTY_APPRAISAL, "recognizing corpse properties", "recognition of corpse properties" },
+    { TRUE_SEEING, "having true seeing", "true seeing" },
+    { KNIGHT_JUMPING, "able to jump like a chess knight", "chess knight jumping" },
+    { SEE_BLESSEDNESS, "seeing blessedness", "see blessedness" },
     {  0, 0, 0 },
 };
 
@@ -367,18 +375,18 @@ NEARDATA struct prop_info property_definitions[MAX_PROPS] =
     { "tottering",                    0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* TOTTERING = 168 */
     { "martial-prowess",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* MARTIAL_PROWESS = 169 */
     { "polymorph-resistance",         0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* POLYMORPH_RESISTANCE = 170 */
-    { "astral-vision",                0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* ASTRAL_VISION = 171 */
+    { "astral-vision",                1, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* ASTRAL_VISION = 171 */
     { "protection-from-armor-destruction", 0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* PROTECTION_FROM_ARMOR_DESTRUCTION = 172 */
-    { "edibility-appraisal",          0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* EDIBILITY_APPRAISAL */
-    { "corpse-property-appraisal",    0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* CORPSE_PROPERTY_APPRAISAL */
-    { "reserved-prop-6",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
-    { "reserved-prop-7",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
+    { "edibility-appraisal",          0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* EDIBILITY_APPRAISAL = 173 */
+    { "corpse-property-appraisal",    0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* CORPSE_PROPERTY_APPRAISAL = 174 */
+    { "true-seeing",                  1, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* TRUE_SEEING = 175 */
+    { "knight-jumping",               0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* KNIGHT_JUMPING = 176 */
     { "reserved-prop-8",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
-    { "reserved-prop-9",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
-    { "reserved-prop-10",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
-    { "reserved-prop-11",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
-    { "reserved-prop-12",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
-    { "reserved-prop-13",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
+    { "levitation-invocation",        0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* LEVITATION_INVOCATION = 178 */
+    { "passes-walls-invocation",      0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* PASSES_WALLS_INVOCATION = 179 */
+    { "levitation-from-spell",        0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* LEVITATION_FROM_SPELL = 180 */
+    { "invisibility-from-spell",      0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* INVISIBILITY_FROM_SPELL = 181 */
+    { "passes-walls-from-spell",      1, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_BUFF_CANCELLABLE },  /* PASSES_WALLS_FROM_SPELL = 182 */
     { "reserved-prop-14",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
     { "reserved-prop-15",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
     { "reserved-prop-16",              0, 0, 0,  0, 0,  PCLR_WHITE, PCLR_NONE, PROPFLAGS_NONE },  /* RESERVED_PROP_X */
@@ -446,20 +454,20 @@ const char* status_names[MAX_STATUS_MARKS] = {
     "Hostile townguard",
     "Eating",
     "Busy",
+    "High level",
 };
 
-enum game_ui_status_mark_types statusmarkorder[MAX_STATUS_MARKS] = { STATUS_MARK_TOWNGUARD_PEACEFUL, STATUS_MARK_TOWNGUARD_HOSTILE, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, STATUS_MARK_EATING, STATUS_MARK_FROZEN };
+enum game_ui_status_mark_types statusmarkorder[MAX_STATUS_MARKS] = { STATUS_MARK_TOWNGUARD_PEACEFUL, STATUS_MARK_TOWNGUARD_HOSTILE, STATUS_MARK_HIGH_LEVEL, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, STATUS_MARK_EATING, STATUS_MARK_FROZEN };
 
 void
-props_init()
+props_init(void)
 {
     /* Force linkage */
     return;
 }
 
 const char* 
-get_property_name(prop_index)
-int prop_index;
+get_property_name(int prop_index)
 {
     int idx;
     for (idx = 0; propertynames[idx].prop_num; idx++)
@@ -474,8 +482,7 @@ int prop_index;
 }
 
 struct propname
-get_property_name_ex(prop_index)
-int prop_index;
+get_property_name_ex(int prop_index)
 {
     int idx;
     for (idx = 0; propertynames[idx].prop_num; idx++)
@@ -492,9 +499,7 @@ int prop_index;
 
 
 const char*
-get_status_name(mtmp, status_index)
-struct monst* mtmp;
-int status_index;
+get_status_name(struct monst *mtmp, int status_index)
 {
     switch (status_index)
     {

@@ -28,7 +28,6 @@
 #define OFF 0
 
 /* Various ranges - BOLT_LIM has been split into these */
-#define TELEPATHY_RANGE 8
 #define FIND_RANGE 8
 #define OPEN_RANGE 8
 #define GAZE_RANGE 8
@@ -174,6 +173,7 @@ enum dismount_types {
 #define CXN_ARTICLE 8   /* include a/an/the prefix */
 #define CXN_NOCORPSE 16 /* suppress " corpse" suffix */
 #define CXN_BARE 32     /* suppress various details, etc. tin */
+#define CXN_HIDE_BLESSEDNESS 64 /* suppress blessed status, and its detection by priest */
 
 #define KXNFLAGS_NO_ARTICLE 0x01
 #define KXNFLAGS_SPELL      0x02  // Not the book, but the spell from it
@@ -185,6 +185,27 @@ enum getpos_retval {
     LOOK_ONCE        = 2, /* ';' -- skip and stop looping */
     LOOK_VERBOSE     = 3  /* ':' -- show more info w/o asking */
 };
+
+/* Area of effect aimed in getpos(), set with getpos_set_targeting_area() */
+enum targeting_area_shapes
+{
+    TARGETING_AREA_NONE = 0,
+    TARGETING_AREA_SQUARE,  /* max(|dx|, |dy|) <= radius */
+    TARGETING_AREA_DIAMOND  /* |dx| + |dy| <= radius */
+};
+
+enum targeting_area_kinds
+{
+    TARGETING_AREA_KIND_HARMFUL = 0,
+    TARGETING_AREA_KIND_CHARM
+};
+
+#define TARGETING_AREA_FLAGS_NONE                       0x00
+#define TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO 0x01 /* An invalid pick casts the effect centered on the hero */
+#define TARGETING_AREA_FLAGS_GAS_CLOUD                  0x02 /* Reaches the squares where a poison gas cloud shows */
+
+/* Value of an area spell's targeting trycnt at which an invalid pick casts the effect on the hero */
+#define TARGETING_FALLBACK_TRYCNT 5
 
 /*
  * This is the way the game ends.  If these are rearranged, the arrays
@@ -215,7 +236,8 @@ enum game_end_types {
     ESCAPED      = 20,
     ASCENDED     = 21,
     SNAPSHOT     = 22,
-    NUM_GAME_END_TYPES = 23
+    SNAPSHOT_AI  = 23,
+    NUM_GAME_END_TYPES = 24
 };
 
 /* game events log */
@@ -329,7 +351,7 @@ extern short tile2enlargement[MAX_TILES];
 
 #ifdef USE_TRAMPOLI /* this doesn't belong here, but we have little choice */
 #undef NDECL
-#define NDECL(f) f()
+#define f(void) f()
 #endif
 
 #include "extern.h"
@@ -396,6 +418,7 @@ extern short tile2enlargement[MAX_TILES];
 #define MM2_REVIVING                    0x00000020UL
 #define MM2_RANDOMIZE_SUBTYPE           0x00000040UL
 #define MM2_NAME_KNOWN                  0x00000080UL
+#define MM2_QUEST_COMPANION             0x00000100UL
 
 #define NO_MKCLASS_FLAGS                0x00000000UL /* use this rather than plain 0 */
 #define MKCLASS_FLAGS_IGNORE_DIFFICULTY 0x00000001UL /* ignore difficulty restrictions */
@@ -404,9 +427,10 @@ extern short tile2enlargement[MAX_TILES];
 
 #define GOODPOS_IGNOREYOU               0x80000000UL
 
-#define MONRNDTYPE_NORMAL  0
-#define MONRNDTYPE_TAME    1
-#define MONRNDTYPE_HOSTILE 2
+#define MONRNDTYPE_NORMAL   0
+#define MONRNDTYPE_TAME     1
+#define MONRNDTYPE_HOSTILE  2
+#define MONRNDTYPE_RAKSHASA 3
 
 #define mon_rndtype(m) (!(m) ? MONRNDTYPE_NORMAL : (m) == &youmonst || is_tame(m) ? MONRNDTYPE_TAME : !is_peaceful(m) ? MONRNDTYPE_HOSTILE : MONRNDTYPE_NORMAL)
 
@@ -461,6 +485,8 @@ extern short tile2enlargement[MAX_TILES];
 #define OBJECT_COMPARISON 0x100     /* compare objects with currently worn ones */
 #define WORN_UNSELECTABLE 0x200     /* worn objects are not selectable */
 #define SHOW_QUICK 0x400      /* show quick items */
+#define ALLOW_STASH 0x800     /* GUI may mark rows to be auto-stashed */
+#define STASH_BY_DEFAULT 0x1000 /* with ALLOW_STASH: rows are stashed unless marked otherwise */
 
 /* Flags to control query_category() */
 /* BY_NEXTHERE used by query_category() too, so skip 0x01 */
@@ -829,8 +855,8 @@ extern struct objclass saved_objects[NUM_OBJECTS];
 /* high priests aren't unique but are flagged as such to simplify something */
 #define UniqCritterIndx(mndx) ((mons[mndx].geno & G_UNIQ) != 0 && (mndx) != PM_HIGH_PRIEST)
 
-#define is_unpaid_shop_item(o, x, y) ((o) && ((o)->unpaid || ((o)->where == OBJ_FLOOR && !(o)->no_charge && costly_spot(x, y))))
-#define mon_does_not_pick_up_shop_items(m) ((m) && ((m)->ispartymember || (m)->issummoned || (m)->isminion))
+#define is_unpaid_shop_item(o, x, y) ((o) && (is_obj_unpaid((o)) || ((o)->where == OBJ_FLOOR && !is_obj_no_charge((o)) && costly_spot(x, y))))
+#define mon_does_not_pick_up_shop_items(m) ((m) && (is_mon_ispartymember((m)) || is_mon_issummoned((m)) || is_mon_isminion((m))))
 #define m_unpaid_item_no_pickup_at_location(m, o, x, y) (is_unpaid_shop_item(o, x, y) && mon_does_not_pick_up_shop_items(m))
 #define m_unpaid_item_no_pickup(m, o) m_unpaid_item_no_pickup_at_location(m, o, (o)->ox, (o)->oy)
 
@@ -845,11 +871,46 @@ extern struct objclass saved_objects[NUM_OBJECTS];
 #endif
 
 #if defined(__BEOS__) || defined(MICRO) || defined(OS2) || defined(ANDROID) || defined(GNH_MOBILE) || defined(WIN32)
-extern void FDECL(gnollhack_exit, (int)) NORETURN;
+extern void gnollhack_exit(int) NORETURN;
 #else
 #define gnollhack_exit exit
 #endif
 
 #define debugprint_pos() debugprint("Line %d in %s", __LINE__, basefilename(__FILE__))
+
+/* Polymorph-aware possessive phrases for monster names */
+#define name_possessive(name, noun) \
+    name_possessive_ex((name), (noun), FALSE, (const char *)0)
+#define Name_possessive2(name, noun) \
+    name_possessive_ex((name), (noun), TRUE, (const char *)0)
+#define mon_possessive(m, noun, func) \
+    name_possessive_ex((func)(m), (noun), FALSE, (const char *)0)
+#define Mon_possessive2(m, noun, func) \
+    name_possessive_ex((func)(m), (noun), TRUE, (const char *)0)
+#define mon_possessive_ex(m, noun, capitalize, alt_of, func) \
+    name_possessive_ex((func)(m), (noun), (capitalize), (alt_of))
+#define mon_nam_possessive(m, noun) \
+    name_possessive_ex(mon_nam(m), (noun), FALSE, (const char *)0)
+#define Monnam_possessive(m, noun) \
+    name_possessive_ex(mon_nam(m), (noun), TRUE, (const char *)0)
+#define mon_nam_possessive_ex(m, noun, alt_of) \
+    name_possessive_ex(mon_nam(m), (noun), FALSE, (alt_of))
+#define Monnam_possessive_ex(m, noun, alt_of) \
+    name_possessive_ex(mon_nam(m), (noun), TRUE, (alt_of))
+
+#define M_MOVE_NOMOVE_CAN_ATTACK    0
+#define M_MOVE_MOVED_CAN_ATTACK     1
+#define M_MOVE_DIED                 2
+#define M_MOVE_NOMOVE_NO_ATTACK     3
+
+#define STR_BONUS_PERCENTAGE_ADDITION 50
+#define STD_POLY_DIESIZE 500
+#define STD_POLY_CONSTANT 499
+#define standard_poly_rnd_duration() rn1(STD_POLY_DIESIZE, STD_POLY_CONSTANT + 1)
+#define u_innate_edibility_appraisal() (maybe_polyd(is_gnoll(youmonst.data), Race_if(PM_GNOLL)))
+#define u_have_edibility_appraisal() (u.uedibility || u_innate_edibility_appraisal() || Edibility_appraisal)
+#define u_innate_corpse_appraisal() (maybe_polyd(is_gnoll(youmonst.data), Race_if(PM_GNOLL)) || Role_if(PM_HEALER))
+#define u_can_appraise_corpses() (Corpse_property_appraisal || u_innate_corpse_appraisal())
+#define u_know_corpsenm(nm) ((mvitals[nm].mvflags & MV_KNOWS_CORPSE) != 0 || u_can_appraise_corpses())
 
 #endif /* HACK_H */

@@ -3,10 +3,10 @@
   <Import Project="files.props"/>
   <Target Name="Build"
      Inputs="$(DocDir)recover.txt"
-	 Outputs="$(BinDir)recover.txt">
-	<Copy SourceFiles="$(DocDir)recover.txt" DestinationFiles="$(BinDir)recover.txt"/>
+   Outputs="$(BinDir)recover.txt">
+  <Copy SourceFiles="$(DocDir)recover.txt" DestinationFiles="$(BinDir)recover.txt"/>
   </Target>
   <Target Name="Clean">
-	<Delete Files="$(BinDir)recover.txt"/>
+  <Delete Files="$(BinDir)recover.txt"/>
   </Target>
 </Project>

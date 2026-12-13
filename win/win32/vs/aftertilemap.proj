@@ -3,10 +3,10 @@
   <Import Project="files.props"/>
   <Target Name="Build"
      Inputs="$(ToolsDir)tilemap.exe"
-	 Outputs="$(SrcDir)tile.c">
-	<Exec Command="$(ToolsDir)tilemap.exe" WorkingDirectory="$(SrcDir)"/>
+   Outputs="$(SrcDir)tile.c">
+  <Exec Command="$(ToolsDir)tilemap.exe" WorkingDirectory="$(SrcDir)"/>
   </Target>
   <Target Name="Clean">
-	<Delete Files="$(SrcDir)tile.c"/>
+  <Delete Files="$(SrcDir)tile.c"/>
   </Target>
 </Project>

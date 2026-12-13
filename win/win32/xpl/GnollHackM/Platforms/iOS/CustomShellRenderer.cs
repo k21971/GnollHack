@@ -1,4 +1,4 @@
-﻿using Microsoft.Maui.Controls.Handlers.Compatibility;
+using Microsoft.Maui.Controls.Handlers.Compatibility;
 using Microsoft.Maui.Controls.Platform.Compatibility;
 using System;
 using System.Collections.Generic;
@@ -14,6 +14,10 @@ namespace GnollHackM.Platforms.iOS
         {
 
         }
+
+        // WORKAROUND(WA-MAUI-0030): Shell reports the status bar as visible while a modal page has no handler
+        public override bool PrefersStatusBarHidden() => StatusBarVisibility.RequestedHidden;
+
         protected override IShellSectionRenderer CreateShellSectionRenderer(ShellSection shellSection)
         {
             return new CustomSectionRenderer(this);
@@ -30,6 +34,8 @@ namespace GnollHackM.Platforms.iOS
         {
             base.ViewDidLoad();
             InteractivePopGestureRecognizer.Enabled = false;
+            // WORKAROUND(WA-MAUI-0029): Shell shows its navigation bar at startup before hiding it for the first page
+            SetNavigationBarHidden(true, false);
         }
     }
 }

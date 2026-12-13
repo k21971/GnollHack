@@ -6,9 +6,9 @@
 
 #include "hack.h"
 
-STATIC_DCL const char *NDECL(dev_name);
-STATIC_DCL void FDECL(get_mplname, (struct monst *, char *));
-STATIC_DCL void FDECL(mk_mplayer_armor, (struct monst *, SHORT_P));
+static const char *dev_name(void);
+static void get_mplname(struct monst *, char *);
+static void mk_mplayer_armor(struct monst *, short);
 
 /* These are the names of those who
  * contributed to the development of GnollHack 3.2/3.3/3.4/3.6.
@@ -16,7 +16,7 @@ STATIC_DCL void FDECL(mk_mplayer_armor, (struct monst *, SHORT_P));
  * Keep in alphabetical order within teams.
  * Same first name is entered once within each team.
  */
-STATIC_VAR const char *developers[] = {
+static const char *developers[] = {
     /* devteam */
     "Alex",    "Dave",   "Dean",    "Derek",   "Eric",    "Izchak",
     "Janet",   "Jessie", "Ken",     "Kevin",   "Michael", "Mike",
@@ -42,12 +42,12 @@ STATIC_VAR const char *developers[] = {
 };
 
 /* return a randomly chosen developer name */
-STATIC_OVL const char *
-dev_name()
+static const char *
+dev_name(void)
 {
-    register int i, m = 0, n = SIZE(developers);
-    register struct monst *mtmp;
-    register boolean match;
+    int i, m = 0, n = SIZE(developers);
+    struct monst *mtmp;
+    boolean match;
 
     do {
         match = FALSE;
@@ -69,10 +69,8 @@ dev_name()
     return (developers[i]);
 }
 
-STATIC_OVL void
-get_mplname(mtmp, nam)
-register struct monst *mtmp;
-char *nam;
+static void
+get_mplname(struct monst *mtmp, char *nam)
 {
     boolean fmlkind = is_female(mtmp->data);
     const char *devnam;
@@ -86,18 +84,16 @@ char *nam;
         Strcpy(nam, devnam);
 
     if (fmlkind || !strcmp(nam, "Janet"))
-        mtmp->female = 1;
+        set_mon_female(mtmp, 1);
     else
-        mtmp->female = 0;
+        set_mon_female(mtmp, 0);
     Strcat(nam, " the ");
     Strcat(nam, rank_of((int) mtmp->m_lev, mtmp->mnum,
-                        (boolean) mtmp->female));
+                        (boolean) is_mon_female(mtmp)));
 }
 
-STATIC_OVL void
-mk_mplayer_armor(mon, typ)
-struct monst *mon;
-short typ;
+static void
+mk_mplayer_armor(struct monst *mon, short typ)
 {
     struct obj *obj;
 
@@ -105,7 +101,7 @@ short typ;
         return;
     obj = mksobj(typ, FALSE, FALSE, FALSE);
     if (!rn2(3))
-        obj->oerodeproof = 1;
+        set_obj_oerodeproof(obj, 1);
     if (!rn2(3))
         curse(obj);
     if (!rn2(3))
@@ -119,12 +115,9 @@ short typ;
 }
 
 struct monst *
-mk_mplayer(ptr, x, y, special)
-register struct permonst *ptr;
-xchar x, y;
-register boolean special;
+mk_mplayer(struct permonst *ptr, xchar x, xchar y, boolean special)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
     char nam[PL_NSIZ];
 
     if (!is_mplayer(ptr))
@@ -151,11 +144,11 @@ register boolean special;
         if (special) {
             get_mplname(mtmp, nam);
             mtmp = christen_monst(mtmp, nam);
-            mtmp->u_know_mname = TRUE; /* They are pretty famous, too */
+            set_mon_u_know_mname(mtmp, TRUE); /* They are pretty famous, too */
             /* that's why they are "stuck" in the endgame :-) */
             (void) mongets(mtmp, FAKE_AMULET_OF_YENDOR);
         }
-        mtmp->mpeaceful = 0;
+        set_mon_mpeaceful(mtmp, 0);
         set_mhostility(mtmp); /* peaceful may have changed again */
 
         /* default equipment; much of it will be overridden below */
@@ -274,9 +267,9 @@ register boolean special;
             otmp = mksobj(weapon, TRUE, FALSE, FALSE);
             otmp->enchantment = (special ? rn1(5, 4) : rn2(4));
             if (!rn2(3))
-                otmp->oerodeproof = 1;
+                set_obj_oerodeproof(otmp, 1);
             else if (!rn2(2))
-                otmp->greased = 1;
+                set_obj_greased(otmp, 1);
             if (special && rn2(2))
                 otmp = mk_artifact(otmp, A_NONE, MKARTIFACT_FLAGS_NO_VORPAL_WEAPONS);
             /* usually increase stack size if stackable weapon */
@@ -340,9 +333,7 @@ register boolean special;
  * fill up the overflow.
  */
 void
-create_mplayers(num, special)
-register int num;
-boolean special;
+create_mplayers(int num, boolean special)
 {
     int pm, x, y;
     struct monst fakemon;
@@ -371,8 +362,7 @@ boolean special;
 }
 
 void
-mplayer_talk(mtmp)
-register struct monst *mtmp;
+mplayer_talk(struct monst *mtmp)
 {
     static const char
         *same_class_msg[3] = {

@@ -11,39 +11,38 @@
 #include "hack.h"
 #include "dlb.h"
 
-STATIC_DCL boolean FDECL(is_swallow_sym, (nhsym));
-STATIC_DCL int FDECL(append_str, (char *, const char *));
-STATIC_DCL void FDECL(look_at_object, (char *, int, int, int));
-STATIC_DCL void FDECL(look_at_monster, (char *, char *, char*,
-                                        struct monst *, int, int));
-STATIC_DCL struct permonst *FDECL(lookat, (int, int, char *, char*, char *));
-STATIC_DCL void FDECL(checkfile, (char *, struct permonst *,
-                                  BOOLEAN_P, BOOLEAN_P, char *));
-STATIC_DCL void FDECL(look_all, (BOOLEAN_P,BOOLEAN_P));
-STATIC_DCL void FDECL(do_supplemental_info, (char *, struct permonst *,
-                                             BOOLEAN_P));
-STATIC_DCL void FDECL(print_decoration_ending, (char*, int, int));
-STATIC_DCL void NDECL(whatdoes_help);
-STATIC_DCL void NDECL(docontact);
-STATIC_DCL void NDECL(dispfile_help);
-STATIC_DCL void NDECL(dispfile_shelp);
-STATIC_DCL void NDECL(dispfile_optionfile);
-STATIC_DCL void NDECL(dispfile_license);
-STATIC_DCL void NDECL(dispfile_credits);
-STATIC_DCL void NDECL(dispfile_debughelp);
-STATIC_DCL void NDECL(hmenu_doextversion);
-STATIC_DCL void NDECL(hmenu_dohistory);
-STATIC_DCL void NDECL(hmenu_dowhatis);
-STATIC_DCL void NDECL(hmenu_dowhatdoes);
-STATIC_DCL void NDECL(hmenu_doextlist);
+static boolean is_swallow_sym(nhsym);
+static int append_str(char *, const char *);
+static void look_at_object(char *, int, int, int);
+static void look_at_monster(char *, char *, char*,
+                                        struct monst *, int, int);
+static struct permonst *lookat(int, int, char *, char*, char *);
+static void checkfile(char *, struct permonst *,
+                                  boolean, boolean, char *);
+static void look_all(boolean,boolean);
+static void do_supplemental_info(char *, struct permonst *,
+                                             boolean);
+static void print_decoration_ending(char*, int, int);
+static void whatdoes_help(void);
+static void docontact(void);
+static void dispfile_help(void);
+static void dispfile_shelp(void);
+static void dispfile_optionfile(void);
+static void dispfile_license(void);
+static void dispfile_credits(void);
+static void dispfile_debughelp(void);
+static void hmenu_doextversion(void);
+static void hmenu_dohistory(void);
+static void hmenu_dowhatis(void);
+static void hmenu_dowhatdoes(void);
+static void hmenu_doextlist(void);
 #ifdef PORT_HELP
-extern void NDECL(port_help);
+extern void port_help(void);
 #endif
 
 /* Returns "true" for characters that could represent a monster's stomach. */
-STATIC_OVL boolean
-is_swallow_sym(c)
-nhsym c;
+static boolean
+is_swallow_sym(nhsym c)
 {
     int i;
 
@@ -58,10 +57,8 @@ nhsym c;
  * a substring of buf.  Return 1 if the string was appended, 0 otherwise.
  * It is expected that buf is of size BUFSZ.
  */
-STATIC_OVL int
-append_str(buf, new_str)
-char *buf;
-const char *new_str;
+static int
+append_str(char *buf, const char *new_str)
 {
     size_t space_left; /* space remaining in buf */
 
@@ -78,8 +75,7 @@ const char *new_str;
 
 /* shared by monster probing (via query_objlist!) as well as lookat() */
 char *
-self_lookat(outbuf)
-char *outbuf;
+self_lookat(char *outbuf)
 {
     char race[QBUFSZ];
 
@@ -98,18 +94,19 @@ char *outbuf;
     return outbuf;
 }
 
+/*
+ * Parameters:
+ *   altmon: for probing: if mimicking a monster, say so
+ */
 /* describe a hidden monster; used for look_at during extended monster
    detection and for probing; also when looking at self */
 void
-mhidden_description(mon, altmon, outbuf)
-struct monst *mon;
-boolean altmon; /* for probing: if mimicking a monster, say so */
-char *outbuf;
+mhidden_description(struct monst *mon, boolean altmon, char *outbuf)
 {
     struct obj *otmp;
     boolean fakeobj, isyou = (mon == &youmonst);
     int x = isyou ? u.ux : mon->mx, y = isyou ? u.uy : mon->my;
-    int glyph = !isok(x, y) ? NO_GLYPH : abs((level.flags.hero_memory && !isyou) ? levl[x][y].hero_memory_layers.glyph
+    int glyph = !isok(x, y) ? NO_GLYPH : abs((is_levflag_hero_memory(&level.flags) && !isyou) ? levl[x][y].hero_memory_layers.glyph
                                                     : glyph_at(x, y));
 
     *outbuf = '\0';
@@ -138,8 +135,8 @@ char *outbuf;
     } else if (M_AP_TYPE(mon) == M_AP_MONSTER) {
         if (altmon)
             Sprintf(outbuf, ", masquerading as %s",
-                    an(pm_monster_name(&mons[mon->mappearance], mon->female)));
-    } else if (isyou ? u.uundetected : mon->mundetected) {
+                    an(pm_monster_name(&mons[mon->mappearance], is_mon_female(mon))));
+    } else if (isyou ? u.uundetected : is_mon_mundetected(mon)) {
         Strcpy(outbuf, ", hiding");
         if (hides_under(mon->data)) {
             Strcat(outbuf, " under ");
@@ -161,9 +158,7 @@ char *outbuf;
 
 /* extracted from lookat(); also used by namefloorobj() */
 boolean
-object_from_map(glyph, x, y, obj_p)
-int glyph, x, y;
-struct obj **obj_p;
+object_from_map(int glyph, int x, int y, struct obj **obj_p)
 {
     boolean fakeobj = FALSE, mimic_obj = FALSE;
     struct monst *mtmp;
@@ -262,7 +257,7 @@ struct obj **obj_p;
         /* extra fields needed for shop price with doname() formatting */
         otmp->where = OBJ_FLOOR;
         otmp->ox = x, otmp->oy = y;
-        otmp->no_charge = (otmp->otyp == STRANGE_OBJECT && costly_spot(x, y));
+        set_obj_no_charge(otmp, (otmp->otyp == STRANGE_OBJECT && costly_spot(x, y)));
     }
 
     if (otmp && (otmp->otyp == CORPSE || otmp->otyp == STATUE || otmp->otyp == FIGURINE) && (otmp->corpsenm <= NON_PM || otmp->corpsenm >= NUM_MONSTERS)) /* Insurance */
@@ -279,22 +274,24 @@ struct obj **obj_p;
         && (fakeobj || otmp->where == OBJ_FLOOR) /* not buried */
         /* terrain mode views what's already known, doesn't learn new stuff */
         && !iflags.terrainmode) /* so don't set dknown when in terrain mode */
-        otmp->dknown = 1; /* if a pile, clearly see the top item only */
+        set_obj_dknown(otmp, 1); /* if a pile, clearly see the top item only */
 
     if (fakeobj && mtmp && mimic_obj &&
-        (otmp->dknown || (M_AP_FLAG(mtmp) & M_AP_F_DKNOWN))) 
+        (is_obj_dknown(otmp) || (M_AP_FLAG(mtmp) & M_AP_F_DKNOWN))) 
     {
             mtmp->m_ap_type |= M_AP_F_DKNOWN;
-            otmp->dknown = 1;
+            set_obj_dknown(otmp, 1);
     }
     *obj_p = otmp;
     return fakeobj; /* when True, caller needs to dealloc *obj_p */
 }
 
-STATIC_OVL void
-look_at_object(buf, x, y, glyph)
-char *buf; /* output buffer */
-int x, y, glyph;
+/*
+ * Parameters:
+ *   buf: output buffer
+ */
+static void
+look_at_object(char *buf, int x, int y, int glyph)
 {
     if (!isok(x, y))
         return;
@@ -304,15 +301,28 @@ int x, y, glyph;
 
     if (otmp)
     {
+        debugprint("look_at_object: otyp=%d, hallu=%d, fakeobj=%d, hasname=%d, hasdescr=%d, dump=%d, dknown=%d", 
+            otmp->otyp, Hallucination, (int)fakeobj, 
+            otmp->otyp > STRANGE_OBJECT && otmp->otyp < NUM_OBJECTS ? OBJ_NAME(objects[otmp->otyp]) != 0 : -1, 
+            otmp->otyp > STRANGE_OBJECT && otmp->otyp < NUM_OBJECTS ? OBJ_DESCR(objects[otmp->otyp]) != 0 : -1,
+            (int)iflags.in_dumplog, (int)is_obj_dknown(otmp));
         const char* used_obj_name = (otmp->otyp > STRANGE_OBJECT && otmp->otyp < NUM_OBJECTS && OBJ_NAME(objects[otmp->otyp]))
-            ? (iflags.in_dumplog ? aqcxname(otmp) : distant_name(otmp, otmp->dknown ? doname_with_price : doname_vague_quan))
+            ? (iflags.in_dumplog ? aqcxname(otmp) : distant_name(otmp, is_obj_dknown(otmp) ? doname_with_price : doname_vague_quan))
             : obj_descr[STRANGE_OBJECT].oc_name;
 
         Strcpy(buf, used_obj_name ? used_obj_name : "indescribable object");
 
-        if (fakeobj) 
+        if (iflags.dumping_ai_snapshot)
         {
-            debugprint("look_at_object");
+            char agebuf[BUFSZ];
+
+            ai_corpse_age_text(otmp, agebuf);
+            if (*agebuf && strlen(buf) + strlen(agebuf) + 3 < BUFSZ)
+                Sprintf(eos(buf), " [%s]", agebuf);
+        }
+
+        if (fakeobj)
+        {
             otmp->where = OBJ_FREE; /* object_from_map set it to OBJ_FLOOR */
             dealloc_obj(otmp), otmp = 0;
         }
@@ -335,31 +345,33 @@ int x, y, glyph;
     return;
 }
 
-STATIC_OVL void
-look_at_monster(buf, simplebuf, extrabuf, mtmp, x, y)
-char *buf, *simplebuf, *extrabuf; /* buf: output, simplebuf: for searching encyclopedia, extrabuf: optional output */
-struct monst *mtmp;
-int x, y;
+/*
+ * Parameters:
+ *   buf, simplebuf, extrabuf: buf: output, simplebuf: for searching encyclopedia, extrabuf: optional output
+ */
+static void
+look_at_monster(char *buf, char *simplebuf, char *extrabuf, struct monst *mtmp, int x, int y)
 {
     char *name, monnambuf[BUFSZ], headbuf[BUFSZ], tmpbuf[BUFSZ];
+    struct permonst *pm = (M_AP_TYPE(mtmp) == M_AP_MONSTER && mtmp->mappearance < NUM_MONSTERS && !Can_detect_mimic(mtmp)) ? &mons[mtmp->mappearance] : mtmp->data;
     boolean accurate = !Hallucination;
-    boolean show_monster_type = accurate && (mtmp->isshk || has_umname(mtmp) || (has_mname(mtmp) && mtmp->u_know_mname)) && !is_mname_proper_name(mtmp->data);
+    boolean show_monster_type = accurate && (is_mon_isshk(mtmp) || has_umname(mtmp) || (has_mname(mtmp) && is_mon_u_know_mname(mtmp))) && !is_mname_proper_name(pm);
 
-    name = (mtmp->data == &mons[PM_COYOTE] && accurate)
+    name = (pm == &mons[PM_COYOTE] && accurate)
               ? coyotename(mtmp, monnambuf)
               : distant_monnam(mtmp, ARTICLE_NONE, monnambuf);
 
     if (simplebuf)
     {
         if (show_monster_type)
-            Strcpy(simplebuf, pm_monster_name(mtmp->data, mtmp->female));
+            Strcpy(simplebuf, pm_monster_name(pm, is_mon_female(mtmp)));
         else
             Strcpy(simplebuf, name);
     }
 
     Strcpy(headbuf, "");
 
-    if ((mtmp->data->heads > 3 && !(mtmp->data->geno & G_UNIQ) && !is_mname_proper_name(mtmp->data)) || (mtmp->data->heads > 1 && mtmp->heads_left != mtmp->data->heads))
+    if ((pm->heads > 3 && !(pm->geno & G_UNIQ) && !is_mname_proper_name(pm)) || (pm->heads > 1 && mtmp->heads_left != pm->heads))
         Sprintf(headbuf, "%d-headed ", mtmp->heads_left);
 
     Strcpy(tmpbuf, "");
@@ -372,27 +384,30 @@ int x, y;
         headbuf,
         name);
 
-    Sprintf(buf, "level %d %s%s", accurate ? mtmp->data->difficulty : rn2(3) ? rnd(30) : rnd(80),
+    Sprintf(buf, "level %d %s%s",
+            accurate ? pm->difficulty
+            : rn2_on_display_rng(3) ? 1 + rn2_on_display_rng(30)
+                                    : 1 + rn2_on_display_rng(80),
             (mtmp->mx != x || mtmp->my != y)
                 ? "tail of "
                 : "",
-        (mtmp->mx != x || mtmp->my != y) && !((mtmp->isshk || has_umname(mtmp) || (has_mname(mtmp) && mtmp->u_know_mname) || (is_mplayer(mtmp->data) && strstri(name, " the ") != 0) || is_mname_proper_name(mtmp->data)) && accurate) ? an(tmpbuf) : tmpbuf);
+        (mtmp->mx != x || mtmp->my != y) && !((is_mon_isshk(mtmp) || has_umname(mtmp) || (has_mname(mtmp) && is_mon_u_know_mname(mtmp)) || (is_mplayer(pm) && strstri(name, " the ") != 0) || is_mname_proper_name(pm)) && accurate) ? an(tmpbuf) : tmpbuf);
 
     if (show_monster_type)
-        Sprintf(eos(buf), ", %s", an(pm_monster_name(mtmp->data, mtmp->female)));
+        Sprintf(eos(buf), ", %s", an(pm_monster_name(pm, is_mon_female(mtmp))));
 
     if (u.ustuck == mtmp) {
         if (u.uswallow || iflags.save_uswallow) /* monster detection */
-            Strcat(buf, is_animal(mtmp->data)
+            Strcat(buf, is_animal(pm)
                           ? ", swallowing you" : ", engulfing you");
         else
             Strcat(buf, (Upolyd && sticks(youmonst.data))
                           ? ", being held" : ", holding you");
     }
-    if (mtmp->mleashed)
+    if (is_mon_mleashed(mtmp))
         Strcat(buf, ", leashed to you");
 
-    if (mtmp->mtrapped && cansee(mtmp->mx, mtmp->my)) {
+    if (is_mon_mtrapped(mtmp) && cansee(mtmp->mx, mtmp->my)) {
         struct trap *t = t_at(mtmp->mx, mtmp->my);
         int tt = t ? t->ttyp : NO_TRAP;
 
@@ -404,7 +419,7 @@ int x, y;
 
     /* we know the hero sees a monster at this location, but if it's shown
        due to persistant monster detection he might remember something else */
-    if (mtmp->mundetected || M_AP_TYPE(mtmp))
+    if (is_mon_mundetected(mtmp) || M_AP_TYPE(mtmp))
         mhidden_description(mtmp, FALSE, eos(buf));
 
     if (is_tame(mtmp))
@@ -416,6 +431,27 @@ int x, y;
                 Sprintf(eos(buf), ", starving");
             else if (monstermoves >= EDOG(mtmp)->hungrytime)
                     Sprintf(eos(buf), ", hungry");
+        }
+    }
+    /* the conditions drawn on the creature's tile; flying, levitating and
+       lycanthropy go by species there, which the name already conveys */
+    if (iflags.dumping_ai_snapshot && accurate && !u.uswallow
+        && mtmp->mx == x && mtmp->my == y)
+    {
+        uint64_t conds = get_m_condition_bits(mtmp)
+                         & ~(uint64_t) (BL_MASK_LEV | BL_MASK_FLY
+                                        | BL_MASK_LYCANTHROPY);
+        char condbuf[BUFSZ];
+        int cond;
+
+        for (cond = 0; cond < NUM_BL_CONDITIONS; cond++)
+        {
+            if ((conds & ((uint64_t) 1 << cond)) == 0
+                || !condition_names[cond])
+                continue;
+            Strcpy(condbuf, condition_names[cond]);
+            *condbuf = lowc(*condbuf);
+            Sprintf(eos(buf), ", %s", condbuf);
         }
     }
     if (extrabuf) {
@@ -474,7 +510,7 @@ int x, y;
                 } else {
                     uint64_t mW = (context.warntype.obj
                                         | context.warntype.polyd),
-                                  m2 = mtmp->data->mflags2;
+                                  m2 = pm->mflags2;
                     const char *whom = ((mW & M2_HUMAN & m2) ? "humans"
                                         : (mW & M2_ELF & m2) ? "elves"
                                           : (mW & M2_ORC & m2) ? "orcs"
@@ -497,10 +533,8 @@ int x, y;
     } /* extrabuf is non-null */
 }
 
-STATIC_OVL
-void print_decoration_ending(buf, x, y)
-char* buf;
-int x, y;
+static
+void print_decoration_ending(char *buf, int x, int y)
 {
     if (levl[x][y].decoration_typ > 0 && (decoration_type_definitions[levl[x][y].decoration_typ].dflags & DECORATION_TYPE_FLAGS_ADD_OTHER_ITEM_DESCRIPTIONS) != 0)
     {
@@ -534,10 +568,8 @@ int x, y;
  * Return the name of the glyph found at (x,y).
  * If not hallucinating and the glyph is a monster, also monster data.
  */
-STATIC_OVL struct permonst *
-lookat(x, y, buf, simplebuf, extrabuf)
-int x, y;
-char *buf, *simplebuf, *extrabuf;
+static struct permonst *
+lookat(int x, int y, char *buf, char *simplebuf, char *extrabuf)
 {
     if (!buf || !simplebuf || !extrabuf)
         return (struct permonst*)0;
@@ -609,20 +641,32 @@ char *buf, *simplebuf, *extrabuf;
             if (is_tame(mtmp))
             {
                 print_mstatusline(buf, mtmp, ARTICLE_NONE, TRUE);
-                Strcpy(simplebuf, pm_monster_name(mtmp->data, mtmp->female));
+                Strcpy(simplebuf, pm_monster_name(mtmp->data, is_mon_female(mtmp)));
             }
             else
             {
                 look_at_monster(buf, simplebuf, extrabuf, mtmp, x, y);
             }
-            pm = mtmp->data;
-            if(has_umname(mtmp) || (has_mname(mtmp) && mtmp->u_know_mname))
+            pm = (M_AP_TYPE(mtmp) == M_AP_MONSTER && mtmp->mappearance < NUM_MONSTERS && !Can_detect_mimic(mtmp)) ? &mons[mtmp->mappearance] : mtmp->data;
+            if(has_umname(mtmp) || (has_mname(mtmp) && is_mon_u_know_mname(mtmp)))
                 noarticle = TRUE;
         }
         else if (Hallucination)
         {
             /* 'monster' must actually be a statue */
             Strcpy(buf, rndmonnam((char*)0));
+        }
+        else
+        {
+            /* outdated monster glyph, e.g. a statue drawn while hallucinating */
+            debugprint("lookat: monster glyph %d without monster at <%d,%d>", glyph, x, y);
+            if (vobj_at(x, y) && cansee(x, y))
+            {
+                noarticle = TRUE;
+                look_at_object(buf, x, y, obj_to_glyph(vobj_at(x, y), rn2_on_display_rng));
+            }
+            else
+                Strcpy(buf, invisexplain);
         }
     }
     else if (glyph_is_object(glyph))
@@ -784,7 +828,7 @@ char *buf, *simplebuf, *extrabuf;
                 ) && cansee(x, y))
             {
                 char buf2[BUFSZ * 2];
-                Sprintf(buf2, "%s%s", levl[x][y].lamplit ? "lit " : "unlit ", buf);
+                Sprintf(buf2, "%s%s", is_levl_lamplit(&levl[x][y]) ? "lit " : "unlit ", buf);
                 Strcpy(buf, buf2);
             }
             break;
@@ -801,9 +845,12 @@ char *buf, *simplebuf, *extrabuf;
             || strcmp(exbuf, "land") == 0
             || strcmp(exbuf, "water") == 0);
 
-    Strcpy(buf, article == 2 ? the(exbuf)
-        : article == 1 ? an(exbuf) : exbuf);
-    
+    if (*exbuf)
+        Strcpy(buf, article == 2 ? the(exbuf)
+            : article == 1 ? an(exbuf) : exbuf);
+    else /* legitimate for zap, missile and shield effect symbols */
+        debugprint("lookat: empty description for glyph %d at <%d,%d>", glyph, x, y);
+
     if (!*simplebuf)
         Strcpy(simplebuf, buf);
     return (pm && !Hallucination) ? pm : (struct permonst *) 0;
@@ -819,12 +866,8 @@ char *buf, *simplebuf, *extrabuf;
  *       lcase() for data.base lookup so that we can have a clean key.
  *       Therefore, we create a copy of inp _just_ for data.base lookup.
  */
-STATIC_OVL void
-checkfile(inp, pm, user_typed_name, without_asking, supplemental_name)
-char *inp;
-struct permonst *pm;
-boolean user_typed_name, without_asking;
-char *supplemental_name;
+static void
+checkfile(char *inp, struct permonst *pm, boolean user_typed_name, boolean without_asking, char *supplemental_name)
 {
     dlb *fp;
     char buf[BUFSZ], newstr[BUFSZ], givenname[BUFSZ];
@@ -1097,13 +1140,7 @@ char *supplemental_name;
 }
 
 int
-do_screen_description(cc, looked, sym, out_str, firstmatch, for_supplement)
-coord cc;
-boolean looked;
-nhsym sym;
-char *out_str;
-const char **firstmatch;
-struct permonst **for_supplement;
+do_screen_description(coord cc, boolean looked, nhsym sym, char *out_str, const char **firstmatch, struct permonst **for_supplement)
 {
     static const char mon_interior[] = "the interior of a monster",
                       unreconnoitered[] = "unreconnoitered";
@@ -1327,7 +1364,7 @@ struct permonst **for_supplement;
                             ) && cansee(cc.x, cc.y))
                         {
                             char buf2[BUFSZ * 2];
-                            Sprintf(buf2, "%s%s", levl[cc.x][cc.y].lamplit ? "lit " : "unlit ", decoration_buf);
+                            Sprintf(buf2, "%s%s", is_levl_lamplit(&levl[cc.x][cc.y]) ? "lit " : "unlit ", decoration_buf);
                             Strcpy(decoration_buf, buf2);
                         }
                         x_str = decoration_buf;
@@ -1472,7 +1509,8 @@ struct permonst **for_supplement;
             pm = lookat(cc.x, cc.y, look_buf, simple_buf, extrabuf);
             if (pm && for_supplement)
                 *for_supplement = pm;
-            *firstmatch = simple_buf;
+            if (*simple_buf)
+                *firstmatch = simple_buf;
 
             if (*look_buf)
             {
@@ -1529,9 +1567,7 @@ struct permonst **for_supplement;
 const char what_is_an_unknown_object[] = "an unknown object";
 
 int
-do_look(mode, click_cc)
-int mode;
-coord *click_cc;
+do_look(int mode, coord *click_cc)
 {
     boolean quick = (mode == 1); /* use cursor; don't search for "more info" */
     boolean clicklook = (mode == 2); /* right mouse-click method */
@@ -1559,7 +1595,7 @@ coord *click_cc;
 
             any = zeroany;
             win = create_nhwindow(NHW_MENU);
-            start_menu_ex(win, GHMENU_STYLE_CHOOSE_COMMAND);
+            start_menu_style(win, GHMENU_STYLE_CHOOSE_COMMAND);
             any.a_char = '/';
             /* 'y' and 'n' to keep backwards compatibility with previous
                versions: "Specify unknown object by cursor?" */
@@ -1747,10 +1783,13 @@ coord *click_cc;
     return 0;
 }
 
-STATIC_OVL void
-look_all(nearby, do_mons)
-boolean nearby; /* True => within BOLTLIM, False => entire map */
-boolean do_mons; /* True => monsters, False => objects */
+/*
+ * Parameters:
+ *   nearby: True => within BOLTLIM, False => entire map
+ *   do_mons: True => monsters, False => objects
+ */
+static void
+look_all(boolean nearby, boolean do_mons)
 {
     winid win;
     int x, y, lo_x, lo_y, hi_x, hi_y, glyph, count = 0;
@@ -1835,7 +1874,7 @@ boolean do_mons; /* True => monsters, False => objects */
     destroy_nhwindow(win);
 }
 
-STATIC_VAR const char *suptext1[] = {
+static const char *suptext1[] = {
     "%s is a member of a marauding horde of orcs",
     "rumored to have brutally attacked and plundered",
     "the ordinarily sheltered town that is located ",
@@ -1847,7 +1886,7 @@ STATIC_VAR const char *suptext1[] = {
     (char *) 0,
 };
 
-STATIC_VAR const char *suptext2[] = {
+static const char *suptext2[] = {
     "\"%s\" is the common dungeon name of",
     "a nefarious orc who is known to acquire property",
     "from thieves and sell it off for profit.",
@@ -1858,10 +1897,7 @@ STATIC_VAR const char *suptext2[] = {
 };
 
 void
-do_supplemental_info(name, pm, without_asking)
-char *name;
-struct permonst *pm;
-boolean without_asking;
+do_supplemental_info(char *name, struct permonst *pm, boolean without_asking)
 {
     const char **textp;
     winid datawin = WIN_ERR;
@@ -1925,26 +1961,27 @@ boolean without_asking;
 
 /* the '/' command */
 int
-dowhatis()
+dowhatis(void)
 {
     return do_look(0, (coord *) 0);
 }
 
 /* the ';' command */
 int
-doquickwhatis()
+doquickwhatis(void)
 {
     return do_look(1, (coord *) 0);
 }
 
 /* the '^' command */
 int
-doidtrap()
+doidtrap(void)
 {
-    register struct trap *trap;
+    struct trap *trap;
     int x, y, tt, glyph;
 
-    if (!getdir("^"))
+    debugprint_pos();
+    if (!getdir("^", "Identify trap", (const char *) 0))
         return 0;
     x = u.ux + u.dx;
     y = u.uy + u.dy;
@@ -2023,8 +2060,8 @@ doidtrap()
     rest_on_space, #if SHELL, #if SUSPEND) are booleans.
 */
 
-STATIC_DCL void
-whatdoes_help()
+static void
+whatdoes_help(void)
 {
     dlb *fp;
     char *p, buf[BUFSZ];
@@ -2052,19 +2089,16 @@ whatdoes_help()
 #if 0
 #define WD_STACKLIMIT 5
 struct wd_stack_frame {
-    Bitfield(active, 1);
-    Bitfield(been_true, 1);
-    Bitfield(else_seen, 1);
+    boolean active;
+    boolean been_true;
+    boolean else_seen;
 };
 
-STATIC_DCL boolean FDECL(whatdoes_cond, (char *, struct wd_stack_frame *,
-                                         int *, int));
+static boolean whatdoes_cond(char *, struct wd_stack_frame *,
+                                         int *, int);
 
-STATIC_OVL boolean
-whatdoes_cond(buf, stack, depth, lnum)
-char *buf;
-struct wd_stack_frame *stack;
-int *depth, lnum;
+static boolean
+whatdoes_cond(char *buf, struct wd_stack_frame *stack, int *depth, int lnum)
 {
     const char badstackfmt[] = "cmdhlp: too many &%c directives at line %d.";
     boolean newcond, neg, gotopt;
@@ -2183,9 +2217,7 @@ int *depth, lnum;
 #endif /* 0 */
 
 char *
-dowhatdoes_core(q, cbuf)
-char q;
-char *cbuf;
+dowhatdoes_core(char q, char *cbuf)
 {
     char buf[BUFSZ];
 #if 0
@@ -2263,20 +2295,22 @@ char *cbuf;
 #endif /* 0 */
 }
 
+static boolean whatdoes_hint_given = FALSE;
+
 int
-dowhatdoes()
+dowhatdoes(void)
 {
-    static boolean once = FALSE;
     char bufr[BUFSZ];
     char q, *reslt;
 
-    if (!once) {
+    if (!whatdoes_hint_given)
+    {
         pline("Ask about '&' or '?' to get more info.%s",
 #ifdef ALTMETA
               iflags.altmeta ? "  (For ESC, type it twice.)" :
 #endif
               "");
-        once = TRUE;
+        whatdoes_hint_given = TRUE;
     }
 #if defined(UNIX) || defined(VMS)
     introff(); /* disables ^C but not ^\ */
@@ -2308,8 +2342,8 @@ dowhatdoes()
     return 0;
 }
 
-STATIC_OVL void
-docontact(VOID_ARGS)
+static void
+docontact(void)
 {
     winid cwin = create_nhwindow(NHW_TEXT);
     char buf[BUFSZ];
@@ -2339,74 +2373,74 @@ docontact(VOID_ARGS)
 }
 
 void
-dispfile_help(VOID_ARGS)
+dispfile_help(void)
 {
     display_file(HELP, TRUE);
 }
 
 void
-dispfile_shelp(VOID_ARGS)
+dispfile_shelp(void)
 {
     display_file(SHELP, TRUE);
 }
 
 void
-dispfile_optionfile(VOID_ARGS)
+dispfile_optionfile(void)
 {
     display_file(OPTIONFILE, TRUE);
 }
 
 void
-dispfile_license(VOID_ARGS)
+dispfile_license(void)
 {
     display_file(LICENSE, TRUE);
 }
 
 void
-dispfile_credits(VOID_ARGS)
+dispfile_credits(void)
 {
     display_file(CREDITSFILE, TRUE);
 }
 
 
 void
-dispfile_debughelp(VOID_ARGS)
+dispfile_debughelp(void)
 {
     display_file(DEBUGHELP, TRUE);
 }
 
 void
-hmenu_doextversion(VOID_ARGS)
+hmenu_doextversion(void)
 {
     (void) doextversion();
 }
 
 void
-hmenu_dohistory(VOID_ARGS)
+hmenu_dohistory(void)
 {
     (void) dohistory();
 }
 
 void
-hmenu_dowhatis(VOID_ARGS)
+hmenu_dowhatis(void)
 {
     (void) dowhatis();
 }
 
 void
-hmenu_dowhatdoes(VOID_ARGS)
+hmenu_dowhatdoes(void)
 {
     (void) dowhatdoes();
 }
 
 void
-hmenu_doextlist(VOID_ARGS)
+hmenu_doextlist(void)
 {
     (void) doextlist();
 }
 
 void
-domenucontrols(VOID_ARGS)
+domenucontrols(void)
 {
     winid cwin = create_nhwindow(NHW_TEXT);
     show_menu_controls(cwin, FALSE);
@@ -2415,8 +2449,8 @@ domenucontrols(VOID_ARGS)
 }
 
 /* data for dohelp() */
-STATIC_VAR const struct {
-    void NDECL((*f));
+static const struct {
+    void (*f)(void);
     const char *text;
 } help_menu_items[] = {
     { hmenu_doextversion, "About GnollHack (version information)." },
@@ -2437,12 +2471,12 @@ STATIC_VAR const struct {
     { port_help, "%s-specific help and commands." },
 #endif
     { dispfile_debughelp, "List of wizard-mode commands." },
-    { (void NDECL((*))) 0, (char *) 0 }
+    { (void (*)(void)) 0, (char *) 0 }
 };
 
 /* the '?' command */
 int
-dohelp()
+dohelp(void)
 {
     winid tmpwin = create_nhwindow(NHW_MENU);
     char helpbuf[QBUFSZ];
@@ -2452,7 +2486,7 @@ dohelp()
     int sel;
 
     any = zeroany; /* zero all bits */
-    start_menu_ex(tmpwin, GHMENU_STYLE_HELP);
+    start_menu_style(tmpwin, GHMENU_STYLE_HELP);
 
     for (i = 0; help_menu_items[i].text; i++) {
         if (!wizard && help_menu_items[i].f == dispfile_debughelp)
@@ -2479,10 +2513,838 @@ dohelp()
 
 /* the 'V' command; also a choice for '?' */
 int
-dohistory()
+dohistory(void)
 {
     display_file(HISTORY, TRUE);
     return 0;
+}
+
+#if defined(DUMPLOG) || defined(DUMPHTML)
+
+/*
+ * AI snapshot map legend.
+ *
+ * The Overseer AI reads the snapshot's ASCII map as plain text, with no
+ * tileset and none of the hover tooltips html_dump_glyph() gives a human
+ * reading the HTML dumplog.  On its own that map is close to unreadable: a
+ * corridor and a sink are both '#', every trap is '^', and a blank cell looks
+ * like empty floor when it really means "never seen, or solid rock".
+ *
+ * dump_map_legend_ai() is printed between the "Map:" heading and the map
+ * itself, in three sections:
+ *   - reading notes: the coordinate system, what a blank cell means, that the
+ *     map is hero memory rather than live vision, plus caveats for
+ *     hallucination, blindness, being engulfed, and arboreal levels
+ *   - the symbols actually present on this map, with generic meanings from the
+ *     same tables do_screen_description() uses, and a cell count each
+ *   - notable positions with their distance and compass offset from the
+ *     hero, symbol, color, and the description lookat() would give
+ *
+ * It works in three stages: walk every map cell once and accumulate two flat
+ * lists (one entry per distinct symbol seen, one per notable position), sort
+ * them, then print.  Everything either list needs to know about a kind of
+ * thing - what to call it, and whether it earns coordinate lines at all -
+ * lives in the single legend_kinds[] table.
+ *
+ * Bulk terrain deliberately gets a cell count but no coordinate lines, which
+ * is what keeps the legend short on water levels and arboreal ones.
+ *
+ * Snapshot-only, like the format_for_ai parts of list_discoveries(): a human
+ * reading a dumplog has the tileset, the tooltips and the game itself in front
+ * of them and needs none of this.
+ */
+
+/* maximum coordinate lines per kind, so that an item-strewn level cannot push
+   the rest of the snapshot past the reader's size limit */
+#define LEGEND_MAX_PER_KIND 40
+
+/* One classification for both lists, in print order. */
+enum legend_kinds_types {
+    LEGEND_KIND_CREATURE = 0,
+    LEGEND_KIND_OBJECT,
+    LEGEND_KIND_TRAP,
+    LEGEND_KIND_FEATURE,
+    LEGEND_KIND_TERRAIN,
+    LEGEND_KIND_OTHER,
+
+    LEGEND_MAX_KINDS
+};
+
+static const struct legend_kind {
+    const char *label;    /* prefixes a coordinate line */
+    const char *section;  /* prefixes a symbol line */
+    const char *plural;   /* names the kind in the "and N more" line */
+    boolean has_positions; /* FALSE for bulk terrain: count it, do not list it */
+} legend_kinds[LEGEND_MAX_KINDS] = {
+    { "Creature", "Creatures",        "creatures",        TRUE  },
+    { "Object",   "Objects",          "objects",          TRUE  },
+    { "Trap",     "Traps",            "traps",            TRUE  },
+    { "Feature",  "Dungeon features", "dungeon features", TRUE  },
+    { "Terrain",  "Terrain",          "terrain cells",    FALSE },
+    { "Other",    "Other",            "other things",     FALSE }
+};
+
+/* One entry per distinct (character, meaning) pair found on the map - not per
+   symbol index: several symbol indices can print the same character and mean
+   the same thing, and listing those separately produced a run of lines that
+   differed only in their counts.  See legend_tally_sym(). */
+struct legend_sym_entry {
+    short sym;          /* first screen symbol index that landed here */
+    short kind;         /* enum legend_kinds_types */
+    nhsym ch;           /* the character the map actually printed for it */
+    const char *expl;   /* resolved once, on creation */
+    int count;          /* how many cells hold it */
+    boolean has_hero;   /* the hero's own cell printed this entry */
+};
+
+/* one entry per notable position */
+struct legend_pos_entry {
+    xchar x, y;
+    short sym;
+    short kind;
+    nhsym ch;
+    schar color;
+    boolean hidden; /* a feature currently covered by something on top */
+};
+
+/* File-static rather than automatic: this runs on the UI thread of a mobile
+   app, and the two lists plus the slot map are a few kilobytes. */
+static struct legend_sym_entry legend_syms[SYM_MAX];
+static int legend_symcnt;
+static short legend_symslot[SYM_MAX]; /* sym -> legend_syms[] index, or -1 */
+static struct legend_pos_entry legend_positions[LEGEND_MAX_KINDS
+                                                * LEGEND_MAX_PER_KIND];
+static int legend_poscnt;
+static int legend_kept[LEGEND_MAX_KINDS];  /* lines kept, for the cap */
+static int legend_wanted[LEGEND_MAX_KINDS]; /* lines wanted, for "and N more" */
+
+/* Is this screen symbol a "point feature", that is, something worth its own
+   coordinate line?  Bulk terrain - floor, corridor, grass, ground, walls,
+   stone, unexplored, water, lava, ice, air, cloud, tree - is not: it gets a
+   cell count in the symbol list instead, and coordinate lines for it would
+   swamp the legend on a water level or an arboreal one.
+   Traps are excluded here because they are their own kind; that includes the
+   trap-range portals, the lever and the vibrating square. */
+static boolean
+legend_is_point_feature(int sym)
+{
+    if (sym < 0 || sym >= MAX_CMAPPED_CHARS)
+        return FALSE;
+
+    if (is_cmap_door(sym) || is_cmap_drawbridge(sym))
+        return TRUE;
+
+    switch (sym)
+    {
+    case S_ndoor:      /* doorway or broken door */
+    case S_bars:
+    case S_upstair:
+    case S_dnstair:
+    case S_upladder:
+    case S_dnladder:
+    case S_anvil:
+    case S_altar:
+    case S_grave:
+    case S_brazier:
+    case S_signpost:
+    case S_throne:
+    case S_sink:
+    case S_fountain:
+        return TRUE;
+    default:
+        break;
+    }
+
+    return FALSE;
+}
+
+/* Which kind of thing this cell holds.  Both lists classify through here.
+ *
+ * Parameters:
+ *   glyph: the displayed glyph, or NO_GLYPH to classify by symbol alone
+ *   sym:   screen symbol index from map_ai_glyph_char()
+ *
+ * The glyph is consulted first because it knows things the symbol index does
+ * not: a statue and a live monster share a monster class letter (unless
+ * flags.classic_statue_symbol is set), and only the glyph says which is
+ * which.  Passing NO_GLYPH gives the stable symbol-only answer, which is what
+ * the symbol list wants - one symbol index must always land in one section,
+ * however many different things happen to be drawn with it.
+ */
+static int
+legend_kind_of(int glyph, int sym)
+{
+    if (glyph != NO_GLYPH)
+    {
+        if (glyph_is_monster(glyph) || glyph_is_warning(glyph)
+            || glyph_is_invisible(glyph))
+            return LEGEND_KIND_CREATURE;
+        if (glyph_is_object(glyph))
+            return LEGEND_KIND_OBJECT;
+        if (glyph_is_trap(glyph))
+            return LEGEND_KIND_TRAP;
+    }
+
+    if (sym >= SYM_OFF_X)
+        return (sym - SYM_OFF_X) == SYM_INVISIBLE ? LEGEND_KIND_CREATURE
+                                                  : LEGEND_KIND_OTHER;
+    if (sym >= SYM_OFF_M) /* covers SYM_OFF_W too: both are creatures */
+        return LEGEND_KIND_CREATURE;
+    if (sym >= SYM_OFF_O)
+        return LEGEND_KIND_OBJECT;
+    if (is_cmap_trap(sym))
+        return LEGEND_KIND_TRAP;
+    if (legend_is_point_feature(sym))
+        return LEGEND_KIND_FEATURE;
+    /* The effect symbols - zap beams, explosions, sparkles, and the nine
+       swallow symbols - are not terrain, and calling them that would be
+       actively misleading when the hero is engulfed and the whole map is
+       made of them. */
+    if (sym >= S_vbeam && sym < MAX_CMAPPED_CHARS)
+        return LEGEND_KIND_OTHER;
+
+    return LEGEND_KIND_TERRAIN;
+}
+
+/* defsyms[] has eleven separate wall rows.  The legend counts them together,
+   one row per printed character, because no reader has needed the corner,
+   crossing and T-junction counts.  The table text is left alone for the
+   in-game ';' command and the human dumplog.  Returns (const char *) 0 when
+   'sym' is not a wall. */
+static const char *
+legend_wall_explanation(int sym)
+{
+    switch (sym)
+    {
+    case S_vwall:
+    case S_hwall:
+    case S_tlcorn:
+    case S_trcorn:
+    case S_blcorn:
+    case S_brcorn:
+    case S_crwall:
+    case S_tuwall:
+    case S_tdwall:
+    case S_tlwall:
+    case S_trwall:
+        return "wall";
+    default:
+        break;
+    }
+
+    return (const char *) 0;
+}
+
+/* Generic meaning of a screen symbol index, from the same tables that
+   do_screen_description() consults when it is not looking at the map. */
+static const char *
+legend_sym_explanation(int sym)
+{
+    const char *expl;
+    int idx;
+
+    if (sym >= SYM_OFF_X)
+    {
+        idx = sym - SYM_OFF_X;
+        if (idx == SYM_BOULDER)
+            return "boulder";
+        if (idx == SYM_INVISIBLE)
+            return invisexplain;
+        return "unknown";
+    }
+    if (sym >= SYM_OFF_W)
+    {
+        idx = sym - SYM_OFF_W;
+        if (idx > 0 && idx < WARNCOUNT && def_warnsyms[idx].explanation)
+            return def_warnsyms[idx].explanation;
+        return "warning of an unseen creature";
+    }
+    if (sym >= SYM_OFF_M)
+    {
+        idx = sym - SYM_OFF_M;
+        if (idx > 0 && idx < MAX_MONSTER_CLASSES && def_monsyms[idx].explain
+            && *def_monsyms[idx].explain)
+            return def_monsyms[idx].explain;
+        return "creature";
+    }
+    if (sym >= SYM_OFF_O)
+    {
+        idx = sym - SYM_OFF_O;
+        if (idx > 0 && idx < MAX_OBJECT_CLASSES && def_oc_syms[idx].explain
+            && *def_oc_syms[idx].explain)
+            return def_oc_syms[idx].explain;
+        return "object";
+    }
+
+    /* cmap.  S_unexplored and S_stone are both blank on screen and cannot be
+       told apart from the map alone - the note lines say so - but they are two
+       different things, and keeping them distinct here lets their cell counts
+       tell the reader how much of the level is genuinely unknown as against
+       known solid rock. */
+    if (sym == S_unexplored)
+        return "never seen by the hero";
+    if (sym == S_stone)
+        return "solid rock, mapped but not passable without digging";
+
+    expl = legend_wall_explanation(sym);
+    if (expl)
+        return expl;
+
+    if (sym >= 0 && sym < MAX_CMAPPED_CHARS && defsyms[sym].explanation
+        && *defsyms[sym].explanation)
+        return defsyms[sym].explanation;
+
+    /* defsyms[] leaves the effect symbols unexplained, which normally does
+       not matter because they are not on a resting map.  Being engulfed is
+       the exception: then the map is made almost entirely of swallow symbols,
+       and "unknown" would be the least helpful thing to say about it. */
+    if (sym >= S_sw_tl && sym <= S_sw_br)
+        return "part of the interior of the engulfing creature";
+    if (sym >= S_vbeam && sym < MAX_CMAPPED_CHARS)
+        return "transient visual effect";
+
+    return "unknown";
+}
+
+/* Count one cell against its symbol, and return the entry it landed in.
+ *
+ * The first time a symbol index is seen its explanation is resolved and the
+ * existing entries are searched for one that prints the same character and
+ * means the same thing; if there is one, this symbol joins it, otherwise a new
+ * entry is appended.  That merge is what stops defsyms[]' eleven "wall" rows
+ * (and its duplicated door, water and drawbridge rows) from becoming a run of
+ * legend lines distinguishable only by their cell counts.
+ *
+ * strcmp() rather than a pointer comparison: two defsyms[] rows with identical
+ * text hold different pointers, and identical string literals elsewhere are
+ * not guaranteed to be pooled.  The scan runs at most once per distinct symbol
+ * index, over a list of at most a few dozen entries.
+ */
+static struct legend_sym_entry *
+legend_tally_sym(int sym, nhsym ch)
+{
+    struct legend_sym_entry *e;
+    const char *expl;
+    int i;
+
+    if (sym < 0 || sym >= SYM_MAX)
+        return (struct legend_sym_entry *) 0;
+
+    if (legend_symslot[sym] < 0)
+    {
+        expl = legend_sym_explanation(sym);
+        for (i = 0; i < legend_symcnt; i++)
+        {
+            if (legend_syms[i].ch == ch && legend_syms[i].expl
+                && !strcmp(legend_syms[i].expl, expl))
+                break;
+        }
+        if (i == legend_symcnt)
+        {
+            e = &legend_syms[legend_symcnt++];
+            e->sym = (short) sym;
+            e->kind = (short) legend_kind_of(NO_GLYPH, sym);
+            e->ch = ch;
+            e->expl = expl;
+            e->count = 0;
+            e->has_hero = FALSE;
+        }
+        legend_symslot[sym] = (short) i;
+    }
+
+    e = &legend_syms[legend_symslot[sym]];
+    e->count++;
+
+    return e;
+}
+
+/* Remember one notable position.  'wanted' is counted even past the cap, so
+   that the "and N more" line can be honest about what was dropped. */
+static void
+legend_add_pos(int kind, int x, int y, nhsym ch, int sym, int color,
+               boolean hidden)
+{
+    struct legend_pos_entry *e;
+
+    if (kind < 0 || kind >= LEGEND_MAX_KINDS
+        || !legend_kinds[kind].has_positions)
+        return;
+
+    legend_wanted[kind]++;
+    if (legend_kept[kind] >= LEGEND_MAX_PER_KIND
+        || legend_poscnt >= SIZE(legend_positions))
+        return;
+    legend_kept[kind]++;
+
+    e = &legend_positions[legend_poscnt++];
+    e->x = (xchar) x;
+    e->y = (xchar) y;
+    e->sym = (short) sym;
+    e->kind = (short) kind;
+    e->ch = ch;
+    e->color = (schar) color;
+    e->hidden = hidden;
+}
+
+/* qsort comparison routine: kind, then commonest first, then symbol index so
+   that the order is stable when two symbols are equally common */
+static int
+legend_symcmp(const void *p, const void *q)
+{
+    const struct legend_sym_entry *a = (const struct legend_sym_entry *) p;
+    const struct legend_sym_entry *b = (const struct legend_sym_entry *) q;
+
+    if (a->kind != b->kind)
+        return a->kind - b->kind;
+    if (a->count != b->count)
+        return b->count - a->count;
+
+    return a->sym - b->sym;
+}
+
+/* qsort comparison routine: kind, then reading order */
+static int
+legend_poscmp(const void *p, const void *q)
+{
+    const struct legend_pos_entry *a = (const struct legend_pos_entry *) p;
+    const struct legend_pos_entry *b = (const struct legend_pos_entry *) q;
+
+    if (a->kind != b->kind)
+        return a->kind - b->kind;
+    if (a->y != b->y)
+        return a->y - b->y;
+
+    return a->x - b->x;
+}
+
+/* AI snapshot: "<x,y>, N squares away (2n,5e)" for a square other than the
+   hero's, or "<x,y>, at the hero's position".  N counts moves, a diagonal
+   step being one, and a zero part of the offset is left out, as in (4w).
+   outbuf must hold BUFSZ. */
+char *
+ai_location_text(int x, int y, char *outbuf)
+{
+    int dx = x - u.ux, dy = y - u.uy, dist = distmin(u.ux, u.uy, x, y);
+
+    Sprintf(outbuf, "<%d,%d>", x, y);
+    if (!dist)
+    {
+        Strcat(outbuf, ", at the hero's position");
+        return outbuf;
+    }
+
+    Sprintf(eos(outbuf), ", %d square%s away (", dist, plur(dist));
+    if (dy)
+        Sprintf(eos(outbuf), "%d%c", abs(dy), dy > 0 ? 's' : 'n');
+    if (dy && dx)
+        Strcat(outbuf, ",");
+    if (dx)
+        Sprintf(eos(outbuf), "%d%c", abs(dx), dx > 0 ? 'e' : 'w');
+    Strcat(outbuf, ")");
+
+    return outbuf;
+}
+
+#define LEGEND_MAX_UNDER 5
+
+/* AI snapshot: the items the hero remembers at <x,y>, which the creature
+   drawn there covers on the map */
+static void
+legend_print_remembered_objects(int x, int y)
+{
+    static char buf[BUFSZ * 6];
+    char locbuf[BUFSZ], agebuf[BUFSZ];
+    struct obj *otmp;
+    const char *nam;
+    int total = 0, shown = 0;
+
+    for (otmp = levl[x][y].hero_memory_layers.memory_objchn; otmp;
+         otmp = otmp->nexthere)
+        total++;
+    if (!total)
+        return;
+
+    Sprintf(buf, "Item%s %s, remembered under %s: ", plur(total),
+            ai_location_text(x, y, locbuf),
+            (x == u.ux && y == u.uy) ? "you" : "that creature");
+    for (otmp = levl[x][y].hero_memory_layers.memory_objchn; otmp;
+         otmp = otmp->nexthere)
+    {
+        if (shown >= LEGEND_MAX_UNDER)
+            break;
+        nam = distant_name(otmp, doname);
+        ai_corpse_age_text(otmp, agebuf);
+        if (strlen(buf) + strlen(nam) + strlen(agebuf) + 35 >= sizeof buf)
+            break;
+        Sprintf(eos(buf), "%s%s", shown ? ", " : "", nam);
+        if (*agebuf)
+            Sprintf(eos(buf), " [%s]", agebuf);
+        shown++;
+    }
+    if (shown < total)
+        Sprintf(eos(buf), "%sand %d more", shown ? ", " : "", total - shown);
+    putstr(0, ATR_NONE, buf);
+}
+
+void
+dump_map_legend_ai(void)
+{
+    static char descbuf[BUFSZ * 5], simplebuf[BUFSZ * 2], extrabuf[BUFSZ * 2];
+    static char buf[BUFSZ * 6];
+    char coordbuf[BUFSZ], stairbuf[BUFSZ];
+    struct legend_sym_entry *symentry;
+    struct obj *otmp;
+    boolean anylit = FALSE;
+    int x, y, i, kind, sym, color, glyph, terrain_glyph;
+    int default_glyph;
+    int saved_terrainmode;
+    int floor_lit = 0, floor_dark = 0, corr_lit = 0, corr_dark = 0;
+    coord saved_bhitpos;
+    nhsym ch, hero_ch = 0;
+    uint64_t special;
+    int subset = TER_MAP | TER_TRP | TER_OBJ | TER_MON;
+
+    legend_symcnt = 0;
+    legend_poscnt = 0;
+    for (i = 0; i < SYM_MAX; i++)
+        legend_symslot[i] = -1;
+    for (i = 0; i < LEGEND_MAX_KINDS; i++)
+        legend_kept[i] = legend_wanted[i] = 0;
+
+    default_glyph = base_cmap_to_glyph(is_levflag_arboreal(&level.flags)
+                                           ? S_tree : S_unexplored);
+
+    /* lookat() -> look_at_object() -> object_from_map() marks an adjacent
+       object dknown unless terrain mode is active.  Taking a snapshot must
+       not teach the hero anything, so borrow the mechanism #terrain uses:
+       a non-zero terrainmode means "view what is already known".  All four
+       bits are set so that nothing is filtered out of the descriptions.
+       lookat() also writes bhitpos; save and restore it. */
+    saved_terrainmode = iflags.terrainmode;
+    saved_bhitpos = bhitpos;
+    iflags.terrainmode = subset;
+
+    /* Stage 1: walk the map once, in the same order and with the same
+       arguments dump_map_ai() uses, so that the legend describes the map that
+       is actually printed.  Each cell is counted against its symbol, and
+       classified for the coordinate list.
+
+       The second reveal_terrain_getglyph() call asks what the terrain alone
+       would show.  Where that differs from the displayed glyph, a point
+       feature is hidden under a creature, an item or a trap, and "there is a
+       staircase under that dragon" is exactly what the reader needs.  The
+       same kind test applies to it, so bulk terrain cannot leak in. */
+    for (y = 0; y < ROWNO; y++)
+    {
+        for (x = 1; x < COLNO; x++)
+        {
+            glyph = reveal_terrain_getglyph(x, y, FALSE, u.uswallow,
+                                            default_glyph, subset);
+            color = NO_COLOR;
+            special = 0;
+            sym = 0;
+            ch = map_ai_glyph_char(glyph, x, y, &sym, &color, &special);
+
+            symentry = legend_tally_sym(sym, ch);
+
+            /* Mark the entry the hero's own cell printed, so that the symbol
+               list can point the reader at it.  Only when the hero is
+               actually drawn there: when it cannot sense itself the cell
+               shows terrain, and when engulfed it shows the engulfer.
+
+               A flag on the entry rather than a remembered symbol index or
+               pointer: merging means the entry may have been created by a
+               different symbol index, and the qsort below moves the entries
+               around, so anything positional would go stale.  Not keyed on
+               '@' either, so that a polymorphed hero tags the right line. */
+            if (x == u.ux && y == u.uy && !u.uswallow
+                && (glyph_is_monster(glyph) || glyph_is_invisible(glyph)))
+            {
+                if (symentry)
+                    symentry->has_hero = TRUE;
+                hero_ch = ch;
+            }
+
+            legend_add_pos(legend_kind_of(glyph, sym), x, y, ch, sym, color,
+                           FALSE);
+
+            terrain_glyph = reveal_terrain_getglyph(x, y, FALSE, u.uswallow,
+                                                    default_glyph, TER_MAP);
+            if (terrain_glyph != glyph)
+            {
+                color = NO_COLOR;
+                special = 0;
+                sym = 0;
+                ch = map_ai_glyph_char(terrain_glyph, x, y, &sym, &color,
+                                       &special);
+                if (legend_kind_of(NO_GLYPH, sym) == LEGEND_KIND_FEATURE)
+                    legend_add_pos(LEGEND_KIND_FEATURE, x, y, ch, sym, color,
+                                   TRUE);
+            }
+
+            /* remembered lighting of the floor the hero has seen */
+            if (!u.uswallow && levl[x][y].seenv)
+            {
+                schar seentyp = lastseentyp[x][y];
+                boolean waslit = is_levl_waslit(&levl[x][y]) != 0;
+
+                if (seentyp == ROOM || seentyp == GRASS
+                    || seentyp == GROUND)
+                {
+                    if (waslit)
+                        floor_lit++;
+                    else
+                        floor_dark++;
+                }
+                else if (seentyp == CORR)
+                {
+                    if (waslit)
+                        corr_lit++;
+                    else
+                        corr_dark++;
+                }
+            }
+        }
+    }
+
+    /* Stage 2: sort both lists into print order. */
+    if (legend_symcnt > 1)
+        qsort((genericptr_t) legend_syms, legend_symcnt,
+              sizeof *legend_syms, legend_symcmp);
+    if (legend_poscnt > 1)
+        qsort((genericptr_t) legend_positions, legend_poscnt,
+              sizeof *legend_positions, legend_poscmp);
+
+    /* Stage 3: print.
+       Section 1: how to read the map. */
+    Sprintf(buf,
+            "Reading this map: coordinates are <x,y>, x = 1 to %d left to"
+            " right, y = 0 to %d top to bottom. Each map row starts with a %d"
+            " character gutter holding y and \": \"; the character x"
+            " positions after the gutter is cell <x,y>. The two lines above"
+            " the map are a column ruler. Rows may arrive right-trimmed and"
+            " have no end marker.",
+            COLNO - 1, ROWNO - 1, MAP_AI_GUTTER_WIDTH);
+    putstr(0, ATR_NONE, buf);
+    if (u.uswallow)
+        Sprintf(buf,
+                "The hero is at <%d,%d>, inside the creature drawn there.",
+                (int) u.ux, (int) u.uy);
+    else if (hero_ch)
+        Sprintf(buf, "The hero is at <%d,%d>, shown as '%c'.",
+                (int) u.ux, (int) u.uy, (char) hero_ch);
+    else
+        Sprintf(buf,
+                "The hero is at <%d,%d>, but is not drawn there: it cannot"
+                " currently sense itself, so that cell shows the terrain"
+                " instead.",
+                (int) u.ux, (int) u.uy);
+    putstr(0, ATR_NONE, buf);
+    putstr(0, ATR_NONE,
+           "Every location below, except the hero's own, is written as"
+           " <x,y> followed by its distance from the hero in squares and"
+           " its offset, for example <34,7>, 5 squares away (2n,5e): two"
+           " squares north and five east. The distance is the number of"
+           " moves, a diagonal step counting as one, so it is the larger"
+           " of the two parts. A part that is zero is left out, as in (4w);"
+           " a location on the hero's own square says \"at the hero's"
+           " position\" instead.");
+    putstr(0, ATR_NONE,
+           "The player does not see these coordinates: the game does not"
+           " normally show them. Use <x,y> only to cross-reference this"
+           " snapshot. To tell the player where something is, give its"
+           " direction and distance from the hero in words (north is up on"
+           " the screen, east is to the right), or name a nearby landmark.");
+    putstr(0, ATR_NONE,
+           "A blank cell is NOT open floor: it is either area the hero has"
+           " never seen or solid rock. Blank margins to the left, right,"
+           " above and below the drawn area are simply unvisited parts of the"
+           " level, not empty rooms.");
+    putstr(0, ATR_NONE,
+           "This map is the hero's memory, not live vision: creatures and"
+           " items are drawn where they were last seen and may have moved or"
+           " been taken since.");
+    putstr(0, ATR_NONE,
+           "A symbol described as \"in dark\" is floor the hero remembers"
+           " but does not see right now, because it is out of the line of"
+           " sight or beyond the light. The same symbol without \"in dark\""
+           " is floor in view at this moment. Neither says whether the cell"
+           " itself is lit; the Lighting line at the end of this legend, when"
+           " present, counts how much of the remembered floor was lit.");
+    if (Hallucination)
+        putstr(0, ATR_NONE,
+               "The hero is hallucinating, so every description below is"
+               " unreliable.");
+    if (Blind)
+        putstr(0, ATR_NONE,
+               "The hero is blind; the map shows only what is remembered or"
+               " felt.");
+    if (u.uswallow)
+        putstr(0, ATR_NONE,
+               "The hero has been engulfed; the map shows the interior of the"
+               " engulfing creature, not the level.");
+    if (is_levflag_arboreal(&level.flags))
+        putstr(0, ATR_NONE,
+               "This level is arboreal: cells the hero has not seen default"
+               " to trees rather than blank.");
+    putstr(0, ATR_NONE,
+           "For the full GnollHack symbol reference and map-reading guidance,"
+           " read knowledge base topic `reading_the_game_map`.");
+    /* blank separator; win 0 so it reaches the AI snapshot file too
+       (NHW_DUMPTXT is filtered out of it by dump_putstr_ex) */
+    putstr(0, 0, "");
+
+    /* Section 2: the symbols present on this map.  The section name is
+       repeated on every line rather than used as an indented heading,
+       because the reader's HTML-to-text step collapses runs of spaces and
+       indentation would be lost. */
+    putstr(0, ATR_HEADING, "Symbols on this map:");
+    for (i = 0; i < legend_symcnt; i++)
+    {
+        ch = legend_syms[i].ch;
+        kind = (int) legend_syms[i].kind;
+
+        Sprintf(buf, "%s: '%c'%s %s, %d cell%s",
+                legend_kinds[kind].section, (char) ch,
+                ch == ' ' ? " (blank)" : "",
+                legend_syms[i].expl ? legend_syms[i].expl : "unknown",
+                legend_syms[i].count,
+                legend_syms[i].count == 1 ? "" : "s");
+        /* carry the coordinate, so that identifying the hero among several
+           cells sharing its symbol needs no cross-reference */
+        if (legend_syms[i].has_hero)
+            Sprintf(eos(buf), " (%s, at <%d,%d>)",
+                    legend_syms[i].count == 1 ? "this is the hero"
+                                              : "one of them is the hero",
+                    (int) u.ux, (int) u.uy);
+        putstr(0, ATR_NONE, buf);
+    }
+    putstr(0, 0, "");
+
+    /* Section 3: notable positions. */
+    putstr(0, ATR_HEADING, "Notable locations:");
+    if (!legend_poscnt)
+        putstr(0, ATR_NONE,
+               "Nothing notable is currently shown on the map: no creatures,"
+               " items, traps or dungeon features.");
+    for (i = 0; i < legend_poscnt; i++)
+    {
+        x = (int) legend_positions[i].x;
+        y = (int) legend_positions[i].y;
+        ch = legend_positions[i].ch;
+        sym = (int) legend_positions[i].sym;
+        kind = (int) legend_positions[i].kind;
+        color = (int) legend_positions[i].color;
+
+        Sprintf(buf, "%s %s: '%c'", legend_kinds[kind].label,
+                ai_location_text(x, y, coordbuf), (char) ch);
+        /* NO_COLOR is 8, which is a real index into c_obj_colors[], so this
+           test has to come first or a colorless cell would be labelled
+           "transparent". */
+        if (color != NO_COLOR && color >= 0 && color < CLR_MAX)
+            Sprintf(eos(buf), " [%s]", c_obj_colors[color]);
+
+        *stairbuf = '\0';
+        if (kind == LEGEND_KIND_FEATURE && !u.uswallow
+            && (sym == S_upstair || sym == S_dnstair
+                || sym == S_upladder || sym == S_dnladder))
+            ai_stair_destination_text(x, y, sym, stairbuf);
+
+        if (legend_positions[i].hidden)
+        {
+            /* Described from the terrain tables: lookat() reads the live
+               display and would describe whatever is standing on top. */
+            Sprintf(eos(buf), " %s%s, %s", legend_sym_explanation(sym),
+                    stairbuf,
+                    (x == u.ux && y == u.uy && !u.uswallow)
+                        ? "the hero is standing on it"
+                        : "currently hidden under something");
+        }
+        else
+        {
+            descbuf[0] = simplebuf[0] = extrabuf[0] = '\0';
+            (void) lookat(x, y, descbuf, simplebuf, extrabuf);
+            if (!*descbuf)
+                Strcpy(descbuf, legend_sym_explanation(sym));
+            if (x == u.ux && y == u.uy)
+                Sprintf(eos(buf), " you: %s%s", descbuf, stairbuf);
+            else
+                Sprintf(eos(buf), " %s%s", descbuf, stairbuf);
+            if (*extrabuf)
+                Sprintf(eos(buf), " [seen: %s]", extrabuf);
+        }
+        putstr(0, ATR_NONE, buf);
+        if (kind == LEGEND_KIND_CREATURE && !legend_positions[i].hidden
+            && !u.uswallow)
+            legend_print_remembered_objects(x, y);
+
+        /* the overflow note follows the last kept line of its kind */
+        if ((i + 1 == legend_poscnt
+             || (int) legend_positions[i + 1].kind != kind)
+            && legend_wanted[kind] > legend_kept[kind])
+        {
+            Sprintf(buf,
+                    "... and %d more %s on the map, not listed (legend size"
+                    " limit).",
+                    legend_wanted[kind] - legend_kept[kind],
+                    legend_kinds[kind].plural);
+            putstr(0, ATR_NONE, buf);
+        }
+    }
+    putstr(0, 0, "");
+
+    /* lit light sources the hero carries */
+    Strcpy(buf, "Light: the hero carries ");
+    for (otmp = invent; otmp; otmp = otmp->nobj)
+    {
+        const char *nam;
+
+        if (!is_obj_lamplit(otmp))
+            continue;
+        nam = doname(otmp);
+        /* ", x - ", the name and the closing period */
+        if (strlen(buf) + strlen(nam) + 8 >= sizeof buf)
+            break;
+        Sprintf(eos(buf), "%s%c - %s",
+                anylit ? ", " : "a lit light source: ", otmp->invlet, nam);
+        anylit = TRUE;
+    }
+    Strcat(buf, anylit ? "." : "no lit light source.");
+    putstr(0, ATR_NONE, buf);
+
+    /* the level's own light as the hero remembers it, from Stage 1 */
+    if (floor_lit + floor_dark + corr_lit + corr_dark > 0)
+    {
+        Strcpy(buf, "Lighting (the level's own light as the hero remembers"
+                    " it, not light the hero carries):");
+        if (floor_lit + floor_dark > 0)
+            Sprintf(eos(buf),
+                    " of the remembered room floor, %d cell%s %s lit when"
+                    " last seen and %d %s dark;",
+                    floor_lit, plur(floor_lit),
+                    floor_lit == 1 ? "was" : "were", floor_dark,
+                    floor_dark == 1 ? "was" : "were");
+        if (corr_lit + corr_dark > 0)
+            Sprintf(eos(buf),
+                    " of the remembered corridors, %d %s lit and %d"
+                    " dark;",
+                    corr_lit, corr_lit == 1 ? "was" : "were", corr_dark);
+        Sprintf(eos(buf), " the hero's own position is %s.",
+                is_levl_waslit(&levl[u.ux][u.uy]) ? "lit" : "dark");
+        putstr(0, ATR_NONE, buf);
+    }
+    putstr(0, 0, "");
+
+    iflags.terrainmode = saved_terrainmode;
+    bhitpos = saved_bhitpos;
+}
+
+#endif /* DUMPLOG || DUMPHTML */
+
+void
+reset_pager(void)
+{
+    whatdoes_hint_given = FALSE;
 }
 
 /*pager.c*/

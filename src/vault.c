@@ -7,20 +7,19 @@
 
 #include "hack.h"
 
-STATIC_DCL boolean FDECL(clear_fcorr, (struct monst *, BOOLEAN_P));
-STATIC_DCL void FDECL(blackout, (int, int));
-STATIC_DCL void FDECL(restfakecorr, (struct monst *));
-STATIC_DCL void FDECL(parkguard, (struct monst *));
-STATIC_DCL boolean FDECL(in_fcorridor, (struct monst *, int, int));
-STATIC_DCL boolean FDECL(find_guard_dest, (struct monst *, xchar *, xchar *));
-STATIC_DCL void FDECL(move_gold, (struct obj *, int));
-STATIC_DCL void FDECL(wallify_vault, (struct monst *));
-STATIC_DCL void FDECL(gd_mv_monaway, (struct monst *, int, int));
-STATIC_OVL void FDECL(gd_pick_corridor_gold, (struct monst *, int, int));
+static boolean clear_fcorr(struct monst *, boolean);
+static void blackout(int, int);
+static void restfakecorr(struct monst *);
+static void parkguard(struct monst *);
+static boolean in_fcorridor(struct monst *, int, int);
+static boolean find_guard_dest(struct monst *, xchar *, xchar *);
+static void move_gold(struct obj *, int);
+static void wallify_vault(struct monst *);
+static void gd_mv_monaway(struct monst *, int, int);
+static void gd_pick_corridor_gold(struct monst *, int, int);
 
 void
-newegd(mtmp)
-struct monst *mtmp;
+newegd(struct monst *mtmp)
 {
     if (!mtmp->mextra)
         mtmp->mextra = newmextra();
@@ -31,25 +30,22 @@ struct monst *mtmp;
 }
 
 void
-free_egd(mtmp)
-struct monst *mtmp;
+free_egd(struct monst *mtmp)
 {
     if (has_egd(mtmp)) {
         free((genericptr_t) EGD(mtmp));
         EGD(mtmp) = (struct egd *) 0;
     }
-    mtmp->isgd = 0;
+    set_mon_isgd(mtmp, 0);
 }
 
 /* try to remove the temporary corridor (from vault to rest of map) being
    maintained by guard 'grd'; if guard is still in it, removal will fail,
    to be tried again later */
-STATIC_OVL boolean
-clear_fcorr(grd, forceshow)
-struct monst *grd;
-boolean forceshow;
+static boolean
+clear_fcorr(struct monst *grd, boolean forceshow)
 {
-    register int fcx, fcy, fcbeg;
+    int fcx, fcy, fcbeg;
     struct monst *mtmp;
     boolean sawcorridor = FALSE,
             silently = program_state.stopprint ? TRUE : FALSE;
@@ -76,7 +72,7 @@ boolean forceshow;
             return FALSE;
 
         if ((mtmp = m_at(fcx, fcy)) != 0) {
-            if (mtmp->isgd) {
+            if (is_mon_isgd(mtmp)) {
                 return FALSE;
             } else if (!in_fcorridor(grd, u.ux, u.uy)) {
                 if (is_tame(mtmp))
@@ -119,9 +115,8 @@ boolean forceshow;
    spots to unlit; if player used scroll/wand/spell of light while inside
    the corridor, we don't want the light to reappear if/when a new tunnel
    goes through the same area */
-STATIC_OVL void
-blackout(x, y)
-int x, y;
+static void
+blackout(int x, int y)
 {
     struct rm *lev;
     int i, j;
@@ -134,28 +129,28 @@ int x, y;
             /* [possible bug: when (i != x || j != y), perhaps we ought
                to check whether the spot on the far side is lit instead
                of doing a blanket blackout of adjacent locations] */
-            if (lev->typ == STONE)
-                lev->lit = lev->waslit = 0;
+            if (lev->typ == STONE) {
+                set_levl_waslit(lev, 0);
+                set_levl_lit(lev, 0);
+            }
             /* mark <i,j> as not having been seen from <x,y> */
             unset_seenv(lev, x, y, i, j);
         }
 }
 
-STATIC_OVL void
-restfakecorr(grd)
-struct monst *grd;
+static void
+restfakecorr(struct monst *grd)
 {
     /* it seems you left the corridor - let the guard disappear */
     if (clear_fcorr(grd, FALSE)) {
-        grd->isgd = 0; /* dmonsfree() should delete this mon */
+        set_mon_isgd(grd, 0); /* dmonsfree() should delete this mon */
         mongone(grd);
     }
 }
 
 /* move guard--dead to alive--to <0,0> until temporary corridor is removed */
-STATIC_OVL void
-parkguard(grd)
-struct monst *grd;
+static void
+parkguard(struct monst *grd)
 {
     /* either guard is dead or will now be treated as if so;
        monster traversal loops should skip it */
@@ -174,8 +169,7 @@ struct monst *grd;
 
 /* called in mon.c */
 boolean
-grddead(grd)
-struct monst *grd;
+grddead(struct monst *grd)
 {
     boolean dispose = clear_fcorr(grd, TRUE);
 
@@ -187,16 +181,14 @@ struct monst *grd;
         dispose = clear_fcorr(grd, TRUE);
     }
     if (dispose)
-        grd->isgd = 0; /* for dmonsfree() */
+        set_mon_isgd(grd, 0); /* for dmonsfree() */
     return dispose;
 }
 
-STATIC_OVL boolean
-in_fcorridor(grd, x, y)
-struct monst *grd;
-int x, y;
+static boolean
+in_fcorridor(struct monst *grd, int x, int y)
 {
-    register int fci;
+    int fci;
     struct egd *egrd = EGD(grd);
 
     for (fci = egrd->fcbeg; fci < egrd->fcend; fci++)
@@ -206,31 +198,30 @@ int x, y;
 }
 
 struct monst *
-findgd()
+findgd(void)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
         if (DEADMONSTER(mtmp))
             continue;
-        if (mtmp->isgd && on_level(&(EGD(mtmp)->gdlevel), &u.uz))
+        if (is_mon_isgd(mtmp) && on_level(&(EGD(mtmp)->gdlevel), &u.uz))
             return mtmp;
     }
     return (struct monst *) 0;
 }
 
 void
-vault_summon_gd()
+vault_summon_gd(void)
 {
     if (vault_occupied(u.urooms) && !findgd())
         u.uinvault = (VAULT_GUARD_TIME - 1);
 }
 
 char
-vault_occupied(array)
-char *array;
+vault_occupied(char *array)
 {
-    register char *ptr;
+    char *ptr;
 
     for (ptr = array; *ptr; ptr++)
         if (rooms[*ptr - ROOMOFFSET].rtype == VAULT)
@@ -240,11 +231,10 @@ char *array;
 
 /* hero has teleported out of vault while a guard is active */
 void
-uleftvault(grd)
-struct monst *grd;
+uleftvault(struct monst *grd)
 {
     /* only called if caller has checked vault_occupied() and findgd() */
-    if (!grd || !grd->isgd || DEADMONSTER(grd)) {
+    if (!grd || !is_mon_isgd(grd) || DEADMONSTER(grd)) {
         impossible("escaping vault without guard?");
         return;
     }
@@ -255,7 +245,7 @@ struct monst *grd;
         if (is_peaceful(grd)) {
             if (canspotmon(grd)) /* see or sense via telepathy */
                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s becomes irate.", Monnam(grd));
-            grd->mpeaceful = 0; /* bypass setmangry() */
+            set_mon_mpeaceful(grd, 0); /* bypass setmangry() */
         }
         /* if arriving outside guard's temporary corridor, give the
            guard an extra move to deliver message(s) and to teleport
@@ -265,12 +255,10 @@ struct monst *grd;
     }
 }
 
-STATIC_OVL boolean
-find_guard_dest(guard, rx, ry)
-struct monst *guard;
-xchar *rx, *ry;
+static boolean
+find_guard_dest(struct monst *guard, xchar *rx, xchar *ry)
 {
-    register int x, y, dd, lx = 0, ly = 0;
+    int x, y, dd, lx = 0, ly = 0;
 
     for (dd = 2; (dd < ROWNO || dd < COLNO); dd++) {
         for (y = u.uy - dd; y <= u.uy + dd; ly = y, y++) {
@@ -282,7 +270,7 @@ xchar *rx, *ry;
                 if (x < 1 || x > COLNO - 1)
                     continue;
                 if (guard && ((x == guard->mx && y == guard->my)
-                              || (guard->isgd && in_fcorridor(guard, x, y))))
+                              || (is_mon_isgd(guard) && in_fcorridor(guard, x, y))))
                     continue;
                 if (levl[x][y].typ == CORR) {
                     lx = (x < u.ux) ? x + 1 : (x > u.ux) ? x - 1 : x;
@@ -304,7 +292,7 @@ xchar *rx, *ry;
 }
 
 void
-invault()
+invault(void)
 {
 #ifdef BSD_43_BUG
     int dummy; /* hack to avoid schain botch */
@@ -323,7 +311,7 @@ invault()
     if (++u.uinvault % VAULT_GUARD_TIME == 0 && !guard) {
         /* if time ok and no guard now. */
         char buf[BUFSZ];
-        register int x, y, gx, gy;
+        int x, y, gx, gy;
         xchar rx, ry;
         int64_t umoney;
 
@@ -359,7 +347,7 @@ invault()
             }
         }
         while (levl[x][y].typ == ROOM) {
-            register int dx, dy;
+            int dx, dy;
 
             dx = (gx > x) ? 1 : (gx < x) ? -1 : 0;
             dy = (gy > y) ? 1 : (gy < y) ? -1 : 0;
@@ -387,15 +375,53 @@ invault()
         /* make something interesting happen */
         if (!(guard = makemon(&mons[PM_GUARD], x, y, MM_EGD)))
             return;
-        guard->isgd = 1;
-        guard->mpeaceful = 1;
+        set_mon_isgd(guard, 1);
+        set_mon_mpeaceful(guard, 1);
         set_mhostility(guard);
         EGD(guard)->gddone = 0;
         EGD(guard)->ogx = x;
         EGD(guard)->ogy = y;
         assign_level(&(EGD(guard)->gdlevel), &u.uz);
         EGD(guard)->vroom = vaultroom;
-        EGD(guard)->warncnt = 0;
+        EGD(guard)->warncnt = 1;
+
+        /* Initialize guard's destination and fake corridor BEFORE any
+           player interaction (getlin prompt), so that if the game is
+           saved during the dialogue, the guard's egd data is complete
+           upon restore.  All values here depend only on gx, gy (from
+           find_guard_dest) and x, y (the guard's entry position),
+           which are already set. */
+        EGD(guard)->gdx = gx;
+        EGD(guard)->gdy = gy;
+        EGD(guard)->fcbeg = 0;
+        EGD(guard)->fakecorr[0].fx = x;
+        EGD(guard)->fakecorr[0].fy = y;
+        if (IS_WALL(levl[x][y].typ))
+        {
+            EGD(guard)->fakecorr[0].ftyp = levl[x][y].typ;
+        }
+        else
+        { /* the initial guard location is a dug door */
+            int vlt = EGD(guard)->vroom;
+            xchar lowx = rooms[vlt].lx, hix = rooms[vlt].hx;
+            xchar lowy = rooms[vlt].ly, hiy = rooms[vlt].hy;
+
+            if (x == lowx - 1 && y == lowy - 1)
+                EGD(guard)->fakecorr[0].ftyp = TLCORNER;
+            else if (x == hix + 1 && y == lowy - 1)
+                EGD(guard)->fakecorr[0].ftyp = TRCORNER;
+            else if (x == lowx - 1 && y == hiy + 1)
+                EGD(guard)->fakecorr[0].ftyp = BLCORNER;
+            else if (x == hix + 1 && y == hiy + 1)
+                EGD(guard)->fakecorr[0].ftyp = BRCORNER;
+            else if (y == lowy - 1 || y == hiy + 1)
+                EGD(guard)->fakecorr[0].ftyp = HWALL;
+            else if (x == lowx - 1 || x == hix + 1)
+                EGD(guard)->fakecorr[0].ftyp = VWALL;
+        }
+        create_simple_location(x, y, DOOR, 0, 0, D_NODOOR, 0, !IS_FLOOR(levl[x][y].typ) ? levl[x][y].floortyp : levl[x][y].typ, !IS_FLOOR(levl[x][y].typ) ? levl[x][y].floorsubtyp : levl[x][y].typ, !IS_FLOOR(levl[x][y].typ) ? levl[x][y].floorvartyp : 0, FALSE);
+        unblock_vision_and_hearing_at_point(x, y); /* doesn't block light */
+        EGD(guard)->fcend = 1;
 
         reset_faint(); /* if fainted - wake up */
         gsensed = !canspotmon(guard);
@@ -565,45 +591,11 @@ invault()
                 verbalize_ex(ATR_NONE, CLR_MSG_TALK_NORMAL, "Please drop that gold and follow me.");
             }
         }
-        EGD(guard)->gdx = gx;
-        EGD(guard)->gdy = gy;
-        EGD(guard)->fcbeg = 0;
-        EGD(guard)->fakecorr[0].fx = x;
-        EGD(guard)->fakecorr[0].fy = y;
-        if (IS_WALL(levl[x][y].typ)) 
-        {
-            EGD(guard)->fakecorr[0].ftyp = levl[x][y].typ;
-        }
-        else
-        { /* the initial guard location is a dug door */
-            int vlt = EGD(guard)->vroom;
-            xchar lowx = rooms[vlt].lx, hix = rooms[vlt].hx;
-            xchar lowy = rooms[vlt].ly, hiy = rooms[vlt].hy;
-
-            if (x == lowx - 1 && y == lowy - 1)
-                EGD(guard)->fakecorr[0].ftyp = TLCORNER;
-            else if (x == hix + 1 && y == lowy - 1)
-                EGD(guard)->fakecorr[0].ftyp = TRCORNER;
-            else if (x == lowx - 1 && y == hiy + 1)
-                EGD(guard)->fakecorr[0].ftyp = BLCORNER;
-            else if (x == hix + 1 && y == hiy + 1)
-                EGD(guard)->fakecorr[0].ftyp = BRCORNER;
-            else if (y == lowy - 1 || y == hiy + 1)
-                EGD(guard)->fakecorr[0].ftyp = HWALL;
-            else if (x == lowx - 1 || x == hix + 1)
-                EGD(guard)->fakecorr[0].ftyp = VWALL;
-        }
-        create_simple_location(x, y, DOOR, 0, 0, D_NODOOR, 0, !IS_FLOOR(levl[x][y].typ) ? levl[x][y].floortyp : levl[x][y].typ, !IS_FLOOR(levl[x][y].typ) ? levl[x][y].floorsubtyp : levl[x][y].typ, !IS_FLOOR(levl[x][y].typ) ? levl[x][y].floorvartyp : 0, FALSE);
-        unblock_vision_and_hearing_at_point(x, y); /* doesn't block light */
-        EGD(guard)->fcend = 1;
-        EGD(guard)->warncnt = 1;
     }
 }
 
-STATIC_OVL void
-move_gold(gold, vroom)
-struct obj *gold;
-int vroom;
+static void
+move_gold(struct obj *gold, int vroom)
 {
     xchar nx, ny;
 
@@ -616,9 +608,8 @@ int vroom;
     newsym(nx, ny);
 }
 
-STATIC_OVL void
-wallify_vault(grd)
-struct monst *grd;
+static void
+wallify_vault(struct monst *grd)
 {
     int x, y, typ;
     int vlt = EGD(grd)->vroom;
@@ -697,10 +688,8 @@ struct monst *grd;
     }
 }
 
-STATIC_OVL void
-gd_mv_monaway(grd, nx, ny)
-register struct monst *grd;
-int nx, ny;
+static void
+gd_mv_monaway(struct monst *grd, int nx, int ny)
 {
     if (MON_AT(nx, ny) && !(nx == grd->mx && ny == grd->my)) {
         if (!Deaf)
@@ -713,12 +702,14 @@ int nx, ny;
     }
 }
 
+/*
+ * Parameters:
+ *   goldx, goldy: <gold->ox, gold->oy>
+ */
 /* have guard pick gold off the floor, possibly moving to the gold's
    position before message and back to his current spot after */
-STATIC_OVL void
-gd_pick_corridor_gold(grd, goldx, goldy)
-struct monst *grd;
-int goldx, goldy; /* <gold->ox, gold->oy> */
+static void
+gd_pick_corridor_gold(struct monst *grd, int goldx, int goldy)
 {
     struct obj *gold;
     coord newcc, bestcc;
@@ -775,11 +766,11 @@ int goldx, goldy; /* <gold->ox, gold->oy> */
     } else {
         /* just for insurance... */
         gd_mv_monaway(grd, goldx, goldy); /* make room for guard */
-        if (see_it) { /* skip if player won't see the message */
-            remove_monster(grd->mx, grd->my);
-            newsym(grd->mx, grd->my);
-            place_monster(grd, goldx, goldy); /* sets <grd->mx, grd->my> */
-        }
+        /* the guard must be on the gold's square for mpickgold() to find it;
+           the block below moves him back */
+        remove_monster(grd->mx, grd->my);
+        newsym(grd->mx, grd->my);
+        place_monster(grd, goldx, goldy); /* sets <grd->mx, grd->my> */
         mpickgold(grd); /* does a newsym */
     }
 
@@ -809,15 +800,14 @@ int goldx, goldy; /* <gold->ox, gold->oy> */
  * return  1: guard moved,  0: guard didn't,  -1: let m_move do it,  -2: died
  */
 int
-gd_move(grd)
-register struct monst *grd;
+gd_move(struct monst *grd)
 {
     int x, y, nx, ny, m, n;
     int dx, dy, gx = 0, gy = 0, fci;
     uchar typ; // , subtyp;
     struct rm *crm;
     struct fakecorridor *fcp;
-    register struct egd *egrd = EGD(grd);
+    struct egd *egrd = EGD(grd);
     int64_t umoney = 0L;
     boolean goldincorridor = FALSE, u_in_vault = FALSE, grd_in_vault = FALSE,
             disappear_msg_seen = FALSE, semi_dead = DEADMONSTER(grd),
@@ -868,7 +858,7 @@ register struct monst *grd;
                 (egrd->witness& GD_EATGOLD) ? "consume" : "destroy");
         }
         egrd->witness = 0;
-        grd->mpeaceful = 0;
+        set_mon_mpeaceful(grd, 0);
         return -1;
     }
 
@@ -902,7 +892,7 @@ register struct monst *grd;
                 mnexto(grd);
                 transform_location_type(m, n, egrd->fakecorr[0].ftyp, 0);
                 newsym(m, n);
-                grd->mpeaceful = 0;
+                set_mon_mpeaceful(grd, 0);
                 return -1;
             }
             /* not fair to get mad when (s)he's fainted or paralyzed */
@@ -920,7 +910,7 @@ register struct monst *grd;
                 (void) rloc(grd, TRUE);
                 transform_location_type(m, n, egrd->fakecorr[0].ftyp, 0);
                 newsym(m, n);
-                grd->mpeaceful = 0;
+                set_mon_mpeaceful(grd, 0);
  letknow:
                 if (!cansee(grd->mx, grd->my) || !mon_visible(grd))
                 {
@@ -1006,7 +996,7 @@ register struct monst *grd;
                     play_monster_special_dialogue_line(grd, VAULT_GUARD_LINE_SO_BE_IT_ROGUE);
                     verbalize_ex(ATR_NONE, CLR_MSG_TALK_ANGRY, "So be it, rogue!");
                 }
-                grd->mpeaceful = 0;
+                set_mon_mpeaceful(grd, 0);
                 return -1;
             }
         }
@@ -1103,6 +1093,13 @@ register struct monst *grd;
     else
         ny += dy;
 
+    /* Safety check: ensure computed position is within map bounds */
+    if (!isok(nx, ny))
+    {
+        egrd->gddone = 1;
+        goto cleanup;
+    }
+
     while ((typ = (crm = &levl[nx][ny])->typ) != STONE) 
     {
         /* in view of the above we must have IS_WALL(typ) or typ == POOL */
@@ -1194,8 +1191,8 @@ register struct monst *grd;
         wallify_vault(grd);
         restfakecorr(grd);
         debugpline2("gd_move: %scleanup%s",
-                    grd->isgd ? "" : "final ",
-                    grd->isgd ? " attempt" : "");
+                    is_mon_isgd(grd) ? "" : "final ",
+                    is_mon_isgd(grd) ? " attempt" : "");
         if (!semi_dead && (in_fcorridor(grd, u.ux, u.uy) || cansee(x, y))) 
         {
             play_sfx_sound_at_location(SFX_VANISHES_IN_PUFF_OF_SMOKE, x, y);
@@ -1232,10 +1229,9 @@ register struct monst *grd;
 
 /* Routine when dying or quitting with a vault guard around */
 void
-paygd(silently)
-boolean silently;
+paygd(boolean silently)
 {
-    register struct monst *grd = findgd();
+    struct monst *grd = findgd();
     int64_t umoney = money_cnt(invent);
     struct obj *coins, *nextcoins;
     int gx, gy;
@@ -1277,7 +1273,7 @@ boolean silently;
 }
 
 int64_t
-hidden_gold()
+hidden_gold(void)
 {
     int64_t value = 0L;
     struct obj *obj;
@@ -1291,7 +1287,7 @@ hidden_gold()
 }
 
 int64_t
-magic_gold()
+magic_gold(void)
 {
     int64_t value = 0L;
     struct obj* obj;
@@ -1308,11 +1304,10 @@ magic_gold()
 }
 
 int64_t
-contained_gem_value(obj)
-struct obj* obj;
+contained_gem_value(struct obj *obj)
 {
-    register struct obj* otmp;
-    register int64_t value = 0L;
+    struct obj* otmp;
+    int64_t value = 0L;
 
     /* accumulate contained gold */
     for (otmp = obj->cobj; otmp; otmp = otmp->nobj)
@@ -1325,7 +1320,7 @@ struct obj* obj;
 }
 
 int64_t
-carried_gem_value(VOID_ARGS)
+carried_gem_value(void)
 {
     int64_t value = 0L;
     struct obj* obj;
@@ -1340,7 +1335,7 @@ carried_gem_value(VOID_ARGS)
 }
 
 int64_t
-magic_gem_value(VOID_ARGS)
+magic_gem_value(void)
 {
     int64_t value = 0L;
     struct obj* obj;
@@ -1357,7 +1352,7 @@ magic_gem_value(VOID_ARGS)
 
 /* prevent "You hear footsteps.." when inappropriate */
 boolean
-gd_sound()
+gd_sound(void)
 {
     struct monst *grd = findgd();
 
@@ -1368,8 +1363,7 @@ gd_sound()
 }
 
 void
-vault_gd_watching(activity)
-unsigned int activity;
+vault_gd_watching(unsigned int activity)
 {
     struct monst *guard = findgd();
 

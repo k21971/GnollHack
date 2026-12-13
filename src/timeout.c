@@ -8,26 +8,100 @@
 #include "hack.h"
 #include "lev.h" /* for checking save modes */
 
-STATIC_DCL void NDECL(stoned_dialogue);
-STATIC_DCL void NDECL(vomiting_dialogue);
-STATIC_DCL void NDECL(choke_dialogue);
-STATIC_DCL void NDECL(levitation_dialogue);
-STATIC_DCL void NDECL(slime_dialogue);
-STATIC_DCL void FDECL(slimed_to_death, (struct kinfo *));
-STATIC_DCL void NDECL(slip_or_trip);
-STATIC_DCL void NDECL(laugh_uncontrollably);
-STATIC_DCL void NDECL(get_odd_idea);
-STATIC_DCL void FDECL(see_lamp_flicker, (struct obj *, const char *));
-STATIC_DCL void FDECL(lantern_message, (struct obj *));
-STATIC_DCL int FDECL(cleanup_burn, (ANY_P *, int64_t));
-STATIC_DCL int FDECL(cleanup_sound, (ANY_P*, int64_t));
-STATIC_DCL void NDECL(sick_dialogue);
-STATIC_DCL void NDECL(food_poisoned_dialogue);
-STATIC_DCL void NDECL(mummy_rot_dialogue);
+/* -------------------------------------------------------------------------
+ */
+ /*
+  * Generic Timeout Functions.
+  *
+  * Interface:
+  *
+  * General:
+  *  boolean start_timer(int64_t timeout,short kind,short func_index,
+  *                      anything *arg)
+  *      Start a timer of kind 'kind' that will expire at time
+  *      monstermoves+'timeout'.  Call the function at 'func_index'
+  *      in the timeout table using argument 'arg'.  Return TRUE if
+  *      a timer was started.  This places the timer on a list ordered
+  *      "sooner" to "later".  If an object, increment the object's
+  *      timer count.
+  *
+  *  int64_t stop_timer(short func_index, anything *arg)
+  *      Stop a timer specified by the (func_index, arg) pair.  This
+  *      assumes that such a pair is unique.  Return the time the
+  *      timer would have gone off.  If no timer is found, return 0.
+  *      If an object, decrement the object's timer count.
+  *
+  *  int64_t peek_timer(short func_index, anything *arg)
+  *      Return time specified timer will go off (0 if no such timer).
+  *
+  *  void run_timers(void)
+  *      Call timers that have timed out.
+  *
+  * Save/Restore:
+  *  void save_timers(int fd, int mode, int range)
+  *      Save all timers of range 'range'.  Range is either global
+  *      or local.  Global timers follow game play, local timers
+  *      are saved with a level.  Object and monster timers are
+  *      saved using their respective id's instead of pointers.
+  *
+  *  void restore_timers(int fd, int range, boolean ghostly, int64_t adjust)
+  *      Restore timers of range 'range'.  If from a ghost pile,
+  *      adjust the timeout by 'adjust'.  The object and monster
+  *      ids are not restored until later.
+  *
+  *  void relink_timers(boolean ghostly)
+  *      Relink all object and monster timers that had been saved
+  *      using their object's or monster's id number.
+  *
+  * Object Specific:
+  *  void obj_move_timers(struct obj *src, struct obj *dest)
+  *      Reassign all timers from src to dest.
+  *
+  *  void obj_split_timers(struct obj *src, struct obj *dest)
+  *      Duplicate all timers assigned to src and attach them to dest.
+  *
+  *  void obj_stop_timers(struct obj *obj)
+  *      Stop all timers attached to obj.
+  *
+  *  boolean obj_has_timer(struct obj *object, short timer_type)
+  *      Check whether object has a timer of type timer_type.
+  */
 
-STATIC_VAR boolean alternate_sick_text = FALSE;
+static const char* kind_name(short);
+static void print_queue(winid, timer_element*);
+static void insert_timer(timer_element*);
+static timer_element* remove_timer(timer_element**, short, ANY_P*);
+static timer_element* remove_timer_type(timer_element**, short);
+static void write_timer(int, timer_element*);
+static boolean mon_is_local(struct monst*);
+static boolean timer_is_local(timer_element*);
+static boolean timer_attach_invalid(timer_element*, boolean);
+static int maybe_write_timer(int, int, boolean);
+static boolean timer_looks_corrupt(timer_element*);
+static int count_obj_timers(struct obj*, short);
+static void check_shared_object_ids(const char*);
+static void check_object_timer_pairs(const char*);
 
-STATIC_VAR NEARDATA const char* const sick_texts[] = {
+static void stoned_dialogue(void);
+static void vomiting_dialogue(void);
+static void choke_dialogue(void);
+static void levitation_dialogue(void);
+static void slime_dialogue(void);
+static void slimed_to_death(struct kinfo *);
+static void slip_or_trip(void);
+static void laugh_uncontrollably(void);
+static void get_odd_idea(void);
+static void see_lamp_flicker(struct obj *, const char *);
+static void lantern_message(struct obj *);
+static int cleanup_burn(ANY_P *, int64_t);
+static int cleanup_sound(ANY_P*, int64_t);
+static void sick_dialogue(void);
+static void food_poisoned_dialogue(void);
+static void mummy_rot_dialogue(void);
+
+static boolean alternate_sick_text = FALSE;
+
+static NEARDATA const char* const sick_texts[] = {
     "You are starting to feel badly feverish.",        /* 8 */
     "Your fever is rising very high.",    /* 7 */
     "You are feeling extremely feverish.",          /* 6 */
@@ -38,13 +112,13 @@ STATIC_VAR NEARDATA const char* const sick_texts[] = {
     "The sickness is fatal."            /* 1 */
 };
 
-STATIC_OVL void
-sick_dialogue()
+static void
+sick_dialogue(void)
 {
     if (!is_living(youmonst.data))
         return;
 
-    register int64_t i = (Sick & TIMEOUT);
+    int64_t i = (Sick & TIMEOUT);
 
     if (i > 0L && i <= SIZE(sick_texts)) {
         char buf[BUFSZ];
@@ -85,7 +159,7 @@ sick_dialogue()
 }
 
 
-STATIC_VAR NEARDATA const char* const food_poisoned_texts[] = {
+static NEARDATA const char* const food_poisoned_texts[] = {
     "You are feeling very feverish.",        /* 8 */
     "Your stomach is hurting terribly.",    /* 7 */
     "You are feeling extremely feverish.",          /* 6 */
@@ -96,13 +170,13 @@ STATIC_VAR NEARDATA const char* const food_poisoned_texts[] = {
     "The food poisoning is fatal."            /* 1 */
 };
 
-STATIC_OVL void
-food_poisoned_dialogue()
+static void
+food_poisoned_dialogue(void)
 {
     if (!is_living(youmonst.data))
         return;
 
-    register int64_t i = (FoodPoisoned & TIMEOUT);
+    int64_t i = (FoodPoisoned & TIMEOUT);
 
     if (i > 0L && i <= SIZE(food_poisoned_texts)) {
         char buf[BUFSZ];
@@ -144,8 +218,8 @@ food_poisoned_dialogue()
 }
 
 
-STATIC_OVL void
-mummy_rot_dialogue()
+static void
+mummy_rot_dialogue(void)
 {
     if (!is_living(youmonst.data) || Sick_resistance)
         return;
@@ -229,7 +303,7 @@ mummy_rot_dialogue()
 
 
 /* He is being petrified - dialogue by inmet!tower */
-STATIC_VAR NEARDATA const char *const stoned_texts[] = {
+static NEARDATA const char *const stoned_texts[] = {
     "You are slowing down.",            /* 5 */
     "Your limbs are stiffening.",       /* 4 */
     "Your limbs have turned to stone.", /* 3 */
@@ -237,10 +311,10 @@ STATIC_VAR NEARDATA const char *const stoned_texts[] = {
     "You are a statue."                 /* 1 */
 };
 
-STATIC_OVL void
-stoned_dialogue()
+static void
+stoned_dialogue(void)
 {
-    register int64_t i = (Stoned & TIMEOUT);
+    int64_t i = (Stoned & TIMEOUT);
 
     if (i > 0L && i <= SIZE(stoned_texts)) {
         char buf[BUFSZ];
@@ -294,7 +368,7 @@ stoned_dialogue()
 }
 
 /* hero is getting sicker and sicker prior to vomiting */
-STATIC_VAR NEARDATA const char *const vomiting_texts[] = {
+static NEARDATA const char *const vomiting_texts[] = {
     "are feeling mildly nauseated.", /* 14 */
     "feel slightly confused.",       /* 11 */
     "can't seem to think straight.", /* 8 */
@@ -302,8 +376,8 @@ STATIC_VAR NEARDATA const char *const vomiting_texts[] = {
     "are about to vomit."            /* 2 */
 };
 
-STATIC_OVL void
-vomiting_dialogue()
+static void
+vomiting_dialogue(void)
 {
     const char *txt = 0;
     int64_t v = (Vomiting & TIMEOUT);
@@ -367,7 +441,7 @@ vomiting_dialogue()
     exercise(A_CON, FALSE);
 }
 
-STATIC_VAR NEARDATA const char *const choke_texts[] = {
+static NEARDATA const char *const choke_texts[] = {
     "You find it hard to breathe.",
     "You're gasping for air.",
     "You can no longer breathe.",
@@ -375,7 +449,7 @@ STATIC_VAR NEARDATA const char *const choke_texts[] = {
     "You suffocate."
 };
 
-STATIC_VAR NEARDATA const char *const choke_texts2[] = {
+static NEARDATA const char *const choke_texts2[] = {
     "Your %s is becoming constricted.",
     "Your blood is having trouble reaching your brain.",
     "The pressure on your %s increases.",
@@ -383,10 +457,10 @@ STATIC_VAR NEARDATA const char *const choke_texts2[] = {
     "You suffocate."
 };
 
-STATIC_OVL void
-choke_dialogue()
+static void
+choke_dialogue(void)
 {
-    register int64_t i = (Strangled & TIMEOUT);
+    int64_t i = (Strangled & TIMEOUT);
 
     if (i > 0 && i <= SIZE(choke_texts)) {
         if (Breathless || !rn2(50))
@@ -403,25 +477,27 @@ choke_dialogue()
     exercise(A_STR, FALSE);
 }
 
-STATIC_VAR NEARDATA const char *const levi_texts[] = {
+static NEARDATA const char *const levi_texts[] = {
     "You float slightly lower.",
     "You wobble unsteadily %s the %s."
 };
 
-STATIC_OVL void
-levitation_dialogue()
+static void
+levitation_dialogue(void)
 {
+    /* the longer timed part ends the levitation */
+    int64_t lev_timeout = max(HLevitation & TIMEOUT, HLevitation_from_spell & TIMEOUT);
     /* -1 because the last message comes via float_down() */
-    int64_t i = (((HLevitation & TIMEOUT) - 1L) / 2L);
+    int64_t i = ((lev_timeout - 1L) / 2L);
 
-    if (ELevitation)
+    if (ELevitation || ELevitation_from_spell || (HLevitation_from_spell & ~TIMEOUT))
         return;
 
     if (!ACCESSIBLE(levl[u.ux][u.uy].typ)
         && !is_pool_or_lava(u.ux,u.uy))
         return;
 
-    if (((HLevitation & TIMEOUT) % 2L) && i > 0L && i <= SIZE(levi_texts)) {
+    if ((lev_timeout % 2L) && i > 0L && i <= SIZE(levi_texts)) {
         const char *s = levi_texts[SIZE(levi_texts) - i];
 
         if (index(s, '%')) {
@@ -435,7 +511,7 @@ levitation_dialogue()
     }
 }
 
-STATIC_VAR NEARDATA const char *const slime_texts[] = {
+static NEARDATA const char *const slime_texts[] = {
     "You are turning a little %s.",   /* 5 */
     "Your limbs are getting oozy.",   /* 4 */
     "Your skin begins to peel away.", /* 3 */
@@ -443,10 +519,10 @@ STATIC_VAR NEARDATA const char *const slime_texts[] = {
     "You have become %s."             /* 1 */
 };
 
-STATIC_OVL void
-slime_dialogue()
+static void
+slime_dialogue(void)
 {
-    register int64_t i = (Slimed & TIMEOUT) / 2L;
+    int64_t i = (Slimed & TIMEOUT) / 2L;
 
     if (i == 1L) {
         /* display as green slime during "You have become green slime."
@@ -498,7 +574,7 @@ slime_dialogue()
 }
 
 void
-burn_away_slime()
+burn_away_slime(void)
 {
     if (Slimed) {
         make_slimed(0L, "The slime that covers you is burned away!", 0, (char*)0, 0);
@@ -506,9 +582,8 @@ burn_away_slime()
 }
 
 /* countdown timer for turning into green slime has run out; kill our hero */
-STATIC_OVL void
-slimed_to_death(kptr)
-struct kinfo *kptr;
+static void
+slimed_to_death(struct kinfo *kptr)
 {
     uchar save_mvflags;
 
@@ -566,41 +641,44 @@ struct kinfo *kptr;
     return;
 }
 
-/* Intrinsic Passes_walls is temporary when your god is trying to fix
+/* Intrinsic Passwall is temporary when your god is trying to fix
    all troubles and then TROUBLE_STUCK_IN_WALL calls _telesafe_teleds() but
    it can't find anywhere to place you.  If that happens you get a small
    value for (HPasses_walls & TIMEOUT) to move somewhere yourself.
    Message given is "you feel much slimmer" as a joke hint that you can
    move between things which are closely packed--like the substance of
    solid rock! */
-STATIC_VAR NEARDATA const char *const phaze_texts[] = {
+static NEARDATA const char *const phaze_texts[] = {
     "You start to feel bloated.",
     "You are feeling rather flabby.",
 };
 
-STATIC_OVL void
-phaze_dialogue()
+static void
+phaze_dialogue(void)
 {
-    int64_t i = ((HPasses_walls & TIMEOUT) / 2L);
+    /* the longer timed part ends the passwall */
+    int64_t phaze_timeout = max(HPasses_walls & TIMEOUT, HPasses_walls_from_spell & TIMEOUT);
+    int64_t i = (phaze_timeout / 2L);
 
-    if (EPasses_walls || (HPasses_walls & ~TIMEOUT))
+    if (EPasses_walls || (HPasses_walls & ~TIMEOUT)
+        || EPasses_walls_from_spell || (HPasses_walls_from_spell & ~TIMEOUT))
         return;
 
-    if (((HPasses_walls & TIMEOUT) % 2L) && i > 0L && i <= SIZE(phaze_texts))
+    if ((phaze_timeout % 2L) && i > 0L && i <= SIZE(phaze_texts))
         pline1(phaze_texts[SIZE(phaze_texts) - i]);
 }
 
 void
-nh_timeout()
+nh_timeout(void)
 {
-    register struct prop *upp;
+    struct prop *upp;
     struct kinfo *kptr;
     int sleeptime;
     int m_idx;
     
     /* Conditions */
     boolean was_flying = !!Flying;
-    boolean was_levitating = !!Levitation;
+    boolean was_levitating = !!Levitating;
     boolean had_hallucination = !!Hallucination;
     boolean was_blind = !!Blind;
     boolean was_deaf = !!Deaf;
@@ -638,14 +716,22 @@ nh_timeout()
     if (flags.friday13)
         baseluck -= 1;
 
+    if (is_qstatus_killed_leader()) {
+        if (is_qstatus_leader_is_dead()) {
+            baseluck -= 4;
+        } else {
+            baseluck -= 2;
+        }
+    }
+
     if (u.uluck != baseluck
-        && moves % ((u.uhave.amulet || u.ugangr) ? 300 : 600) == 0) {
+        && moves % ((is_uhave_amulet() || u.ugangr) ? 300 : 600) == 0) {
         /* Cursed luckstones stop bad luck from timing out; blessed luckstones
          * stop good luck from timing out; normal luckstones stop both;
          * neither is stopped if you don't have a luckstone.
          * Luck is based at 0 usually, +1 if a full moon and -1 on Friday 13th
          */
-        //register int time_luck = stone_luck(FALSE);
+        //int time_luck = stone_luck(FALSE);
         //boolean nostone = !carrying(LUCKSTONE) && !stone_luck(TRUE);
 
         if (u.uluck > baseluck  && !u.luck_does_not_timeout)//(u.uluck > baseluck && (nostone || time_luck < 0))
@@ -655,6 +741,13 @@ nh_timeout()
     }
     if (u.uinvulnerable)
         return; /* things past this point could kill you */
+    if (Slimed && (Slime_resistance || Unchanging || slimeproof(youmonst.data)))
+    {
+        if (Slime_resistance || flaming(youmonst.data))
+            burn_away_slime();
+        else
+            make_slimed(0L, "The slime disappears!", 0, (char *) 0, 0);
+    }
     if (Stoned)
         stoned_dialogue();
     if (Slimed)
@@ -667,9 +760,9 @@ nh_timeout()
         sick_dialogue();
     if (FoodPoisoned)
         food_poisoned_dialogue();
-    if (HLevitation & TIMEOUT)
+    if ((HLevitation & TIMEOUT) || (HLevitation_from_spell & TIMEOUT))
         levitation_dialogue();
-    if (HPasses_walls & TIMEOUT)
+    if ((HPasses_walls & TIMEOUT) || (HPasses_walls_from_spell & TIMEOUT))
         phaze_dialogue();
     if (u.mtimedone && !--u.mtimedone) {
         if (Unchanging)
@@ -714,6 +807,9 @@ nh_timeout()
     for (i = 0; i < 3; i++)
         for (mon = mmtmp[i]; mon; mon = mon->nmon)
             reduce_item_cooldown(mon->minvent);
+
+    /* records which pausable spell effects are running before the timers count down */
+    note_spell_effect_states();
 
     for (upp = u.uprops; upp < u.uprops + SIZE(u.uprops); upp++)
     {
@@ -918,7 +1014,7 @@ nh_timeout()
             case FUMBLING:
                 /* call this only when a move took place.  */
                 /* otherwise handle fumbling msgs locally. */
-                if (u.umoved && !Levitation) {
+                if (u.umoved && !Levitating) {
                     slip_or_trip();
                     nomul(-2);
                     multi_reason = "fumbling";
@@ -1002,197 +1098,271 @@ nh_timeout()
             switch (propnum) {
             case FAST:
                 if (!Lightning_fast && !Super_fast && !Ultra_fast && !Very_fast)
-                    You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less quick than before.");
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less quick than before.");
                 break;
             case VERY_FAST:
                 if (!Lightning_fast && !Super_fast && !Ultra_fast)
+                {
                     You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel%s less quick than before.",
-                    Fast ? " a bit" : "");
+                        Fast ? " a bit" : "");
+                    nomul(0);
+                }
                 break;
             case ULTRA_FAST:
                 if (!Lightning_fast && !Super_fast)
+                {
                     You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel%s less quick than before.",
                         Very_fast || Fast ? " a bit" : "");
+                    nomul(0);
+                }
                 break;
             case SUPER_FAST:
                 if (!Lightning_fast)
+                {
                     You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel%s less quick than before.",
                         Ultra_fast || Very_fast || Fast ? " a bit" : "");
+                    nomul(0);
+                }
                 break;
             case LIGHTNING_FAST:
                 You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel%s less quick than before.",
                     Super_fast || Ultra_fast || Very_fast || Fast ? " a bit" : "");
+                nomul(0);
                 break;
             case SLOWED:
-                You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "you are starting to speed up.");
+                You_feel_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "you are starting to speed up.");
                 break;
             case HEROISM:
                 if (!Super_heroism && !Heroism)
-                    You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less heroic than before.");
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less heroic than before.");
                 break;
             case SUPER_HEROISM:
                 if (!Super_heroism)
+                {
                     You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel%s less heroic than before.",
                         Heroism ? " a bit" : "");
+                    nomul(0);
+                }
                 break;
             case RAPID_REGENERATION:
                 if (!Divine_regeneration && !Rapidest_regeneration && !Rapider_regeneration)
+                {
                     You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "you are starting to heal %sless rapidly than before.",
                         Regeneration ? "" : "much ");
+                    nomul(0);
+                }
                 break;
             case RAPIDER_REGENERATION:
                 if (!Divine_regeneration && !Rapidest_regeneration)
+                {
                     You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "you are starting to heal %sless rapidly than before.",
                         Rapid_regeneration || Regeneration ? "" : "much ");
+                    nomul(0);
+                }
                 break;
             case RAPIDEST_REGENERATION:
                 if (!Divine_regeneration)
+                {
                     You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "you are starting to heal %sless rapidly than before.",
-                    Rapider_regeneration || Rapid_regeneration || Regeneration ? "" : "much ");
+                        Rapider_regeneration || Rapid_regeneration || Regeneration ? "" : "much ");
+                    nomul(0);
+                }
                 break;
             case DIVINE_REGENERATION:
                 You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "you are starting to heal %sless rapidly than before.",
                     Rapidest_regeneration || Rapider_regeneration || Rapid_regeneration || Regeneration ? "" : "much ");
+                nomul(0);
                 break;
             case RAPID_ENERGY_REGENERATION:
                 if (!Rapidest_energy_regeneration && !Rapider_energy_regeneration)
+                {
                     You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "you are starting to gain mana %sless rapidly than before.",
                         Energy_regeneration ? "" : "much ");
+                    nomul(0);
+                }
                 break;
             case RAPIDER_ENERGY_REGENERATION:
                 if (!Rapidest_energy_regeneration)
+                {
                     You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "you are starting to gain mana %sless rapidly than before.",
                         Rapid_energy_regeneration || Energy_regeneration ? "" : "much ");
+                    nomul(0);
+                }
                 break;
             case RAPIDEST_ENERGY_REGENERATION:
                 You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "you are starting to gain mana %sless rapidly than before.",
                     Rapider_energy_regeneration || Rapid_energy_regeneration || Energy_regeneration ? "" : "much ");
+                nomul(0);
                 break;
             case WOUNDING_RESISTANCE:
-                You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "you are starting to feel more vulnerable to wounding.");
+                You_feel_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "you are starting to feel more vulnerable to wounding.");
                 break;
             case CRAZED:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more sane than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more sane than before.");
                 break;
             case SILENCED:
-                You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "your is starting to return.");
+                You_feel_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "your is starting to return.");
                 break;
             case INVISIBILITY:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more visible.");
+                /* a longer or lasting spell part warns, or keeps the hero invisible, instead;
+                   the spell part is counted down later in this pass, so 4 means it ends with this one */
+                if ((HInvisibility_from_spell & TIMEOUT) <= 4 && !EInvisibility_from_spell
+                    && !(HInvisibility_from_spell & ~TIMEOUT))
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more visible.");
+                break;
+            case INVISIBILITY_FROM_SPELL:
+                /* only if nothing else keeps the hero invisible; a normal part ending that turn warns instead */
+                if (!EInvisibility && (HInvisibility & TIMEOUT) < 3 && !(HInvisibility & ~TIMEOUT))
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more visible.");
                 break;
             case SEE_INVISIBLE:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "vision of invisible monsters is becoming less clear.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "vision of invisible monsters is becoming less clear.");
                 break;
             case LEVITATION:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less buoyant.");
+                /* a longer or lasting spell part warns, or keeps the hero up, instead;
+                   the spell part is counted down later in this pass, so 4 means it ends with this one */
+                if ((HLevitation_from_spell & TIMEOUT) <= 4 && !ELevitation_from_spell
+                    && !(HLevitation_from_spell & ~TIMEOUT))
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less buoyant.");
+                break;
+            case LEVITATION_FROM_SPELL:
+                /* only when nothing else keeps the hero up; a potion part ending on the same turn warns instead */
+                if (!ELevitation && (HLevitation & TIMEOUT) < 3 && !(HLevitation & ~(I_SPECIAL | TIMEOUT)))
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less buoyant.");
                 break;
             case FLYING:
                 /* timed Flying is via #wizintrinsic only */
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less aerial.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less aerial.");
                 break;
             case PASSES_WALLS:
-                pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "You're starting to get back to your %s self again.",
-                    !Upolyd ? "normal" : "unusual");
+                /* a longer or lasting spell part warns, or keeps the hero passing, instead;
+                   the spell part is counted down later in this pass, so 4 means it ends with this one */
+                if ((HPasses_walls_from_spell & TIMEOUT) <= 4 && !EPasses_walls_from_spell
+                    && !(HPasses_walls_from_spell & ~TIMEOUT))
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "You're starting to get back to your %s self again.",
+                        !Upolyd ? "normal" : "unusual");
+                    nomul(0);
+                }
+                break;
+            case PASSES_WALLS_FROM_SPELL:
+                /* only if nothing else keeps the hero passing; a normal part ending that turn warns instead */
+                if (!EPasses_walls && (HPasses_walls & TIMEOUT) < 3 && !(HPasses_walls & ~TIMEOUT))
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "You're starting to get back to your %s self again.",
+                        !Upolyd ? "normal" : "unusual");
+                    nomul(0);
+                }
+                break;
+            case LEVITATION_INVOCATION:
+                /* a running effect gives its own warning */
+                if ((HLevitation_from_spell & TIMEOUT) == 0)
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "power to resume levitation is about to fade.");
+                break;
+            case PASSES_WALLS_INVOCATION:
+                /* a running effect gives its own warning */
+                if ((HPasses_walls_from_spell & TIMEOUT) == 0)
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "power to resume passwall is about to fade.");
                 break;
             case REFLECTING:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel less reflecting than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel less reflecting than before.");
                 break;
             case FIRE_IMMUNITY:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to burning than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to burning than before.");
                 break;
             case COLD_IMMUNITY:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to frostbites than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to frostbites than before.");
                 break;
             case SHOCK_IMMUNITY:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to electricity than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to electricity than before.");
                 break;
             case IMPROVED_FIRE_RESISTANCE:
                 if (!Fire_immunity)
-                    Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to burning than before.");
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to burning than before.");
                 break;
             case IMPROVED_COLD_RESISTANCE:
                 if (!Cold_immunity)
-                    Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to frostbites than before.");
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to frostbites than before.");
                 break;
             case IMPROVED_SHOCK_RESISTANCE:
                 if (!Shock_immunity)
-                    Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to electricity than before.");
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to electricity than before.");
                 break;
             case FIRE_RESISTANCE:
                 if(!Improved_fire_resistance && !Fire_immunity)
-                    Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to burning than before.");
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to burning than before.");
                 break;
             case COLD_RESISTANCE:
                 if (!Improved_cold_resistance && !Cold_immunity)
-                    Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to frostbites than before.");
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to frostbites than before.");
                 break;
             case SHOCK_RESISTANCE:
                 if (!Improved_shock_resistance && !Shock_immunity)
-                    Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to electricity than before.");
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to electricity than before.");
                 break;
             case DISINTEGRATION_RESISTANCE:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "body is starting to feel less firm than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "body is starting to feel less firm than before.");
                 break;
             case POISON_RESISTANCE:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less healthy than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less healthy than before.");
                 break;
             case ACID_IMMUNITY:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to acid than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to acid than before.");
                 break;
             case IMPROVED_ACID_RESISTANCE:
                 if (!Acid_immunity)
-                    Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to acid than before.");
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to acid than before.");
                 break;
             case ACID_RESISTANCE:
                 if (!Improved_acid_resistance && !Acid_immunity)
-                    Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to acid than before.");
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to acid than before.");
                 break;
             case STONE_RESISTANCE:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel a bit less limber than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel a bit less limber than before.");
                 break;
             case DRAIN_RESISTANCE:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more suspectible to draining than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more suspectible to draining than before.");
                 break;
             case SICK_RESISTANCE:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more bothered by bugs.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more bothered by bugs.");
                 break;
             case INVULNERABLE:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to damage than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel more prone to damage than before.");
                 break;
             case ANTIMAGIC:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from magic.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from magic.");
                 break;
             case MAGIC_MISSILE_IMMUNITY:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from magic missiles.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from magic missiles.");
                 break;
             case IMPROVED_MAGIC_MISSILE_RESISTANCE:
                 if (!Magic_missile_immunity)
-                    You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from magic missiles.");
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from magic missiles.");
                 break;
             case MAGIC_MISSILE_RESISTANCE:
                 if (!Improved_magic_missile_resistance && !Magic_missile_immunity)
-                    You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from magic missiles.");
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from magic missiles.");
                 break;
             case CANCELLED:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "feel your magic is about to start to flow more normally.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "feel your magic is about to start to flow more normally.");
                 break;
             case CANCELLATION_RESISTANCE:
                 /* Nothing intentionally */
                 break;
             case THREE_FOURTHS_MAGIC_RESISTANCE:
                 if (!Half_magic_resistance && !One_fourth_magic_resistance && !No_magic_resistance)
-                    You_ex(ATR_NONE, CLR_MSG_ATTENTION, "feel your magic resistance is starting to work more properly.");
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "feel your magic resistance is starting to work more properly.");
                 break;
             case HALVED_MAGIC_RESISTANCE:
                 if (!One_fourth_magic_resistance && !No_magic_resistance)
-                    You_ex(ATR_NONE, CLR_MSG_ATTENTION, "feel your magic resistance is starting to work more properly.");
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "feel your magic resistance is starting to work more properly.");
                 break;
             case ONE_FOURTH_MAGIC_RESISTANCE:
                 if (!No_magic_resistance)
-                    You_ex(ATR_NONE, CLR_MSG_ATTENTION, "feel your magic resistance is starting to work more properly.");
+                    You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "feel your magic resistance is starting to work more properly.");
                 break;
             case NO_MAGIC_RESISTANCE:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "feel your magic resistance is starting to work more properly.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "feel your magic resistance is starting to work more properly.");
                 break;
             case PARALYZED:
                 //if(!(Undead_immobility && is_undead(youmonst.data)))
@@ -1203,103 +1373,112 @@ nh_timeout()
                 //    Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "limbs are starting move a bit.");
                 break;
             case FEARFUL:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to regain your composure.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to regain your composure.");
                 break;
             case SLEEPING:
                 //You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to wake up.");
                 break;
             case SUMMON_FORBIDDEN:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "feel summoning is starting to work a bit more properly again.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "feel summoning is starting to work a bit more properly again.");
                 break;
             case CHARMED:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "own motivations are starting to make a bit more sense to you.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "own motivations are starting to make a bit more sense to you.");
                 break;
             case UNDEAD_CONTROL:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to be more in control of your own actions.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to be more in control of your own actions.");
                 break;
             case DEATH_RESISTANCE:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "soul's silver cord is starting to feel thinner than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "soul's silver cord is starting to feel thinner than before.");
                 break;
             case CHARM_RESISTANCE:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less certain of your own motivations.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less certain of your own motivations.");
                 break;
             case FEAR_RESISTANCE:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less courageous.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less courageous.");
                 break;
             case MIND_SHIELDING:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from mental attacks, control, and detection.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from mental attacks, control, and detection.");
                 break;
             case LYCANTHROPY_RESISTANCE:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from lycanthropy.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from lycanthropy.");
                 break;
             case CURSE_RESISTANCE:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from curses.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected from curses.");
                 break;
             case LIFESAVED:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more mortal than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more mortal than before.");
                 break;
             case DETECT_MONSTERS:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less sensitive to the presence of monsters than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less sensitive to the presence of monsters than before.");
                 break;
             case BLIND_TELEPATHY:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less telepathic when blind than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less telepathic when blind than before.");
                 break;
             case TELEPAT:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less telepathic than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less telepathic than before.");
                 break;
             case XRAY_VISION:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "vision through the walls is starting to get blurred.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "vision through the walls is starting to get blurred.");
+                break;
+            case ASTRAL_VISION:
+                if (!XRay_vision)
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "vision through the walls is starting to get blurred.");
+                else
+                    Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "vision through the walls is starting to get more short sighted.");
+                break;
+            case TRUE_SEEING:
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "sight is starting to get more mundane.");
                 break;
             case WATER_WALKING:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less able to walk on water than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less able to walk on water than before.");
                 break;
             case MAGICAL_BREATHING:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less able to breathe in water than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less able to breathe in water than before.");
                 break;
             case DISPLACED:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "mirror image is starting to vanish.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "mirror image is starting to vanish.");
                 break;
             case CONFLICT:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "neighborhood is starting to feel less quarrelsome than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "neighborhood is starting to feel less quarrelsome than before.");
                 break;
             case MAGICAL_PROTECTION:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less protected than before.");
                 break;
             case MAGICAL_SHIELDING:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less shielded than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less shielded than before.");
                 break;
             case MAGICAL_BARKSKIN:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel less bark-like than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel less bark-like than before.");
                 break;
             case MAGICAL_STONESKIN:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel less stone-like than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel less stone-like than before.");
                 break;
             case BISECTION_RESISTANCE:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel less steel-like than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel less steel-like than before.");
                 break;
             case TITAN_STRENGTH:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less strong than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less strong than before.");
                 break;
             case DIVINE_ENDURANCE:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "endurance is starting to feel worse than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "endurance is starting to feel worse than before.");
                 break;
             case DIVINE_DEXTERITY:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less dextrous than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less dextrous than before.");
                 break;
             case DIVINE_INTELLECT:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less smart than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less smart than before.");
                 break;
             case DIVINE_WISDOM:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "common sense is starting to feel less abundant than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "common sense is starting to feel less abundant than before.");
                 break;
             case DIVINE_CHARISMA:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less charming than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel less charming than before.");
                 break;
             case SLIME_RESISTANCE:
-                Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel less fiery than before.");
+                Your_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "skin is starting to feel less fiery than before.");
                 break;
             case POLYMORPH_RESISTANCE:
-                You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more prone to change than before.");
+                You_ex1_nomul(ATR_NONE, CLR_MSG_ATTENTION, "are starting to feel more prone to change than before.");
                 break;
             }
         }
@@ -1336,7 +1515,7 @@ nh_timeout()
 
     /* Condition change check */
     if ((was_flying != !!Flying)
-        || (was_levitating != !!Levitation)
+        || (was_levitating != !!Levitating)
         || (had_hallucination != !!Hallucination)
         || (was_blind != !!Blind)
         || (was_deaf != !!Deaf)
@@ -1373,9 +1552,7 @@ nh_timeout()
 }
 
 void
-fall_asleep(how_long, wakeup_msg)
-int how_long;
-boolean wakeup_msg;
+fall_asleep(int how_long, boolean wakeup_msg)
 {
     stop_occupation();
     incr_itimeout(&HSleeping, abs(how_long));
@@ -1393,9 +1570,7 @@ boolean wakeup_msg;
  *             existing hatch timer. Pass 0L for random hatch time.
  */
 void
-attach_egg_hatch_timeout(egg, when)
-struct obj *egg;
-int64_t when;
+attach_egg_hatch_timeout(struct obj *egg, int64_t when)
 {
     int i;
 
@@ -1423,8 +1598,7 @@ int64_t when;
 
 /* prevent an egg from ever hatching */
 void
-kill_egg(egg)
-struct obj *egg;
+kill_egg(struct obj *egg)
 {
     /* stop previous timer, if any */
     (void) stop_timer(HATCH_EGG, obj_to_any(egg));
@@ -1432,9 +1606,7 @@ struct obj *egg;
 
 /* timer callback routine: hatch the given egg */
 int
-hatch_egg(arg, timeout)
-anything *arg;
-int64_t timeout;
+hatch_egg(anything *arg, int64_t timeout)
 {
     struct obj *egg;
     struct monst *mon, *mon2;
@@ -1442,6 +1614,7 @@ int64_t timeout;
     xchar x, y;
     boolean yours, tamed, silent, knows_egg = FALSE;
     boolean cansee_hatchspot = FALSE;
+    boolean egg_onfloor;
     int i, mnum, hatchcount = 0, obj_gone = FALSE;
 
     egg = arg->a_obj;
@@ -1474,7 +1647,7 @@ int64_t timeout;
                 if ((tamed && !silent)
                     || (carried(egg) && mon->data->mlet == S_DRAGON)) 
                 {
-                    if (tamedog(mon, (struct obj *) 0, TAMEDOG_NO_FORCED_TAMING, FALSE, 0, FALSE, FALSE)) {
+                    if (tamedog(mon, (struct obj *) 0, TAMEDOG_NO_FORCED_TAMING, FALSE, 0, FALSE, FALSE, "")) {
                         if (carried(egg) && mon->data->mlet != S_DRAGON)
                         {
                             mon->mtame = 20;
@@ -1575,8 +1748,7 @@ int64_t timeout;
                 mon2 = egg->ocarry;
                 if (canseemon(mon2)
                     && (!mon2->wormno || cansee(mon2->mx, mon2->my))) {
-                    Sprintf(carriedby, "%s pack",
-                            s_suffix(a_monnam(mon2)));
+                    Strcpy(carriedby, mon_possessive_ex(mon2, "pack", FALSE, "carried by", a_monnam));
                     knows_egg = TRUE;
                 } else if (is_pool(mon->mx, mon->my)) {
                     Strcpy(carriedby, "empty water");
@@ -1610,8 +1782,11 @@ int64_t timeout;
         } else {
             /* free egg here because we use it above */
             debugprint("hatch_egg2: %d", egg->otyp);
+            egg_onfloor = (egg->where == OBJ_FLOOR);
             obj_extract_self(egg);
             obfree(egg, (struct obj *) 0);
+            if (egg_onfloor)
+                maybe_unhide_at(x, y);
             obj_gone = TRUE;
         }
         if (redraw)
@@ -1634,14 +1809,14 @@ int64_t timeout;
             {
                 /* strip leading and trailing spaces; unnames monster if all spaces */
                 (void)mungspaces(buf);
-                if ((mon->data->geno & G_UNIQ) || mon->ispriest || mon->isminion || mon->isshk || mon->issmith || mon->isnpc)
+                if ((mon->data->geno & G_UNIQ) || is_mon_ispriest(mon) || is_mon_isminion(mon) || is_mon_isshk(mon) || is_mon_issmith(mon) || is_mon_isnpc(mon))
                 {
                     pline("Unfortunately, %s will not accept the name %s.", hatchedmonnambuf, buf);
                 }
                 else
                 {
                     (void)christen_monst(mon, buf);
-                    mon->u_know_mname = 1;
+                    set_mon_u_know_mname(mon, 1);
                     /* Clear out umname */
                     if (has_umname(mon))
                         free_umname(mon);
@@ -1654,8 +1829,7 @@ int64_t timeout;
 
 /* Learn to recognize eggs of the given type. */
 void
-learn_egg_type(mnum)
-int mnum;
+learn_egg_type(int mnum)
 {
     /* baby monsters hatch from grown-up eggs */
     if (mnum > NON_PM && mnum < NUM_MONSTERS)
@@ -1669,8 +1843,7 @@ int mnum;
 
 /* Learn to recognize eggs of the given type. */
 void
-learn_corpse_type(mnum)
-int mnum;
+learn_corpse_type(int mnum)
 {
     if(mnum > NON_PM && mnum < NUM_MONSTERS)
         mvitals[mnum].mvflags |= MV_KNOWS_CORPSE;
@@ -1678,8 +1851,7 @@ int mnum;
 
 /* Attach a fig_transform timeout to the given figurine. */
 void
-attach_fig_transform_timeout(figurine)
-struct obj *figurine;
+attach_fig_transform_timeout(struct obj *figurine)
 {
     int i;
 
@@ -1696,8 +1868,8 @@ struct obj *figurine;
 }
 
 /* give a fumble message */
-STATIC_OVL void
-slip_or_trip()
+static void
+slip_or_trip(void)
 {
     struct obj *otmp = vobj_at(u.ux, u.uy), *otmp2;
     const char *what;
@@ -1720,7 +1892,7 @@ slip_or_trip()
         what = (iflags.last_msg == PLNMSG_ONE_ITEM_HERE)
                 ? ((otmp->quan == 1L) ? "it"
                       : Hallucination ? "they" : "them")
-                : (otmp->dknown || !Blind)
+                : (is_obj_dknown(otmp) || !Blind)
                       ? doname(otmp)
                       : ((otmp2 = sobj_at(ROCK, u.ux, u.uy)) == 0
                              ? something
@@ -1795,8 +1967,8 @@ slip_or_trip()
 }
 
 /* give a fumble message */
-STATIC_OVL void
-laugh_uncontrollably()
+static void
+laugh_uncontrollably(void)
 {
     play_simple_player_sound(MONSTER_SOUND_TYPE_LAUGHTER);
     switch (rn2(4)) {
@@ -1816,8 +1988,8 @@ laugh_uncontrollably()
 }
 
 /* give an odd idea message */
-STATIC_OVL void
-get_odd_idea()
+static void
+get_odd_idea(void)
 {
     context.oddideacnt++;
     switch (context.oddideacnt)
@@ -1852,10 +2024,8 @@ get_odd_idea()
 }
 
 /* Print a lamp flicker message with tailer. */
-STATIC_OVL void
-see_lamp_flicker(obj, tailer)
-struct obj *obj;
-const char *tailer;
+static void
+see_lamp_flicker(struct obj *obj, const char *tailer)
 {
     switch (obj->where) {
     case OBJ_INVENT:
@@ -1871,9 +2041,8 @@ const char *tailer;
 }
 
 /* Print a dimming message for brass lanterns. */
-STATIC_OVL void
-lantern_message(obj)
-struct obj *obj;
+static void
+lantern_message(struct obj *obj)
 {
     /* from adventure */
     switch (obj->where) {
@@ -1886,7 +2055,7 @@ struct obj *obj;
         You_see_ex(ATR_NONE, CLR_MSG_ATTENTION, "a lantern getting dim.");
         break;
     case OBJ_MINVENT:
-        pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s lantern is getting dim.", s_suffix(Monnam(obj->ocarry)));
+        pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is getting dim.", Monnam_possessive_ex(obj->ocarry, "lantern", "carried by"));
         break;
     }
 }
@@ -1896,13 +2065,12 @@ struct obj *obj;
  * See begin_burn() for meanings of obj->age and obj->enchantment.
  */
 int
-burn_object(arg, timeout)
-anything *arg;
-int64_t timeout;
+burn_object(anything *arg, int64_t timeout)
 {
     struct obj *obj = arg->a_obj;
     boolean canseeit, many, is_candelabrum, need_newsym, need_invupdate;
-    xchar x, y;
+    boolean onfloor;
+    xchar x, y, fx, fy;
     char whose[BUFSZ];
     int is_gone = FALSE;
 
@@ -1926,8 +2094,13 @@ int64_t timeout;
                    we know this object isn't carried by hero,
                    nor is it migrating */
                 debugprint("burn_object1b: %d", obj->otyp);
+                onfloor = (obj->where == OBJ_FLOOR);
+                fx = obj->ox;
+                fy = obj->oy;
                 obj_extract_self(obj);
                 obfree(obj, (struct obj *) 0);
+                if (onfloor)
+                    maybe_unhide_at(fx, fy);
                 obj = (struct obj *) 0;
                 is_gone = TRUE;
             }
@@ -1980,8 +2153,13 @@ int64_t timeout;
             if (obj->where == OBJ_MIGRATING)
                 obj->owornmask = 0L;
             debugprint("burn_object2b: %d", obj->otyp);
+            onfloor = (obj->where == OBJ_FLOOR);
+            fx = obj->ox;
+            fy = obj->oy;
             obj_extract_self(obj);
             obfree(obj, (struct obj *) 0);
+            if (onfloor)
+                maybe_unhide_at(fx, fy);
         }
         obj = (struct obj *) 0;
         is_gone = TRUE;
@@ -2147,8 +2325,13 @@ int64_t timeout;
                 if (obj->where == OBJ_MIGRATING)
                     obj->owornmask = 0L;
                 debugprint("burn_object6: %d", obj->otyp);
+                onfloor = (obj->where == OBJ_FLOOR);
+                fx = obj->ox;
+                fy = obj->oy;
                 obj_extract_self(obj);
                 obfree(obj, (struct obj*)0);
+                if (onfloor)
+                    maybe_unhide_at(fx, fy);
             }
             obj = (struct obj*)0;
             is_gone = TRUE;
@@ -2276,8 +2459,13 @@ int64_t timeout;
                     if (obj->where == OBJ_MIGRATING)
                         obj->owornmask = 0L;
                     debugprint("burn_object4b: %d", obj->otyp);
+                    onfloor = (obj->where == OBJ_FLOOR);
+                    fx = obj->ox;
+                    fy = obj->oy;
                     obj_extract_self(obj);
                     obfree(obj, (struct obj *) 0);
+                    if (onfloor)
+                        maybe_unhide_at(fx, fy);
                 }
                 obj = (struct obj *) 0;
                 is_gone = TRUE;
@@ -2341,9 +2529,7 @@ int64_t timeout;
  * This is a "silent" routine - it should not print anything out.
  */
 void
-begin_burn(obj, already_lit)
-struct obj *obj;
-boolean already_lit;
+begin_burn(struct obj *obj, boolean already_lit)
 {
     if (!obj)
         return;
@@ -2361,7 +2547,7 @@ boolean already_lit;
         /* Infinite burn */
         do_timer = FALSE;
         do_lamplit = TRUE;
-        //obj->lamplit = 1;
+        //set_obj_lamplit(obj, 1);
 
         if (obj->otyp == MAGIC_CANDLE)
         {
@@ -2374,12 +2560,12 @@ boolean already_lit;
         switch (obj->otyp) 
         {
         case MAGIC_LAMP:
-            //obj->lamplit = 1;
+            //set_obj_lamplit(obj, 1);
             do_timer = FALSE;
             do_lamplit = TRUE;
             break;
         case MAGIC_CANDLE:
-            //obj->lamplit = 1;
+            //set_obj_lamplit(obj, 1);
             do_lamplit = TRUE;
             if (obj->special_quality == SPEQUAL_MAGIC_CANDLE_UNUSED)
                 obj->special_quality = SPEQUAL_MAGIC_CANDLE_PARTLY_USED;
@@ -2442,7 +2628,7 @@ boolean already_lit;
     if (do_timer) 
     {
         if (start_timer(turns, TIMER_OBJECT, BURN_OBJECT, obj_to_any(obj))) {
-            //obj->lamplit = 1;
+            //set_obj_lamplit(obj, 1);
             do_lamplit = TRUE;
             obj->age -= turns;
             if (carried(obj) && !already_lit)
@@ -2450,7 +2636,7 @@ boolean already_lit;
         }
         else 
         {
-            //obj->lamplit = 0;
+            //set_obj_lamplit(obj, 0);
             do_lamplit = FALSE;
         }
     } 
@@ -2460,14 +2646,14 @@ boolean already_lit;
             do_update_inventory = TRUE;
     }
 
-    if (do_lamplit && !already_lit && !obj->lamplit /* Insurance against doing two light sources */)
+    if (do_lamplit && !already_lit && !is_obj_lamplit(obj) /* Insurance against doing two light sources */)
     {
         xchar x, y;
 
         if (get_obj_location(obj, &x, &y, CONTAINED_TOO | BURIED_TOO))
         {
             new_light_source(x, y, radius, LS_OBJECT, obj_to_any(obj), 0);
-            obj->lamplit = 1;
+            set_obj_lamplit(obj, 1);
         }
         else
             impossible("begin_burn: can't get obj position");
@@ -2482,12 +2668,13 @@ boolean already_lit;
  * light source.
  */
 void
-end_burn(obj, timer_attached)
-struct obj *obj;
-boolean timer_attached;
+end_burn(struct obj *obj, boolean timer_attached)
 {
-    if (!obj->lamplit) 
+    if (!is_obj_lamplit(obj))
     {
+        debugprint_obj_identity("end_burn", obj);
+        debugprint("end_burn: burn timers=%d, oid resolves=%d",
+            count_obj_timers(obj, BURN_OBJECT), find_oid(obj->o_id) == obj);
         impossible("end_burn: obj %s not lit", xname(obj));
         return;
     }
@@ -2501,7 +2688,7 @@ boolean timer_attached;
         debugprint("end_burn");
         /* [DS] Cleanup explicitly, since timer cleanup won't happen */
         del_light_source(LS_OBJECT, obj_to_any(obj));
-        obj->lamplit = 0;
+        set_obj_lamplit(obj, 0);
         if (obj->where == OBJ_INVENT)
             update_inventory();
     }
@@ -2512,20 +2699,18 @@ boolean timer_attached;
 /*
  * Cleanup a burning object if timer stopped.
  */
-STATIC_OVL int
-cleanup_burn(arg, expire_time)
-anything *arg;
-int64_t expire_time;
+static int
+cleanup_burn(anything *arg, int64_t expire_time)
 {
     struct obj *obj = arg->a_obj;
-    if (!obj->lamplit) {
+    if (!is_obj_lamplit(obj)) {
         impossible("cleanup_burn: obj %s not lit", xname(obj));
         return FALSE;
     }
 
     debugprint("cleanup_burn");
     del_light_source(LS_OBJECT, obj_to_any(obj));
-    obj->lamplit = 0;
+    set_obj_lamplit(obj, 0);
 
     /* restore unused time */
     obj->age += expire_time - monstermoves;
@@ -2540,9 +2725,7 @@ int64_t expire_time;
  * Timeout callback for for Black Blade and other summonable objects, very similar to rot_corpse
  */
 int
-unsummon_item(arg, timeout)
-anything* arg;
-int64_t timeout;
+unsummon_item(anything *arg, int64_t timeout)
 {
     xchar x = 0, y = 0;
     struct obj* obj = arg->a_obj;
@@ -2554,6 +2737,9 @@ int64_t timeout;
 
     if (!obj)
         return FALSE;
+
+    debugprint("unsummon_item: otyp=%d", obj->otyp);
+    issue_breadcrumb2("unsummon_item: otyp=", obj->otyp);
 
     if (timeout)
     {
@@ -2581,7 +2767,7 @@ int64_t timeout;
         Strcpy(whosebuf, "Your ");
         canseeunsummon = TRUE;
     }
-    else if (obj->where == OBJ_MINVENT && obj->owornmask) 
+    else if (obj->where == OBJ_MINVENT && obj->ocarry && obj->owornmask)
     {
         if (obj == MON_WEP(obj->ocarry))
         {
@@ -2591,7 +2777,7 @@ int64_t timeout;
         {
             obj->owornmask = 0L;
         }
-        if (obj->ocarry && canseemon(obj->ocarry))
+        if (mon_is_local_mx(obj->ocarry) && canseemon(obj->ocarry))
         {
             canseeunsummon = TRUE;
             Strcpy(whosebuf, s_suffix(Monnam(obj->ocarry)));
@@ -2660,9 +2846,9 @@ int64_t timeout;
         struct monst* mtmp = m_at(x, y);
 
         /* a hiding monster may be exposed */
-        if (mtmp && !OBJ_AT(x, y) && mtmp->mundetected && hides_under(mtmp->data)) 
+        if (mtmp && !OBJ_AT(x, y) && is_mon_mundetected(mtmp) && hides_under(mtmp->data)) 
         {
-            mtmp->mundetected = 0;
+            set_mon_mundetected(mtmp, 0);
         }
         else if (x == u.ux && y == u.uy && u.uundetected && hides_under(youmonst.data))
             (void)hideunder(&youmonst);
@@ -2678,8 +2864,7 @@ int64_t timeout;
  * Start an existence timeout on the given object. 
  */
 void
-begin_existence(obj)
-struct obj* obj;
+begin_existence(struct obj *obj)
 {
     if (start_timer(obj->age, TIMER_OBJECT, ITEM_UNSUMMON, obj_to_any(obj))) {
         obj->age = 0; //Not strictly necessary
@@ -2692,18 +2877,26 @@ struct obj* obj;
  * Timeout callback for for summon monster spells
  */
 int
-unsummon_monster(arg, timeout)
-anything* arg;
-int64_t timeout;
+unsummon_monster(anything *arg, int64_t timeout)
 {
     struct monst* mon = arg->a_monst;
 
     if (!mon || (mon && DEADMONSTER(mon)))
         return FALSE;
 
+    debugprint("unsummon_monster: mnum=%d", mon->mnum);
+    issue_breadcrumb2("unsummon_monster: mnum=", mon->mnum);
+
     if (timeout)
     {
         /* Do nothing */
+    }
+
+    if (!mon_is_local(mon))
+    {
+        /* mon is migrating to another level */
+        mon->mon_flags |= MON_FLAGS_ADD_UNSUMMON_TIMER;
+        return TRUE;
     }
 
     if (canseemon(mon)) {
@@ -2729,8 +2922,7 @@ int64_t timeout;
  * Start a summon timeout on the given monster.
  */
 void
-begin_summontimer(mon)
-struct monst* mon;
+begin_summontimer(struct monst *mon)
 {
     if (start_timer(mon->summonduration, TIMER_MONSTER, MONSTER_UNSUMMON, monst_to_any(mon))) {
         mon->summonduration = 0; //Not strictly necessary
@@ -2740,30 +2932,34 @@ struct monst* mon;
 
 
 /*
- * Start a summon timeout on the given monster.
+ * Start a timeout for the time stop spell.
  */
 void
-begin_timestoptimer(duration)
-int64_t duration;
+begin_timestoptimer(int64_t duration)
 {
     anything any = zeroany;
     if (start_timer(duration, TIMER_GLOBAL, TIME_RESTART, &any))
     {
-        //Success
+        context.time_stopped = TRUE;
     }
 }
 
+void
+restart_timestoptimer(int64_t duration, int64_t max_duration)
+{
+    int64_t time_left = stop_timer_type(TIME_RESTART);
+    int64_t new_duration = duration + time_left;
+    begin_timestoptimer(max_duration > 0 ? min(max_duration, new_duration) : new_duration);
+}
 
 int
-restart_time(arg, timeout)
-anything* arg;
-int64_t timeout;
+restart_time(anything *arg, int64_t timeout)
 {
     if (!arg && timeout)
     {
         /* Do nothing */
     }
-
+    
     context.time_stopped = FALSE;
     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "The flow of time seems faster again.");
     return FALSE;
@@ -2771,10 +2967,10 @@ int64_t timeout;
 
 
 void
-do_storms()
+do_storms(void)
 {
     int nstrike;
-    register int x, y;
+    int x, y;
     int dirx, diry;
     int count;
 
@@ -2819,78 +3015,15 @@ do_storms()
         You_hear("a rumbling noise.");
 }
 
-/* -------------------------------------------------------------------------
- */
-/*
- * Generic Timeout Functions.
- *
- * Interface:
- *
- * General:
- *  boolean start_timer(int64_t timeout,short kind,short func_index,
- *                      anything *arg)
- *      Start a timer of kind 'kind' that will expire at time
- *      monstermoves+'timeout'.  Call the function at 'func_index'
- *      in the timeout table using argument 'arg'.  Return TRUE if
- *      a timer was started.  This places the timer on a list ordered
- *      "sooner" to "later".  If an object, increment the object's
- *      timer count.
- *
- *  int64_t stop_timer(short func_index, anything *arg)
- *      Stop a timer specified by the (func_index, arg) pair.  This
- *      assumes that such a pair is unique.  Return the time the
- *      timer would have gone off.  If no timer is found, return 0.
- *      If an object, decrement the object's timer count.
- *
- *  int64_t peek_timer(short func_index, anything *arg)
- *      Return time specified timer will go off (0 if no such timer).
- *
- *  void run_timers(void)
- *      Call timers that have timed out.
- *
- * Save/Restore:
- *  void save_timers(int fd, int mode, int range)
- *      Save all timers of range 'range'.  Range is either global
- *      or local.  Global timers follow game play, local timers
- *      are saved with a level.  Object and monster timers are
- *      saved using their respective id's instead of pointers.
- *
- *  void restore_timers(int fd, int range, boolean ghostly, int64_t adjust)
- *      Restore timers of range 'range'.  If from a ghost pile,
- *      adjust the timeout by 'adjust'.  The object and monster
- *      ids are not restored until later.
- *
- *  void relink_timers(boolean ghostly)
- *      Relink all object and monster timers that had been saved
- *      using their object's or monster's id number.
- *
- * Object Specific:
- *  void obj_move_timers(struct obj *src, struct obj *dest)
- *      Reassign all timers from src to dest.
- *
- *  void obj_split_timers(struct obj *src, struct obj *dest)
- *      Duplicate all timers assigned to src and attach them to dest.
- *
- *  void obj_stop_timers(struct obj *obj)
- *      Stop all timers attached to obj.
- *
- *  boolean obj_has_timer(struct obj *object, short timer_type)
- *      Check whether object has a timer of type timer_type.
- */
-
-STATIC_DCL const char *FDECL(kind_name, (SHORT_P));
-STATIC_DCL void FDECL(print_queue, (winid, timer_element *));
-STATIC_DCL void FDECL(insert_timer, (timer_element *));
-STATIC_DCL timer_element *FDECL(remove_timer,
-                                (timer_element **, SHORT_P, ANY_P *));
-STATIC_DCL void FDECL(write_timer, (int, timer_element *));
-STATIC_DCL boolean FDECL(mon_is_local, (struct monst *));
-STATIC_DCL boolean FDECL(timer_is_local, (timer_element *));
-STATIC_DCL int FDECL(maybe_write_timer, (int, int, BOOLEAN_P));
-
 /* ordered timer list */
-STATIC_VAR timer_element *timer_base; /* "active" */
-STATIC_VAR uint64_t timer_id = 1;
+static timer_element *timer_base; /* "active" */
+static uint64_t timer_id = 1;
+
+/* each object identity report is sent at most once per game; cleared in reset_timers() */
+static boolean reported_shared_oid = FALSE;
+static boolean reported_timer_pair = FALSE;
+static boolean reported_start_timer_pair = FALSE;
+static boolean reported_write_timer_mismatch = FALSE;
 
 /* If defined, then include names when printing out the timer queue */
 #define VERBOSE_TIMER
@@ -2912,7 +3045,7 @@ typedef struct {
 } ttable;
 
 /* table of timeout functions */
-STATIC_VAR const ttable timeout_funcs[NUM_TIME_FUNCS] = {
+static const ttable timeout_funcs[NUM_TIME_FUNCS] = {
     TTAB(rot_organic, (timeout_proc) 0, "rot_organic"),
     TTAB(rot_corpse, (timeout_proc) 0, "rot_corpse"),
     TTAB(revive_mon, (timeout_proc) 0, "revive_mon"),
@@ -2927,9 +3060,8 @@ STATIC_VAR const ttable timeout_funcs[NUM_TIME_FUNCS] = {
 };
 #undef TTAB
 
-STATIC_OVL const char *
-kind_name(kind)
-short kind;
+static const char *
+kind_name(short kind)
 {
     switch (kind) {
     case TIMER_LEVEL:
@@ -2944,10 +3076,8 @@ short kind;
     return "unknown";
 }
 
-STATIC_OVL void
-print_queue(win, base)
-winid win;
-timer_element *base;
+static void
+print_queue(winid win, timer_element *base)
 {
     timer_element *curr;
     char buf[BUFSZ];
@@ -2973,7 +3103,7 @@ timer_element *base;
 }
 
 int
-wiz_timeout_queue()
+wiz_timeout_queue(void)
 {
     winid win;
     char buf[BUFSZ];
@@ -3039,7 +3169,7 @@ wiz_timeout_queue()
 }
 
 void
-timer_sanity_check()
+timer_sanity_check(void)
 {
     timer_element *curr;
 
@@ -3070,7 +3200,7 @@ timer_sanity_check()
  * Do this until their time is less than or equal to the move count.
  */
 void
-run_timers()
+run_timers(void)
 {
     timer_element *curr;
 
@@ -3120,11 +3250,7 @@ run_timers()
  * Start a timer.  Return TRUE if successful.
  */
 boolean
-start_timer(when, kind, func_index, arg)
-int64_t when;
-short kind;
-short func_index;
-anything *arg;
+start_timer(int64_t when, short kind, short func_index, anything *arg)
 {
     timer_element* gnu;
 
@@ -3132,6 +3258,17 @@ anything *arg;
     {
         panic("start_timer");
         return FALSE;
+    }
+
+    if (kind == TIMER_OBJECT && count_obj_timers(arg->a_obj, func_index) > 0)
+    {
+        debugprint("start_timer: func_index=%d", (int) func_index);
+        debugprint_obj_identity("start_timer", arg->a_obj);
+        if (!reported_start_timer_pair)
+        {
+            reported_start_timer_pair = TRUE;
+            silent_impossible("start_timer: object already has a timer of this kind");
+        }
     }
 
     gnu = (timer_element*)alloc(sizeof(timer_element));
@@ -3162,9 +3299,7 @@ anything *arg;
  * remaining until it would have gone off, 0 if not found.
  */
 int64_t
-stop_timer(func_index, arg)
-short func_index;
-anything *arg;
+stop_timer(short func_index, anything *arg)
 {
     timer_element *doomed;
     int64_t timeout;
@@ -3190,13 +3325,27 @@ anything *arg;
     return 0L;
 }
 
+int64_t
+stop_timer_type(short func_index)
+{
+    timer_element* timer_to_delete = remove_timer_type(&timer_base, func_index);
+    if (timer_to_delete)
+    {
+        int64_t timeout = timer_to_delete->timeout;
+        anything dummyany = zeroany;
+        if (timeout_funcs[timer_to_delete->func_index].cleanup)
+            (void)(*timeout_funcs[timer_to_delete->func_index].cleanup)(&dummyany, timeout);
+        free((genericptr_t)timer_to_delete);
+        return (timeout - monstermoves);
+    }
+    return 0L;
+}
+
 /*
  * Find the timeout of specified timer; return 0 if none.
  */
 int64_t
-peek_timer(type, arg)
-short type;
-anything *arg;
+peek_timer(short type, anything *arg)
 {
     timer_element *curr;
 
@@ -3212,8 +3361,7 @@ anything *arg;
  * Move all object timers from src to dest, leaving src untimed.
  */
 void
-obj_move_timers(src, dest)
-struct obj *src, *dest;
+obj_move_timers(struct obj *src, struct obj *dest)
 {
     int count;
     timer_element *curr;
@@ -3236,8 +3384,7 @@ struct obj *src, *dest;
  * Move all object timers from src to dest, leaving src untimed.
  */
 void
-mon_move_timers(src, dest)
-struct monst* src, * dest;
+mon_move_timers(struct monst *src, struct monst *dest)
 {
     int count;
     timer_element* curr;
@@ -3260,8 +3407,7 @@ struct monst* src, * dest;
  * Find all object timers and duplicate them for the new object "dest".
  */
 void
-obj_split_timers(src, dest)
-struct obj *src, *dest;
+obj_split_timers(struct obj *src, struct obj *dest)
 {
     timer_element *curr, *next_timer = 0;
 
@@ -3280,8 +3426,7 @@ struct obj *src, *dest;
  * Find all monster timers and duplicate them for the new monster "dest".
  */
 void
-mon_split_timers(src, dest)
-struct monst* src, * dest;
+mon_split_timers(struct monst *src, struct monst *dest)
 {
     timer_element* curr, * next_timer = 0;
 
@@ -3301,8 +3446,7 @@ struct monst* src, * dest;
  * all object pointers are unique.
  */
 void
-obj_stop_timers(obj)
-struct obj *obj;
+obj_stop_timers(struct obj *obj)
 {
     timer_element *curr, *prev, *next_timer = 0;
 
@@ -3329,8 +3473,7 @@ struct obj *obj;
 
 /* This is for the situation where obj has been freed, and timers pointing to it must be removed */
 void
-obj_remove_timers(obj)
-struct obj* obj;
+obj_remove_timers(struct obj *obj)
 {
     timer_element* curr, * prev, * next_timer = 0;
 
@@ -3357,8 +3500,7 @@ struct obj* obj;
  * all object pointers are unique.
  */
 void
-mon_stop_timers(mon)
-struct monst* mon;
+mon_stop_timers(struct monst *mon)
 {
     timer_element* curr, * prev, * next_timer = 0;
 
@@ -3385,8 +3527,7 @@ struct monst* mon;
 
 /* This is for the situation where mon has been freed, and timers pointing to it must be removed */
 void
-mon_remove_timers(mon)
-struct monst* mon;
+mon_remove_timers(struct monst *mon)
 {
     timer_element* curr, * prev, * next_timer = 0;
 
@@ -3413,9 +3554,7 @@ struct monst* mon;
  * Check whether object has a timer of type timer_type.
  */
 boolean
-obj_has_timer(object, timer_type)
-struct obj *object;
-short timer_type;
+obj_has_timer(struct obj *object, short timer_type)
 {
     int64_t timeout = peek_timer(timer_type, obj_to_any(object));
 
@@ -3426,9 +3565,7 @@ short timer_type;
  * Check whether object has a timer of type timer_type.
  */
 boolean
-mon_has_timer(mon, timer_type)
-struct monst* mon;
-short timer_type;
+mon_has_timer(struct monst *mon, short timer_type)
 {
     int64_t timeout = peek_timer(timer_type, monst_to_any(mon));
 
@@ -3440,9 +3577,7 @@ short timer_type;
  *
  */
 void
-spot_stop_timers(x, y, func_index)
-xchar x, y;
-short func_index;
+spot_stop_timers(xchar x, xchar y, short func_index)
 {
     timer_element *curr, *prev, *next_timer = 0;
     int64_t where = (((int64_t) x << 16) | ((int64_t) y));
@@ -3473,9 +3608,7 @@ short func_index;
  * Returns 0L if no such timer.
  */
 int64_t
-spot_time_expires(x, y, func_index)
-xchar x, y;
-short func_index;
+spot_time_expires(xchar x, xchar y, short func_index)
 {
     timer_element *curr;
     int64_t where = (((int64_t) x << 16) | ((int64_t) y));
@@ -3490,18 +3623,15 @@ short func_index;
 }
 
 int64_t
-spot_time_left(x, y, func_index)
-xchar x, y;
-short func_index;
+spot_time_left(xchar x, xchar y, short func_index)
 {
     int64_t expires = spot_time_expires(x, y, func_index);
     return (expires > 0L) ? expires - monstermoves : 0L;
 }
 
 /* Insert timer into the global queue */
-STATIC_OVL void
-insert_timer(gnu)
-timer_element *gnu;
+static void
+insert_timer(timer_element *gnu)
 {
     timer_element *curr, *prev;
 
@@ -3516,11 +3646,8 @@ timer_element *gnu;
         timer_base = gnu;
 }
 
-STATIC_OVL timer_element *
-remove_timer(base, func_index, arg)
-timer_element **base;
-short func_index;
-anything *arg;
+static timer_element *
+remove_timer(timer_element **base, short func_index, anything *arg)
 {
     timer_element *prev, *curr;
 
@@ -3538,10 +3665,27 @@ anything *arg;
     return curr;
 }
 
-STATIC_OVL void
-write_timer(fd, timer)
-int fd;
-timer_element *timer;
+static timer_element*
+remove_timer_type(timer_element** base, short func_index)
+{
+    timer_element* prev, * curr;
+
+    for (prev = 0, curr = *base; curr; prev = curr, curr = curr->next)
+        if (curr->func_index == func_index)
+            break;
+
+    if (curr) {
+        if (prev)
+            prev->next = curr->next;
+        else
+            *base = curr->next;
+    }
+
+    return curr;
+}
+
+static void
+write_timer(int fd, timer_element *timer)
 {
     anything arg_save;
 
@@ -3557,8 +3701,22 @@ timer_element *timer;
         if (timer->needs_fixup)
             bwrite(fd, (genericptr_t) timer, sizeof(timer_element));
         else {
+            struct obj *found;
+
             /* replace object pointer with id */
             arg_save.a_obj = timer->arg.a_obj;
+            found = find_oid((arg_save.a_obj)->o_id);
+            if (found != arg_save.a_obj)
+            {
+                debugprint("write_timer: func_index=%d", (int) timer->func_index);
+                debugprint_obj_identity("write_timer attached", arg_save.a_obj);
+                debugprint_obj_identity("write_timer found", found);
+                if (!reported_write_timer_mismatch)
+                {
+                    reported_write_timer_mismatch = TRUE;
+                    silent_impossible("write_timer: object timer does not resolve to its object");
+                }
+            }
             timer->arg = zeroany;
             timer->arg.a_uint = (arg_save.a_obj)->o_id;
             timer->needs_fixup = 1;
@@ -3594,8 +3752,7 @@ timer_element *timer;
  * saved.
  */
 boolean
-obj_is_local(obj)
-struct obj *obj;
+obj_is_local(struct obj *obj)
 {
     switch (obj->where) {
     case OBJ_INVENT:
@@ -3604,13 +3761,334 @@ struct obj *obj;
         return FALSE;
     case OBJ_FLOOR:
     case OBJ_BURIED:
+    case OBJ_ONBILL:
+    case OBJ_MEMORY:
         return TRUE;
     case OBJ_CONTAINED:
         return obj_is_local(obj->ocontainer);
     case OBJ_MINVENT:
         return mon_is_local(obj->ocarry);
+    case OBJ_FREE:
+        impossible("obj_is_local: obj->where is OBJ_FREE (o_id=%u, otyp=%d, corpsenm=%d, timed=%d, lamplit=%d, makingsound=%d, dealloc=%d)",
+            obj->o_id, obj->otyp, obj->corpsenm, obj->timed, is_obj_lamplit(obj), is_obj_makingsound(obj), (obj->item_flags & ITEM_FLAGS_DEBUG_DEALLOCATED) != 0);
+        return FALSE;
     }
-    panic("obj_is_local");
+    panic("obj_is_local: obj->where=%d (o_id=%u, otyp=%d, corpsenm=%d, timed=%d, lamplit=%d, makingsound=%d, dealloc=%d)", obj->where,
+        obj->o_id, obj->otyp, obj->corpsenm, obj->timed, is_obj_lamplit(obj), is_obj_makingsound(obj), (obj->item_flags & ITEM_FLAGS_DEBUG_DEALLOCATED) != 0);
+    return FALSE;
+}
+
+/*
+ * Return TRUE if obj cannot be recovered by find_oid() after a save/restore
+ * cycle, which means any timer, light source, or sound source attached to it
+ * must be discarded rather than written to the save file.
+ *
+ * obj->where == OBJ_FREE is supposed to mean "on no object chain", and the
+ * save file is built by walking those chains -- so such an attachment could
+ * never be relinked.  But the two facts can disagree: an object may carry a
+ * stale OBJ_FREE in 'where' while still being linked into fobj, invent, a
+ * container, or a monster's minvent.  In that case the object really is
+ * written to the save file and find_oid() really would resolve it, so the
+ * attachment must be kept.  Ask find_oid() rather than trusting 'where'.
+ *
+ * 'funcname' and 'report' only feed the diagnostics; the return value never
+ * depends on 'report'.  Callers pass report only on the counting pass so that
+ * each problem is reported once per save rather than twice.
+ */
+boolean
+obj_attach_invalid(struct obj *obj, const char *funcname, boolean report)
+{
+    if (!obj)
+    {
+        if (report)
+            impossible("%s: attached object is null", funcname);
+        return TRUE;
+    }
+
+    /* checked before anything else: a deallocated obj has already been
+       free()d, so walking the object chains with it would only compound
+       the problem */
+    if ((obj->item_flags & ITEM_FLAGS_DEBUG_DEALLOCATED) != 0)
+    {
+        if (report)
+            impossible("%s: attached object is deallocated (o_id=%u, otyp=%d, corpsenm=%d, timed=%d, lamplit=%d, makingsound=%d)",
+                funcname, obj->o_id, obj->otyp, obj->corpsenm, obj->timed, is_obj_lamplit(obj), is_obj_makingsound(obj));
+        return TRUE;
+    }
+
+    if (obj->where == OBJ_FREE)
+    {
+        int where = OBJ_FREE;
+        int base_where = OBJ_FREE;
+        if (find_oid_ex(obj->o_id, &where, &base_where) == obj)
+        {
+            /* reachable after all: obj->where is stale, the chain is real.
+               Keep the attachment, it will relink correctly. */
+            if (report)
+                impossible("%s: attached object is OBJ_FREE but still on chain %d [base=%d] (o_id=%u, otyp=%d, corpsenm=%d, timed=%d, lamplit=%d, makingsound=%d)",
+                    funcname, where, base_where, obj->o_id, obj->otyp, obj->corpsenm, obj->timed, is_obj_lamplit(obj), is_obj_makingsound(obj));
+            /* Fix obj->where based on where the object was found */
+            obj->where = where;
+            return FALSE;
+        }
+
+        /* genuinely unreachable, or a different object answers to this o_id;
+           relinking would either fail or bind to the wrong object */
+        if (report)
+            impossible("%s: attached object is OBJ_FREE and unreachable (o_id=%u, otyp=%d, corpsenm=%d, timed=%d, lamplit=%d, makingsound=%d)",
+                funcname, obj->o_id, obj->otyp, obj->corpsenm, obj->timed, is_obj_lamplit(obj), is_obj_makingsound(obj));
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+/*
+ * Write one debugprint() line identifying obj for a crash report: its o_id,
+ * type and location, the location of its outermost container and the monster
+ * carrying that, and its light and timer state.  Numbers only, so that no
+ * name the player gave an object or a monster reaches the report.
+ */
+void
+debugprint_obj_identity(const char *tag, struct obj *obj)
+{
+    struct obj *top;
+    int steps = 0, top_where, carrier = -1, tame = 0;
+
+    if (!obj)
+    {
+        debugprint("%s: none", tag);
+        return;
+    }
+
+    /* a deallocated obj has already been free()d; its links may be garbage */
+    if ((obj->item_flags & ITEM_FLAGS_DEBUG_DEALLOCATED) != 0)
+    {
+        debugprint("%s: deallocated oid=%u", tag, obj->o_id);
+        return;
+    }
+
+    /* bounded, so that a container chain that loops cannot hang the report */
+    for (top = obj; top->where == OBJ_CONTAINED && top->ocontainer && steps < 32; top = top->ocontainer)
+        steps++;
+
+    if (top->where == OBJ_CONTAINED)
+        top_where = -2; /* the chain did not end */
+    else
+    {
+        top_where = top->where;
+        if (top_where == OBJ_MINVENT && top->ocarry)
+        {
+            carrier = top->ocarry->mnum;
+            tame = is_tame(top->ocarry) ? 1 : 0;
+        }
+    }
+
+    debugprint("%s: oid=%u otyp=%d where=%d top=%d carrier=%d tame=%d lamplit=%d timed=%d age=%lld",
+        tag, obj->o_id, obj->otyp, obj->where, top_where, carrier, tame,
+        is_obj_lamplit(obj) ? 1 : 0, (int) obj->timed, (long long) obj->age);
+}
+
+/*
+ * Number of object timers with func_index attached to obj on the active
+ * list.  run_timers() unlinks a timer before calling its function, so a
+ * timer that is running is not counted.
+ */
+static int
+count_obj_timers(struct obj *obj, short func_index)
+{
+    timer_element *curr;
+    int cnt = 0;
+
+    for (curr = timer_base; curr; curr = curr->next)
+        if (curr->kind == TIMER_OBJECT && !curr->needs_fixup
+            && curr->func_index == func_index && curr->arg.a_obj == obj)
+            cnt++;
+
+    return cnt;
+}
+
+struct oid_entry {
+    unsigned o_id;
+    struct obj *obj;
+};
+
+static int CFDECLSPEC oid_entry_cmp(const genericptr, const genericptr);
+static int count_objs_in_chain(struct obj *);
+static int collect_objs_in_chain(struct obj *, struct oid_entry *, int, int);
+
+static int CFDECLSPEC
+oid_entry_cmp(const genericptr p, const genericptr q)
+{
+    unsigned a = ((const struct oid_entry *) p)->o_id;
+    unsigned b = ((const struct oid_entry *) q)->o_id;
+
+    return (a < b) ? -1 : (a > b) ? 1 : 0;
+}
+
+static int
+count_objs_in_chain(struct obj *chain)
+{
+    int cnt = 0;
+
+    for (; chain; chain = chain->nobj)
+    {
+        cnt++;
+        if (Has_contents(chain))
+            cnt += count_objs_in_chain(chain->cobj);
+    }
+    return cnt;
+}
+
+static int
+collect_objs_in_chain(struct obj *chain, struct oid_entry *arr, int idx, int max)
+{
+    for (; chain && idx < max; chain = chain->nobj)
+    {
+        arr[idx].o_id = chain->o_id;
+        arr[idx].obj = chain;
+        idx++;
+        if (Has_contents(chain))
+            idx = collect_objs_in_chain(chain->cobj, arr, idx, max);
+    }
+    return idx;
+}
+
+/*
+ * Report objects that share an o_id.  The chains walked are exactly those
+ * find_oid() searches, because a shared o_id there makes relink_timers() and
+ * relink_light_sources() attach every timer and light source with that id to
+ * whichever object find_oid() reaches first.
+ */
+static void
+check_shared_object_ids(const char *caller)
+{
+    struct obj *chains[5];
+    struct monst *mchains[3], *mon;
+    struct oid_entry *arr;
+    int i, n = 0, filled = 0, pairs = 0;
+
+    chains[0] = invent;
+    chains[1] = fobj;
+    chains[2] = level.buriedobjlist;
+    chains[3] = migrating_objs;
+    chains[4] = magic_objs;
+    mchains[0] = fmon;
+    mchains[1] = migrating_mons;
+    mchains[2] = mydogs;
+
+    for (i = 0; i < 5; i++)
+        n += count_objs_in_chain(chains[i]);
+    for (i = 0; i < 3; i++)
+        for (mon = mchains[i]; mon; mon = mon->nmon)
+            n += count_objs_in_chain(mon->minvent);
+
+    if (n < 2)
+        return;
+
+    arr = (struct oid_entry *) alloc((size_t) n * sizeof (struct oid_entry));
+    for (i = 0; i < 5; i++)
+        filled = collect_objs_in_chain(chains[i], arr, filled, n);
+    for (i = 0; i < 3; i++)
+        for (mon = mchains[i]; mon; mon = mon->nmon)
+            filled = collect_objs_in_chain(mon->minvent, arr, filled, n);
+
+    qsort((genericptr_t) arr, (size_t) filled, sizeof (struct oid_entry), oid_entry_cmp);
+
+    for (i = 1; i < filled; i++)
+    {
+        if (arr[i].o_id != arr[i - 1].o_id || arr[i].obj == arr[i - 1].obj)
+            continue;
+        if (pairs < 3)
+        {
+            debugprint_obj_identity("shared oid a", arr[i - 1].obj);
+            debugprint_obj_identity("shared oid b", arr[i].obj);
+        }
+        pairs++;
+    }
+    free((genericptr_t) arr);
+
+    if (pairs > 0)
+    {
+        debugprint("%s: %d shared oid pairs", caller, pairs);
+        reported_shared_oid = TRUE;
+        silent_impossible("Object ID shared by more than one object");
+    }
+}
+
+/* Report objects carrying two timers with the same timeout function. */
+static void
+check_object_timer_pairs(const char *caller)
+{
+    timer_element *curr, *later;
+    int pairs = 0;
+
+    for (curr = timer_base; curr; curr = curr->next)
+    {
+        if (curr->kind != TIMER_OBJECT || curr->needs_fixup)
+            continue;
+        for (later = curr->next; later; later = later->next)
+        {
+            if (later->kind == TIMER_OBJECT && !later->needs_fixup
+                && later->func_index == curr->func_index && later->arg.a_obj == curr->arg.a_obj)
+            {
+                if (pairs < 3)
+                {
+                    debugprint("%s: timer pair func_index=%d", caller, (int) curr->func_index);
+                    debugprint_obj_identity("timer pair", curr->arg.a_obj);
+                }
+                pairs++;
+                break;
+            }
+        }
+    }
+
+    if (pairs > 0)
+    {
+        debugprint("%s: %d timer pairs", caller, pairs);
+        reported_timer_pair = TRUE;
+        silent_impossible("Object has two timers of one kind");
+    }
+}
+
+/*
+ * Consistency checks of object identity for crash reports: shared o_ids,
+ * two timers of one kind on one object, and object light sources whose
+ * o_id leads to another object.  Each check reports at most once per game.
+ */
+void
+object_identity_check(const char *caller)
+{
+    if (!reported_shared_oid)
+        check_shared_object_ids(caller);
+    if (!reported_timer_pair)
+        check_object_timer_pairs(caller);
+    light_source_identity_check(caller);
+}
+
+/*
+ * Monster counterpart of obj_attach_invalid().  struct monst has no 'where'
+ * field, so there is no equivalent of the OBJ_FREE check here; a monster
+ * unlinked from fmon and abandoned would still have to be caught on restore.
+ */
+boolean
+mon_attach_invalid(struct monst *mon, const char *funcname, boolean report)
+{
+    if (!mon)
+    {
+        if (report)
+            impossible("%s: attached monster is null", funcname);
+        return TRUE;
+    }
+
+    if ((mon->mon_flags & MON_FLAGS_DEBUG_DEALLOCATED) != 0)
+    {
+        if (report)
+            impossible("%s: attached monster is deallocated (m_id=%u, mnum=%d)",
+                funcname, mon->m_id, mon->mnum);
+        return TRUE;
+    }
+
     return FALSE;
 }
 
@@ -3618,9 +4096,8 @@ struct obj *obj;
  * Return TRUE if the given monster will stay on the level when the
  * level is saved.
  */
-STATIC_OVL boolean
-mon_is_local(mon)
-struct monst *mon;
+static boolean
+mon_is_local(struct monst *mon)
 {
     struct monst *curr;
 
@@ -3638,9 +4115,8 @@ struct monst *mon;
  * Return TRUE if the timer is attached to something that will stay on the
  * level when the level is saved.
  */
-STATIC_OVL boolean
-timer_is_local(timer)
-timer_element *timer;
+static boolean
+timer_is_local(timer_element *timer)
 {
     switch (timer->kind) {
     case TIMER_LEVEL:
@@ -3657,18 +4133,48 @@ timer_element *timer;
 }
 
 /*
+ * Return TRUE if the thing this timer is attached to could not be found
+ * again by relink_timers() after a save/restore cycle, so that writing the
+ * timer to the save file would only produce an unrelinkable orphan.  Covers
+ * both deallocated and (for objects) unreachable OBJ_FREE attachments.
+ *
+ * 'report' is passed only on the counting pass of maybe_write_timer(), so
+ * that each problem is reported once per save rather than twice.  The return
+ * value does not depend on it -- both passes must agree, or the count written
+ * to the save file would not match the number of timers that follow it.
+ */
+static boolean
+timer_attach_invalid(timer_element* timer, boolean report)
+{
+    switch (timer->kind) {
+    case TIMER_LEVEL:
+        return FALSE;
+    case TIMER_GLOBAL:
+        return FALSE;
+    case TIMER_OBJECT:
+        return obj_attach_invalid(timer->arg.a_obj, "maybe_write_timer", report);
+    case TIMER_MONSTER:
+        return mon_attach_invalid(timer->arg.a_monst, "maybe_write_timer", report);
+    }
+    return TRUE;
+}
+
+/*
  * Part of the save routine.  Count up the number of timers that would
  * be written.  If write_it is true, actually write the timer.
  */
-STATIC_OVL int
-maybe_write_timer(fd, range, write_it)
-int fd, range;
-boolean write_it;
+static int
+maybe_write_timer(int fd, int range, boolean write_it)
 {
     int count = 0;
     timer_element *curr;
 
-    for (curr = timer_base; curr; curr = curr->next) {
+    for (curr = timer_base; curr; curr = curr->next)
+    {
+        /* range-independent, so checked before the range split */
+        if (timer_attach_invalid(curr, !write_it))
+            continue;
+
         if (range == RANGE_GLOBAL) {
             /* global timers */
 
@@ -3706,8 +4212,7 @@ boolean write_it;
  *      + timeouts that stay with the level (obj & monst)
  */
 void
-save_timers(fd, mode, range)
-int fd, mode, range;
+save_timers(int fd, int mode, int range)
 {
     timer_element *curr, *prev, *next_timer = 0;
     int count;
@@ -3740,14 +4245,16 @@ int fd, mode, range;
 }
 
 /*
+ * Parameters:
+ *   ghostly: restoring from a ghost level
+ *   adjust: how much to adjust timeout
+ */
+/*
  * Pull in the structures from disk, but don't recalculate the object and
  * monster pointers.
  */
 void
-restore_timers(fd, range, ghostly, adjust)
-int fd, range;
-boolean ghostly; /* restoring from a ghost level */
-int64_t adjust;     /* how much to adjust timeout */
+restore_timers(int fd, int range, boolean ghostly, int64_t adjust)
 {
     int count;
     timer_element *curr;
@@ -3768,7 +4275,7 @@ int64_t adjust;     /* how much to adjust timeout */
 }
 
 void
-reset_timers(VOID_ARGS)
+reset_timers(void)
 {
     timer_element* curr, * next_timer = 0;
 
@@ -3780,15 +4287,15 @@ reset_timers(VOID_ARGS)
 
     timer_base = 0;
     timer_id = 1;
+    reported_shared_oid = FALSE;
+    reported_timer_pair = FALSE;
+    reported_start_timer_pair = FALSE;
+    reported_write_timer_mismatch = FALSE;
 }
 
 /* to support '#stats' wizard-mode command */
 void
-timer_stats(hdrfmt, hdrbuf, count, size)
-const char *hdrfmt;
-char *hdrbuf;
-int64_t* count;
-size_t *size;
+timer_stats(const char *hdrfmt, char *hdrbuf, int64_t *count, size_t *size)
 {
     timer_element *te;
 
@@ -3800,57 +4307,172 @@ size_t *size;
     }
 }
 
-/* reset all timers that are marked for reseting */
-void
-relink_timers(ghostly)
-boolean ghostly;
+/*
+ * Return TRUE if the timer_element's fields look inconsistent with a
+ * validly-written timer, suggesting save-file corruption rather than a
+ * one-off logic bug such as a stale needs_fixup flag on a level/global
+ * timer.
+ *
+ * The checks are conservative: any single field being out of its valid
+ * range is enough to flag the whole struct.  This is called only after
+ * the kind has already been found unexpected, so a FALSE here means
+ * "the rest of the struct looks fine, probably just a flag error".
+ */
+static boolean
+timer_looks_corrupt(timer_element *timer)
 {
-    timer_element *curr;
-    unsigned nid;
+    if (timer->kind < 0 || timer->kind >= MAX_TIMER_TYPES)
+        return TRUE;
+    if (timer->func_index < 0 || timer->func_index >= NUM_TIME_FUNCS)
+        return TRUE;
+    if (timer->needs_fixup != 0 && timer->needs_fixup != 1)
+        return TRUE;
+    return FALSE;
+}
 
-    for (curr = timer_base; curr; curr = curr->next) {
-        if (curr->needs_fixup) {
-            if (curr->kind == TIMER_OBJECT) {
-                if (ghostly) {
-                    if (!lookup_id_mapping(curr->arg.a_uint, &nid))
-                    {
-                        panic("relink_timers 1");
-                        return;
-                    }
-                } else
-                    nid = curr->arg.a_uint;
-                curr->arg.a_obj = find_oid(nid);
-                if (!curr->arg.a_obj)
+/* reset all timers that are marked for reseting
+ *
+ * A timer whose object or monster cannot be found refers to something that
+ * is not in the save file at all, so there is nothing to relink it to.  Such
+ * a timer is dropped with an impossible() rather than a panic(): the timer is
+ * worthless either way, but a panic here leaves the whole save file
+ * permanently unloadable (and, since panic() does not return, it also skips
+ * the backup-savefile fallback in load_saved_game()).  Dropping it loses
+ * nothing observable and lets the rest of the game come back.
+ *
+ * Dropped timers are only unlinked and freed -- the cleanup callback is not
+ * run and obj->timed / mon->timed are not decremented, because there is no
+ * object or monster left to clean up or decrement.  This matches what
+ * reset_timers() and save_timers()'s release_data pass do.
+ */
+void
+relink_timers(boolean ghostly)
+{
+    timer_element *curr, *prev, *next_timer;
+    unsigned nid;
+    boolean drop_it;
+
+    for (prev = 0, curr = timer_base; curr; curr = next_timer)
+    {
+        next_timer = curr->next; /* in case curr is removed */
+        drop_it = FALSE;
+
+        if (curr->needs_fixup)
+        {
+            if (curr->kind == TIMER_OBJECT)
+            {
+                nid = 0;
+                if (ghostly)
                 {
-                    panic("cant find o_id %u", nid);
-                    return;
-                }
-                curr->needs_fixup = 0;
-            } else if (curr->kind == TIMER_MONSTER) {
-//                panic("relink_timers: no monster timer implemented");
-                if (ghostly) {
                     if (!lookup_id_mapping(curr->arg.a_uint, &nid))
                     {
-                        panic("relink_timers 1");
-                        return;
+                        impossible("relink_timers: no id mapping for o_id %u (func_index=%d)",
+                            curr->arg.a_uint, (int) curr->func_index);
+                        drop_it = TRUE;
                     }
                 }
                 else
                     nid = curr->arg.a_uint;
-                curr->arg.a_monst = find_mid_ew(nid);
-                if (!curr->arg.a_monst)
+
+                if (!drop_it)
                 {
-                    panic("cant find m_id %d", nid);
+                    curr->arg.a_obj = find_oid(nid);
+                    if (!curr->arg.a_obj)
+                    {
+                        impossible("relink_timers: cant find o_id %u (func_index=%d, ghostly=%d)",
+                            nid, (int) curr->func_index, (int) ghostly);
+                        drop_it = TRUE;
+                    }
+                    else
+                    {
+                        curr->needs_fixup = 0;
+                    }
+                }
+            }
+            else if (curr->kind == TIMER_MONSTER)
+            {
+                nid = 0;
+                if (ghostly)
+                {
+                    if (!lookup_id_mapping(curr->arg.a_uint, &nid))
+                    {
+                        impossible("relink_timers: no id mapping for m_id %u (func_index=%d)",
+                            curr->arg.a_uint, (int) curr->func_index);
+                        drop_it = TRUE;
+                    }
+                }
+                else
+                    nid = curr->arg.a_uint;
+
+                if (!drop_it)
+                {
+                    curr->arg.a_monst = find_mid_ew(nid);
+                    if (!curr->arg.a_monst)
+                    {
+                        impossible("relink_timers: cant find m_id %u (func_index=%d, ghostly=%d)",
+                            nid, (int) curr->func_index, (int) ghostly);
+                        drop_it = TRUE;
+                    }
+                    else
+                    {
+                        curr->needs_fixup = 0;
+                    }
+                }
+            }
+            else if (curr->kind == TIMER_LEVEL || curr->kind == TIMER_GLOBAL)
+            {
+                /* Valid kind that carries no pointer to fix up --
+                   needs_fixup should never be set on these.  Check
+                   whether the rest of the struct looks sane: if it
+                   does, this is just a stale flag; if not, the struct
+                   was likely read at the wrong offset or is corrupt. */
+                if (restoring && timer_looks_corrupt(curr))
+                {
+                    set_panic_handling(3, TRUE);
+                    panic("relink_timers: level/global timer looks corrupt: kind=%d (%s), needs_fixup=%d, ghostly=%d, func_index=%d, tid=%llu, timeout=%lld, monstermoves=%lld, arg.a_uint=%u",
+                        (int) curr->kind, kind_name(curr->kind), (int) curr->needs_fixup,
+                        (int) ghostly, (int) curr->func_index, (unsigned long long) curr->tid,
+                        (long long) curr->timeout, (long long) monstermoves, curr->arg.a_uint);
                     return;
                 }
+                impossible("relink_timers: unexpected needs_fixup on kind %d (%s), ghostly=%d, func_index=%d, tid=%llu, timeout=%lld, arg.a_uint=%u",
+                    (int) curr->kind, kind_name(curr->kind),
+                    (int) ghostly, (int) curr->func_index, (unsigned long long) curr->tid,
+                    (long long) curr->timeout, curr->arg.a_uint);
                 curr->needs_fixup = 0;
             }
             else
             {
-                panic("relink_timers 2");
-                return;
+                /* kind is outside the valid range -- the struct is
+                   garbage, not just a flag error */
+                if (restoring)
+                {
+                    set_panic_handling(3, TRUE);
+                    panic("relink_timers: garbage kind %d (%s) with needs_fixup=%d, ghostly=%d, func_index=%d, tid=%llu, timeout=%lld, monstermoves=%lld, arg.a_uint=%u",
+                        (int) curr->kind, kind_name(curr->kind), (int) curr->needs_fixup,
+                        (int) ghostly, (int) curr->func_index, (unsigned long long) curr->tid,
+                        (long long) curr->timeout, (long long) monstermoves, curr->arg.a_uint);
+                    return;
+                }
+                impossible("relink_timers: garbage kind %d (%s) with needs_fixup=%d, ghostly=%d, func_index=%d, tid=%llu, timeout=%lld, monstermoves=%lld, arg.a_uint=%u",
+                    (int) curr->kind, kind_name(curr->kind), (int) curr->needs_fixup,
+                    (int) ghostly, (int) curr->func_index, (unsigned long long) curr->tid,
+                    (long long) curr->timeout, (long long) monstermoves, curr->arg.a_uint);
+                drop_it = TRUE;
             }
         }
+
+        if (drop_it)
+        {
+            if (prev)
+                prev->next = curr->next;
+            else
+                timer_base = curr->next;
+            free((genericptr_t) curr);
+            /* prev stays the same */
+        }
+        else
+            prev = curr;
     }
 }
 
@@ -3858,9 +4480,7 @@ boolean ghostly;
  * Timeout callback for for objects that are making noise.
  */
 int
-make_sound_object(arg, timeout)
-anything* arg;
-int64_t timeout;
+make_sound_object(anything *arg, int64_t timeout)
 {
     if (!arg && timeout)
     {
@@ -3873,13 +4493,11 @@ int64_t timeout;
 /*
  * Cleanup an object making sound if timer stopped.
  */
-STATIC_OVL int
-cleanup_sound(arg, expire_time)
-anything* arg;
-int64_t expire_time;
+static int
+cleanup_sound(anything *arg, int64_t expire_time)
 {
     struct obj* obj = arg->a_obj;
-    if (!obj->makingsound)
+    if (!is_obj_makingsound(obj))
     {
         impossible("cleanup_sound: obj %s not making sound", xname(obj));
         return FALSE;
@@ -3890,7 +4508,7 @@ int64_t expire_time;
     /* restore unused time */
     obj->age += expire_time - monstermoves;
 
-    obj->makingsound = 0;
+    set_obj_makingsound(obj, 0);
 
     if (obj->where == OBJ_INVENT)
         update_inventory();
@@ -3898,9 +4516,7 @@ int64_t expire_time;
 }
 
 void
-property_expiry_message(propidx, was_flying)
-int propidx;
-boolean was_flying;
+property_expiry_message(int propidx, boolean was_flying)
 {
     switch (propidx)
     {
@@ -4223,6 +4839,14 @@ boolean was_flying;
         }
         see_monsters();
         break;
+    case TRUE_SEEING:
+        if (!True_seeing)
+        {
+            play_sfx_sound(SFX_PROTECTION_END_WARNING);
+            You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "sight has become mundane.");
+        }
+        see_monsters();
+        break;
     case WATER_WALKING:
         if (!Wwalking)
         {
@@ -4469,10 +5093,11 @@ boolean was_flying;
         break;
 
     case INVISIBILITY:
+    case INVISIBILITY_FROM_SPELL:
         newsym(u.ux, u.uy);
         if (!Invis && !Blocks_Invisibility && !Blind) {
             play_sfx_sound(SFX_PROTECTION_END_WARNING);
-            You(!See_invisible
+            You(!Can_see_invisible
                 ? "are no longer invisible."
                 : "can no longer see through yourself.");
             stop_occupation();
@@ -4483,7 +5108,7 @@ boolean was_flying;
         see_monsters();       /* make invis mons appear */
         newsym(u.ux, u.uy);   /* make self appear */
         stop_occupation();
-        if (!See_invisible)
+        if (!Can_see_invisible)
         {
             play_sfx_sound(SFX_PROTECTION_END_WARNING);
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are no longer able to see invisibile monsters.");
@@ -4491,6 +5116,10 @@ boolean was_flying;
         break;
     case LEVITATION:
         (void)float_down(I_SPECIAL | TIMEOUT, 0L);
+        break;
+    case LEVITATION_FROM_SPELL:
+        /* lands only if nothing else keeps the hero up */
+        (void)float_down(0L, 0L);
         break;
     case FLYING:
         /* timed Flying is via #wizintrinsic only */
@@ -4532,7 +5161,8 @@ boolean was_flying;
     case WARN_GNOME:
         break;
     case PASSES_WALLS:
-        if (!Passes_walls) {
+    case PASSES_WALLS_FROM_SPELL:
+        if (!Passwall) {
             play_sfx_sound(SFX_PROTECTION_END_WARNING);
             if (stuck_in_wall())
                 You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "hemmed in again.");
@@ -4540,6 +5170,10 @@ boolean was_flying;
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "You're back to your %s self again.",
                     !Upolyd ? "normal" : "unusual");
         }
+        break;
+    case LEVITATION_INVOCATION:
+    case PASSES_WALLS_INVOCATION:
+        spell_invocation_expired(propidx);
         break;
     case SLEEPING:
         if (!Sleeping)

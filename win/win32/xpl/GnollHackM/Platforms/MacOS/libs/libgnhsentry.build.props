@@ -1,0 +1,13 @@
+<!-- Written by Build-MacSentryNative.ps1; checked by GnhSentryNative.targets. Do not edit. -->
+<Project>
+  <PropertyGroup>
+    <GnhMacSentryPackageVersion>7.1.0</GnhMacSentryPackageVersion>
+    <GnhMacSentryNativeVersion>0.17.7</GnhMacSentryNativeVersion>
+    <GnhMacSentryLibSha256>597C7436076E1EB7F893DAF8DA464D19C140EE62E84326082F50B0F1085E94C0</GnhMacSentryLibSha256>
+    <GnhMacSentrySourceSha256>2C3B81B9233FB7490A83138E2E2035149DA1D32D16839C8A70B895EA45343E88</GnhMacSentrySourceSha256>
+    <GnhMacSentryDylibSha256>F41C82A6795C63002664052BA7FE809E1DD91EFEF476A6F0E37792DEEA74482B</GnhMacSentryDylibSha256>
+    <GnhMacSentryArm64Uuid>FB7E040D-1B28-367B-97F6-C4CB87085084</GnhMacSentryArm64Uuid>
+    <GnhMacSentryX64Uuid>5D52289C-B6F1-3B06-8083-2DDF0C898378</GnhMacSentryX64Uuid>
+    <GnhMacSentryToolset>Apple clang version 21.0.0 (clang-2100.4.1.1), macOS SDK 27.2</GnhMacSentryToolset>
+  </PropertyGroup>
+</Project>

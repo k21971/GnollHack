@@ -1,4 +1,4 @@
-﻿<maui:MauiWinUIApplication
+<maui:MauiWinUIApplication
     x:Class="GnollHackM.WinUI.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -7,6 +7,10 @@
     <maui:MauiWinUIApplication.Resources>
         <ResourceDictionary>
             <Style TargetType="Button">
+                <Setter Property="UseSystemFocusVisuals" Value="False"/>
+            </Style>
+            <!-- WORKAROUND(WA-MAUI-0031): ScrollView's load-time focus shows a focus rectangle around it -->
+            <Style TargetType="ScrollViewer">
                 <Setter Property="UseSystemFocusVisuals" Value="False"/>
             </Style>
         </ResourceDictionary>

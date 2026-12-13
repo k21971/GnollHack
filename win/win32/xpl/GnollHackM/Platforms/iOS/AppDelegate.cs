@@ -1,6 +1,7 @@
-﻿using Foundation;
+using Foundation;
 using UIKit;
 using GnollHackX;
+using ObjCRuntime;
 
 namespace GnollHackM;
 
@@ -9,17 +10,20 @@ public class AppDelegate : MauiUIApplicationDelegate
 {
 	public AppDelegate() : base()
 	{
-        GHApp.InitializeGC();
+        AppUtils.InitializeGC();
     }
     protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
 
-    public override bool FinishedLaunching(UIApplication app, NSDictionary options)
+    /* Remove the system Quit menu item so that Cmd+Q is handled by our
+     * UIKeyCommand in GHUIApplication instead of immediately killing the app.
+     * This is critical on Mac ("Designed for iPad") where Cmd+Q would
+     * otherwise terminate without saving the game. */
+    public override void BuildMenu(IUIMenuBuilder builder)
     {
-        var result = base.FinishedLaunching(app, options);
-        if (Window != null)
+        base.BuildMenu(builder);
+        if (builder.System == UIMenuSystem.MainSystem)
         {
-            Window.BackgroundColor = UIColor.FromRGB(0x00, 0x00, 0x00); // Set the background color to black
+            builder.RemoveMenu(UIMenuIdentifier.Quit.GetConstant());
         }
-        return result;
     }
 }

@@ -32,12 +32,12 @@ typedef struct mswin_menu_item {
     int glyph;
     ANY_P identifier;
     struct obj object_data;
-    CHAR_P accelerator;
-    CHAR_P group_accel;
+    char accelerator;
+    char group_accel;
     int attr;
     int color;
     char str[NHMENU_STR_SIZE];
-    BOOLEAN_P presel;
+    boolean presel;
     int count;
     BOOL has_focus;
     boolean is_animated;
@@ -139,8 +139,7 @@ mswin_init_menu_window(int type)
 }
 /*-----------------------------------------------------------------------------*/
 int
-mswin_menu_window_select_menu(HWND hWnd, int how, MENU_ITEM_P **_selected,
-                              BOOL activate)
+mswin_menu_window_select_menu(HWND hWnd, int how, MENU_ITEM_P **_selected, BOOL activate)
 {
     PNHMenuWindow data;
     int ret_val;
@@ -251,6 +250,7 @@ mswin_menu_window_select_menu(HWND hWnd, int how, MENU_ITEM_P **_selected,
                         selected[sel_ind].item =
                             data->menu.items[i].identifier;
                         selected[sel_ind].count = data->menu.items[i].count;
+                        selected[sel_ind].itemflags = MENU_ITEMFLAGS_NONE;
                         sel_ind++;
                     }
                 }
@@ -1464,7 +1464,7 @@ onDrawItem(HWND hWnd, WPARAM wParam, LPARAM lParam)
                     {
                         int src_x = 0, src_y = 0;
                         int dest_x = 0, dest_y = 0;
-                        if (item->object_data.lamplit)
+                        if (is_obj_lamplit(&(item->object_data)))
                         {
                             src_x = src_lit_x;
                             src_y = src_lit_y;
@@ -1525,7 +1525,7 @@ onDrawItem(HWND hWnd, WPARAM wParam, LPARAM lParam)
                     {
                         int src_x = 0, src_y = 0;
                         int dest_x = 0, dest_y = 0;
-                        if (item->object_data.lamplit)
+                        if (is_obj_lamplit(&(item->object_data)))
                         {
                             src_x = src_lit_x;
                             src_y = src_lit_y;
@@ -1948,7 +1948,7 @@ onDrawItem(HWND hWnd, WPARAM wParam, LPARAM lParam)
                 }
 
                 /* Item property marks */
-                if (item->object_data.opoisoned || item->object_data.elemental_enchantment > 0 || item->object_data.oeroded || item->object_data.oeroded2 
+                if (is_obj_opoisoned(&(item->object_data)) || item->object_data.elemental_enchantment > 0 || item->object_data.oeroded || item->object_data.oeroded2
                     || item->object_data.exceptionality > 0 || item->object_data.mythic_prefix > 0 || item->object_data.mythic_suffix > 0)
                 {
                     int y_start = 0;
@@ -1964,7 +1964,7 @@ onDrawItem(HWND hWnd, WPARAM wParam, LPARAM lParam)
                     int src_x = 0;
                     int src_y = 0;
                     int cnt = 0;
-                    int poisoned = (item->object_data.opoisoned);
+                    int poisoned = (is_obj_opoisoned(&(item->object_data)));
                     int elemental_enchantment = (item->object_data.elemental_enchantment);
                     int exceptionality = (item->object_data.exceptionality);
                     int mythic_prefix = (item->object_data.mythic_prefix);

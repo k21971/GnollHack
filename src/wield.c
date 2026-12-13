@@ -54,8 +54,8 @@
  * No item may be in more than one of these slots.
  */
 
-STATIC_DCL boolean FDECL(cant_wield_corpse, (struct obj *));
-STATIC_DCL int FDECL(ready_weapon, (struct obj *, int64_t));
+static boolean cant_wield_corpse(struct obj *);
+static int ready_weapon(struct obj *, int64_t);
 
 /* used by will_weld() */
 /* probably should be renamed */
@@ -65,7 +65,7 @@ STATIC_DCL int FDECL(ready_weapon, (struct obj *, int64_t));
 
 /* used by welded(), and also while wielding */
 #define will_weld(otmp, mtmp) \
-    ((otmp)->cursed && (erodeable_wep(otmp) || (otmp)->otyp == TIN_OPENER) && !cursed_items_are_positive_mon(mtmp))
+    (is_obj_cursed((otmp)) && (erodeable_wep(otmp) || (otmp)->otyp == TIN_OPENER) && !cursed_items_are_positive_mon(mtmp))
 
 /*** Functions that place a given item in a slot ***/
 /* Proper usage includes:
@@ -84,26 +84,19 @@ STATIC_DCL int FDECL(ready_weapon, (struct obj *, int64_t));
  */
 
 void
-setuwep(obj, mask)
-register struct obj* obj;
-int64_t mask;
+setuwep(struct obj *obj, int64_t mask)
 {
     setuwepcore(obj, mask, TRUE);
 }
 
 void
-setuwepquietly(obj, mask)
-register struct obj* obj;
-int64_t mask;
+setuwepquietly(struct obj *obj, int64_t mask)
 {
     setuwepcore(obj, mask, FALSE);
 }
 
 void
-setuwepcore(obj, mask, verbose)
-register struct obj *obj;
-int64_t mask;
-boolean verbose;
+setuwepcore(struct obj *obj, int64_t mask, boolean verbose)
 {
     struct obj* olduwep = (struct obj*)0;
     if (mask == W_WEP)
@@ -125,11 +118,11 @@ boolean verbose;
     boolean invneedsupdate = FALSE;
     if (obj && (objects[obj->otyp].oc_flags & O1_IS_ARMOR_WHEN_WIELDED))
     {
-        invneedsupdate = verbose && obj->known != 1;
-        obj->known = 1;
+        invneedsupdate = verbose && !is_obj_known(obj);
+        set_obj_known(obj, 1);
     }
 
-    if (uwep == obj && olduwep && (artifact_light(olduwep) || has_obj_mythic_magical_light(olduwep) || obj_shines_magical_light(olduwep)) && olduwep->lamplit) {
+    if (uwep == obj && olduwep && (artifact_light(olduwep) || has_obj_mythic_magical_light(olduwep) || obj_shines_magical_light(olduwep)) && is_obj_lamplit(olduwep)) {
         debugprint("setuwepcore");
         end_burn(olduwep, FALSE);
         if (!Blind && verbose)
@@ -149,25 +142,30 @@ boolean verbose;
 }
 
 void
-update_unweapon(VOID_ARGS)
+update_unweapon(void)
 {
     update_hand_unweapon(1);
     update_hand_unweapon(2);
 }
 
 void
-update_hand_unweapon(hand)
-int hand;
+update_hand_unweapon(int hand)
 {
     struct obj* wep = (hand <= 1 ? uwep : uarms);
     boolean* unweapon_ptr = (hand <= 1 ? &unweapon1 : &unweapon2);
 
-     if (hand >= 2 && !u.twoweap)
+    if (hand >= 2 && !u.twoweap)
     {
         *unweapon_ptr = FALSE;
         return;
     }
-        
+
+    if (hand == 2 && uwep && bimanual(uwep))
+    {
+        *unweapon_ptr = FALSE;
+        return;
+    }
+
     if (wep)
     {
         *unweapon_ptr = is_unweapon(wep);
@@ -178,9 +176,8 @@ int hand;
     }
 }
 
-STATIC_OVL boolean
-cant_wield_corpse(obj)
-struct obj *obj;
+static boolean
+cant_wield_corpse(struct obj *obj)
 {
     char kbuf[BUFSZ];
 
@@ -198,10 +195,8 @@ struct obj *obj;
     return TRUE;
 }
 
-STATIC_OVL int
-ready_weapon(wep, mask)
-struct obj *wep;
-int64_t mask;
+static int
+ready_weapon(struct obj *wep, int64_t mask)
 {
     /* Separated function so swapping works easily */
     int res = 0;
@@ -272,7 +267,7 @@ int64_t mask;
                   (wep->quan == 1L) ? "itself" : "themselves", /* a3 */
                   bimanual(wep) ? (const char *) makeplural(body_part(HAND))
                                 : body_part(HAND));
-            wep->bknown = TRUE;
+            set_obj_bknown(wep, TRUE);
         } 
         else 
         {
@@ -303,7 +298,7 @@ int64_t mask;
         /* KMH -- Talking artifacts are finally implemented */
         arti_speak(wep);
 
-        if (wep && (artifact_light(wep) || has_obj_mythic_magical_light(wep) || (obj_shines_magical_light(wep) && !inappropriate_monster_character_type(&youmonst, wep))) && !wep->lamplit)
+        if (wep && (artifact_light(wep) || has_obj_mythic_magical_light(wep) || (obj_shines_magical_light(wep) && !inappropriate_monster_character_type(&youmonst, wep))) && !is_obj_lamplit(wep))
         {
             begin_burn(wep, FALSE);
             if (!Blind)
@@ -311,7 +306,7 @@ int64_t mask;
                       arti_light_description(wep));
         }
 
-        if (wep && wep->unpaid)
+        if (wep && is_obj_unpaid(wep))
         {
             struct monst *this_shkp;
 
@@ -327,8 +322,7 @@ int64_t mask;
 }
 
 void
-setuqwep(obj)
-register struct obj *obj;
+setuqwep(struct obj *obj)
 {
     setworncore(obj, W_QUIVER, TRUE);
     context.botl = context.botlx = TRUE;
@@ -339,17 +333,14 @@ register struct obj *obj;
 }
 
 void
-setuswapwep(obj, mask)
-register struct obj *obj;
-int64_t mask;
+setuswapwep(struct obj *obj, int64_t mask)
 {
     setworncore(obj, mask, TRUE);
     return;
 }
 
 void
-setuqwepquietly(obj)
-register struct obj* obj;
+setuqwepquietly(struct obj *obj)
 {
     setworncore(obj, W_QUIVER, FALSE);
     /* no extra handling needed; this used to include a call to
@@ -358,9 +349,7 @@ register struct obj* obj;
 }
 
 void
-setuswapwepquietly(obj, mask)
-register struct obj* obj;
-int64_t mask;
+setuswapwepquietly(struct obj *obj, int64_t mask)
 {
     setworncore(obj, mask, FALSE);
     return;
@@ -369,21 +358,21 @@ int64_t mask;
 
 /*** Commands to change particular slot(s) ***/
 
-STATIC_VAR NEARDATA const char wield_objs[] = {
+static NEARDATA const char wield_objs[] = {
     ALL_CLASSES, ALLOW_NONE, WEAPON_CLASS, TOOL_CLASS, 0
 };
-STATIC_VAR NEARDATA const char ready_objs[] = {
+static NEARDATA const char ready_objs[] = {
     ALLOW_COUNT, COIN_CLASS, ALL_CLASSES, ALLOW_NONE, WEAPON_CLASS, 0
 };
-STATIC_VAR NEARDATA const char bullets[] = { /* (note: different from dothrow.c) */
+static NEARDATA const char bullets[] = { /* (note: different from dothrow.c) */
     ALLOW_COUNT, COIN_CLASS, ALL_CLASSES, ALLOW_NONE,
     GEM_CLASS, WEAPON_CLASS, 0
 };
 
-STATIC_VAR NEARDATA const char unwield_objs[] = { ALL_CLASSES, 0 };
+static NEARDATA const char unwield_objs[] = { ALL_CLASSES, 0 };
 
 int
-dowield()
+dowield(void)
 {
     struct obj* wep;
 
@@ -405,7 +394,7 @@ dowield()
 }
 
 int
-dowieldprevwep()
+dowieldprevwep(void)
 {
     multi = 0;
     if (cantwield(youmonst.data))
@@ -461,8 +450,7 @@ dowieldprevwep()
 }
 
 int
-wield_weapon(wep)
-struct obj* wep;
+wield_weapon(struct obj *wep)
 {
     struct obj* oldwep;
     int result;
@@ -478,7 +466,7 @@ struct obj* wep;
 
         int64_t mask = 0;
         char qbuf[BUFSZ] = "";
-        if (wep == &zeroobj)
+        if (wep == &naughtobj)
         {
             if (uwep && uarms)
             {
@@ -571,7 +559,7 @@ struct obj* wep;
         }
 
         /* Handle no object, or object in other slot */
-        if (wep == &zeroobj)
+        if (wep == &naughtobj)
             wep = (struct obj*) 0;
         else if (bimanual(wep) && (wep == uswapwep || wep == uswapwep2))
             return doswapweapon();
@@ -631,7 +619,7 @@ struct obj* wep;
         }
 
         /* Handle no object, or object in other slot */
-        if (wep == &zeroobj)
+        if (wep == &naughtobj)
             wep = (struct obj *) 0;
         else if (bimanual(wep) && (wep == uswapwep || wep == uswapwep2))
             return doswapweapon();
@@ -685,7 +673,7 @@ struct obj* wep;
 
 /* the unwield command */
 int
-dounwield()
+dounwield(void)
 {
     struct obj* otmp = (struct obj*)0;
 
@@ -766,12 +754,15 @@ dounwield()
 
 
 
+/*
+ * Parameters:
+ *   swap_wep_mask, swap_target_mask: swap_wep_mask = mask of original weapon in swapwep, swap_target_mask is the mask it is going to swapped to
+ */
 int
-dosingleswapweapon(swap_wep_mask, swap_target_mask)
-int64_t swap_wep_mask, swap_target_mask; // swap_wep_mask = mask of original weapon in swapwep, swap_target_mask is the mask it is going to swapped to
+dosingleswapweapon(int64_t swap_wep_mask, int64_t swap_target_mask)
 {
-    register struct obj *oldwep, * oldswap;
-    register struct obj *wep = (struct obj*)0, *altwep = (struct obj*)0, *swapwep = (struct obj*)0, *altswapwep = (struct obj*)0;
+    struct obj *oldwep, * oldswap;
+    struct obj *wep = (struct obj*)0, *altwep = (struct obj*)0, *swapwep = (struct obj*)0, *altswapwep = (struct obj*)0;
     int result = 0;
 
     if (swap_wep_mask == W_SWAPWEP)
@@ -814,7 +805,7 @@ int64_t swap_wep_mask, swap_target_mask; // swap_wep_mask = mask of original wea
         return 0;
     }
 
-    if (wep && wep->cursed && swapwep)
+    if (wep && is_obj_cursed(wep) && swapwep)
     {
         weldmsg(wep);
         return 0;
@@ -888,7 +879,7 @@ int64_t swap_wep_mask, swap_target_mask; // swap_wep_mask = mask of original wea
 }
 
 int
-doswaphandedness()
+doswaphandedness(void)
 {
     flags.swap_rhand_only = !flags.swap_rhand_only;
 
@@ -908,7 +899,7 @@ doswaphandedness()
 
 
 int
-doswapweapon_right_or_both()
+doswapweapon_right_or_both(void)
 {
     if (flags.swap_rhand_only)
         return dosingleswapweapon(W_SWAPWEP, W_WEP);
@@ -918,10 +909,10 @@ doswapweapon_right_or_both()
 
 
 int
-doswapweapon()
+doswapweapon(void)
 {
-    register struct obj *oldwep, *oldswap;
-    register struct obj* oldwep2, * oldswap2;
+    struct obj *oldwep, *oldswap;
+    struct obj* oldwep2, * oldswap2;
     int result = 0;
     int result2 = 0;
 
@@ -1039,7 +1030,7 @@ doswapweapon()
             weldmsg(uwep);
             return 0;
         }
-        if (uarms && uarms->cursed && !cursed_items_are_positive(youmonst.data) /*&& (uswapwep2 || (uswapwep && bimanual(uswapwep))) */ )
+        if (uarms && is_obj_cursed(uarms) && !cursed_items_are_positive(youmonst.data) /*&& (uswapwep2 || (uswapwep && bimanual(uswapwep))) */ )
         {
             weldmsg(uarms);
             if (!flags.swap_rhand_only && yn_query("Do you want to swap weapons only in your right hand?") == 'y')
@@ -1183,7 +1174,7 @@ doswapweapon()
 }
 
 int
-dowieldquiver()
+dowieldquiver(void)
 {
     char qbuf[QBUFSZ];
     struct obj *newquiver;
@@ -1213,7 +1204,7 @@ dowieldquiver()
         /* Cancelled */
         return 0;
     } 
-    else if (newquiver == &zeroobj) 
+    else if (newquiver == &naughtobj)
     { /* no object */
         /* Explicitly nothing */
         if (uquiver) 
@@ -1257,7 +1248,7 @@ dowieldquiver()
     }
     else if (newquiver == uwep && uwep) 
     {
-        int weld_res = !uwep->bknown;
+        int weld_res = !is_obj_bknown(uwep);
 
         if (welded(uwep, &youmonst))
         {
@@ -1309,7 +1300,7 @@ dowieldquiver()
     }
     else if (newquiver == uarms && uarms) 
     {
-        int weld_res = !uarms->bknown;
+        int weld_res = !is_obj_bknown(uarms);
 
         if (welded(uarms, &youmonst)) 
         {
@@ -1456,9 +1447,9 @@ dowieldquiver()
     if (finish_splitting) 
     {
         freeinv(newquiver);
-        newquiver->nomerge = 1;
+        set_obj_nomerge(newquiver, 1);
         addinv(newquiver);
-        newquiver->nomerge = 0;
+        set_obj_nomerge(newquiver, 0);
     }
     /* place item in quiver before printing so that inventory feedback
        includes "(at the ready)" */
@@ -1489,11 +1480,13 @@ dowieldquiver()
     return res;
 }
 
+/*
+ * Parameters:
+ *   verb: "rub",&c
+ */
 /* used for #rub and for applying pick-axe, whip, grappling hook or polearm */
 boolean
-wield_tool(obj, verb)
-struct obj *obj;
-const char *verb; /* "rub",&c */
+wield_tool(struct obj *obj, const char *verb)
 {
     if (!obj)
         return FALSE;
@@ -1683,7 +1676,7 @@ const char *verb; /* "rub",&c */
 
 
 void
-drop_uswapwep()
+drop_uswapwep(void)
 {
     char str[BUFSZ];
     struct obj *obj = uswapwep;
@@ -1695,7 +1688,7 @@ drop_uswapwep()
 }
 
 int
-dotwoweapon()
+dotwoweapon(void)
 {
     /* You can always toggle it off */
     if (u.twoweap) 
@@ -1706,10 +1699,23 @@ dotwoweapon()
     }
     else
     {
-        if (P_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT) == P_ISRESTRICTED)
+        boolean has_skill =
+            (P_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT) != P_ISRESTRICTED);
+        boolean form_can =
+            (Upolyd && is_dual_wielder_form(youmonst.data));
+
+        if (!has_skill && !form_can)
         {
             play_sfx_sound(SFX_GENERAL_CANNOT);
             You_ex(ATR_NONE, CLR_MSG_FAIL, "do not have the dual wielding skill.");
+            return 0;
+        }
+        if (uwep && bimanual(uwep))
+        {
+            play_sfx_sound(SFX_GENERAL_CANNOT);
+            You_ex(ATR_NONE, CLR_MSG_FAIL,
+                "cannot engage in two weapon combat while wielding a two-handed %s.",
+                is_sword(uwep) ? "sword" : "weapon");
             return 0;
         }
         play_ui_sound(UI_SOUND_START_TWO_WEAPON_COMBAT);
@@ -1733,10 +1739,10 @@ dotwoweapon()
  * 2.  Making an item disappear for a bones pile.
  */
 void
-uwepgone()
+uwepgone(void)
 {
     if (uwep) {
-        if ((artifact_light(uwep) || has_obj_mythic_magical_light(uwep) || obj_shines_magical_light(uwep)) && uwep->lamplit) {
+        if ((artifact_light(uwep) || has_obj_mythic_magical_light(uwep) || obj_shines_magical_light(uwep)) && is_obj_lamplit(uwep)) {
             debugprint("uwepgone");
             end_burn(uwep, FALSE);
             if (!Blind)
@@ -1750,10 +1756,10 @@ uwepgone()
 }
 
 void
-uwep2gone()
+uwep2gone(void)
 {
     if (uarms) {
-        if ((artifact_light(uarms) || has_obj_mythic_magical_light(uarms) || obj_shines_magical_light(uarms)) && uarms->lamplit) {
+        if ((artifact_light(uarms) || has_obj_mythic_magical_light(uarms) || obj_shines_magical_light(uarms)) && is_obj_lamplit(uarms)) {
             debugprint("uwep2gone");
             end_burn(uarms, FALSE);
             if (!Blind)
@@ -1767,7 +1773,7 @@ uwep2gone()
 }
 
 void
-uswapwepgone()
+uswapwepgone(void)
 {
     if (uswapwep) {
         setworn((struct obj *) 0, W_SWAPWEP);
@@ -1776,7 +1782,7 @@ uswapwepgone()
 }
 
 void
-uswapwep2gone()
+uswapwep2gone(void)
 {
     if (uswapwep2) {
         setworn((struct obj*) 0, W_SWAPWEP2);
@@ -1786,7 +1792,7 @@ uswapwep2gone()
 
 
 void
-uqwepgone()
+uqwepgone(void)
 {
     if (uquiver) {
         setworn((struct obj *) 0, W_QUIVER);
@@ -1796,7 +1802,7 @@ uqwepgone()
 }
 
 void
-untwoweapon()
+untwoweapon(void)
 {
     if (u.twoweap) {
         play_ui_sound(UI_SOUND_STOP_TWO_WEAPON_COMBAT);
@@ -1808,11 +1814,7 @@ untwoweapon()
 }
 
 int
-enchant_weapon(otmp, weapon, amount, dopopup)
-register struct obj *otmp;
-register struct obj* weapon;
-register int amount;
-boolean dopopup;
+enchant_weapon(struct obj *otmp, struct obj *weapon, int amount, boolean dopopup)
 {
     const char *color = (amount < 0) ? NH_BLACK : NH_BLUE;
     const char *xtime, *wepname = "";
@@ -1835,7 +1837,7 @@ boolean dopopup;
                 pline_multi_ex_popup(ATR_NONE, Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_POSITIVE, no_multiattrs, multicolor_buffer, "Strange Feeling", dopopup,
                     "%s with %s%s aura.",
                         Yobjnam2(weapon, "glow"), an_prefix(hclr), hclr);
-                weapon->bknown = !Hallucination;
+                set_obj_bknown(weapon, !Hallucination);
             }
             else
             {
@@ -1877,7 +1879,7 @@ boolean dopopup;
         pline_ex1_popup(ATR_NONE, CLR_MSG_POSITIVE, buf, enchwepknown ? "Enchant Weapon" : "Sharpening Magic", dopopup);
         weapon->otyp = CRYSKNIFE;
         weapon->material = objects[weapon->otyp].oc_material;
-        weapon->oerodeproof = 0;
+        set_obj_oerodeproof(weapon, 0);
 
         if (multiple)
         {
@@ -1885,11 +1887,11 @@ boolean dopopup;
             weapon->owt = weight(weapon);
         }
 
-        if (weapon->cursed)
+        if (is_obj_cursed(weapon))
             uncurse(weapon);
 
         /* update shop bill to reflect new higher value */
-        if (weapon->unpaid)
+        if (is_obj_unpaid(weapon))
             alter_cost(weapon, 0L);
 
         if (multiple)
@@ -1901,7 +1903,7 @@ boolean dopopup;
     } 
     else if (weapon->otyp == CRYSKNIFE && amount < 0) 
     {
-        if (otyp != STRANGE_OBJECT && otmp && otmp->bknown)
+        if (otyp != STRANGE_OBJECT && otmp && is_obj_bknown(otmp))
         {
             makeknown(otyp);
             enchwepknown = TRUE;
@@ -1916,7 +1918,7 @@ boolean dopopup;
         costly_alteration(weapon, COST_DEGRD); /* DECHNT? other? */
         weapon->otyp = WORM_TOOTH;
         weapon->material = objects[weapon->otyp].oc_material;
-        weapon->oerodeproof = 0;
+        set_obj_oerodeproof(weapon, 0);
 
         if (multiple) 
         {
@@ -1952,7 +1954,7 @@ boolean dopopup;
     {
         if (((weapon->speflags & SPEFLAGS_GIVEN_OUT_BLUE_SMOKE) == 0 || rn2(3)) && (weapon->material == MAT_ORICHALCUM || obj_resists(weapon, 0, 75)))
         {
-            play_special_effect_at(SPECIAL_EFFECT_PUFF_OF_SMOKE, u.ux, u.uy, 0, FALSE);
+            play_special_effect_at(SPECIAL_EFFECT_PUFF_OF_SMOKE, 0, u.ux, u.uy, FALSE);
             play_sfx_sound(SFX_VANISHES_IN_PUFF_OF_SMOKE);
             special_effect_wait_until_action(0);
             if (!Blind)
@@ -1999,7 +2001,7 @@ boolean dopopup;
 
     if (!Blind)
     {
-        if (otyp != STRANGE_OBJECT && weapon->known && (amount > 0 || (amount < 0 && otmp && otmp->bknown)))
+        if (otyp != STRANGE_OBJECT && is_obj_known(weapon) && (amount > 0 || (amount < 0 && otmp && is_obj_bknown(otmp))))
         {
             makeknown(otyp);
             enchwepknown = TRUE;
@@ -2018,10 +2020,10 @@ boolean dopopup;
 
     if (amount > 0) 
     {
-        if (weapon->cursed)
+        if (is_obj_cursed(weapon))
             uncurse(weapon);
         /* update shop bill to reflect new higher price */
-        if (weapon->unpaid)
+        if (is_obj_unpaid(weapon))
             alter_cost(weapon, 0L);
     }
 
@@ -2054,15 +2056,13 @@ boolean dopopup;
 }
 
 int
-welded(obj, mon)
-register struct obj *obj;
-register struct monst* mon;
+welded(struct obj *obj, struct monst *mon)
 {
     if (obj && mon && (obj == uwep || obj == uarms) && will_weld(obj, mon)) 
     {
-        if (!obj->bknown)
+        if (!is_obj_bknown(obj))
         {
-            obj->bknown = TRUE;
+            set_obj_bknown(obj, TRUE);
             if (obj->where == OBJ_INVENT)
                 update_inventory();
         }
@@ -2072,8 +2072,7 @@ register struct monst* mon;
 }
 
 void
-weldmsg(obj)
-register struct obj *obj;
+weldmsg(struct obj *obj)
 {
     int64_t savewornmask;
 
@@ -2087,9 +2086,7 @@ register struct obj *obj;
 
 /* test whether monster's wielded weapon is stuck to hand/paw/whatever */
 boolean
-mwelded(obj, mon)
-struct obj *obj;
-struct monst* mon;
+mwelded(struct obj *obj, struct monst *mon)
 {
     /* caller is responsible for making sure this is a monster's item */
     if (obj && mon && (obj->owornmask & W_WEP) && will_weld(obj, mon)) /* cursed objects won't weld for demons and undead */

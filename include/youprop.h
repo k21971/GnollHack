@@ -221,14 +221,6 @@
 #define Slimed u.uprops[SLIMED].intrinsic /* [Tom] */
 #define MummyRot u.uprops[MUMMY_ROT].intrinsic
 
-#define HHallucination u.uprops[HALLUC].intrinsic
-#define EHallucination u.uprops[HALLUC].extrinsic
-#define HHalluc_resistance u.uprops[HALLUC_RES].intrinsic
-#define EHalluc_resistance u.uprops[HALLUC_RES].extrinsic
-#define Halluc_resistance (HHalluc_resistance || EHalluc_resistance)
-#define Hallucination ((HHallucination || EHallucination) && !Halluc_resistance)
-
-
 /* Timeout, plus a worn mask */
 #define HDeaf u.uprops[DEAF].intrinsic
 #define EDeaf u.uprops[DEAF].extrinsic
@@ -315,9 +307,25 @@
 #define Hunger (HHunger || EHunger)
 
 /*** Vision and senses ***/
+#define HTrue_seeing u.uprops[TRUE_SEEING].intrinsic
+#define ETrue_seeing u.uprops[TRUE_SEEING].extrinsic
+#define True_seeing (HTrue_seeing || ETrue_seeing)
+
+#define HSee_blessedness u.uprops[SEE_BLESSEDNESS].intrinsic
+#define ESee_blessedness u.uprops[SEE_BLESSEDNESS].extrinsic
+#define See_blessedness (HSee_blessedness || ESee_blessedness)
+
 #define HSee_invisible u.uprops[SEE_INVISIBLE].intrinsic
 #define ESee_invisible u.uprops[SEE_INVISIBLE].extrinsic
 #define See_invisible (HSee_invisible || ESee_invisible)
+#define Can_see_invisible (See_invisible || True_seeing)
+
+#define HHallucination u.uprops[HALLUC].intrinsic
+#define EHallucination u.uprops[HALLUC].extrinsic
+#define HHalluc_resistance u.uprops[HALLUC_RES].intrinsic
+#define EHalluc_resistance u.uprops[HALLUC_RES].extrinsic
+#define Halluc_resistance (HHalluc_resistance || EHalluc_resistance)
+#define Hallucination ((HHallucination || EHallucination) && !Halluc_resistance && !True_seeing)
 
 #define HTelepat u.uprops[TELEPAT].intrinsic
 #define ETelepat u.uprops[TELEPAT].extrinsic
@@ -427,10 +435,16 @@
 /*** Appearance and behavior ***/
 #define Adornment u.uprops[ADORNED].extrinsic
 
-#define HInvis u.uprops[INVISIBILITY].intrinsic
-#define EInvis u.uprops[INVISIBILITY].extrinsic
-#define Invis ((HInvis || EInvis) && !Blocks_Invisibility)
-#define Invisib (Invis && !See_invisible)
+#define HInvisibility u.uprops[INVISIBILITY].intrinsic
+#define EInvisibility u.uprops[INVISIBILITY].extrinsic
+/* the invisibility spell's part, which the Effects command can end */
+#define HInvisibility_from_spell u.uprops[INVISIBILITY_FROM_SPELL].intrinsic
+#define EInvisibility_from_spell u.uprops[INVISIBILITY_FROM_SPELL].extrinsic
+#define Invisibility_from_spell (HInvisibility_from_spell || EInvisibility_from_spell)
+/* normal invisibility: every source except the invisibility spell's part */
+#define Invisibility (HInvisibility || EInvisibility)
+#define Invis ((Invisibility || Invisibility_from_spell) && !Blocks_Invisibility)
+#define Invisib (Invis && !See_invisible && !True_seeing)
 /* Note: invisibility also hides inventory and steed */
 
 #define HDisplaced u.uprops[DISPLACED].intrinsic
@@ -458,6 +472,10 @@
 #define EJumping u.uprops[JUMPING].extrinsic
 #define Jumping (HJumping || EJumping)
 
+#define HKnight_jumping u.uprops[KNIGHT_JUMPING].intrinsic
+#define EKnight_jumping u.uprops[KNIGHT_JUMPING].extrinsic
+#define Knight_jumping (HKnight_jumping || EKnight_jumping)
+
 #define HTeleportation u.uprops[TELEPORT].intrinsic
 #define ETeleportation u.uprops[TELEPORT].extrinsic
 #define Teleportation (HTeleportation || ETeleportation)
@@ -470,9 +488,19 @@
    which allows player to use the '>' command to end levitation early */
 #define HLevitation u.uprops[LEVITATION].intrinsic
 #define ELevitation u.uprops[LEVITATION].extrinsic
+/* the levitation spell's part, which the Effects command can pause and resume */
+#define HLevitation_from_spell u.uprops[LEVITATION_FROM_SPELL].intrinsic
+#define ELevitation_from_spell u.uprops[LEVITATION_FROM_SPELL].extrinsic
+#define Levitation_from_spell (HLevitation_from_spell || ELevitation_from_spell)
+/* the ability to pause and resume the levitation spell's part */
+#define HLevitation_invocation u.uprops[LEVITATION_INVOCATION].intrinsic
+#define ELevitation_invocation u.uprops[LEVITATION_INVOCATION].extrinsic
+#define Levitation_invocation (HLevitation_invocation || ELevitation_invocation)
 /* BLevitation has I_SPECIAL set if trapped in the floor,
    FROM_ACQUIRED set if inside solid rock (or in water on Plane of Water) */
-#define Levitation ((HLevitation || ELevitation) && !Blocks_Levitation)
+/* normal levitation: every source except the levitation spell's part */
+#define Levitation (HLevitation || ELevitation)
+#define Levitating ((Levitation || Levitation_from_spell) && !Blocks_Levitation)
 
 #define HLevitation_control u.uprops[LEVITATION_CONTROL].intrinsic
 #define ELevitation_control u.uprops[LEVITATION_CONTROL].extrinsic
@@ -480,11 +508,11 @@
 
 /* Can't touch surface, can't go under water; overrides all others */
 #define Lev_at_will                                                    \
-    ((Levitation && Levitation_control) || (((HLevitation & I_SPECIAL) != 0L || (ELevitation & W_ARTIFACT_INVOKED) != 0L) \
+    ((Levitating && Levitation_control) || (((HLevitation & I_SPECIAL) != 0L || (ELevitation & W_ARTIFACT_INVOKED) != 0L) \
      && (HLevitation & ~(I_SPECIAL | TIMEOUT)) == 0L                   \
      && (ELevitation & ~W_ARTIFACT_INVOKED) == 0L))
 
-/* Flying is overridden by Levitation */
+/* Flying is overridden by Levitating */
 #define HFlying u.uprops[FLYING].intrinsic
 #define EFlying u.uprops[FLYING].extrinsic
 /* BFlying has I_SPECIAL set if levitating or trapped in the floor or both,
@@ -519,7 +547,7 @@
 #define Underwater (u.uinwater)
 
 #define Survives_without_air (Breathless || (Underwater && (Amphibious || Swimming)))
-#define Moves_above_ground (Levitation || Flying || (is_clinger(youmonst.data) && !Is_airlevel(&u.uz)))
+#define Moves_above_ground (Levitating || Flying || (is_clinger(youmonst.data) && !Is_airlevel(&u.uz)))
 
 /* Note that Underwater and u.uinwater are both used in code.
    The latter form is for later implementation of other in-water
@@ -527,7 +555,17 @@
 
 #define HPasses_walls u.uprops[PASSES_WALLS].intrinsic
 #define EPasses_walls u.uprops[PASSES_WALLS].extrinsic
+/* the passwall spell's part, which the Effects command can pause and resume */
+#define HPasses_walls_from_spell u.uprops[PASSES_WALLS_FROM_SPELL].intrinsic
+#define EPasses_walls_from_spell u.uprops[PASSES_WALLS_FROM_SPELL].extrinsic
+#define Passes_walls_from_spell (HPasses_walls_from_spell || EPasses_walls_from_spell)
+/* normal passwall: every source except the passwall spell's part */
 #define Passes_walls (HPasses_walls || EPasses_walls)
+#define Passwall (Passes_walls || Passes_walls_from_spell)
+/* the ability to pause and resume passwall */
+#define HPasses_walls_invocation u.uprops[PASSES_WALLS_INVOCATION].intrinsic
+#define EPasses_walls_invocation u.uprops[PASSES_WALLS_INVOCATION].extrinsic
+#define Passes_walls_invocation (HPasses_walls_invocation || EPasses_walls_invocation)
 
 /*** Physical attributes ***/
 #define HSlow_digestion u.uprops[SLOW_DIGESTION].intrinsic

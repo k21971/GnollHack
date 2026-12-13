@@ -22,7 +22,7 @@ struct startup_flags initial_flags = DUMMY; /* flags.h */
 
 
 void
-sys_early_init()
+sys_early_init(void)
 {
     reset_global_variables();
 
@@ -49,11 +49,13 @@ sys_early_init()
 #if defined (DUMPLOG)
     sysopt.dumplogfile = (char *) 0;
     sysopt.snapshotfile = (char*)0;
+    sysopt.aifile = (char*)0;
     sysopt.dumplogurl = (char*)0;
 #endif
 #if defined (DUMPHTML)
     sysopt.dumphtmlfile = (char*)0;
     sysopt.snaphtmlfile = (char*)0;
+    sysopt.aihtmlfile = (char*)0;
     sysopt.dumphtmlfontname = (char*)0;
     sysopt.dumphtml_css_fontface_normal = (char*)0;
     sysopt.dumphtml_css_fontface_bold = (char*)0;
@@ -119,7 +121,7 @@ sys_early_init()
 }
 
 void
-sysopt_release()
+sysopt_release(void)
 {
     if (sysopt.support)
         free((genericptr_t) sysopt.support), sysopt.support = (char *) 0;
@@ -143,6 +145,8 @@ sysopt_release()
         free((genericptr_t)sysopt.dumplogfile), sysopt.dumplogfile=(char *)0;
     if (sysopt.snapshotfile)
         free((genericptr_t)sysopt.snapshotfile), sysopt.snapshotfile = (char*)0;
+    if (sysopt.aifile)
+        free((genericptr_t)sysopt.aifile), sysopt.aifile = (char*)0;
     if (sysopt.dumplogurl)
         free((genericptr_t)sysopt.dumplogurl), sysopt.dumplogurl = (char*)0;
 #endif
@@ -151,6 +155,8 @@ sysopt_release()
         free((genericptr_t)sysopt.dumphtmlfile), sysopt.dumphtmlfile = (char*)0;
     if (sysopt.snaphtmlfile)
         free((genericptr_t)sysopt.snaphtmlfile), sysopt.snaphtmlfile = (char*)0;
+    if (sysopt.aihtmlfile)
+        free((genericptr_t)sysopt.aihtmlfile), sysopt.aihtmlfile = (char*)0;
     if (sysopt.dumphtmlfontname)
         free((genericptr_t)sysopt.dumphtmlfontname), sysopt.dumphtmlfontname = (char*)0;
 #if defined (DUMPHTML_WEBFONT_LINK)
@@ -187,8 +193,7 @@ extern const struct attack sa_yes[NATTK];
 extern const struct attack sa_no[NATTK];
 
 void
-sysopt_seduce_set(val)
-int val;
+sysopt_seduce_set(int val)
 {
 #if 0
 /*
@@ -209,7 +214,7 @@ int val;
 
 
 void
-reset_global_variables(VOID_ARGS)
+reset_global_variables(void)
 {
     wizard = discover = ModernMode = CasualMode = TournamentMode = FALSE;
     save_initial_objects_values();
@@ -267,6 +272,7 @@ reset_global_variables(VOID_ARGS)
     nomovemsg_color = NO_COLOR;
     tbx = tby = 0;
     defer_see_monsters = FALSE;
+    hallucination_drawn = FALSE;
     in_mklev = FALSE;
     unweapon1 = FALSE;
     unweapon2 = FALSE;
@@ -284,11 +290,13 @@ reset_global_variables(VOID_ARGS)
     *ramname = 0;
     *luggagename = 0;
     *wolfname = 0;
+    *tigername = 0;
     doggender = 0;
     catgender = 0;
     horsegender = 0;
     ramgender = 0;
     wolfgender = 0;
+    tigergender = 0;
     preferred_pet = 0;
     domove_attempting = 0L;
     domove_succeeded = 0L;
@@ -324,7 +332,7 @@ reset_global_variables(VOID_ARGS)
 }
 
 void
-reset_item_global_variables(VOID_ARGS)
+reset_item_global_variables(void)
 {
     invent = (struct obj*)0;
     uwep = (struct obj*)0;

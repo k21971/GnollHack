@@ -11,8 +11,7 @@
 #endif
 
 int64_t
-newuexp(lev)
-int lev;
+newuexp(int lev)
 {
     if (lev <= 0)
         return 0;
@@ -64,30 +63,32 @@ int lev;
 
 /* calculate spell power/energy points for new level */
 int
-newpw()
+newpw(void)
 {
-    int en = 0, enrnd, enfix;
+    int en = 0, enrnd_role = 0, enrnd_race = 0, enfix = 0;
 
     if (u.ulevel == 0) {
         en = urole.enadv.infix + urace.enadv.infix;
         if (urole.enadv.inrnd > 0)
-            en += rn2(urole.enadv.inrnd + 1); //Between 0 and inrnd
+            en += rnd(urole.enadv.inrnd); //Between 1 and inrnd, so +1 more than what per level gives
         if (urace.enadv.inrnd > 0)
-            en += rn2(urace.enadv.inrnd + 1); //Between 0 and inrnd
+            en += rnd(urace.enadv.inrnd); //Between 1 and inrnd, so +1 more than what per level gives
     } else {
-        enfix = 0;// (int)max(0, max(ACURR(A_INT), ACURR(A_WIS)) - 6);
-        enrnd = 1;//So that enrnd 1 randomizes between 0 and 1
         if (u.ulevel < urole.xlev) {
-            enrnd += urole.enadv.lornd + urace.enadv.lornd;
-            enfix += urole.enadv.lofix + urace.enadv.lofix;
+            enrnd_role = urole.enadv.lornd;
+            enrnd_race = urace.enadv.lornd;
+            enfix = urole.enadv.lofix + urace.enadv.lofix;
         } else {
-            enrnd += urole.enadv.hirnd + urace.enadv.hirnd;
-            enfix += urole.enadv.hifix + urace.enadv.hifix;
+            enrnd_role = urole.enadv.hirnd;
+            enrnd_race = urace.enadv.hirnd;
+            enfix = urole.enadv.hifix + urace.enadv.hifix;
         }
-        if (enrnd < 2)
-            enrnd = 2;
 
-        en = rn1(enrnd, enfix); // enermod(rn1(enrnd, enfix));
+        en = enfix;
+        if (enrnd_role > 0)
+            en += rnd(enrnd_role);
+        if (enrnd_race > 0)
+            en += rnd(enrnd_race);
     }
     if (en <= 0)
         en = 1;
@@ -97,7 +98,7 @@ newpw()
 }
 
 int
-enmaxadjustment()
+enmaxadjustment(void)
 {
     int baseen = u.ubaseenmax;
     int baseadj = (int)((max(0.0, (2.0 * (double)ACURR(A_INT) + (double)ACURR(A_WIS)) / 3.0 - 1.0) * (double)(u.ulevel + 3)) / 6.0) + u.ubaseendrain;
@@ -121,7 +122,7 @@ enmaxadjustment()
                     )
                 )
             {
-                int multiplier = (((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && uitem->cursed) || 
+                int multiplier = (((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && is_obj_cursed(uitem)) || 
                     ((objects[otyp].oc_pflags & P1_MANA_BONUS_NEGATIVE_TO_INAPPROPRIATE_CHARACTERS) && inappr) ? -1 : 1);
 
                 if (objects[otyp].oc_pflags & P1_MANA_PERCENTAGE_BONUS)
@@ -143,7 +144,7 @@ enmaxadjustment()
 
 
 void
-updatemaxen()
+updatemaxen(void)
 {
     u.uenmax = u.ubaseenmax + enmaxadjustment();
     if (u.uenmax < 0)
@@ -160,11 +161,12 @@ updatemaxen()
 
 /* return # of exp points for mtmp after nk killed */
 int
-experience(mtmp, nk)
-register struct monst *mtmp;
-register int nk;
+experience(struct monst *mtmp, int nk)
 {
-    register struct permonst *ptr = mtmp->data;
+    if (!mtmp)
+        return 0;
+
+    struct permonst *ptr = mtmp->data;
     int i, tmp, tmp2;
 
     tmp = 1 + ptr->difficulty * ptr->difficulty; //mtmp->m_lev * mtmp->m_lev;
@@ -185,7 +187,7 @@ register int nk;
         tmp = 1;
 #endif
 
-    if (mtmp->mrevived || mtmp->mcloned) {
+    if (mtmp->mrevived || is_mon_mcloned(mtmp)) {
         /*
          *      Reduce experience awarded for repeated killings of
          *      "the same monster".  Kill count includes all of this
@@ -211,8 +213,7 @@ register int nk;
 }
 
 int64_t
-game_score_difficulty_adjustment(points_added)
-int64_t points_added;
+game_score_difficulty_adjustment(int64_t points_added)
 {
     int64_t added_gamescore = points_added;
 
@@ -246,8 +247,7 @@ int64_t points_added;
 
 
 void
-more_experienced(exper, gamescore)
-register int exper, gamescore;
+more_experienced(int exper, int gamescore)
 {
     int64_t added_experience = exper == 0 ? 0 : max(1, exper + (exper * max(-9, u.uexperiencebonus)) / 10);
     int64_t added_gamescore = gamescore;
@@ -287,10 +287,9 @@ register int exper, gamescore;
 
 /* e.g., hit by drain life attack */
 void
-losexp(drainer)
-const char *drainer; /* cause of death, if drain should be fatal */
+losexp(const char *drainer)
 {
-    register int num;
+    int num;
 
     /* override life-drain resistance when handling an explicit
        wizard mode request to reduce level; never fatal though */
@@ -370,15 +369,14 @@ const char *drainer; /* cause of death, if drain should be fatal */
  * at a dragon created with a wand of polymorph??
  */
 void
-newexplevel()
+newexplevel(void)
 {
     if (u.ulevel < MAXULEV && u.uexp >= newuexp(u.ulevel))
         pluslvl(TRUE);
 }
 
 void
-pluslvl(incr)
-boolean incr; /* true iff via incremental experience growth */
+pluslvl(boolean incr)
 {             /*        (false for potion of gain level)    */
     int hpinc, eninc;
 
@@ -495,8 +493,7 @@ boolean incr; /* true iff via incremental experience growth */
    experience level:  base number of points needed to reach the current
    level plus a random portion of what it takes to get to the next level */
 int64_t
-rndexp(gaining)
-boolean gaining; /* gaining XP via potion vs setting XP for polyself */
+rndexp(boolean gaining)
 {
     int64_t minexp, maxexp, diff, factor, result;
 

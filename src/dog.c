@@ -7,18 +7,17 @@
 
 #include "hack.h"
 
-STATIC_DCL int FDECL(pet_type, (BOOLEAN_P, BOOLEAN_P));
-STATIC_DCL int NDECL(choose_cat_or_dog);
-STATIC_DCL short FDECL(choose_pet_gender, (int));
-STATIC_DCL unsigned short FDECL(choose_pet_breed, (int, BOOLEAN_P));
-STATIC_PTR int FDECL(CFDECLSPEC breed_cmp, (const genericptr, const genericptr));
+static int pet_type(boolean, boolean);
+static int choose_cat_or_dog(void);
+static short choose_pet_gender(int);
+static unsigned short choose_pet_breed(int, boolean);
+static int CFDECLSPEC breed_cmp(const genericptr, const genericptr);
 
-STATIC_VAR boolean petdetails_used = FALSE;
-STATIC_VAR int petname_used = 0;
+static boolean petdetails_used = FALSE;
+static int petname_used = 0;
 
 void
-newedog(mtmp)
-struct monst *mtmp;
+newedog(struct monst *mtmp)
 {
     if (!mtmp->mextra)
         mtmp->mextra = newmextra();
@@ -29,32 +28,29 @@ struct monst *mtmp;
 }
 
 void
-free_edog(mtmp)
-struct monst *mtmp;
+free_edog(struct monst *mtmp)
 {
     if (has_edog(mtmp)) {
         free((genericptr_t) EDOG(mtmp));
         EDOG(mtmp) = (struct edog *) 0;
     }
     mtmp->mtame = 0;
-    mtmp->ispartymember = 0;
+    set_mon_ispartymember(mtmp, 0);
 }
 
 void
-initedog(mtmp, set_tameness)
-register struct monst *mtmp;
-boolean set_tameness;
+initedog(struct monst *mtmp, boolean set_tameness)
 {
     if (set_tameness)
     {
         mtmp->mtame = is_domestic(mtmp->data) ? 10 : 5;
-        mtmp->mpeaceful = 1;
+        set_mon_mpeaceful(mtmp, 1);
         u.uconduct.pets++;
     }
-    mtmp->ispartymember = 0;
-    mtmp->mavenge = 0;
+    set_mon_ispartymember(mtmp, 0);
+    set_mon_mavenge(mtmp, 0);
     set_mhostility(mtmp); /* recalc alignment now that it's tamed */
-    mtmp->mleashed = 0;
+    set_mon_mleashed(mtmp, 0);
     mtmp->meating = 0;
     EDOG(mtmp)->droptime = 0;
     EDOG(mtmp)->dropdist = 10000;
@@ -69,9 +65,8 @@ boolean set_tameness;
     EDOG(mtmp)->killed_by_u = 0;
 }
 
-STATIC_OVL int
-pet_type(verbose, nonpm_upon_random)
-boolean verbose, nonpm_upon_random;
+static int
+pet_type(boolean verbose, boolean nonpm_upon_random)
 {
     if (urole.petnum != NON_PM)
     {
@@ -103,10 +98,7 @@ boolean verbose, nonpm_upon_random;
 }
 
 struct monst *
-make_familiar(otmp, x, y, quietly)
-register struct obj *otmp;
-xchar x, y;
-boolean quietly;
+make_familiar(struct obj *otmp, xchar x, xchar y, boolean quietly)
 {
     struct permonst *pm;
     struct monst *mtmp = 0;
@@ -163,13 +155,13 @@ boolean quietly;
         return (struct monst *) 0;
 
     initedog(mtmp, TRUE);
-    mtmp->msleeping = 0;
+    set_mon_msleeping(mtmp, 0);
 
     if (otmp)
     { /* figurine; resulting monster might not become a pet */
         chance = rn2(10); /* 0==tame, 1==peaceful, 2==hostile */
         if (chance > 2)
-            chance = otmp->blessed ? 0 : !otmp->cursed ? 1 : 2;
+            chance = is_obj_blessed(otmp) ? 0 : !is_obj_cursed(otmp) ? 1 : 2;
         /* 0,1,2:  b=80%,10,10; nc=10%,80,10; c=10%,10,80 */
         if (chance > 0)
         {
@@ -178,7 +170,7 @@ boolean quietly;
             { /* hostile (cursed figurine) */
                 if (!quietly)
                     You("get a bad feeling about this.");
-                mtmp->mpeaceful = 0;
+                set_mon_mpeaceful(mtmp, 0);
                 set_mhostility(mtmp);
                 newsym(mtmp->mx, mtmp->my);
             }
@@ -187,8 +179,8 @@ boolean quietly;
         if (has_oname(otmp))
         {
             mtmp = christen_monst(mtmp, ONAME(otmp));
-            if(otmp->nknown)
-                mtmp->u_know_mname = 1;
+            if(is_obj_nknown(otmp))
+                set_mon_u_know_mname(mtmp, 1);
         }
         if (has_uoname(otmp))
         {
@@ -206,9 +198,9 @@ boolean quietly;
     return mtmp;
 }
 
-STATIC_OVL
+static
 int
-choose_cat_or_dog(VOID_ARGS)
+choose_cat_or_dog(void)
 {
     int res = NON_PM;
     const char* pet_names[2] = { "Cat", "Dog" };
@@ -220,7 +212,7 @@ choose_cat_or_dog(VOID_ARGS)
     int n = 0;
 
     menuwin = create_nhwindow(NHW_MENU);
-    start_menu_ex(menuwin, GHMENU_STYLE_CHOOSE_PLAYER);
+    start_menu_style(menuwin, GHMENU_STYLE_CHOOSE_PLAYER);
     anything any = zeroany;
 
     int i;
@@ -266,10 +258,9 @@ choose_cat_or_dog(VOID_ARGS)
     return res;
 }
 
-STATIC_OVL
+static
 short
-choose_pet_gender(mnum)
-int mnum;
+choose_pet_gender(int mnum)
 {
     short res = 0;
 
@@ -286,7 +277,7 @@ int mnum;
     int n = 0;
 
     menuwin = create_nhwindow(NHW_MENU);
-    start_menu_ex(menuwin, GHMENU_STYLE_CHOOSE_PLAYER);
+    start_menu_style(menuwin, GHMENU_STYLE_CHOOSE_PLAYER);
     anything any = zeroany;
 
     int i;
@@ -336,12 +327,10 @@ int mnum;
     return res;
 }
 
-STATIC_VAR const struct breed_definition* breed_def_ptr = 0;
+static const struct breed_definition* breed_def_ptr = 0;
 
-STATIC_OVL int CFDECLSPEC
-breed_cmp(p, q)
-const genericptr p;
-const genericptr q;
+static int CFDECLSPEC
+breed_cmp(const genericptr p, const genericptr q)
 {
     if (!p || !q || !breed_def_ptr)
         return 0;
@@ -375,11 +364,9 @@ const genericptr q;
     return breedres;
 }
 
-STATIC_OVL
+static
 unsigned short
-choose_pet_breed(mnum, isfemale)
-int mnum;
-boolean isfemale;
+choose_pet_breed(int mnum, boolean isfemale)
 {
     unsigned short res = 0;
 
@@ -427,7 +414,7 @@ boolean isfemale;
     int n = 0;
 
     menuwin = create_nhwindow(NHW_MENU);
-    start_menu_ex(menuwin, GHMENU_STYLE_CHOOSE_PLAYER);
+    start_menu_style(menuwin, GHMENU_STYLE_CHOOSE_PLAYER);
     anything any = zeroany;
 
     char breedbuf[BUFSZ];
@@ -489,10 +476,10 @@ boolean isfemale;
 }
 
 struct monst *
-makedog(VOID_ARGS)
+makedog(void)
 {
-    register struct monst *mtmp;
-    register struct obj *otmp;
+    struct monst *mtmp;
+    struct obj *otmp;
     const char *petname = "";
     const char* petname_female = "";
     int pettype;
@@ -521,7 +508,8 @@ makedog(VOID_ARGS)
                 petnum == PM_PONY ? *horsename : 
                 petnum == PM_RAM ? *ramname : 
                 petnum == PM_DIREWOLF_CUB ? *wolfname : 
-                petnum == PM_SMALL_LUGGAGE ? *luggagename : 
+                petnum == PM_SABER_TOOTH_TIGER_CUB ? *tigername :
+                petnum == PM_SMALL_LUGGAGE ? *luggagename :
                 FALSE);
 
             boolean haschosengender = !!(
@@ -530,6 +518,7 @@ makedog(VOID_ARGS)
                 petnum == PM_PONY ? horsegender :
                 petnum == PM_RAM ? ramgender :
                 petnum == PM_DIREWOLF_CUB ? wolfgender :
+                petnum == PM_SABER_TOOTH_TIGER_CUB ? tigergender :
                 FALSE);
 
             boolean haschosenbreed = !!(
@@ -652,6 +641,17 @@ makedog(VOID_ARGS)
                 petgender = choose_pet_gender(pettype);
             else
                 petgender = wolfgender;
+        }
+    }
+    else if (pettype == PM_SABER_TOOTH_TIGER_CUB)
+    {
+        petname = tigername;
+        if (!ispresetgender)
+        {
+            if (!tigergender && petdetails_used)
+                petgender = choose_pet_gender(pettype);
+            else
+                petgender = tigergender;
         }
     }
     else
@@ -797,7 +797,7 @@ makedog(VOID_ARGS)
 
     if (pettype == PM_LITTLE_DOG && Role_if(PM_SAMURAI))
     {
-        mtmp->isfaithful = 1; /* Hachiko is well-known for his faithfulness -- JG */
+        set_mon_isfaithful(mtmp, 1); /* Hachiko is well-known for his faithfulness -- JG */
     }
 
     context.startingpet_mid = mtmp->m_id;
@@ -805,18 +805,21 @@ makedog(VOID_ARGS)
     /* Horses and rams already wear a saddle */
     if ((pettype == PM_PONY || pettype == PM_RAM) && !!(otmp = mksobj(SADDLE, TRUE, FALSE, FALSE)))
     {
-        otmp->dknown = otmp->bknown = otmp->rknown = otmp->nknown = 1;
+        set_obj_dknown(otmp, 1);
+        set_obj_bknown(otmp, 1);
+        set_obj_rknown(otmp, 1);
+        set_obj_nknown(otmp, 1);
         put_saddle_on_mon(otmp, mtmp);
     }
 
     if (!petname_used++)
     {
-        if (*petname_female && mtmp->female)
+        if (*petname_female && is_mon_female(mtmp))
             mtmp = christen_monst(mtmp, petname_female);
         else if (*petname)
             mtmp = christen_monst(mtmp, petname);
 
-        mtmp->u_know_mname = 1;
+        set_mon_u_know_mname(mtmp, 1);
     }
     initedog(mtmp, TRUE);
     return  mtmp;
@@ -825,7 +828,7 @@ makedog(VOID_ARGS)
 /* record `last move time' for all monsters prior to level save so that
    mon_arrive() can catch up for lost time when they're restored later */
 void
-update_mlstmv(VOID_ARGS)
+update_mlstmv(void)
 {
     struct monst *mon;
 
@@ -839,9 +842,9 @@ update_mlstmv(VOID_ARGS)
 }
 
 void
-arrival_from_mydogs_and_migrating_mons(VOID_ARGS)
+arrival_from_mydogs_and_migrating_mons(void)
 {
-    register struct monst *mtmp, *mtmp0, *mtmp2;
+    struct monst *mtmp, *mtmp0, *mtmp2;
     int dismissKops = 0;
 
     /*
@@ -861,7 +864,7 @@ arrival_from_mydogs_and_migrating_mons(VOID_ARGS)
     for (mtmp = migrating_mons; mtmp; mtmp = mtmp->nmon) {
         if (mtmp->mux != u.uz.dnum || mtmp->muy != u.uz.dlevel)
             continue;
-        if (mtmp->isshk) {
+        if (is_mon_isshk(mtmp)) {
             if (ESHK(mtmp)->dismiss_kops) {
                 if (dismissKops == 0)
                     dismissKops = 1;
@@ -876,7 +879,7 @@ arrival_from_mydogs_and_migrating_mons(VOID_ARGS)
     }
     /* make the same check for mydogs */
     for (mtmp = mydogs; mtmp && dismissKops >= 0; mtmp = mtmp->nmon) {
-        if (mtmp->isshk) {
+        if (is_mon_isshk(mtmp)) {
             /* hostile shk might accompany hero [ESHK(mtmp)->dismiss_kops
                can't be set here; it's only used for migrating_mons] */
             if (!is_peaceful(mtmp))
@@ -924,9 +927,7 @@ arrival_from_mydogs_and_migrating_mons(VOID_ARGS)
 
 /* called from resurrect() in addition to arrival_from_mydogs_and_migrating_mons() */
 void
-mon_arrive(mtmp, with_you)
-struct monst *mtmp;
-boolean with_you;
+mon_arrive(struct monst *mtmp, boolean with_you)
 {
     struct trap *t;
     xchar xlocale, ylocale, xyloc, xyflags, wander;
@@ -937,13 +938,13 @@ boolean with_you;
 
     mtmp->nmon = fmon;
     fmon = mtmp;
-    if (mtmp->isshk)
+    if (is_mon_isshk(mtmp))
         set_residency(mtmp, FALSE);
 
     num_segs = mtmp->wormno;
 
     /* baby long worms have no tail so don't use is_long_worm() */
-    if (is_long_worm_with_tail(mtmp->data))
+    if (is_tailed_long_worm(mtmp->data))
     {
         mtmp->wormno = get_wormno();
         if (mtmp->wormno)
@@ -963,6 +964,13 @@ boolean with_you;
     xlocale = mtmp->mtrack[1].x;
     ylocale = mtmp->mtrack[1].y;
     memset(mtmp->mtrack, 0, sizeof mtmp->mtrack);
+    if (mtmp->mon_flags & MON_FLAGS_ADD_UNSUMMON_TIMER)
+    {
+        /* Timer has already elapsed, so add a few rounds to expiry after mon arrives on level */
+        mtmp->mon_flags &= ~MON_FLAGS_ADD_UNSUMMON_TIMER;
+        mtmp->summonduration = rnd(3);
+        begin_summontimer(mtmp);
+    }
 
     if (mtmp == u.usteed)
         return; /* don't place steed on the map */
@@ -978,6 +986,7 @@ boolean with_you;
             rloc_to(mtmp, u.ux, u.uy);
         else
             mnexto(mtmp);
+        (void) revert_pending_mon_polymorph(mtmp);
         return;
     }
     /*
@@ -1132,13 +1141,17 @@ boolean with_you;
 
     if (failed_to_place)
         m_into_limbo(mtmp, FALSE); /* try again next time hero comes to this level */
+    else
+        (void) revert_pending_mon_polymorph(mtmp);
 }
 
+/*
+ * Parameters:
+ *   nmv: number of moves
+ */
 /* heal monster for time spent elsewhere */
 void
-mon_catchup_elapsed_time(mtmp, nmv)
-struct monst *mtmp;
-int64_t nmv; /* number of moves */
+mon_catchup_elapsed_time(struct monst *mtmp, int64_t nmv)
 {
     int imv = 0; /* avoid zillions of casts and lint warnings */
 
@@ -1218,9 +1231,30 @@ int64_t nmv; /* number of moves */
             mtmp->mflee_timer -= imv;
     }
 
+    if (mtmp->mpolytimer)
+    {
+        if (imv >= (int)mtmp->mpolytimer)
+        {
+            if (has_unchanging(mtmp))
+            {
+                /* monster has Unchanging — extend timer instead of reverting */
+                int dur = rnd(100 * (int)mtmp->data->mlevel + 1);
+                mtmp->mpolytimer = (short)min(dur, 32000);
+            }
+            else
+            {
+                /* reverted by revert_pending_mon_polymorph() once placed; the timer is a fallback */
+                mtmp->mon_flags |= MON_FLAGS_REVERT_POLYMORPH;
+                mtmp->mpolytimer = 1;
+            }
+        }
+        else
+            mtmp->mpolytimer -= (short)imv;
+    }
+
     /* might recover from temporary trouble */
-    if (mtmp->mtrapped && rn2(imv + 1) > 40 / 2)
-        mtmp->mtrapped = 0;
+    if (is_mon_mtrapped(mtmp) && rn2(imv + 1) > 40 / 2)
+        set_mon_mtrapped(mtmp, 0);
     if (is_confused(mtmp) && rn2(imv + 1) > 50 / 2)
         mtmp->mprops[CONFUSION] = 0;
     if (is_stunned(mtmp) && rn2(imv + 1) > 10 / 2)
@@ -1308,36 +1342,40 @@ int64_t nmv; /* number of moves */
         mtmp->mspecialsummon2_used -= imv;
 
     /* reduce tameness for every 300 moves you are separated */
-    if (mtmp->mtame && !mtmp->isfaithful && !mindless(mtmp->data)) 
+    if (mtmp->mtame && !is_mon_isfaithful(mtmp) && !mindless(mtmp->data)) 
     {
         int wilder = (imv + 0) / 300;
         if (mtmp->mtame > wilder)
             mtmp->mtame -= wilder; /* less tame */
         else if (mtmp->mtame > rn2(wilder))
             mtmp->mtame = 0; /* untame */
-        else
-            mtmp->mtame = mtmp->mpeaceful = 0; /* hostile! */
+        else {
+            set_mon_mpeaceful(mtmp, 0);
+            mtmp->mtame = 0; /* hostile! */
+        }
 
         if (!mtmp->mtame)
-            mtmp->ispartymember = FALSE;
+            set_mon_ispartymember(mtmp, FALSE);
     }
 
     /* check to see if it would have died as a pet; if so, go wild instead
      * of dying the next time we call dog_move()
      */
-    if (mtmp->mtame && has_edog(mtmp) && !mtmp->isminion && !is_non_eater(mtmp->data))
+    if (mtmp->mtame && has_edog(mtmp) && !is_mon_isminion(mtmp) && !is_non_eater(mtmp->data))
     {
         struct edog *edog = EDOG(mtmp);
 
         if ((monstermoves > edog->hungrytime + 500 && mtmp->mhp < 3)
-            || (monstermoves > edog->hungrytime + 750))
-            mtmp->mtame = mtmp->mpeaceful = 0;
+            || (monstermoves > edog->hungrytime + 750)) {
+            set_mon_mpeaceful(mtmp, 0);
+            mtmp->mtame = 0;
+        }
 
         if(!mtmp->mtame)
-            mtmp->ispartymember = 0;
+            set_mon_ispartymember(mtmp, 0);
     }
 
-    if (!mtmp->mtame && mtmp->mleashed) 
+    if (!mtmp->mtame && is_mon_mleashed(mtmp)) 
     {
         /* leashed monsters should always be with hero, consequently
            never losing any time to be accounted for later */
@@ -1373,13 +1411,16 @@ int64_t nmv; /* number of moves */
     int i;
     for (i = 1; i <= LAST_PROP; i++)
     {
+        if (i == BLINDED)
+            continue; /* caught up above */
+
         unsigned short tim = (mtmp->mprops[i] & M_TIMEOUT);
         if (tim)
         {
-            if (imv > tim)
+            if (imv >= (int)tim)
                 mtmp->mprops[i] = (mtmp->mprops[i] & ~M_TIMEOUT) | 1;
             else
-                mtmp->mprops[i] = (mtmp->mprops[i] & ~M_TIMEOUT) | tim;
+                mtmp->mprops[i] = (mtmp->mprops[i] & ~M_TIMEOUT) | (unsigned short)(tim - imv);
         }
     }
 
@@ -1388,18 +1429,24 @@ int64_t nmv; /* number of moves */
 
 }
 
+/*
+ * Parameters:
+ *   pets_only, nearby_only: pets_only is true for ascension or final escape
+ */
 /* called when you move to another level */
 void
-move_monsters_to_mydogs(pets_only, nearby_only)
-boolean pets_only, nearby_only; /* pets_only is true for ascension or final escape */
+move_monsters_to_mydogs(boolean pets_only, boolean nearby_only)
 {
-    register struct monst *mtmp, *mtmp2;
-    register struct obj *obj;
+    struct monst *mtmp, *mtmp2;
+    struct obj *obj;
     int num_segs;
     boolean stay_behind;
+    boolean steed_seen = FALSE, steed_kept = FALSE;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp2) {
         mtmp2 = mtmp->nmon;
+        if (mtmp == u.usteed)
+            steed_seen = TRUE;
         if (DEADMONSTER(mtmp))
             continue;
         if (pets_only) {
@@ -1409,9 +1456,9 @@ boolean pets_only, nearby_only; /* pets_only is true for ascension or final esca
                escape or ascension simply due to mundane trifles;
                unlike level change for steed, don't bother trying
                to achieve a normal trap escape first */
-            mtmp->mtrapped = 0;
+            set_mon_mtrapped(mtmp, 0);
             mtmp->meating = 0;
-            mtmp->msleeping = 0;
+            set_mon_msleeping(mtmp, 0);
             mtmp->mfrozen = 0;
             mtmp->mstaying = 0;
             mtmp->mcarrying = 0;
@@ -1419,15 +1466,15 @@ boolean pets_only, nearby_only; /* pets_only is true for ascension or final esca
             mtmp->notraveltimer = 0;
             mtmp->yell_x = 0;
             mtmp->yell_y = 0;
-            mtmp->mcanmove = 1;
-            mtmp->mwantstomove = 1;
-            mtmp->mwantstodrop = 1;
+            set_mon_mcanmove(mtmp, 1);
+            set_mon_mwantstomove(mtmp, 1);
+            set_mon_mwantstodrop(mtmp, 1);
         }
         if (!nearby_only || ((((monnear(mtmp, u.ux, u.uy) || (is_tame(mtmp) && mon_somewhat_near(mtmp, u.ux, u.uy))) && levl_follower(mtmp))
              /* the wiz will level t-port from anywhere to chase
                 the amulet; if you don't have it, will chase you
                 only if in range. -3. */
-             || (u.uhave.amulet && mtmp->iswiz))
+             || (is_uhave_amulet() && is_mon_iswiz(mtmp)))
             && ((mon_can_move(mtmp))
                 /* eg if level teleport or new trap, steed has no control
                    to avoid following */
@@ -1436,14 +1483,14 @@ boolean pets_only, nearby_only; /* pets_only is true for ascension or final esca
             && !(mtmp->mstrategy & STRAT_WAITFORU)))
         {
             stay_behind = FALSE;
-            if (mtmp->mtrapped)
+            if (is_mon_mtrapped(mtmp))
                 (void) mintrap(mtmp); /* try to escape */
             if (mtmp == u.usteed) {
                 /* make sure steed is eligible to accompany hero */
-                mtmp->mtrapped = 0;       /* escape trap */
+                set_mon_mtrapped(mtmp, 0);       /* escape trap */
                 mtmp->meating = 0;        /* terminate eating */
                 mdrop_special_objs(mtmp); /* drop Amulet */
-            } else if (mtmp->meating || mtmp->mtrapped) {
+            } else if (mtmp->meating || is_mon_mtrapped(mtmp)) {
                 if (canseemon(mtmp))
                     pline("%s is still %s.", Monnam(mtmp),
                           mtmp->meating ? "eating" : "trapped");
@@ -1455,11 +1502,11 @@ boolean pets_only, nearby_only; /* pets_only is true for ascension or final esca
                 stay_behind = TRUE;
             }
             if (stay_behind) {
-                if (mtmp->mleashed) {
+                if (is_mon_mleashed(mtmp)) {
                     play_sfx_sound(SFX_LEASH_GOES_SLACK);
                     pline("%s leash suddenly comes loose.",
                           humanoid(mtmp->data)
-                              ? (mtmp->female ? "Her" : "His")
+                              ? (is_mon_female(mtmp) ? "Her" : "His")
                               : "Its");
                     m_unleash(mtmp, FALSE);
                 }
@@ -1471,84 +1518,105 @@ boolean pets_only, nearby_only; /* pets_only is true for ascension or final esca
                 }
                 continue;
             }
-            if (mtmp->isshk)
+            if (is_mon_isshk(mtmp))
                 set_residency(mtmp, TRUE);
 
             if (mtmp->wormno) {
-                register int cnt;
+                int cnt;
                 /* NOTE: worm is truncated to # segs = max wormno size */
                 cnt = count_wsegs(mtmp);
                 num_segs = min(cnt, MAX_NUM_WORMS - 1);
+                debugprint_pos();
                 wormgone(mtmp);
                 debugprint_pos();
                 place_monster(mtmp, mtmp->mx, mtmp->my);
             } else
                 num_segs = 0;
 
-            /* set minvent's obj->no_charge to 0 */
+            /* set minvent's is_obj_no_charge(obj) to 0 */
             for (obj = mtmp->minvent; obj; obj = obj->nobj) {
                 if (Has_contents(obj))
                     picked_container(obj); /* does the right thing */
-                obj->no_charge = 0;
+                set_obj_no_charge(obj, 0);
             }
 
+            if (mtmp == u.usteed)
+                steed_kept = TRUE;
             relmon(mtmp, &mydogs);   /* move it from map to mydogs */
             mtmp->mx = mtmp->my = 0; /* avoid mnexto()/MON_AT() problem */
             mtmp->wormno = num_segs;
             mtmp->mlstmv = monstermoves;
-        } else if (mtmp->iswiz) {
+        } else if (is_mon_iswiz(mtmp)) {
             /* we want to be able to find him when his next resurrection
                chance comes up, but have him resume his present location
                if player returns to this level before that time */
             migrate_to_level(mtmp, ledger_no(&u.uz), MIGR_EXACT_XY,
                              (coord *) 0);
-        } else if (mtmp->mleashed) {
+        } else if (is_mon_mleashed(mtmp)) {
             /* this can happen if your quest leader ejects you from the
                "home" level while a leashed pet isn't next to you */
             play_sfx_sound(SFX_LEASH_GOES_SLACK);
-            pline("%s leash goes slack.", s_suffix(Monnam(mtmp)));
+            pline("%s goes slack.", Monnam_possessive_ex(mtmp, "leash", "attached to"));
             m_unleash(mtmp, FALSE);
         }
     }
+
+    if (u.usteed && !steed_kept)
+    {
+        /* a steed that is not on fmon may already have been freed */
+        if (steed_seen)
+            debugprint("move_monsters_to_mydogs: steed left behind, mnum=%d, m=<%d,%d>, u=<%d,%d>, mstrategy=%llx, canmove=%d, dead=%d, pets_only=%d, nearby_only=%d",
+                       u.usteed->mnum, (int) u.usteed->mx, (int) u.usteed->my, (int) u.ux, (int) u.uy,
+                       (unsigned long long) u.usteed->mstrategy, (int) mon_can_move(u.usteed),
+                       DEADMONSTER(u.usteed) ? 1 : 0, (int) pets_only, (int) nearby_only);
+        else
+            debugprint("move_monsters_to_mydogs: steed not on fmon, u=<%d,%d>, pets_only=%d, nearby_only=%d",
+                       (int) u.ux, (int) u.uy, (int) pets_only, (int) nearby_only);
+        silent_impossible("Steed left behind on level change");
+    }
 }
 
+/*
+ * Parameters:
+ *   tolev: destination level
+ *   xyloc: MIGR_xxx destination xy location:
+ *   cc: optional destination coordinates
+ */
 void
-migrate_to_level(mtmp, tolev, xyloc, cc)
-register struct monst *mtmp;
-xchar tolev; /* destination level */
-xchar xyloc; /* MIGR_xxx destination xy location: */
-coord *cc;   /* optional destination coordinates */
+migrate_to_level(struct monst *mtmp, xchar tolev, xchar xyloc, coord *cc)
 {
     struct obj *obj;
     d_level new_lev;
     xchar xyflags;
     int num_segs = 0; /* count of worm segments */
 
-    if (mtmp->isshk)
+    if (is_mon_isshk(mtmp))
         set_residency(mtmp, TRUE);
 
-    if (mtmp->wormno) {
+    if (mtmp->wormno) 
+    {
         int cnt = count_wsegs(mtmp);
 
         /* **** NOTE: worm is truncated to # segs = max wormno size **** */
         num_segs = min(cnt, MAX_NUM_WORMS - 1); /* used below */
+        debugprint_pos();
         wormgone(mtmp); /* destroys tail and takes head off map */
         /* there used to be a place_monster() here for the relmon() below,
            but it doesn't require the monster to be on the map anymore */
     }
 
-    /* set minvent's obj->no_charge to 0 */
+    /* set minvent's is_obj_no_charge(obj) to 0 */
     for (obj = mtmp->minvent; obj; obj = obj->nobj) {
         if (Has_contents(obj))
             picked_container(obj); /* does the right thing */
-        obj->no_charge = 0;
+        set_obj_no_charge(obj, 0);
     }
 
-    if (mtmp->mleashed) {
-        if(!mindless(mtmp->data) && !mtmp->isfaithful)
+    if (is_mon_mleashed(mtmp)) {
+        if(!mindless(mtmp->data) && !is_mon_isfaithful(mtmp))
             mtmp->mtame--;
         if (!mtmp->mtame)
-            mtmp->ispartymember = 0;
+            set_mon_ispartymember(mtmp, 0);
         m_unleash(mtmp, TRUE);
     }
     relmon(mtmp, &migrating_mons); /* move it from map to migrating_mons */
@@ -1577,9 +1645,7 @@ coord *cc;   /* optional destination coordinates */
 /* return quality of food; the lower the better */
 /* fungi will eat even tainted food */
 int
-dogfood(mon, obj)
-struct monst *mon;
-register struct obj *obj;
+dogfood(struct monst *mon, struct obj *obj)
 {
     if (!mon || !obj)
         return TABU;
@@ -1587,9 +1653,9 @@ register struct obj *obj;
     struct permonst *mptr = mon->data, *fptr = 0;
     boolean carni = carnivorous(mptr), herbi = herbivorous(mptr),
             mblind;
-    boolean eschewed = (obj->cursed && mon_eschews_cursed(mon)) || (obj->blessed && mon_eschews_blessed(mon));
+    boolean eschewed = (is_obj_cursed(obj) && mon_eschews_cursed(mon)) || (is_obj_blessed(obj) && mon_eschews_blessed(mon));
     /* a starving pet will eat almost anything */
-    boolean starving = (mon->mtame && has_edog(mon) && !mon->isminion && EDOG(mon)->mhpmax_penalty);
+    boolean starving = (mon->mtame && has_edog(mon) && !is_mon_isminion(mon) && EDOG(mon)->mhpmax_penalty);
 
     if (eschewed && (!starving || obj->oartifact))
         return TABU;
@@ -1647,7 +1713,7 @@ register struct obj *obj;
             return POISON;
 
         if (!carni && !herbi)
-            return obj->cursed ? UNDEF : APPORT;
+            return is_obj_cursed(obj) ? UNDEF : APPORT;
 
         /* even carnivores will eat carrots if they're temporarily blind */
         mblind = (is_blinded(mon) && haseyes(mon->data));
@@ -1753,32 +1819,30 @@ register struct obj *obj;
         }
         /* Non-rustproofed ferrous based metals are preferred. */
         if (metallivorous(mptr) && is_metallic(obj)  && (is_rustprone(obj) || !rust_causing_and_ironvorous(mptr)))
-            return (is_rustprone(obj) && !obj->oerodeproof) ? DOGFOOD : ACCFOOD;
+            return (is_rustprone(obj) && !is_obj_oerodeproof(obj)) ? DOGFOOD : ACCFOOD;
         if (magicvorous(mptr) && is_obj_edible_by_magicvore(obj))
             return eschewed ? APPORT : starving ? DOGFOOD : ACCFOOD;
-        if (!obj->cursed && obj->oclass != BALL_CLASS && obj->oclass != CHAIN_CLASS)
+        if (!is_obj_cursed(obj) && obj->oclass != BALL_CLASS && obj->oclass != CHAIN_CLASS)
             return APPORT;
         return UNDEF;
     }
 }
 
 /*
+ * Parameters:
+ *   forcetaming: 0 = no force, 1 = force non-uniques, 2 = force all
+ *   charm_type: 0 = permanent, 1 = charm, 2 = control undead
+ */
+/*
  * With the separate mextra structure added in 3.6.x this always
  * operates on the original mtmp. It now returns TRUE if the taming
  * succeeded.
  */
 boolean
-tamedog(mtmp, obj, forcetaming, charm_type, duration, verbose, thrown)
-register struct monst *mtmp;
-register struct obj *obj;
-uchar forcetaming; /* 0 = no force, 1 = force non-uniques, 2 = force all */
-int charm_type; /* 0 = permanent, 1 = charm, 2 = control undead */
-unsigned short duration;
-boolean verbose;
-boolean thrown;
+tamedog(struct monst *mtmp, struct obj *obj, uchar forcetaming, int charm_type, unsigned short duration, boolean verbose, boolean thrown, const char* tame_verb)
 {
     /* The Wiz, Medusa and the quest nemeses aren't even made peaceful. */
-    if (!mtmp || mtmp->iswiz || is_medusa(mtmp->data)
+    if (!mtmp || is_mon_iswiz(mtmp) || is_medusa(mtmp->data)
         || (mtmp->data->mflags3 & M3_WANTSARTI))
         return FALSE;
 
@@ -1789,7 +1853,7 @@ boolean thrown;
     if (!charm_type && !is_cerberus)
     {
         /* worst case, at least it'll be peaceful. */
-        mtmp->mpeaceful = 1;
+        set_mon_mpeaceful(mtmp, 1);
         set_mhostility(mtmp);
         newsym_with_flags(mtmp->mx, mtmp->my, NEWSYM_FLAGS_KEEP_OLD_EFFECT_GLYPHS);
     }
@@ -1799,7 +1863,7 @@ boolean thrown;
         return FALSE;
 
     /* If we cannot tame it, at least it's no longer afraid. */
-    mtmp->mflee = 0;
+    set_mon_mflee(mtmp, 0);
     mtmp->mflee_timer = 0;
 
     /* make grabber let go now, whether it becomes tame or not */
@@ -1850,9 +1914,9 @@ boolean thrown;
 
     if ((mtmp->mtame) ||  (!forcetaming && (mtmp->data->geno & G_UNIQ) && !is_cerberus) /* Unique monsters cannot be tamed, except Cerberus -- JG */
         /* monsters with conflicting structures cannot be tamed */
-        || mtmp->isshk || mtmp->isgd || mtmp->ispriest || mtmp->issmith || mtmp->isnpc /* shopkeepers, guards, and priests cannot be forced to be tame for now -- JG */
+        || is_mon_isshk(mtmp) || is_mon_isgd(mtmp) || is_mon_ispriest(mtmp) || is_mon_issmith(mtmp) || is_mon_isnpc(mtmp) /* shopkeepers, guards, and priests cannot be forced to be tame for now -- JG */
         || (!forcetaming && 
-            (mtmp->isminion /* minions cannot be tamed, not sure why this is --JG */
+            (is_mon_isminion(mtmp) /* minions cannot be tamed, not sure why this is --JG */
             || is_covetous(mtmp->data)
             || is_human(mtmp->data)
             || (is_demon(mtmp->data) && !is_demon(youmonst.data))
@@ -1877,7 +1941,7 @@ boolean thrown;
         else
         {
             /* worst case, at least it'll be peaceful. */
-            mtmp->mpeaceful = 1;
+            set_mon_mpeaceful(mtmp, 1);
             set_mhostility(mtmp);
             newsym_with_flags(mtmp->mx, mtmp->my, NEWSYM_FLAGS_KEEP_OLD_EFFECT_GLYPHS);
         }
@@ -1893,7 +1957,7 @@ boolean thrown;
         else if (!charm_type)
         {
             mtmp->mtame = is_domestic(mtmp->data) ? 10 : 5;
-            mtmp->mpeaceful = 1;
+            set_mon_mpeaceful(mtmp, 1);
             u.uconduct.pets++;
         }
 
@@ -1912,34 +1976,49 @@ boolean thrown;
         else if (is_tame(mtmp) && !was_tame)
         {
             newsym_with_flags(mtmp->mx, mtmp->my, NEWSYM_FLAGS_KEEP_OLD_EFFECT_GLYPHS);
+            if (verbose && tame_verb && *tame_verb)
+                pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "%s is %s!", Monnam(mtmp), tame_verb);
         }
     }
 
     if (obj) 
-    { /* thrown food */
+    { /* thrown or given food */
         int headnum = (int)min(mtmp->heads_left, mtmp->heads_tamed);
-        if (is_cerberus && headnum > 0 && headnum <= mtmp->heads_left)
+
+        /* Display appropriate message */
+        if (verbose)
         {
-            const char* headstr[4] = { "first", "second", "third", "ancillary" };
-            pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "%s %s head %s %s and seems to appreciate it a lot.",
-                s_suffix(Monnam(mtmp)), headstr[min(3, headnum - 1)],
-                thrown ? "catches" : "takes", yname(obj));
-            if(headnum < mtmp->heads_left)
-                pline_ex(ATR_NONE, CLR_MSG_WARNING, "However, %d other head%s still remain %s.", mtmp->heads_left - headnum, plur(mtmp->heads_left - headnum), is_peaceful(mtmp) ? "untamed" : "hostile");
-            place_object(obj, mtmp->mx, mtmp->my); /* put on floor */
-            /* devour the food (might grow into larger, genocided monster) */
-            debugprint("tamedog: %d", obj->otyp);
-            useupf(obj, 1L);
+            if (is_cerberus && headnum > 0 && headnum <= mtmp->heads_left)
+            {
+                const char* headstr[4] = { "first", "second", "third", "ancillary" };
+                char nounbuf[BUFSZ];
+                Sprintf(nounbuf, "%s %s", headstr[min(3, headnum - 1)], mbodypart(mtmp, HEAD));
+                pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "%s %s %s and seems to appreciate it a lot.",
+                    Monnam_possessive(mtmp, nounbuf),
+                    thrown ? "catches" : "takes", yname(obj));
+                if (headnum < mtmp->heads_left)
+                    pline_ex(ATR_NONE, CLR_MSG_WARNING, "However, %d other head%s still remain %s.", mtmp->heads_left - headnum, plur(mtmp->heads_left - headnum), is_peaceful(mtmp) ? "untamed" : "hostile");
+            }
+            else
+            {
+                pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "%s %s %s and seems to appreciate it a lot.", Monnam(mtmp), thrown ? "catches" : "takes", yname(obj));
+            }
         }
-        else if (!thrown)
+
+        /* Consume the food */
+        place_object(obj, mtmp->mx, mtmp->my); /* put on floor */
+        if (has_edog(mtmp))
         {
-            pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "%s takes %s and seems to appreciate it a lot.", Monnam(mtmp), yname(obj));
-            /* defer eating until the edog extension has been set up */
-            place_object(obj, mtmp->mx, mtmp->my); /* put on floor */
-            /* devour the food (might grow into larger, genocided monster) */
+            /* Monster is tame with edog — proper food handling */
             if (dog_eat(mtmp, obj, mtmp->mx, mtmp->my, TRUE) == 2)
                 return TRUE; /* oops, it died... */
             /* `obj' is now obsolete */
+        }
+        else
+        {
+            /* Monster not (yet fully) tame or no edog — just destroy the food */
+            debugprint("tamedog: %d", obj->otyp);
+            useupf(obj, 1L);
         }
     }
 
@@ -1953,9 +2032,7 @@ boolean thrown;
 }
 
 void
-break_charm(mtmp, verbose)
-struct monst* mtmp;
-boolean verbose;
+break_charm(struct monst *mtmp, boolean verbose)
 {
     /* break charm */
     if (has_charmed(mtmp))
@@ -1982,9 +2059,7 @@ boolean verbose;
  * If the pet wasn't abused and was very tame, it might revive tame.
  */
 void
-wary_dog(mtmp, was_dead)
-struct monst *mtmp;
-boolean was_dead;
+wary_dog(struct monst *mtmp, boolean was_dead)
 {
     if (!mtmp)
         return;
@@ -1994,7 +2069,7 @@ boolean was_dead;
     schar was_tame = mtmp->mtame;
 
     finish_meating(mtmp);
-    edog = !mtmp->isminion && has_edog(mtmp) ? EDOG(mtmp) : 0;
+    edog = !is_mon_isminion(mtmp) && has_edog(mtmp) ? EDOG(mtmp) : 0;
 
     /* if monster was starving when it died, undo that now */
     if (edog && edog->mhpmax_penalty) 
@@ -2005,13 +2080,13 @@ boolean was_dead;
 
     if (edog && (edog->killed_by_u == 1 || edog->abuse > 2) && !mindless(mtmp->data))
     {
-        mtmp->mpeaceful = mtmp->mtame = 0;
+        set_mon_mpeaceful(mtmp, mtmp->mtame = 0);
         if (!mtmp->mtame)
-            mtmp->ispartymember = 0;
+            set_mon_ispartymember(mtmp, 0);
 
         if (edog->abuse >= 0 && edog->abuse < 10)
             if (!rn2(edog->abuse + 1))
-                mtmp->mpeaceful = 1;
+                set_mon_mpeaceful(mtmp, 1);
 
         if (!quietly && cansee(mtmp->mx, mtmp->my)) 
         {
@@ -2029,10 +2104,10 @@ boolean was_dead;
     else
     {
         /* chance it goes wild anyway - Pet Sematary */
-        if (mtmp->mtame && !mindless(mtmp->data) && !mtmp->isfaithful)
+        if (mtmp->mtame && !mindless(mtmp->data) && !is_mon_isfaithful(mtmp))
             mtmp->mtame = rn2(mtmp->mtame + 1);
         if (!mtmp->mtame)
-            mtmp->mpeaceful = rn2(2);
+            set_mon_mpeaceful(mtmp, rn2(2));
     }
 
     if (was_tame && !mtmp->mtame)
@@ -2043,7 +2118,7 @@ boolean was_dead;
         newsym(mtmp->mx, mtmp->my);
         /* a life-saved monster might be leashed;
            don't leave it that way if it's no longer tame */
-        if (mtmp->mleashed)
+        if (is_mon_mleashed(mtmp))
             m_unleash(mtmp, TRUE);
         if (mtmp == u.usteed)
             dismount_steed(DISMOUNT_THROWN);
@@ -2069,24 +2144,23 @@ boolean was_dead;
 }
 
 void
-abuse_dog(mtmp)
-struct monst *mtmp;
+abuse_dog(struct monst *mtmp)
 {
     if (!mtmp || !mtmp->mtame || mindless(mtmp->data))
         return;
 
-    if ((Aggravate_monster || Conflict || is_crazed(mtmp)) && !mtmp->isfaithful)
+    if ((Aggravate_monster || Conflict || is_crazed(mtmp)) && !is_mon_isfaithful(mtmp))
         mtmp->mtame /= 2;
     else
         mtmp->mtame--;
 
     if (!mtmp->mtame)
-        mtmp->ispartymember = FALSE;
+        set_mon_ispartymember(mtmp, FALSE);
     
-    if (mtmp->mtame && !mtmp->isminion)
+    if (mtmp->mtame && !is_mon_isminion(mtmp))
         EDOG(mtmp)->abuse++;
 
-    if (!mtmp->mtame && mtmp->mleashed)
+    if (!mtmp->mtame && is_mon_mleashed(mtmp))
         m_unleash(mtmp, TRUE);
 
     /* don't make a sound if pet is in the middle of leaving the level */
@@ -2103,7 +2177,7 @@ struct monst *mtmp;
 }
 
 void
-reset_dogs(VOID_ARGS)
+reset_dogs(void)
 {
     petname_used = 0;
 }

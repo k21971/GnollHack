@@ -14,24 +14,24 @@
 #define Not_firsttime (on_level(&u.uz0, &u.uz))
 #define Qstat(x) (quest_status.x)
 
-STATIC_DCL void NDECL(on_start);
-STATIC_DCL void NDECL(on_locate);
-STATIC_DCL void NDECL(on_goal);
-STATIC_DCL void FDECL(expulsion, (BOOLEAN_P));
-STATIC_DCL boolean FDECL(chat_with_leader, (struct monst*, BOOLEAN_P));
-STATIC_DCL boolean FDECL(chat_with_nemesis, (struct monst*, BOOLEAN_P));
-STATIC_DCL boolean FDECL(chat_with_guardian, (struct monst*, BOOLEAN_P));
-STATIC_DCL boolean FDECL(prisoner_speaks, (struct monst *));
+static void on_start(void);
+static void on_locate(void);
+static void on_goal(void);
+static void expulsion(boolean);
+static boolean chat_with_leader(struct monst*, boolean);
+static boolean chat_with_nemesis(struct monst*, boolean);
+static boolean chat_with_guardian(struct monst*, boolean);
+static boolean prisoner_speaks(struct monst *);
 
-STATIC_OVL void
-on_start()
+static void
+on_start(void)
 {
-    if (!Qstat(first_start)) {
+    if (!is_qstatus_first_start()) {
         qt_pager_ex((struct monst*)0, QT_FIRSTTIME, ATR_NONE, CLR_MSG_HINT, FALSE);
         stop_all_immediate_sounds();
-        Qstat(first_start) = TRUE;
+        set_qstatus_first_start(TRUE);
     } else if ((u.uz0.dnum != u.uz.dnum) || (u.uz0.dlevel < u.uz.dlevel)) {
-        if (Qstat(not_ready) <= 2)
+        if (quest_status.not_ready <= 2)
         {
             qt_pager_ex((struct monst*)0, QT_NEXTTIME, ATR_NONE, CLR_MSG_HINT, FALSE);
         }
@@ -42,16 +42,16 @@ on_start()
     }
 }
 
-STATIC_OVL void
-on_locate()
+static void
+on_locate(void)
 {
     /* the locate messages are phrased in a manner such that they only
        make sense when arriving on the level from above */
     boolean from_above = (u.uz0.dlevel < u.uz.dlevel);
 
-    if (Qstat(killed_nemesis)) {
+    if (is_qstatus_killed_nemesis()) {
         return;
-    } else if (!Qstat(first_locate)) {
+    } else if (!is_qstatus_first_locate()) {
         if (from_above)
         {
             qt_pager_ex((struct monst*)0, QT_FIRSTLOCATE, ATR_NONE, CLR_MSG_HINT, FALSE);
@@ -59,7 +59,7 @@ on_locate()
         /* if we've arrived from below this will be a lie, but there won't
            be any point in delivering the message upon a return visit from
            above later since the level has now been seen */
-        Qstat(first_locate) = TRUE;
+        set_qstatus_first_locate(TRUE);
     } else {
         if (from_above)
         {
@@ -68,14 +68,14 @@ on_locate()
     }
 }
 
-STATIC_OVL void
-on_goal()
+static void
+on_goal(void)
 {
-    if (Qstat(killed_nemesis)) {
+    if (is_qstatus_killed_nemesis()) {
         return;
-    } else if (!Qstat(made_goal)) {
+    } else if (!quest_status.made_goal) {
         qt_pager_ex((struct monst*)0, QT_FIRSTGOAL, ATR_NONE, CLR_MSG_HINT, FALSE);
-        Qstat(made_goal) = 1;
+        quest_status.made_goal = 1;
     } else {
         /*
          * Some QT_NEXTGOAL messages reference the quest artifact;
@@ -91,15 +91,15 @@ on_goal()
         struct obj *qarti = find_quest_artifact(whichobjchains);
 
         qt_pager((struct monst*)0, qarti ? QT_NEXTGOAL : QT_ALTGOAL);
-        if (Qstat(made_goal) < 7)
-            Qstat(made_goal)++;
+        if (quest_status.made_goal < 7)
+            quest_status.made_goal++;
     }
 }
 
 void
-onquest()
+onquest(void)
 {
-    if (u.uevent.qcompleted || Not_firsttime)
+    if (is_uevent_qcompleted() || Not_firsttime)
         return;
     if (!Is_special(&u.uz))
         return;
@@ -114,28 +114,37 @@ onquest()
 }
 
 void
-nemdead()
+nemdead(void)
 {
-    if (!Qstat(killed_nemesis)) {
-        Qstat(killed_nemesis) = TRUE;
+    if (!is_qstatus_killed_nemesis()) {
+        set_qstatus_killed_nemesis(TRUE);
         issue_achievement(GUI_ACHIEVEMENT_DEFEATED_QUEST_NEMESIS);
         qt_pager_ex((struct monst*)0, QT_KILLEDNEM, ATR_NONE, CLR_MSG_HINT, FALSE);
     }
 }
 
 void
-artitouch(obj)
-struct obj *obj;
+leaddead(void)
 {
-    if (!Qstat(touched_artifact)) {
+    if (!is_qstatus_killed_leader()) {
+        set_qstatus_killed_leader(TRUE);
+        set_qstatus_leader_gratitude(FALSE);
+        set_qstatus_said_grateful(FALSE);
+    }
+}
+
+void
+artitouch(struct obj *obj)
+{
+    if (!is_qstatus_touched_artifact()) {
         /* in case we haven't seen the item yet (ie, currently blinded),
            this quest message describes it by name so mark it as seen */
-        obj->dknown = 1;
+        set_obj_dknown(obj, 1);
         /* Quest artifacts become identified by the artifact message */
-        obj->aknown = 1;
-        obj->nknown = 1;
+        set_obj_aknown(obj, 1);
+        set_obj_nknown(obj, 1);
         /* only give this message once */
-        Qstat(touched_artifact) = TRUE;
+        set_qstatus_touched_artifact(TRUE);
         qt_pager_ex((struct monst*)0, QT_GOTIT, ATR_NONE, CLR_MSG_HINT, FALSE);
         exercise(A_WIS, TRUE);
     }
@@ -143,21 +152,20 @@ struct obj *obj;
 
 /* external hook for do.c (level change check) */
 boolean
-ok_to_quest()
+ok_to_quest(void)
 {
-    return (boolean) ((Qstat(got_quest) || Qstat(got_thanks) || Qstat(leader_is_dead))
-                      && is_pure(FALSE) > 0);
+    return (boolean) (((is_qstatus_got_quest() || is_qstatus_got_thanks()) && is_pure(FALSE) > 0)
+                      || is_qstatus_killed_leader());
 }
 
 boolean
-not_capable()
+not_capable(void)
 {
     return (boolean) (u.ulevel < MIN_QUEST_LEVEL);
 }
 
 int
-is_pure(talk)
-boolean talk;
+is_pure(boolean talk)
 {
     int purity;
     aligntyp original_alignment = u.ualignbase[A_ORIGINAL];
@@ -189,26 +197,25 @@ boolean talk;
  * This assumes that the hero is currently _in_ the quest dungeon and that
  * there is a single branch to and from it.
  */
-STATIC_OVL void
-expulsion(seal)
-boolean seal;
+static void
+expulsion(boolean seal)
 {
     branch *br;
     d_level *dest;
     struct trap *t;
     int64_t portal_flag;
-    debugprint("expulsion: seal=%d, qexpelled=%d", (int)seal, (int)u.uevent.qexpelled);
-    issue_breadcrumb3("Expulsion.", (int)seal, (int)u.uevent.qexpelled);
+    debugprint("expulsion: seal=%d, qexpelled=%d", (int)seal, (int)is_uevent_qexpelled());
+    issue_breadcrumb3("Expulsion.", (int)seal, (int)is_uevent_qexpelled());
 
     br = dungeon_branch("The Quest");
     dest = (br->end1.dnum == u.uz.dnum) ? &br->end2 : &br->end1;
-    portal_flag = u.uevent.qexpelled ? 0 /* returned via artifact? */
+    portal_flag = is_uevent_qexpelled() ? 0 /* returned via artifact? */
                                      : !seal ? 1 : -1;
     schedule_goto(dest, FALSE, FALSE, TRUE, FALSE, portal_flag, (char *) 0, (char *) 0);
     if (seal) { /* remove the portal to the quest - sealing it off */
-        int reexpelled = u.uevent.qexpelled;
+        int reexpelled = is_uevent_qexpelled();
 
-        u.uevent.qexpelled = 1;
+        set_uevent_qexpelled(1);
         remdun_mapseen(quest_dnum);
         /* Delete the near portal now; the far (main dungeon side)
            portal will be deleted as part of arrival on that level.
@@ -233,18 +240,17 @@ boolean seal;
    give another message about the character keeping the artifact
    and using the magic portal to return to the dungeon. */
 void
-finish_quest(obj)
-struct obj *obj; /* quest artifact; possibly null if carrying Amulet */
+finish_quest(struct obj *obj)
 {
     struct obj *otmp;
 
-    if (u.uhave.amulet) { /* unlikely but not impossible */
+    if (is_uhave_amulet()) { /* unlikely but not impossible */
         qt_pager_ex((struct monst*)0, QT_HASAMULET, ATR_NONE, CLR_MSG_HINT, FALSE);
         /* leader IDs the real amulet but ignores any fakes */
         if ((otmp = carrying(AMULET_OF_YENDOR)) != 0)
             fully_identify_obj(otmp);
     } else {
-        qt_pager_ex((struct monst*)0, !Qstat(got_thanks) ? QT_OFFEREDIT : QT_OFFEREDIT2, ATR_NONE, CLR_MSG_HINT, FALSE);
+        qt_pager_ex((struct monst*)0, !is_qstatus_got_thanks() ? QT_OFFEREDIT : QT_OFFEREDIT2, ATR_NONE, CLR_MSG_HINT, FALSE);
         /* should have obtained bell during quest;
            if not, suggest returning for it now */
         if ((otmp = carrying(BELL_OF_OPENING)) == 0)
@@ -253,10 +259,10 @@ struct obj *obj; /* quest artifact; possibly null if carrying Amulet */
             context.quest_flags |= QUEST_FLAGS_HEARD_OF_BELL | QUEST_FLAGS_HEARD_OF_BELL_OWNER | QUEST_FLAGS_HEARD_OF_BELL_OWNER_IS_NEMESIS;
         }
     }
-    Qstat(got_thanks) = TRUE;
+    set_qstatus_got_thanks(TRUE);
 
     if (obj) {
-        u.uevent.qcompleted = 1; /* you did it! */
+        set_uevent_qcompleted(1); /* you did it! */
         /* behave as if leader imparts sufficient info about the
            quest artifact */
         fully_identify_obj(obj);
@@ -267,24 +273,48 @@ struct obj *obj; /* quest artifact; possibly null if carrying Amulet */
     }
 }
 
-STATIC_OVL boolean
-chat_with_leader(mtmp, dopopup)
-struct monst* mtmp;
-boolean dopopup;
+static boolean
+chat_with_leader(struct monst *mtmp, boolean dopopup)
 {
     boolean res = FALSE;
+
+    if (!is_peaceful(mtmp) || is_qstatus_pissed_off())
+    {
+        if (dopopup)
+        {
+            char pbuf[BUFSZ];
+            Sprintf(pbuf, "%s refuses to talk to you.", Monnam(mtmp));
+            popup_talk_line_ex(mtmp, pbuf, ATR_NONE, NO_COLOR, TRUE, FALSE);
+        }
+        return res;
+    }
+
+    /* One-time gratitude for resurrection */
+    if (is_qstatus_leader_gratitude() && !is_qstatus_said_grateful()) {
+        char tbuf[BUFSZ];
+        Sprintf(tbuf, "%s expresses gratitude for bringing %s back from the dead.",
+            Monnam(mtmp), mhim(mtmp));
+        
+        if (dopopup)
+            popup_talk_line_ex(mtmp, tbuf, ATR_NONE, CLR_MSG_TALK_HAPPY, TRUE, FALSE);
+        else
+            pline_ex1(ATR_NONE, CLR_MSG_TALK_HAPPY, tbuf);
+            
+        set_qstatus_said_grateful(TRUE);
+    }
+
     /*  Rule 0: Cheater checks. */
-    if (u.uhave.questart && !Qstat(met_nemesis))
-        Qstat(cheater) = TRUE;
+    if (is_uhave_questart() && !is_qstatus_met_nemesis())
+        set_qstatus_cheater(TRUE);
 
     /*  It is possible for you to get the amulet without completing
      *  the quest.  If so, try to induce the player to quest.
      */
-    if (Qstat(got_thanks)) 
+    if (is_qstatus_got_thanks()) 
     {
         res = TRUE;
         /* Rule 1: You've gone back with/without the amulet. */
-        if (u.uhave.amulet)
+        if (is_uhave_amulet())
             finish_quest((struct obj *) 0);
 
         /* Rule 2: You've gone back before going for the amulet. */
@@ -295,7 +325,7 @@ boolean dopopup;
 
     /* Rule 3: You've got the artifact and are back to return it. */
     }
-    else if (u.uhave.questart)
+    else if (is_uhave_questart())
     {
         res = TRUE;
         struct obj *otmp;
@@ -308,7 +338,7 @@ boolean dopopup;
 
     /* Rule 4: You haven't got the artifact yet. */
     } 
-    else if (Qstat(got_quest))
+    else if (is_qstatus_got_quest())
     {
         res = TRUE;
         qt_pager_ex(mtmp, rn1(10, QT_ENCOURAGE), ATR_NONE, NO_COLOR, dopopup);
@@ -318,11 +348,11 @@ boolean dopopup;
     else
     {
         res = TRUE;
-        if (!Qstat(met_leader)) 
+        if (!is_qstatus_met_leader()) 
         {
             qt_pager_ex(mtmp, QT_FIRSTLEADER, ATR_NONE, CLR_MSG_HINT, dopopup);
-            Qstat(met_leader) = TRUE;
-            Qstat(not_ready) = 0;
+            set_qstatus_met_leader(TRUE);
+            quest_status.not_ready = 0;
         } 
         else
         {
@@ -334,7 +364,7 @@ boolean dopopup;
         if (!on_level(&u.uz, &qstart_level))
             return res;
 
-        if (not_capable())
+        if (not_capable() && !is_qstatus_leader_gratitude())
         {
             qt_pager_ex(mtmp, QT_BADLEVEL, ATR_NONE, CLR_MSG_HINT, dopopup);
             exercise(A_WIS, TRUE);
@@ -342,49 +372,54 @@ boolean dopopup;
             debugprint_pos();
             expulsion(FALSE);
         }
-        else if (is_pure(TRUE) < 0) 
+        else if (is_pure(TRUE) < 0 && !is_qstatus_leader_gratitude())
         {
-            com_pager_ex((struct monst*)0, QT_BANISHED, ATR_NONE, CLR_MSG_NEGATIVE, dopopup);
-            res = FALSE; // For safety
-            debugprint_pos();
-            expulsion(TRUE);
-        }
-        else if (is_pure(TRUE) == 0)
-        {
-            qt_pager_ex(mtmp, QT_BADALIGN, ATR_NONE, CLR_MSG_WARNING, dopopup);
-            if (Qstat(not_ready) == MAX_QUEST_TRIES)
+            if (!is_qstatus_pissed_off())
             {
-                qt_pager_ex(mtmp, QT_LASTLEADER, ATR_NONE, CLR_MSG_NEGATIVE, dopopup);
+                com_pager_ex((struct monst*)0, QT_BANISHED, ATR_NONE, CLR_MSG_NEGATIVE, dopopup);
+                set_qstatus_pissed_off(TRUE);
+                set_qstatus_leader_gratitude(FALSE);
+                set_qstatus_said_grateful(FALSE);
                 res = FALSE; // For safety
-                debugprint_pos();
-                expulsion(TRUE);
-            }
-            else 
-            {
-                Qstat(not_ready)++;
-                exercise(A_WIS, TRUE);
                 debugprint_pos();
                 expulsion(FALSE);
             }
+        }
+        else if (is_pure(TRUE) == 0 && !is_qstatus_leader_gratitude())
+        {
+            qt_pager_ex(mtmp, QT_BADALIGN, ATR_NONE, CLR_MSG_WARNING, dopopup);
+            if (quest_status.not_ready < 255)
+                quest_status.not_ready++;
+            exercise(A_WIS, TRUE);
+            debugprint_pos();
+            expulsion(FALSE);
         }
         else 
         { /* You are worthy! */
             qt_pager_ex(mtmp, QT_ASSIGNQUEST, ATR_NONE, CLR_MSG_HINT, dopopup);
             exercise(A_WIS, TRUE);
-            Qstat(got_quest) = TRUE;
+            set_qstatus_got_quest(TRUE);
         }
     }
     return res;
 }
 
 boolean
-leader_speaks(mtmp)
-struct monst *mtmp;
+leader_speaks(struct monst *mtmp)
 {
     /* maybe you attacked leader? */
     if (!is_peaceful(mtmp)) 
     {
-        Qstat(pissed_off) = TRUE;
+        if (!is_qstatus_pissed_off())
+        {
+            /* don't end it permanently if the leader gets angry
+             * since you're going to have to kill him to go questing... :)
+             * ...but do only show this message once. */
+            qt_pager_ex(mtmp, QT_LASTLEADER, ATR_NONE, CLR_MSG_NEGATIVE, FALSE);
+            set_qstatus_pissed_off(TRUE);
+            set_qstatus_leader_gratitude(FALSE);
+            set_qstatus_said_grateful(FALSE);
+        }
         mtmp->mstrategy &= ~STRAT_WAITMASK; /* end the inaction */
     }
     /* the quest leader might have passed through the portal into the
@@ -392,60 +427,51 @@ struct monst *mtmp;
     if (!on_level(&u.uz, &qstart_level))
         return FALSE;
 
-    if (Qstat(pissed_off)) 
-    {
-        qt_pager_ex(mtmp, QT_LASTLEADER, ATR_NONE, CLR_MSG_NEGATIVE, FALSE);
-        debugprint_pos();
-        expulsion(TRUE); // Return FALSE for safety
-    }
-    else if(!u.uevent.qcompleted)
+    if (!is_qstatus_pissed_off() && !is_uevent_qcompleted())
         return chat_with_leader(mtmp, FALSE);
 
     return FALSE;
 }
 
-STATIC_OVL boolean
-chat_with_nemesis(mtmp, dopopup)
-struct monst* mtmp;
-boolean dopopup;
+static boolean
+chat_with_nemesis(struct monst *mtmp, boolean dopopup)
 {
     /*  The nemesis will do most of the talking, but... */
-    if (!Qstat(met_nemesis))
+    if (!is_qstatus_met_nemesis())
         qt_pager_ex(mtmp, QT_FIRSTNEMESIS, ATR_NONE, NO_COLOR, dopopup);
-    else if (u.uhave.questart && !rn2(2))
+    else if (is_uhave_questart() && !rn2(2))
         qt_pager_ex(mtmp, QT_NEMWANTSIT, ATR_NONE, NO_COLOR, dopopup);
     else
         qt_pager_ex(mtmp, rn1(10, QT_DISCOURAGE), ATR_NONE, NO_COLOR, dopopup);
 
-    if (!Qstat(met_nemesis))
-        Qstat(met_nemesis) = TRUE;
+    if (!is_qstatus_met_nemesis())
+        set_qstatus_met_nemesis(TRUE);
 
     return TRUE;
 }
 
 boolean
-nemesis_speaks(mtmp)
-struct monst* mtmp;
+nemesis_speaks(struct monst *mtmp)
 {
     boolean res = TRUE;
-    if (!Qstat(in_battle) || !Qstat(met_nemesis))
+    if (!is_qstatus_in_battle() || !is_qstatus_met_nemesis())
     {
-        if (u.uhave.questart)
+        if (is_uhave_questart())
             qt_pager(mtmp, QT_NEMWANTSIT);
-        else if (Qstat(made_goal) == 1 || !Qstat(met_nemesis))
+        else if (quest_status.made_goal == 1 || !is_qstatus_met_nemesis())
             qt_pager(mtmp, QT_FIRSTNEMESIS);
-        else if (Qstat(made_goal) < 4)
+        else if (quest_status.made_goal < 4)
             qt_pager(mtmp, QT_NEXTNEMESIS);
-        else if (Qstat(made_goal) < 7)
+        else if (quest_status.made_goal < 7)
             qt_pager(mtmp, QT_OTHERNEMESIS);
         else if (!rn2(5))
             qt_pager(mtmp, rn1(10, QT_DISCOURAGE));
         else
             res = FALSE;
 
-        if (Qstat(made_goal) < 7)
-            Qstat(made_goal)++;
-        Qstat(met_nemesis) = TRUE;
+        if (quest_status.made_goal < 7)
+            quest_status.made_goal++;
+        set_qstatus_met_nemesis(TRUE);
     } 
     else
     {/* he will spit out random maledictions */
@@ -459,13 +485,11 @@ struct monst* mtmp;
     return res;
 }
 
-STATIC_OVL boolean
-chat_with_guardian(mtmp, dopopup)
-struct monst* mtmp;
-boolean dopopup;
+static boolean
+chat_with_guardian(struct monst *mtmp, boolean dopopup)
 {
     /*  These guys/gals really don't have much to say... */
-    if (u.uhave.questart && Qstat(killed_nemesis))
+    if (is_uhave_questart() && is_qstatus_killed_nemesis())
     {
         qt_pager_ex(mtmp, rn1(5, QT_GUARDTALK2), ATR_NONE, NO_COLOR, dopopup);
     }
@@ -477,9 +501,8 @@ boolean dopopup;
     return TRUE;
 }
 
-STATIC_OVL boolean
-prisoner_speaks(mtmp)
-struct monst *mtmp;
+static boolean
+prisoner_speaks(struct monst *mtmp)
 {
     if (!mtmp)
         return FALSE;
@@ -492,7 +515,7 @@ struct monst *mtmp;
             pline("%s speaks:", Monnam(mtmp));
         verbalize_happy1("I'm finally free!");
         mtmp->mstrategy &= ~STRAT_WAITMASK;
-        mtmp->mpeaceful = 1;
+        set_mon_mpeaceful(mtmp, 1);
         newsym(mtmp->mx, mtmp->my);
 
         /* Your god is happy... */
@@ -506,11 +529,9 @@ struct monst *mtmp;
 }
 
 boolean
-quest_chat(mtmp, dopopup)
-register struct monst *mtmp;
-boolean dopopup;
+quest_chat(struct monst *mtmp, boolean dopopup)
 {
-    if (mtmp->m_id == Qstat(leader_m_id)) 
+    if (mtmp->m_id == quest_status.leader_m_id) 
     {
         return chat_with_leader(mtmp, dopopup);
     }
@@ -530,14 +551,12 @@ boolean dopopup;
 }
 
 boolean
-quest_talk(mtmp, nearby)
-struct monst *mtmp;
-boolean nearby;
+quest_talk(struct monst *mtmp, boolean nearby)
 {
     if (!mtmp || !mon_can_move(mtmp))
         return FALSE;
 
-    if (mtmp->m_id == Qstat(leader_m_id) && nearby) 
+    if (mtmp->m_id == quest_status.leader_m_id && nearby) 
     {
         return leader_speaks(mtmp);
     }
@@ -545,7 +564,7 @@ boolean nearby;
     switch (mtmp->data->msound)
     {
     case MS_NEMESIS:
-        if(nearby || (!Qstat(met_nemesis) && cansee(mtmp->mx, mtmp->my) && distu(mtmp->mx, mtmp->my) <= 64))
+        if(nearby || (!is_qstatus_met_nemesis() && cansee(mtmp->mx, mtmp->my) && distu(mtmp->mx, mtmp->my) <= 64))
             return nemesis_speaks(mtmp);
         break;
     case MS_PRISONER:
@@ -560,17 +579,15 @@ boolean nearby;
 }
 
 void
-quest_stat_check(mtmp)
-struct monst *mtmp;
+quest_stat_check(struct monst *mtmp)
 {
     if (mtmp->data->msound == MS_NEMESIS)
-        Qstat(in_battle) = (mon_can_move(mtmp)
-                            && monnear(mtmp, u.ux, u.uy));
+        set_qstatus_in_battle((mon_can_move(mtmp)
+                            && monnear(mtmp, u.ux, u.uy)));
 }
 
 void
-achievement_gained(achievement_name)
-const char* achievement_name;
+achievement_gained(const char *achievement_name)
 {
     play_sfx_sound(SFX_ACHIEVEMENT);
     custompline_ex_prefix(ATR_NONE, CLR_MSG_HINT, "ACHIEVEMENT", ATR_NONE, NO_COLOR, " - ", ATR_BOLD, CLR_MSG_HIGHLIGHT, 0U, "%s", achievement_name);

@@ -8,17 +8,16 @@
 
 #include "hack.h"
 
-STATIC_DCL void NDECL(dowatersnakes);
-STATIC_DCL void NDECL(dowaterdemon);
-STATIC_DCL void NDECL(dowaternymph);
-STATIC_PTR void FDECL(gush, (int, int, genericptr_t));
-STATIC_DCL void NDECL(dofindgem);
+static void dowatersnakes(void);
+static void dowaterdemon(void);
+static void dowaternymph(void);
+static void gush(int, int, genericptr_t);
+static void dofindgem(void);
 
 /* used when trying to dip in or drink from fountain or sink or pool while
    levitating above it, or when trying to move downwards in that state */
 void
-floating_above(what)
-const char *what;
+floating_above(const char *what)
 {
     const char *umsg = "are floating high above the %s.";
 
@@ -33,10 +32,10 @@ const char *what;
 }
 
 /* Fountain of snakes! */
-STATIC_OVL void
-dowatersnakes()
+static void
+dowatersnakes(void)
 {
-    register int num = rn1(5, 2);
+    int num = rn1(5, 2);
     struct monst *mtmp;
 
     if (!(mvitals[PM_WATER_MOCCASIN].mvflags & MV_GONE)) {
@@ -55,8 +54,8 @@ dowatersnakes()
 }
 
 /* Water demon */
-STATIC_OVL void
-dowaterdemon()
+static void
+dowaterdemon(void)
 {
     struct monst *mtmp;
     if (!(mvitals[PM_WATER_DEMON].mvflags & MV_GONE)) 
@@ -87,10 +86,10 @@ dowaterdemon()
 }
 
 /* Water Nymph */
-STATIC_OVL void
-dowaternymph()
+static void
+dowaternymph(void)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
 
     if (!(mvitals[PM_WATER_NYMPH].mvflags & MV_GONE)
         && (mtmp = makemon(&mons[PM_WATER_NYMPH], u.ux, u.uy,
@@ -99,7 +98,7 @@ dowaternymph()
             You("attract %s!", a_monnam(mtmp));
         else
             You_hear("a seductive voice.");
-        mtmp->msleeping = 0;
+        set_mon_msleeping(mtmp, 0);
         if (t_at(mtmp->mx, mtmp->my))
             (void) mintrap(mtmp);
     } else if (!Blind)
@@ -110,8 +109,7 @@ dowaternymph()
 
 /* Gushing forth along LOS from (u.ux, u.uy) */
 void
-dogushforth(drinking)
-int drinking;
+dogushforth(int drinking)
 {
     int madepool = 0;
 
@@ -124,13 +122,11 @@ int drinking;
     }
 }
 
-STATIC_PTR void
-gush(x, y, poolcnt)
-int x, y;
-genericptr_t poolcnt;
+static void
+gush(int x, int y, genericptr_t poolcnt)
 {
-    register struct monst *mtmp;
-    register struct trap *ttmp;
+    struct monst *mtmp;
+    struct trap *ttmp;
 
     if (((x + y) % 2) || (x == u.ux && y == u.uy)
         || (rn2(1 + distmin(u.ux, u.uy, x, y))) || (levl[x][y].typ != ROOM && levl[x][y].typ != GRASS && levl[x][y].typ != GROUND)
@@ -157,8 +153,8 @@ genericptr_t poolcnt;
 }
 
 /* Find a gem in the sparkling waters. */
-STATIC_OVL void
-dofindgem()
+static void
+dofindgem(void)
 {
     if (!Blind)
         You("spot a gem in the sparkling waters!");
@@ -172,9 +168,7 @@ dofindgem()
 }
 
 void
-dryup(x, y, isyou)
-xchar x, y;
-boolean isyou;
+dryup(xchar x, xchar y, boolean isyou)
 {
     int ftyp = levl[x][y].subtyp; // (levl[x][y].fountainmask& FOUNTAIN_TYPE_MASK);
 
@@ -232,18 +226,18 @@ boolean isyou;
 }
 
 void
-drinkfountain()
+drinkfountain(void)
 {
     /* What happens when you drink from a fountain? */
-    register boolean mgkftn = (levl[u.ux][u.uy].blessedftn == 1);
-    register int fate = rnd(30);
+    boolean mgkftn = (is_levl_blessedftn(&levl[u.ux][u.uy]));
+    int fate = rnd(30);
 
-    register int zlevel;
+    int zlevel;
     zlevel = level_difficulty();
-    boolean fountain_blessed = levl[u.ux][u.uy].blessedftn;
+    boolean fountain_blessed = is_levl_blessedftn(&levl[u.ux][u.uy]);
     int ftyp = levl[u.ux][u.uy].subtyp; // (levl[u.ux][u.uy].fountainmask & FOUNTAIN_TYPE_MASK);
 
-    if (Levitation && !Levitation_control) 
+    if (Levitating && !Levitation_control) 
     {
         floating_above("fountain");
         return;
@@ -434,7 +428,7 @@ drinkfountain()
         display_nhwindow(WIN_MESSAGE, FALSE);
         pline("A wisp of vapor escapes the fountain...");
         exercise(A_WIS, TRUE);
-        levl[u.ux][u.uy].blessedftn = 0;
+        set_levl_blessedftn(&levl[u.ux][u.uy], 0);
         if (!FOUNTAIN_IS_KNOWN(u.ux, u.uy))
         {
             pline_ex(ATR_NONE, CLR_MSG_HINT, "That was an enchanted magic fountain.");
@@ -510,14 +504,17 @@ drinkfountain()
             break;
         case 24: /* Curse an item */
         {
-            register struct obj *obj;
+            struct obj *obj;
 
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "This water's no good!");
             morehungry(rn1(20, 11));
             exercise(A_CON, FALSE);
-            for (obj = invent; obj; obj = obj->nobj)
-                if (!rn2(5))
-                    curse(obj);
+            if (!Curse_resistance)
+            {
+                for (obj = invent; obj; obj = obj->nobj)
+                    if (!rn2(5))
+                        curse(obj);
+            }
             break;
         }
         case 25: /* See invisible */
@@ -568,7 +565,7 @@ drinkfountain()
             break;
         case 29: /* Scare */
         {
-            register struct monst *mtmp;
+            struct monst *mtmp;
 
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "This %s gives you bad breath!",
                   hliquid("water"));
@@ -609,16 +606,15 @@ static const char* const excalmsgs[] = {
 };
 
 void
-dipfountain(obj)
-register struct obj *obj;
+dipfountain(struct obj *obj)
 {
-    if (Levitation && !Levitation_control)
+    if (Levitating && !Levitation_control)
     {
         floating_above("fountain");
         return;
     }
 
-    register int zlevel;
+    int zlevel;
     zlevel = level_difficulty();
     boolean nowaterdamage = FALSE;
     boolean nodryup = FALSE;
@@ -641,10 +637,11 @@ register struct obj *obj;
             pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, "A freezing mist rises from the %s and envelopes the sword.",
                   hliquid("water"));
             pline_The_ex(ATR_NONE, CLR_MSG_ATTENTION, "fountain disappears!");
-            curse(obj);
+            if (!Curse_resistance)
+                curse(obj);
             if (obj->enchantment > -6 && !rn2(3))
                 obj->enchantment--;
-            obj->oerodeproof = FALSE;
+            set_obj_oerodeproof(obj, FALSE);
             exercise(A_WIS, FALSE);
             livelog_printf(LL_ARTIFACT, "was denied Excalibur! The Lady of the Lake has deemed %s unworthy", uhim());
         }
@@ -662,7 +659,7 @@ register struct obj *obj;
             discover_artifact(ART_EXCALIBUR);
             bless(obj);
             obj->oeroded = obj->oeroded2 = 0;
-            obj->oerodeproof = TRUE;
+            set_obj_oerodeproof(obj, TRUE);
             exercise(A_WIS, TRUE);
             livelog_printf(LL_ARTIFACT, "%s", Hallucination || OddIdeas ? excalmsgs[rn2(SIZE(excalmsgs))] : "was bestowed with Excalibur by the Lady of the Lake");
         }
@@ -676,10 +673,10 @@ register struct obj *obj;
     if (ftyp == FOUNTAIN_HEALING)
     {
         boolean identified = FALSE;
-        if (obj && is_weapon(obj) && is_poisonable(obj) && obj->opoisoned)
+        if (obj && is_weapon(obj) && is_poisonable(obj) && is_obj_opoisoned(obj))
         {
             pline_ex(ATR_NONE, CLR_MSG_SPELL, "A coating wears off %s.", the(xname(obj)));
-            obj->opoisoned = 0;
+            set_obj_opoisoned(obj, 0);
             identified = TRUE;
             effecthappened = TRUE;
         }
@@ -693,8 +690,9 @@ register struct obj *obj;
                     pline_ex(ATR_NONE, CLR_MSG_SPELL, "%s.", Yobjnam2(obj, "clear"));
             }
             obj->otyp = POT_WATER;
-            obj->dknown = 0;
-            obj->blessed = obj->cursed = 0;
+            set_obj_dknown(obj, 0);
+            set_obj_blessed(obj, 0);
+            set_obj_cursed(obj, 0);
             obj->odiluted = 0;
             if (carried(obj))
                 update_inventory();
@@ -741,7 +739,7 @@ register struct obj *obj;
                 obj->otyp = POT_HEALING;
                 break;
             }
-            obj->dknown = 0;
+            set_obj_dknown(obj, 0);
             obj->odiluted = 0;
             nowaterdamage = TRUE;
 
@@ -824,7 +822,7 @@ register struct obj *obj;
                 obj->otyp = POT_GAIN_ENERGY;
                 break;
             }
-            obj->dknown = 0;
+            set_obj_dknown(obj, 0);
             obj->odiluted = 0;
             nowaterdamage = TRUE;
 
@@ -935,7 +933,7 @@ register struct obj *obj;
                 obj->otyp = POT_LESSER_REJUVENATION;
                 break;
             }
-            obj->dknown = 0;
+            set_obj_dknown(obj, 0);
             obj->odiluted = 0;
             nowaterdamage = TRUE;
 
@@ -994,18 +992,18 @@ register struct obj *obj;
         nowaterdamage = TRUE;
         boolean identified = FALSE;
 
-        if (obj && is_weapon(obj) && is_poisonable(obj) && !obj->opoisoned)
+        if (obj && is_weapon(obj) && is_poisonable(obj) && !is_obj_opoisoned(obj))
         {
             play_sfx_sound(SFX_POISON_COATING);
             pline_ex(ATR_NONE, CLR_MSG_SPELL, "The fountain forms a coating on %s.", the(xname(obj)));
-            obj->opoisoned = TRUE;
+            set_obj_opoisoned(obj, TRUE);
             identified = TRUE;
             effecthappened = TRUE;
         }
         else if (obj && obj->oclass == POTION_CLASS)
         {
             obj->otyp = POT_POISON;
-            obj->dknown = 0;
+            set_obj_dknown(obj, 0);
             obj->odiluted = 0;
 
             if (obj->otyp != oldotyp)
@@ -1049,7 +1047,7 @@ register struct obj *obj;
             effecthappened = FALSE;
             break;
         case 16: /* Curse the item */
-            if (!obj->cursed)
+            if (!is_obj_cursed(obj) && !Curse_resistance)
             {
                 curse(obj);
                 if (!Blind)
@@ -1070,7 +1068,7 @@ register struct obj *obj;
         case 18:
         case 19:
         case 20: /* Uncurse the item */
-            if (obj->cursed) 
+            if (is_obj_cursed(obj)) 
             {
                 if (!Blind)
                     pline_The_ex(ATR_NONE, CLR_MSG_SPELL, "%s glows for a moment.", hliquid("water"));
@@ -1223,8 +1221,7 @@ register struct obj *obj;
         dryup(u.ux, u.uy, TRUE);
 }
 
-const char* get_fountain_name(x, y)
-int x, y;
+const char* get_fountain_name(int x, int y)
 {
     if (!isok(x, y))
         return "invalid coordinates";
@@ -1234,12 +1231,11 @@ int x, y;
 
     int ftyp = levl[x][y].subtyp; //  (levl[x][y].fountainmask& FOUNTAIN_TYPE_MASK);
 
-    return FOUNTAIN_IS_KNOWN(x, y) ? (ftyp > FOUNTAIN_MAGIC ? fountain_type_text(ftyp) : levl[x][y].blessedftn ? "enchanted magic fountain" : "magic fountain") : defsyms[S_fountain].explanation;
+    return FOUNTAIN_IS_KNOWN(x, y) ? (ftyp > FOUNTAIN_MAGIC ? fountain_type_text(ftyp) : is_levl_blessedftn(&levl[x][y]) ? "enchanted magic fountain" : "magic fountain") : defsyms[S_fountain].explanation;
 }
 
 
-const char* fountain_type_text(ftyp)
-int ftyp;
+const char* fountain_type_text(int ftyp)
 {
     switch (ftyp)
     {
@@ -1271,8 +1267,7 @@ int ftyp;
 }
 
 void
-breaksink(x, y)
-int x, y;
+breaksink(int x, int y)
 {
     if (iflags.using_gui_sounds)
     {
@@ -1294,12 +1289,12 @@ int x, y;
 }
 
 void
-drinksink()
+drinksink(void)
 {
     struct obj *otmp;
     struct monst *mtmp;
 
-    if (Levitation && !Levitation_control) 
+    if (Levitating && !Levitation_control) 
     {
         floating_above("sink");
         return;
@@ -1354,10 +1349,11 @@ drinksink()
                 otmp = (struct obj *) 0;
             }
         } while (!otmp);
-        otmp->cursed = otmp->blessed = 0;
+        set_obj_cursed(otmp, 0);
+        set_obj_blessed(otmp, 0);
         pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Some %s liquid flows from the faucet.",
               Blind ? "odd" : hcolor(OBJ_DESCR(objects[otmp->otyp])));
-        otmp->dknown = !(Blind || Hallucination);
+        set_obj_dknown(otmp, !(Blind || Hallucination));
         otmp->quan++;       /* Avoid panic upon useup() */
         otmp->speflags |= SPEFLAGS_FROM_SINK; /* kludge for docall() */
         (void) dopotion(otmp);
@@ -1430,7 +1426,7 @@ drinksink()
 }
 
 void
-init_fountains()
+init_fountains(void)
 {
     /*Initialize fountain variations */
     int i;

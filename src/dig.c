@@ -7,17 +7,16 @@
 
 #include "hack.h"
 
-STATIC_VAR NEARDATA boolean did_dig_msg;
+static NEARDATA boolean did_dig_msg;
 
-STATIC_DCL boolean NDECL(rm_waslit);
-STATIC_DCL void FDECL(mkcavepos,
-                      (XCHAR_P, XCHAR_P, int, BOOLEAN_P, BOOLEAN_P));
-STATIC_DCL void FDECL(mkcavearea, (BOOLEAN_P));
-STATIC_DCL int NDECL(dig);
-STATIC_DCL void FDECL(dig_up_grave, (coord *));
-STATIC_DCL int FDECL(adj_pit_checks, (coord *, char *));
-STATIC_DCL void FDECL(pit_flow, (struct trap *, SCHAR_P));
-STATIC_OVL void FDECL(create_tree_remnants, (int, int, boolean*));
+static boolean rm_waslit(void);
+static void mkcavepos(xchar, xchar, int, boolean, boolean);
+static void mkcavearea(boolean);
+static int dig(void);
+static void dig_up_grave(coord *);
+static int adj_pit_checks(coord *, char *);
+static void pit_flow(struct trap *, schar);
+static void create_tree_remnants(int, int, boolean*);
 
 /* Indices returned by dig_typ() */
 enum dig_types {
@@ -29,16 +28,16 @@ enum dig_types {
     DIGTYP_TREE
 };
 
-STATIC_OVL boolean
-rm_waslit()
+static boolean
+rm_waslit(void)
 {
-    register xchar x, y;
+    xchar x, y;
 
-    if (IS_FLOOR(levl[u.ux][u.uy].typ) && levl[u.ux][u.uy].waslit)
+    if (IS_FLOOR(levl[u.ux][u.uy].typ) && is_levl_waslit(&levl[u.ux][u.uy]))
         return TRUE;
     for (x = u.ux - 2; x < u.ux + 3; x++)
         for (y = u.uy - 1; y < u.uy + 2; y++)
-            if (isok(x, y) && levl[x][y].waslit)
+            if (isok(x, y) && is_levl_waslit(&levl[x][y]))
                 return TRUE;
     return FALSE;
 }
@@ -47,20 +46,17 @@ rm_waslit()
  * boulders in the name of a nice effect.  Vision will get fixed up again
  * immediately after the effect is complete.
  */
-STATIC_OVL void
-mkcavepos(x, y, dist, waslit, rockit)
-xchar x, y;
-int dist;
-boolean waslit, rockit;
+static void
+mkcavepos(xchar x, xchar y, int dist, boolean waslit, boolean rockit)
 {
-    register struct rm *lev;
+    struct rm *lev;
 
     if (!isok(x, y))
         return;
     lev = &levl[x][y];
 
     if (rockit) {
-        register struct monst *mtmp;
+        struct monst *mtmp;
 
         if (IS_ROCK(lev->typ))
             return;
@@ -87,10 +83,10 @@ boolean waslit, rockit;
     lev->seenv = 0;
     //lev->doormask = 0;
     if (dist < 3)
-        lev->lit = (rockit ? FALSE : TRUE);
+        set_levl_lit(lev, (rockit ? FALSE : TRUE));
     if (waslit)
-        lev->waslit = (rockit ? FALSE : TRUE);
-    //lev->horizontal = FALSE;
+        set_levl_waslit(lev, (rockit ? FALSE : TRUE));
+    //set_levl_horizontal(lev, FALSE);
     /* short-circuit vision recalc */
     viz_array[y][x] = (dist < 3) ? (IN_SIGHT | COULD_SEE) : COULD_SEE;
     //lev->typ = (rockit ? STONE : ROOM); /* flags set via doormask above */
@@ -99,15 +95,14 @@ boolean waslit, rockit;
     feel_newsym(x, y);
 }
 
-STATIC_OVL void
-mkcavearea(rockit)
-register boolean rockit;
+static void
+mkcavearea(boolean rockit)
 {
     int dist;
     xchar xmin = u.ux, xmax = u.ux;
     xchar ymin = u.uy, ymax = u.uy;
-    register xchar i;
-    register boolean waslit = rm_waslit();
+    xchar i;
+    boolean waslit = rm_waslit();
 
     if (rockit)
         pline_ex(ATR_NONE, CLR_MSG_WARNING, "Crash!  The ceiling collapses around you!");
@@ -146,7 +141,7 @@ register boolean rockit;
         levl[u.ux][u.uy].subtyp = get_initial_location_subtype(levl[u.ux][u.uy].typ);
         levl[u.ux][u.uy].vartyp = get_initial_location_vartype(levl[u.ux][u.uy].typ, levl[u.ux][u.uy].subtyp);
         if (waslit)
-            levl[u.ux][u.uy].waslit = TRUE;
+            set_levl_waslit(&levl[u.ux][u.uy], TRUE);
         newsym(u.ux, u.uy); /* in case player is invisible */
     }
 
@@ -155,9 +150,7 @@ register boolean rockit;
 
 /* When digging into location <x,y>, what are you actually digging into? */
 int
-dig_typ(otmp, x, y)
-struct obj *otmp;
-xchar x, y;
+dig_typ(struct obj *otmp, xchar x, xchar y)
 {
     boolean ispick, isaxe, issaw;
 
@@ -178,13 +171,13 @@ xchar x, y;
                      : IS_TREE(levl[x][y].typ)
                         ? (ispick ? DIGTYP_UNDIGGABLE : DIGTYP_TREE)
                         : (ispick && IS_ROCK(levl[x][y].typ)
-                           && (!level.flags.arboreal || (IS_WALL_OR_SDOOR(levl[x][y].typ))))
+                           && (!is_levflag_arboreal(&level.flags) || (IS_WALL_OR_SDOOR(levl[x][y].typ))))
                            ? DIGTYP_ROCK
                            : DIGTYP_UNDIGGABLE);
 }
 
 boolean
-is_digging()
+is_digging(void)
 {
     if (occupation == dig) {
         return TRUE;
@@ -196,10 +189,7 @@ is_digging()
 #define BY_OBJECT ((struct monst *) 0)
 
 boolean
-dig_check(madeby, verbose, x, y)
-struct monst *madeby;
-boolean verbose;
-int x, y;
+dig_check(struct monst *madeby, boolean verbose, int x, int y)
 {
     struct trap *ttmp = t_at(x, y);
     const char *verb =
@@ -255,7 +245,7 @@ int x, y;
     } 
     else if ((IS_ROCK(levl[x][y].typ) && levl[x][y].typ != SDOOR
                 && (levl[x][y].wall_info & W_NONDIGGABLE) != 0)
-               || (ttmp && ((trap_type_definitions[ttmp->ttyp].tdflags & TRAPDEF_FLAGS_NOT_OVERRIDDEN) || (!Can_dig_down(&u.uz) && !levl[x][y].candig)))
+               || (ttmp && ((trap_type_definitions[ttmp->ttyp].tdflags & TRAPDEF_FLAGS_NOT_OVERRIDDEN) || (!Can_dig_down(&u.uz) && !is_levl_candig(&levl[x][y]))))
                || (IS_DOOR_OR_SDOOR(levl[x][y].typ) && !is_door_diggable_at(x, y))
               ) 
     {
@@ -280,17 +270,17 @@ int x, y;
     return TRUE;
 }
 
-STATIC_OVL int
-dig(VOID_ARGS)
+static int
+dig(void)
 {
-    register struct rm *lev;
-    register xchar dpx = context.digging.pos.x, dpy = context.digging.pos.y;
+    struct rm *lev;
+    xchar dpx = context.digging.pos.x, dpy = context.digging.pos.y;
     boolean use_right = uwep && (is_pick(uwep) || is_axe(uwep) || is_saw(uwep));
     boolean use_left = uarms && (is_pick(uarms) || is_axe(uarms) || is_saw(uarms));
     struct obj* wep = (use_right ? uwep : use_left ? uarms : (struct obj*)0);
-    register boolean ispick = wep && is_pick(wep);
-    register boolean isaxe = wep && is_axe(wep);
-    register boolean issaw = wep && is_saw(wep);
+    boolean ispick = wep && is_pick(wep);
+    boolean isaxe = wep && is_axe(wep);
+    boolean issaw = wep && is_saw(wep);
     const char *verb = (!wep || ispick) ? "dig into" : isaxe ? "chop through" : issaw ? "cut into" : "dig into";
 
     lev = &levl[dpx][dpy];
@@ -472,14 +462,14 @@ dig(VOID_ARGS)
         {
             if (Is_earthlevel(&u.uz))
             {
-                if (wep->blessed && !rn2(3)) 
+                if (is_obj_blessed(wep) && !rn2(3)) 
                 {
                     play_simple_location_sound(dpx, dpy, LOCATION_SOUND_TYPE_BREAK);
                     mkcavearea(FALSE);
                     goto cleanup;
                 } 
-                else if ((wep->cursed && !rn2(4))
-                           || (!wep->blessed && !rn2(6))) 
+                else if ((is_obj_cursed(wep) && !rn2(4))
+                           || (!is_obj_blessed(wep) && !rn2(6))) 
                 {
                     play_simple_location_sound(dpx, dpy, LOCATION_SOUND_TYPE_BREAK);
                     mkcavearea(TRUE);
@@ -527,13 +517,13 @@ dig(VOID_ARGS)
             int lsubtype = 0;
             int lvartype = 0;
             uchar lflags = 0;
-            if (level.flags.is_maze_lev)
+            if (is_levflag_is_maze_lev(&level.flags))
             {
                 ltype = CORR; // ROOM;
                 lsubtype = get_initial_location_subtype(ltype);
                 lvartype = get_initial_location_vartype(ltype, lsubtype);
             }
-            else if (level.flags.is_cavernous_lev && !in_town(dpx, dpy)) 
+            else if (is_levflag_is_cavernous_lev(&level.flags) && !in_town(dpx, dpy)) 
             {
                 ltype = CORR;
                 lsubtype = get_initial_location_subtype(ltype);
@@ -598,7 +588,7 @@ dig(VOID_ARGS)
 
         if (Is_earthlevel(&u.uz) && !rn2(3))
         {
-            register struct monst *mtmp;
+            struct monst *mtmp;
 
             switch (rn2(2)) 
             {
@@ -635,7 +625,7 @@ dig(VOID_ARGS)
     } 
     else 
     { /* not enough effort has been spent yet */
-        STATIC_VAR const char *const d_target[6] = { "",        "rock", "statue",
+        static const char *const d_target[6] = { "",        "rock", "statue",
                                                  "boulder", "door", "tree" };
         int dig_target = dig_typ(wep, dpx, dpy);
 
@@ -662,7 +652,7 @@ dig(VOID_ARGS)
 
 /* When will hole be finished? Very rough indication used by shopkeeper. */
 int
-holetime()
+holetime(void)
 {
     if (occupation != dig || !*u.ushops)
         return -1;
@@ -671,11 +661,9 @@ holetime()
 
 /* Return typ of liquid to fill a hole with, or GROUND, if no liquid nearby */
 schar
-fillholetyp(x, y, fill_if_any)
-int x, y;
-boolean fill_if_any; /* force filling if it exists at all */
+fillholetyp(int x, int y, boolean fill_if_any)
 {
-    register int x1, y1;
+    int x1, y1;
     int lo_x = max(1, x - 1), hi_x = min(x + 1, COLNO - 1),
         lo_y = max(0, y - 1), hi_y = min(y + 1, ROWNO - 1);
     int pool_cnt = 0, moat_cnt = 0, lava_cnt = 0;
@@ -708,13 +696,10 @@ boolean fill_if_any; /* force filling if it exists at all */
 }
 
 void
-digactualhole(x, y, madeby, ttyp)
-register int x, y;
-struct monst *madeby;
-int ttyp;
+digactualhole(int x, int y, struct monst *madeby, int ttyp)
 {
     struct obj *oldobjs, *newobjs;
-    register struct trap *ttmp;
+    struct trap *ttmp;
     char surface_type[BUFSZ];
     struct rm *lev = &levl[x][y];
     boolean shopdoor;
@@ -752,7 +737,7 @@ int ttyp;
         return;
     }
 
-    if (ttyp != PIT && (!Can_dig_down(&u.uz) && !lev->candig)) {
+    if (ttyp != PIT && (!Can_dig_down(&u.uz) && !is_levl_candig(lev))) {
         impossible("digactualhole: can't dig %s on this level.",
                    defsyms[trap_to_defsym(ttyp)].explanation);
         ttyp = PIT;
@@ -903,7 +888,7 @@ int ttyp;
                     } else {
                         get_level(&tolevel, depth(&u.uz) + 1);
                     }
-                    if (mtmp->isshk)
+                    if (is_mon_isshk(mtmp))
                         make_angry_shk(mtmp, 0, 0);
                     play_sfx_sound_at_location(SFX_TRAP_DOOR_OPENS, mtmp->mx, mtmp->my);
                     migrate_to_level(mtmp, ledger_no(&tolevel),
@@ -919,11 +904,7 @@ int ttyp;
  * in apply.c.
  */
 void
-liquid_flow(x, y, typ, ttmp, fillmsg)
-xchar x, y;
-schar typ;
-struct trap *ttmp;
-const char *fillmsg;
+liquid_flow(xchar x, xchar y, schar typ, struct trap *ttmp, const char *fillmsg)
 {
     boolean u_spot = (x == u.ux && y == u.uy);
 
@@ -944,11 +925,9 @@ const char *fillmsg;
 
 /* return TRUE if digging succeeded, FALSE otherwise */
 boolean
-dighole(pit_only, by_magic, cc)
-boolean pit_only, by_magic;
-coord *cc;
+dighole(boolean pit_only, boolean by_magic, coord *cc)
 {
-    register struct trap *ttmp;
+    struct trap *ttmp;
     struct rm *lev;
     struct obj *boulder_here;
     schar typ;
@@ -967,7 +946,7 @@ coord *cc;
 
     ttmp = t_at(dig_x, dig_y);
     lev = &levl[dig_x][dig_y];
-    nohole = (!Can_dig_down(&u.uz) && !lev->candig);
+    nohole = (!Can_dig_down(&u.uz) && !is_levl_candig(lev));
 
     if ((ttmp && ((trap_type_definitions[ttmp->ttyp].tdflags & TRAPDEF_FLAGS_NOT_OVERRIDDEN) != 0 || nohole))
         || (IS_ROCK(lev->typ) && lev->typ != SDOOR
@@ -1102,9 +1081,8 @@ coord *cc;
     return FALSE;
 }
 
-STATIC_OVL void
-dig_up_grave(cc)
-coord *cc;
+static void
+dig_up_grave(coord *cc)
 {
     struct obj *otmp = (struct obj*)0;
     xchar dig_x, dig_y;
@@ -1166,7 +1144,7 @@ coord *cc;
                 pline_ex(ATR_NONE, Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_WARNING, Hallucination ? "Dude!  The living dead!"
                     : "The grave's owner is very upset!");
             }
-            (void)makemon(mkclass(S_LESSER_UNDEAD, 0), dig_x, dig_y, NO_MM_FLAGS);
+            (void)makemon(mkclass(S_LESSER_UNDEAD), dig_x, dig_y, NO_MM_FLAGS);
             break;
         case 3:
             if (!Blind)
@@ -1183,7 +1161,7 @@ coord *cc;
                 if (dealloc)
                     otmp = 0;
             }
-            (void)makemon(mkclass(S_GREATER_UNDEAD, 0), dig_x, dig_y, NO_MM_FLAGS);
+            (void)makemon(mkclass(S_GREATER_UNDEAD), dig_x, dig_y, NO_MM_FLAGS);
             break;
         default:
             /* No corpse */
@@ -1203,14 +1181,13 @@ coord *cc;
 }
 
 int
-use_pick_axe(obj)
-struct obj *obj;
+use_pick_axe(struct obj *obj)
 {
     if (!obj)
         return 0;
 
     const char *sdp, *verb;
-    char *dsp, dirsyms[12], qbuf[BUFSZ];
+    char *dsp, dirsyms[12], qbuf[BUFSZ], vbuf[BUFSZ];
     boolean ispick, isaxe, issaw;
     int rx, ry, downok, res = 0;
 
@@ -1289,7 +1266,10 @@ struct obj *obj;
     }
     *dsp = 0;
     Sprintf(qbuf, "In what direction do you want to %s? [%s]", verb, dirsyms);
-    if (!getdir(qbuf))
+    Strcpy(vbuf, verb);
+    *vbuf = highc(*vbuf);
+    debugprint_pos();
+    if (!getdir(qbuf, vbuf, getdir_objname(obj)))
         return res;
 
     update_u_facing(TRUE);
@@ -1301,11 +1281,10 @@ struct obj *obj;
 /*       the "In what direction do you want to dig?" query.        */
 /*       use_pick_axe2() uses the existing u.dx, u.dy and u.dz    */
 int
-use_pick_axe2(obj)
-struct obj *obj;
+use_pick_axe2(struct obj *obj)
 {
-    register int rx, ry;
-    register struct rm *lev;
+    int rx, ry;
+    struct rm *lev;
     struct trap *trap, *trap_with_u;
     int dig_target;
     boolean ispick = is_pick(obj);
@@ -1326,7 +1305,7 @@ struct obj *obj;
     } 
     else if (u.dz < 0) 
     {
-        if (Levitation)
+        if (Levitating)
         {
             play_sfx_sound(SFX_GENERAL_NOT_ENOUGH_LEVERAGE);
             You_ex(ATR_NONE, CLR_MSG_FAIL, "don't have enough leverage.");
@@ -1507,21 +1486,21 @@ struct obj *obj;
         }
         else 
         {
-            STATIC_VAR const char *const d_action[6] = { "swinging", 
+            static const char *const d_action[6] = { "swinging", 
                                                      "digging",
                                                      "chipping the statue",
                                                      "hitting the boulder",
                                                      "chopping at the door",
                                                      "cutting the tree" };
 
-            STATIC_VAR const char* const d_action_saw[6] = { "positioning the saw",
+            static const char* const d_action_saw[6] = { "positioning the saw",
                                          "cutting",
                                          "cutting the statue",
                                          "cutting the boulder",
                                          "cutting at the door",
                                          "cutting the tree" };
 
-            STATIC_VAR const int /*enum object_occupation_types*/ d_action_soundset[6] = { OCCUPATION_SWINGING,
+            static const int /*enum object_occupation_types*/ d_action_soundset[6] = { OCCUPATION_SWINGING,
                                          OCCUPATION_DIGGING_ROCK,
                                          OCCUPATION_DIGGING_ROCK,
                                          OCCUPATION_DIGGING_ROCK,
@@ -1686,10 +1665,7 @@ struct obj *obj;
  * zap == TRUE if wand/spell of digging, FALSE otherwise (chewing)
  */
 void
-watch_dig(mtmp, x, y, zap)
-struct monst *mtmp;
-xchar x, y;
-boolean zap;
+watch_dig(struct monst *mtmp, xchar x, xchar y, boolean zap)
 {
     struct rm *lev = &levl[x][y];
 
@@ -1753,10 +1729,9 @@ boolean zap;
 
 /* Return TRUE if monster died, FALSE otherwise.  Called from m_move(). */
 boolean
-mdig_tunnel(mtmp)
-register struct monst *mtmp;
+mdig_tunnel(struct monst *mtmp)
 {
-    register struct rm *here;
+    struct rm *here;
     int pile = rnd(12);
 
     here = &levl[mtmp->mx][mtmp->my];
@@ -1845,11 +1820,11 @@ register struct monst *mtmp;
 //            ltype = here->floortyp, lsubtype = here->floorsubtyp, lvartype = here->floorvartyp;
 //        else
         {
-            if (level.flags.is_maze_lev)
+            if (is_levflag_is_maze_lev(&level.flags))
             {
                 ltype = CORR, lflags = 0; //ROOM
             }
-            else if (level.flags.is_cavernous_lev
+            else if (is_levflag_is_cavernous_lev(&level.flags)
                 && !in_town(mtmp->mx, mtmp->my))
             {
                 ltype = CORR, lflags = 0;
@@ -1930,8 +1905,7 @@ register struct monst *mtmp;
 /* draft refers to air currents, but can be a pun on "draft" as conscription
    for military service (probably not a good pun if it has to be explained) */
 void
-draft_message(unexpected)
-boolean unexpected;
+draft_message(boolean unexpected)
 {
     /*
      * [Bug or TODO?  Have caller pass coordinates and use the travel
@@ -1958,7 +1932,7 @@ boolean unexpected;
         } else {
             /* "marching" is deliberately ambiguous; it might mean drills
                 after entering military service or mean engaging in protests */
-            STATIC_VAR const char *draft_reaction[] = {
+            static const char *draft_reaction[] = {
                 "enlisting", "marching", "protesting", "fleeing",
             };
             int dridx;
@@ -1973,10 +1947,8 @@ boolean unexpected;
     }
 }
 
-STATIC_OVL void
-create_tree_remnants(x, y, done_feelnewsym_ptr)
-int x, y;
-boolean* done_feelnewsym_ptr;
+static void
+create_tree_remnants(int x, int y, boolean *done_feelnewsym_ptr)
 {
     if (!isok(x, y))
         return;
@@ -2012,8 +1984,7 @@ boolean* done_feelnewsym_ptr;
 }
 
 void
-zap_try_destroy_tree(x, y)
-int x, y;
+zap_try_destroy_tree(int x, int y)
 {
     if (!isok(x, y) || !IS_TREE(levl[x][y].typ))
         return;
@@ -2038,8 +2009,7 @@ int x, y;
 
 /* digging via wand zap or spell cast */
 void
-zap_dig(origobj)
-struct obj* origobj;
+zap_dig(struct obj *origobj)
 {
     struct rm *room;
     struct monst *mtmp;
@@ -2065,8 +2035,7 @@ struct obj* origobj;
 
         if (!is_whirly(mtmp->data)) {
             if (is_animal(mtmp->data))
-                You("pierce %s %s wall!", s_suffix(mon_nam(mtmp)),
-                    mbodypart(mtmp, STOMACH));
+                You("pierce %s wall!", mon_nam_possessive(mtmp, mbodypart(mtmp, STOMACH)));
             mtmp->mhp = 1; /* almost dead */
             expels(mtmp, mtmp->data, !is_animal(mtmp->data));
         }
@@ -2147,7 +2116,7 @@ struct obj* origobj;
     //int prev_anim_counter_idx = -1;
 
     shopdoor = shopwall = FALSE;
-    maze_dig = level.flags.is_maze_lev && !Is_earthlevel(&u.uz);
+    maze_dig = is_levflag_is_maze_lev(&level.flags) && !Is_earthlevel(&u.uz);
     lzx = u.ux;
     lzy = u.uy;
     zx = u.ux + u.dx;
@@ -2400,7 +2369,7 @@ struct obj* origobj;
                     shopwall = TRUE;
                 }
                 watch_dig((struct monst *) 0, zx, zy, TRUE);
-                if (level.flags.is_cavernous_lev && !in_town(zx, zy)) 
+                if (is_levflag_is_cavernous_lev(&level.flags) && !in_town(zx, zy)) 
                 {
                     ltype = CORR;
                     lsubtype = get_initial_location_subtype(CORR);
@@ -2466,8 +2435,7 @@ struct obj* origobj;
 
 /* evaporation via wand zap or spell cast */
 void
-zap_evaporation(origobj)
-struct obj* origobj;
+zap_evaporation(struct obj *origobj)
 {
     struct monst* mtmp;
     int zx, zy, lzx, lzy, digdepth;
@@ -2481,8 +2449,7 @@ struct obj* origobj;
         if (mtmp && !is_whirly(mtmp->data)) 
         {
             if (is_animal(mtmp->data))
-                You("dehydrate %s %s wall!", s_suffix(mon_nam(mtmp)),
-                    mbodypart(mtmp, STOMACH));
+                You("dehydrate %s wall!", mon_nam_possessive(mtmp, mbodypart(mtmp, STOMACH)));
             mtmp->mhp = 1; /* almost dead */
             expels(mtmp, mtmp->data, !is_animal(mtmp->data));
         }
@@ -2767,10 +2734,8 @@ struct obj* origobj;
  * you're zapping a wand of digging laterally while
  * down in the pit.
  */
-STATIC_OVL int
-adj_pit_checks(cc, msg)
-coord *cc;
-char *msg;
+static int
+adj_pit_checks(coord *cc, char *msg)
 {
     int ltyp;
     struct rm *room;
@@ -2783,7 +2748,7 @@ char *msg;
         return FALSE;
     *msg = '\0';
     room = &levl[cc->x][cc->y];
-    ltyp = room->typ, room->flags = 0;
+    ltyp = room->typ;
 
     if (is_pool(cc->x, cc->y) || is_lava(cc->x, cc->y)) {
         /* this is handled by the caller after we return FALSE */
@@ -2860,10 +2825,8 @@ char *msg;
 /*
  * Ensure that all conjoined pits fill up.
  */
-STATIC_OVL void
-pit_flow(trap, filltyp)
-struct trap *trap;
-schar filltyp;
+static void
+pit_flow(struct trap *trap, schar filltyp)
 {
     if (trap && !IS_FLOOR(filltyp) && is_pit(trap->ttyp)) {
         struct trap t;
@@ -2898,8 +2861,7 @@ schar filltyp;
 }
 
 struct obj *
-buried_ball(cc)
-coord *cc;
+buried_ball(coord *cc)
 {
     int odist, bdist = COLNO;
     struct obj *otmp, *ball = 0;
@@ -2945,7 +2907,7 @@ coord *cc;
 }
 
 void
-buried_ball_to_punishment()
+buried_ball_to_punishment(void)
 {
     coord cc;
     struct obj *ball;
@@ -2969,7 +2931,7 @@ buried_ball_to_punishment()
 }
 
 void
-buried_ball_to_freedom()
+buried_ball_to_freedom(void)
 {
     coord cc;
     struct obj *ball;
@@ -2996,9 +2958,7 @@ buried_ball_to_freedom()
 /* move objects from fobj/nexthere lists to buriedobjlist, keeping position
    information */
 struct obj *
-bury_an_obj(otmp, dealloced)
-struct obj *otmp;
-boolean *dealloced;
+bury_an_obj(struct obj *otmp, boolean *dealloced)
 {
     struct obj *otmp2;
     boolean under_ice;
@@ -3021,7 +2981,7 @@ boolean *dealloced;
         o_unleash(otmp);
 
     debugprint("bury_an_obj1: %d", otmp->otyp);
-    if (otmp->lamplit && otmp->otyp != POT_OIL)
+    if (is_obj_lamplit(otmp) && otmp->otyp != POT_OIL)
         end_burn(otmp, TRUE);
 
     obj_extract_self(otmp);
@@ -3078,8 +3038,7 @@ boolean *dealloced;
 }
 
 void
-bury_objs(x, y)
-int x, y;
+bury_objs(int x, int y)
 {
     struct obj *otmp, *otmp2;
     struct monst *shkp;
@@ -3097,7 +3056,7 @@ int x, y;
         if (costly) {
             loss += stolen_value(otmp, x, y, is_peaceful(shkp), TRUE);
             if (otmp->oclass != COIN_CLASS)
-                otmp->no_charge = 1;
+                set_obj_no_charge(otmp, 1);
         }
         otmp2 = bury_an_obj(otmp, (boolean *) 0);
     }
@@ -3105,6 +3064,7 @@ int x, y;
     /* don't expect any engravings here, but just in case */
     del_engr_at(x, y);
     newsym(x, y);
+    maybe_unhide_at(x, y);
 
     if (costly && loss) {
         You("owe %s %ld %s for burying merchandise.", mon_nam(shkp), loss,
@@ -3114,10 +3074,7 @@ int x, y;
 
 /* move objects from buriedobjlist to fobj/nexthere lists */
 int
-unearth_objs(mtmp, x, y, verbose, buriedsearchableonly)
-struct monst *mtmp;
-int x, y;
-boolean verbose, buriedsearchableonly;
+unearth_objs(struct monst *mtmp, int x, int y, boolean verbose, boolean buriedsearchableonly)
 {
     struct obj *otmp, *otmp2, *bball;
     coord cc;
@@ -3174,9 +3131,7 @@ boolean verbose, buriedsearchableonly;
  */
 /* ARGSUSED */
 int
-rot_organic(arg, timeout)
-anything *arg;
-int64_t timeout UNUSED;
+rot_organic(anything *arg, int64_t timeout UNUSED)
 {
     struct obj *obj = arg->a_obj;
 
@@ -3206,9 +3161,7 @@ int64_t timeout UNUSED;
  * Called when a corpse has rotted completely away.
  */
 int
-rot_corpse(arg, timeout)
-anything *arg;
-int64_t timeout;
+rot_corpse(anything *arg, int64_t timeout)
 {
     xchar x = 0, y = 0;
     struct obj *obj = arg->a_obj;
@@ -3263,9 +3216,9 @@ int64_t timeout;
         struct monst *mtmp = m_at(x, y);
 
         /* a hiding monster may be exposed */
-        if (mtmp && !OBJ_AT(x, y) && mtmp->mundetected
+        if (mtmp && !OBJ_AT(x, y) && is_mon_mundetected(mtmp)
             && hides_under(mtmp->data)) {
-            mtmp->mundetected = 0;
+            set_mon_mundetected(mtmp, 0);
         } else if (x == u.ux && y == u.uy && u.uundetected && hides_under(youmonst.data))
             (void) hideunder(&youmonst);
         newsym(x, y);
@@ -3276,8 +3229,7 @@ int64_t timeout;
 
 #if 0
 void
-bury_monst(mtmp)
-struct monst *mtmp;
+bury_monst(struct monst *mtmp)
 {
     debugpline1("bury_monst: %s", mon_nam(mtmp));
     if (canseemon(mtmp)) {
@@ -3290,16 +3242,16 @@ struct monst *mtmp;
                       surface(mtmp->mx, mtmp->my), mon_nam(mtmp));
     }
 
-    mtmp->mburied = TRUE;
+    set_mon_mburied(mtmp, TRUE);
     wakeup(mtmp, FALSE);       /* at least give it a chance :-) */
     newsym(mtmp->mx, mtmp->my);
 }
 
 void
-bury_you()
+bury_you(void)
 {
     debugpline0("bury_you");
-    if (!Levitation && !Flying) {
+    if (!Levitating && !Flying) {
         if (u.uswallow)
             You_feel("a sensation like falling into a trap!");
         else
@@ -3314,7 +3266,7 @@ bury_you()
 }
 
 void
-unearth_you()
+unearth_you(void)
 {
     debugpline0("unearth_you");
     u.uburied = FALSE;
@@ -3326,7 +3278,7 @@ unearth_you()
 }
 
 void
-escape_tomb()
+escape_tomb(void)
 {
     debugpline0("escape_tomb");
     if ((Teleportation || has_innate_teleportation(youmonst.data))
@@ -3336,7 +3288,7 @@ escape_tomb()
     } else if (u.uburied) { /* still buried after 'port attempt */
         boolean good;
 
-        if (amorphous(youmonst.data) || Passes_walls
+        if (amorphous(youmonst.data) || Passwall
             || is_incorporeal(youmonst.data)
             || (unsolid(youmonst.data)
                 && !is_watery(youmonst.data))
@@ -3358,8 +3310,7 @@ escape_tomb()
 }
 
 void
-bury_obj(otmp)
-struct obj *otmp;
+bury_obj(struct obj *otmp)
 {
     debugpline0("bury_obj");
     if (cansee(otmp->ox, otmp->oy))
@@ -3373,7 +3324,7 @@ struct obj *otmp;
 #ifdef DEBUG
 /* bury everything at your loc and around */
 int
-wiz_debug_cmd_bury()
+wiz_debug_cmd_bury(void)
 {
     int x, y;
 
@@ -3389,7 +3340,7 @@ wiz_debug_cmd_bury()
 
 /* the C('d') command - Dig ground with hands or your weapon */
 int
-dodig()
+dodig(void)
 {
     if (uwep && (uwep->otyp == PICK_AXE || uwep->otyp == DWARVISH_MATTOCK || uwep->otyp == SPADE_OF_COLOSSAL_EXCAVATION))
     {
@@ -3473,8 +3424,7 @@ dodig()
 
 
 void
-uncatch_tree_objects(x, y)
-int x, y;
+uncatch_tree_objects(int x, int y)
 {
     if (!isok(x, y))
         return;
@@ -3489,7 +3439,7 @@ int x, y;
 }
 
 void
-reset_dig(VOID_ARGS)
+reset_dig(void)
 {
     did_dig_msg = 0;
 }

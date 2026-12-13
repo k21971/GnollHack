@@ -1,0 +1,107 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>GnollHackX.UnitTests</RootNamespace>
+    <AssemblyName>GnollHackX.UnitTests</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The linked files take their MAUI branch, which is the one the shipping app compiles. -->
+    <DefineConstants>$(DefineConstants);GNH_MAUI;SENTRY</DefineConstants>
+    <!-- Sentry at the version GnollHackM ships, read from GnollHackM.csproj -->
+    <GnhSentryVersion>$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\GnollHackM\GnollHackM.csproj')), '(?s)^.*?&lt;GnhSentryVersion&gt;\s*([^&lt;\s]+)\s*&lt;/GnhSentryVersion&gt;.*$', '$1'))</GnhSentryVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Sentry" Version="$(GnhSentryVersion)" />
+  </ItemGroup>
+
+  <!-- The subjects are the same files the app compiles, linked rather than copied. -->
+  <ItemGroup>
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHPerformanceStatistics.cs" Link="Shared\GHPerformanceStatistics.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHDiagnosticsScheduler.cs" Link="Shared\GHDiagnosticsScheduler.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHFrameRecord.cs" Link="Shared\GHFrameRecord.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHFrameTimeline.cs" Link="Shared\GHFrameTimeline.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHPresentFeedback.cs" Link="Shared\GHPresentFeedback.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHSmoothnessMetrics.cs" Link="Shared\GHSmoothnessMetrics.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHPerformanceComparison.cs" Link="Shared\GHPerformanceComparison.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHPerformanceTextReport.cs" Link="Shared\GHPerformanceTextReport.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHBackgroundLoad.cs" Link="Shared\GHBackgroundLoad.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHEnvironmentFingerprint.cs" Link="Shared\GHEnvironmentFingerprint.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHReadyToRunProbe.cs" Link="Shared\GHReadyToRunProbe.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHPerformanceDiagnosis.cs" Link="Shared\GHPerformanceDiagnosis.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHDiagnosisScene.cs" Link="Shared\GHDiagnosisScene.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHPerformanceDiagnosticSupport.cs" Link="Shared\GHPerformanceDiagnosticSupport.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHExitStateSummary.cs" Link="Shared\GHExitStateSummary.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHAnrTraceSummary.cs" Link="Shared\GHAnrTraceSummary.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHLowMemoryExitNotice.cs" Link="Shared\GHLowMemoryExitNotice.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHGcPauseTracker.cs" Link="Shared\GHGcPauseTracker.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHStartupTimeline.cs" Link="Shared\GHStartupTimeline.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHPerformanceSuiteId.cs" Link="Shared\GHPerformanceSuiteId.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHAtomicFile.cs" Link="Shared\GHAtomicFile.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHWindowGate.cs" Link="Shared\GHWindowGate.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Performance\GHPerformanceSuiteLogic.cs" Link="Shared\GHPerformanceSuiteLogic.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHReplayFiles.cs" Link="Shared\GHReplayFiles.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHReplayCollectionMode.cs" Link="Shared\GHReplayCollectionMode.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHSaveFileTrackingResults.cs" Link="Shared\GHSaveFileTrackingResults.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHBonesFiles.cs" Link="Shared\GHBonesFiles.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHMapFps.cs" Link="Shared\GHMapFps.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHEnums.cs" Link="Shared\GHEnums.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHItemTwinkle.cs" Link="Shared\GHItemTwinkle.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHLeftSideButtons.cs" Link="Shared\GHLeftSideButtons.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHCaughtExceptionPolicy.cs" Link="Shared\GHCaughtExceptionPolicy.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadTypes.cs" Link="Shared\GHGamepadTypes.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHEvdevProtocol.cs" Link="Shared\GHEvdevProtocol.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHEvdevDeviceFilter.cs" Link="Shared\GHEvdevDeviceFilter.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHSteamVirtualGamepadInfo.cs" Link="Shared\GHSteamVirtualGamepadInfo.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadMath.cs" Link="Shared\GHGamepadMath.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadAimStepper.cs" Link="Shared\GHGamepadAimStepper.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadButtonTracker.cs" Link="Shared\GHGamepadButtonTracker.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadControllerSelector.cs" Link="Shared\GHGamepadControllerSelector.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadGlyphs.cs" Link="Shared\GHGamepadGlyphs.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadStateDiffer.cs" Link="Shared\GHGamepadStateDiffer.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHEvdevDecoder.cs" Link="Shared\GHEvdevDecoder.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadPressRouter.cs" Link="Shared\GHGamepadPressRouter.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadKeyMap.cs" Link="Shared\GHGamepadKeyMap.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHGamepadKeyBridge.cs" Link="Shared\GHGamepadKeyBridge.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHWebSpatialNavigation.cs" Link="Shared\GHWebSpatialNavigation.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHWebGamepadProfile.cs" Link="Shared\GHWebGamepadProfile.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHAndroidGamepadMapping.cs" Link="Shared\GHAndroidGamepadMapping.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHAndroidGamepadDevice.cs" Link="Shared\GHAndroidGamepadDevice.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Gamepad\GHAppleGamepadMapping.cs" Link="Shared\GHAppleGamepadMapping.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Radial\GHRadialTuning.cs" Link="Shared\GHRadialTuning.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Radial\GHRadialGeometry.cs" Link="Shared\GHRadialGeometry.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Radial\GHRadialSelector.cs" Link="Shared\GHRadialSelector.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Radial\GHRadialSlotAssigner.cs" Link="Shared\GHRadialSlotAssigner.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Radial\GHRadialMenuModel.cs" Link="Shared\GHRadialMenuModel.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Radial\GHRadialMenuState.cs" Link="Shared\GHRadialMenuState.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\Spells\GHSpellHotbar.cs" Link="Shared\GHSpellHotbar.cs" />
+    <Compile Include="..\..\GnollHackM\Platforms\Android\FrameworkObjectDisposedFilter.cs" Link="Shared\FrameworkObjectDisposedFilter.cs" />
+    <Compile Include="..\..\GnollHackM\GHApplicationControlBlock.cs" Link="Shared\GHApplicationControlBlock.cs" />
+    <Compile Include="..\..\GnollHackM\Platforms\Avalonia\GHRefreshRateEstimator.cs" Link="Shared\GHRefreshRateEstimator.cs" />
+    <Compile Include="..\..\GnollHackM\Platforms\Linux\GHIBusDestroyReplyFilter.cs" Link="Shared\GHIBusDestroyReplyFilter.cs" />
+    <Compile Include="..\..\GnollHackM\Platforms\Avalonia\GHAvaloniaKeyText.cs" Link="Shared\GHAvaloniaKeyText.cs" />
+    <Compile Include="..\..\GnollHackM\GHWindowsGpuChoice.cs" Link="Shared\GHWindowsGpuChoice.cs" />
+    <Compile Include="..\..\GnollHackM\GHWindowsCodePage.cs" Link="Shared\GHWindowsCodePage.cs" />
+    <Compile Include="..\..\GnollHackM\GHFilePreferences.cs" Link="Shared\GHFilePreferences.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\FileDialog\GHFileDialogLogic.cs" Link="Shared\GHFileDialogLogic.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\FileDialog\GHFilePlaces.cs" Link="Shared\GHFilePlaces.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\FileDialog\GHFileDialogBehavior.cs" Link="Shared\GHFileDialogBehavior.cs" />
+    <Compile Include="..\..\GnollHackM\GHSentryOptionsInternals.cs" Link="Shared\GHSentryOptionsInternals.cs" />
+    <Compile Include="..\..\GnollHackM\GHSentryRelease.cs" Link="Shared\GHSentryRelease.cs" />
+    <Compile Include="..\..\GnollHackX\GnollHackX\GHCloudRules.cs" Link="Shared\GHCloudRules.cs" />
+  </ItemGroup>
+
+</Project>

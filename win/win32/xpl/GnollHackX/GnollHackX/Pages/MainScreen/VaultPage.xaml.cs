@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -24,8 +24,7 @@ using Xamarin.Forms.Xaml;
 namespace GnollHackX.Pages.MainScreen
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
-    public partial class VaultPage : ContentPage, ICloseablePage, IKeyPressHandlingPage
+    public partial class VaultPage : CustomModalPage, ICloseablePage, IMessagePopupPage, IKeyPressHandlingPage, IGHGamepadHandlingPage, IGHGamepadPopupPage
     {
         private MainPage _mainPage;
         List<LabeledImageButton> _buttons = new List<LabeledImageButton>();
@@ -33,16 +32,20 @@ namespace GnollHackX.Pages.MainScreen
         public VaultPage(MainPage mainPage)
         {
             _mainPage = mainPage;
-            Disappearing += (s, e) => { _mainPage.StartCarouselViewAndEnableButtons(); };
 
             InitializeComponent();
-            On<iOS>().SetUseSafeArea(true);
-            UIUtils.AdjustRootLayout(RootGrid);
-            UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
-            UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
+//#if GNH_MAUI
+//            SafeAreaEdges = SafeAreaEdges.All;
+//#else
+//            On<iOS>().SetUseSafeArea(true);
+//#endif
+            //UIUtils.AdjustRootLayout(RootGrid);
+            //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
+            //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
             if (GHApp.DarkMode)
             {
                 lblHeader.TextColor = GHColors.White;
+
             }
             Thickness gridMargin = new Thickness(110.0 / 10, 0);
             Thickness margin = new Thickness(110.0 / 8, 0, 110.0 / 8, 110.0 / 8);
@@ -64,8 +67,7 @@ namespace GnollHackX.Pages.MainScreen
             rib.Margin = margin;
             rib.HorizontalOptions = LayoutOptions.Center;
             rib.VerticalOptions = LayoutOptions.Center;
-            rib.BtnClicked += btnTopScores_Clicked;
-            _buttons.Add(rib);
+            AddVaultButton(rib, btnTopScores_Clicked);
 
             rib = new LabeledImageButton();
             rib.ImgSourcePath = "resource://" + GHApp.AppResourceName + ".Assets.UI.achievement-page.png";
@@ -84,8 +86,7 @@ namespace GnollHackX.Pages.MainScreen
             rib.Margin = margin;
             rib.HorizontalOptions = LayoutOptions.Center;
             rib.VerticalOptions = LayoutOptions.Center;
-            rib.BtnClicked += btnAchievements_Clicked;
-            _buttons.Add(rib);
+            AddVaultButton(rib, btnAchievements_Clicked);
 
             rib = new LabeledImageButton();
             rib.ImgSourcePath = "resource://" + GHApp.AppResourceName + ".Assets.UI.manual.png";
@@ -104,8 +105,7 @@ namespace GnollHackX.Pages.MainScreen
             rib.Margin = margin;
             rib.HorizontalOptions = LayoutOptions.Center;
             rib.VerticalOptions = LayoutOptions.Center;
-            rib.BtnClicked += btnLibrary_Clicked;
-            _buttons.Add(rib);
+            AddVaultButton(rib, btnLibrary_Clicked);
 
             rib = new LabeledImageButton();
             rib.ImgSourcePath = "resource://" + GHApp.AppResourceName + ".Assets.UI.delphi.png";
@@ -124,8 +124,7 @@ namespace GnollHackX.Pages.MainScreen
             rib.Margin = margin;
             rib.HorizontalOptions = LayoutOptions.Center;
             rib.VerticalOptions = LayoutOptions.Center;
-            rib.BtnClicked += btnOracle_Clicked;
-            _buttons.Add(rib);
+            AddVaultButton(rib, btnOracle_Clicked);
 
             rib = new LabeledImageButton();
             rib.ImgSourcePath = "resource://" + GHApp.AppResourceName + ".Assets.UI.chronicle.png";
@@ -144,8 +143,7 @@ namespace GnollHackX.Pages.MainScreen
             rib.Margin = margin;
             rib.HorizontalOptions = LayoutOptions.Center;
             rib.VerticalOptions = LayoutOptions.Center;
-            rib.BtnClicked += btnReplays_Clicked;
-            _buttons.Add(rib);
+            AddVaultButton(rib, btnReplays_Clicked);
 
             rib = new LabeledImageButton();
             rib.ImgSourcePath = "resource://" + GHApp.AppResourceName + ".Assets.UI.music.png";
@@ -164,8 +162,7 @@ namespace GnollHackX.Pages.MainScreen
             rib.Margin = margin;
             rib.HorizontalOptions = LayoutOptions.Center;
             rib.VerticalOptions = LayoutOptions.Center;
-            rib.BtnClicked += btnSoundTracks_Clicked;
-            _buttons.Add(rib);
+            AddVaultButton(rib, btnSoundTracks_Clicked);
 
             rib = new LabeledImageButton();
             rib.ImgSourcePath = "resource://" + GHApp.AppResourceName + ".Assets.UI.you.png";
@@ -184,13 +181,46 @@ namespace GnollHackX.Pages.MainScreen
             rib.Margin = margin;
             rib.HorizontalOptions = LayoutOptions.Center;
             rib.VerticalOptions = LayoutOptions.Center;
-            rib.BtnClicked += btnSnapshots_Clicked;
-            _buttons.Add(rib);
+            AddVaultButton(rib, btnSnapshots_Clicked);
+
+            rib = new LabeledImageButton();
+            rib.ImgSourcePath = "resource://" + GHApp.AppResourceName + ".Assets.UI.load.png";
+            rib.ImgHighFilterQuality = true;
+            rib.LblText = "Save Transfer";
+            rib.LblFontSize = 20;
+            rib.LblFontColor = GHApp.DarkMode ? GHColors.White : GHColors.Black;
+            rib.LblFontFamily = "Immortal";
+            rib.ImgWidth = 110;
+            rib.ImgHeight = 110;
+            rib.GridWidth = 200;
+            rib.GridHeight = 140;
+            rib.GridMargin = gridMargin;
+            rib.WidthRequest = 200 + rib.ImgWidth / 5;
+            rib.HeightRequest = 140;
+            rib.Margin = margin;
+            rib.HorizontalOptions = LayoutOptions.Center;
+            rib.VerticalOptions = LayoutOptions.Center;
+            AddVaultButton(rib, btnSaveTransfer_Clicked);
+            InitializeGamepadNavigation();
+        }
+
+        private void AddVaultButton(LabeledImageButton button, EventHandler<EventArgs> clicked)
+        {
+            button.BtnClicked += clicked;
+            _buttons.Add(button);
+            _gamepadNavigator.Main.Add(button, () => clicked(button, EventArgs.Empty), null);
         }
 
         private async void Button_Clicked(object sender, EventArgs e)
         {
-            await ClosePageAsync(true);
+            try
+            {
+                await ClosePageAsync(true);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         public void ClosePage()
@@ -206,7 +236,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(ex);
+                        GHApp.ReportCaughtException(ex);
                     }
 
                 });
@@ -222,8 +252,8 @@ namespace GnollHackX.Pages.MainScreen
             CloseButton.IsEnabled = false;
             _backPressed = true;
             if (playClickSound)
-                GHApp.PlayButtonClickedSound();
-            GHApp.CurrentMainPage?.InvalidateCarousel();
+                AppUtils.PlayButtonClickedSound();
+            _mainPage?.StartCarouselViewAndEnableButtons();
             await GHApp.PopModalPageAsync();
         }
 
@@ -242,11 +272,46 @@ namespace GnollHackX.Pages.MainScreen
             GHApp.BackButtonPressed += BackButtonPressed;
             //VaultGrid.IsEnabled = true;
             VaultGrid.IsEnabled = true;
+            _gamepadNavigator.Attach();
         }
         private void ContentPage_Disappearing(object sender, EventArgs e)
         {
             GHApp.BackButtonPressed -= BackButtonPressed;
+            _gamepadNavigator.Detach();
         }
+
+        /* Gamepad focus: the vault buttons as the grid they are laid out in, then Close; Up/Down move by row,
+           Left/Right by one; B closes the page as Escape does */
+        private readonly GHGamepadPageNavigator _gamepadNavigator = new GHGamepadPageNavigator();
+
+        private void InitializeGamepadNavigation()
+        {
+            GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
+            main.GridCount = main.Count;
+            main.GridColumns = () => VaultGrid.ColumnDefinitions.Count;
+            main.AddButton(CloseButton);
+            main.ScrollView = VaultScrollView;
+            main.HorizontalMoves = true;
+            main.Back = () =>
+            {
+                ClosePage();
+                return true;
+            };
+            main.FocusInitial();
+        }
+
+        public bool HandleGamepadButton(GHGamepadButtonEvent e)
+        {
+            return _gamepadNavigator.HandleButton(e);
+        }
+
+        public void UpdateGamepadSticks(GHGamepadSticks sticks, double dtSeconds)
+        {
+            _gamepadNavigator.UpdateSticks(sticks, dtSeconds);
+        }
+
+        public bool SendGamepadButtonToPopup(GHGamepadButtonEvent e) => MessagePopup.HandleGamepadButton(e);
+
         //protected override bool OnBackButtonPressed()
         //{
         //    return true;
@@ -404,13 +469,21 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnTopScores_Clicked(object sender, EventArgs e)
         {
-            await OpenTopScorePage();
+            try
+            {
+                await OpenTopScorePage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                VaultGrid.IsEnabled = true;
+            }
         }
 
         private async Task OpenTopScorePage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             string fulltargetpath = Path.Combine(GHApp.GHPath, "xlogfile");
             if (File.Exists(fulltargetpath))
             {
@@ -418,7 +491,7 @@ namespace GnollHackX.Pages.MainScreen
                 string errormsg = "";
                 if (!topScorePage.ReadFile(out errormsg))
                 {
-                    await GHApp.DisplayMessageBox(this, "Reading Top Scores Failed", "GnollHack failed to read the top scores file: " + errormsg, "OK");
+                    await ShowMessagePopupAsync("Reading Top Scores Failed", "GnollHack failed to read the top scores file: " + errormsg, "OK");
                     VaultGrid.IsEnabled = true;
                 }
                 else
@@ -437,13 +510,21 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnLibrary_Clicked(object sender, EventArgs e)
         {
-            await OpenLibraryPage();
+            try
+            {
+                await OpenLibraryPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                VaultGrid.IsEnabled = true;
+            }
         }
 
         private async Task OpenLibraryPage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var libPage = new LibraryPage();
             libPage.ReadLibrary();
             await GHApp.PushModalPageAsync(libPage);
@@ -452,13 +533,21 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnAchievements_Clicked(object sender, EventArgs e)
         {
-            await OpenAchievementsPage();
+            try
+            {
+                await OpenAchievementsPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                VaultGrid.IsEnabled = true;
+            }
         }
 
         private async Task OpenAchievementsPage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var achievementsPage = new AchievementsPage();
             achievementsPage.ReadAchievements();
             await GHApp.PushModalPageAsync(achievementsPage);
@@ -468,13 +557,21 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnOracle_Clicked(object sender, EventArgs e)
         {
-            await OpenOraclePage();
+            try
+            {
+                await OpenOraclePage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                VaultGrid.IsEnabled = true;
+            }
         }
 
         private async Task OpenOraclePage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var oraclePage = new OraclePage();
             oraclePage.ReadConsultations();
             await GHApp.PushModalPageAsync(oraclePage);
@@ -483,13 +580,21 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnSoundTracks_Clicked(object sender, EventArgs e)
         {
-            await OpenMusicPage();
+            try
+            {
+                await OpenMusicPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                VaultGrid.IsEnabled = true;
+            }
         }
 
         private async Task OpenMusicPage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var musicPage = new MusicPage();
             await GHApp.PushModalPageAsync(musicPage);
             VaultGrid.IsEnabled = true;
@@ -497,13 +602,21 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnSnapshots_Clicked(object sender, EventArgs e)
         {
-            await OpenSnapshotPage();
+            try
+            {
+                await OpenSnapshotPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                VaultGrid.IsEnabled = true;
+            }
         }
 
         private async Task OpenSnapshotPage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var snapPage = new SnapshotPage();
             snapPage.LoadSnapshots();
             await GHApp.PushModalPageAsync(snapPage);
@@ -512,15 +625,75 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnReplays_Clicked(object sender, EventArgs e)
         {
-            await OpenReplayPage();
+            try
+            {
+                await OpenReplayPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                VaultGrid.IsEnabled = true;
+            }
         }
 
         private async Task OpenReplayPage()
         {
             VaultGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             ReplayPage selectFilePage = new ReplayPage(_mainPage);
             await GHApp.PushModalPageAsync(selectFilePage);
+            VaultGrid.IsEnabled = true;
+        }
+
+        private async void btnSaveTransfer_Clicked(object sender, EventArgs e)
+        {
+            try
+            {
+                await OpenSaveTransferPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                MessagePopup.IsVisible = false;
+                VaultGrid.IsEnabled = true;
+            }
+        }
+
+        private async Task OpenSaveTransferPage()
+        {
+            VaultGrid.IsEnabled = false;
+            if (!GHApp.HasInternetAccess)
+            {
+                await ShowMessagePopupAsync("Internet Connection Required", "Internet access is required to use Save Transfer.", "OK");
+                VaultGrid.IsEnabled = true;
+                return;
+            }
+
+            if (!GHApp.XlogUserNameVerified && !string.IsNullOrEmpty(GHApp.XlogUserName))
+            {
+                MessagePopup.ShowNonBlockingPopup("Credentials Verification", "Verifying credentials... Please wait.");
+                await GHApp.TryVerifyXlogUserNameAsync(true);
+                MessagePopup.HideNonBlockingPopup();
+            }
+
+            if (string.IsNullOrEmpty(GHApp.XlogUserName) || !GHApp.XlogUserNameVerified)
+            {
+                await ShowMessagePopupAsync("Verification Required", "Registering or logging into a GnollHack server account is required for Save Transfer. Please go to Server Posting section in Settings to set this up.", "OK");
+                VaultGrid.IsEnabled = true;
+                return;
+            }
+
+            if (!GHApp.IsCloudStorageAvailable(GHCloudArea.SaveTransfer))
+            {
+                await ShowMessagePopupAsync("Save Transfer Unavailable", "Cloud save transfer is temporarily unavailable.", "OK");
+                VaultGrid.IsEnabled = true;
+                return;
+            }
+
+            AppUtils.PlayButtonClickedSound();
+            var transferPage = new SaveTransferPage();
+            await GHApp.PushModalPageAsync(transferPage);
+            await transferPage.RefreshAsync();
             VaultGrid.IsEnabled = true;
         }
 
@@ -532,57 +705,70 @@ namespace GnollHackX.Pages.MainScreen
             bool handled = false;
             try
             {
-                MainThread.BeginInvokeOnMainThread(async () =>
+                /* handled is read as soon as this method returns, so the key is resolved
+                   synchronously here; the dispatched lambda yields at its first await */
+                Func<Task> pending = null;
+                switch (key)
                 {
-                    try
+                    case (int)'t':
+                    case (int)'T':
+                        if (VaultGrid.IsEnabled)
+                            pending = OpenTopScorePage;
+                        handled = true;
+                        break;
+                    case (int)'a':
+                    case (int)'A':
+                        if (VaultGrid.IsEnabled)
+                            pending = OpenAchievementsPage;
+                        handled = true;
+                        break;
+                    case (int)'l':
+                    case (int)'L':
+                        if (VaultGrid.IsEnabled)
+                            pending = OpenLibraryPage;
+                        handled = true;
+                        break;
+                    case (int)'m':
+                    case (int)'M':
+                        if (VaultGrid.IsEnabled)
+                            pending = OpenMusicPage;
+                        handled = true;
+                        break;
+                    case (int)'s':
+                    case (int)'S':
+                        if (VaultGrid.IsEnabled)
+                            pending = OpenSnapshotPage;
+                        handled = true;
+                        break;
+                    case (int)'r':
+                    case (int)'R':
+                        if (VaultGrid.IsEnabled)
+                            pending = OpenReplayPage;
+                        handled = true;
+                        break;
+                    case (int)'f':
+                    case (int)'F':
+                        if (VaultGrid.IsEnabled)
+                            pending = OpenSaveTransferPage;
+                        handled = true;
+                        break;
+                    default:
+                        break;
+                }
+                if (pending != null)
+                {
+                    MainThread.BeginInvokeOnMainThread(async () =>
                     {
-                        switch (key)
+                        try
                         {
-                            case (int)'t':
-                            case (int)'T':
-                                if (VaultGrid.IsEnabled)
-                                    await OpenTopScorePage();
-                                handled = true;
-                                break;
-                            case (int)'a':
-                            case (int)'A':
-                                if (VaultGrid.IsEnabled)
-                                    await OpenAchievementsPage();
-                                handled = true;
-                                break;
-                            case (int)'l':
-                            case (int)'L':
-                                if (VaultGrid.IsEnabled)
-                                    await OpenLibraryPage();
-                                handled = true;
-                                break;
-                            case (int)'m':
-                            case (int)'M':
-                                if (VaultGrid.IsEnabled)
-                                    await OpenMusicPage();
-                                handled = true;
-                                break;
-                            case (int)'s':
-                            case (int)'S':
-                                if (VaultGrid.IsEnabled)
-                                    await OpenSnapshotPage();
-                                handled = true;
-                                break;
-                            case (int)'r':
-                            case (int)'R':
-                                if (VaultGrid.IsEnabled)
-                                    await OpenReplayPage();
-                                handled = true;
-                                break;
-                            default:
-                                break;
+                            await pending();
                         }
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine(ex);
-                    }
-                });
+                        catch (Exception ex)
+                        {
+                            GHApp.ReportCaughtException(ex);
+                        }
+                    });
+                }
             }
             catch (Exception ex)
             {
@@ -590,5 +776,19 @@ namespace GnollHackX.Pages.MainScreen
             }
             return handled;
         }
+
+        public bool IsPopupOpen => MessagePopup.IsPopupOpen;
+        public void ClosePopup() => MessagePopup.ClosePopup();
+        public bool SendKeyToPopup(int key, bool isCtrl, bool isMeta) => MessagePopup.SendKeyToPopup(key, isCtrl, isMeta);
+        public bool SendSpecialKeyToPopup(GHSpecialKey spkey, bool isCtrl, bool isMeta, bool isShift) => MessagePopup.SendSpecialKeyToPopup(spkey, isCtrl, isMeta, isShift);
+        public Task<bool> ShowMessagePopupAsync(string title, string message, string okButtonText, string cancelButtonText = null,
+#if GNH_MAUI
+            Microsoft.Maui.Graphics.Color titleColor = null, bool acceptEnterSpaceForOkCancel = false
+#else
+            Color? titleColor = null, bool acceptEnterSpaceForOkCancel = false
+#endif
+            ) => MessagePopup.ShowMessagePopupAsync(title, message, okButtonText, cancelButtonText, titleColor, acceptEnterSpaceForOkCancel);
     }
 }
+
+

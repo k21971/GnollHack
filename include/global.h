@@ -57,9 +57,6 @@
  * DUMB if needed is defined in CFLAGS
  */
 #ifdef DUMB
-#ifdef BITFIELDS
-#undef BITFIELDS
-#endif
 #ifndef STUPID
 #define STUPID
 #endif
@@ -110,11 +107,6 @@ typedef xchar boolean; /* 0 or 1 */
 
 /* #define SPECIALIZATION */ /* do "specialized" version of new topology */
 
-#ifdef BITFIELDS
-#define Bitfield(x, n) unsigned x : n
-#else
-#define Bitfield(x, n) uchar x
-#endif
 
 #define SIZE(x) (int)(sizeof(x) / sizeof(x[0]))
 
@@ -180,8 +172,16 @@ typedef xchar boolean; /* 0 or 1 */
 #include "droidconf.h"
 #endif
 
+#ifdef GNH_LINUX
+#include "linuxconf.h"
+#endif
+
 #ifdef GNH_IOS
 #include "iosconf.h"
+#endif
+
+#ifdef GNH_MAC
+#include "macosconf.h"
 #endif
 
 #ifdef GNH_WIN
@@ -311,9 +311,9 @@ typedef xchar boolean; /* 0 or 1 */
 
 /* primitive memory leak debugging; see alloc.c */
 #ifdef MONITOR_HEAP
-extern int64_t *FDECL(nhalloc, (size_t, const char *, int));
-extern void FDECL(nhfree, (genericptr_t, const char *, int));
-extern char *FDECL(nhdupstr, (const char *, const char *, int));
+extern int64_t *nhalloc(size_t, const char *, int);
+extern void nhfree(genericptr_t, const char *, int);
+extern char *nhdupstr(const char *, const char *, int);
 #ifndef __FILE__
 #define __FILE__ ""
 #endif
@@ -324,11 +324,11 @@ extern char *FDECL(nhdupstr, (const char *, const char *, int));
 #define free(a) nhfree(a, __FILE__, (int) __LINE__)
 #define dupstr(s) nhdupstr(s, __FILE__, (int) __LINE__)
 #else /* !MONITOR_HEAP */
-extern long *FDECL(alloc, (size_t));  /* alloc.c */
-extern char *FDECL(dupstr, (const char *)); /* ditto */
+extern long *alloc(size_t);  /* alloc.c */
+extern char *dupstr(const char *); /* ditto */
 #endif
-extern char* FDECL(setstr, (const char*, CHAR_P)); /* ditto */
-extern char* FDECL(cpystr, (const char*, const char*)); /* ditto */
+extern char* setstr(const char*, char); /* ditto */
+extern char* cpystr(const char*, const char*); /* ditto */
 
 #include "integer.h"
 
@@ -422,6 +422,7 @@ struct savefile_info {
 
 #define MAXULEV 50 /* max character experience level */
 #define MAX_MONSTER_LEVEL 127 /* max m_lev for a monster, maximum value for a signed char */
+#define MIN_GROWUP_LEV_LIMIT 5 /* arbitrary */
 
 #define MAXMONNO 240 /* extinct monst after this number created (JG -- doubled) */
 #define MHPMAX 500   /* maximum monster hp (JG -- seems to apply only to worms...) */
@@ -469,6 +470,9 @@ struct savefile_info {
 #define LL_GAME_RESTORE 0x20000 /* Game restore when uploading to cloud */
 #define LL_GAME_SAVE    0x40000 /* Game save when uploading to cloud */
 
+#define LL_AI           0x80000 /* Extra information for the AI snapshot; kept
+                                 * in the game log only and shown nowhere else */
+
 /* #chronicle details */
 /* 'major' events for dumplog; inclusion or exclusion here may need tuning */
 #define LL_majors                                                        \
@@ -476,6 +480,7 @@ struct savefile_info {
      | LL_ARTIFACT | LL_GENOCIDE | LL_DUMP) /* explicitly for dumplog */
 #define majorevent(m) (((m)->flags & LL_majors) != 0)
 #define spoilerevent(m) (((m)->flags & LL_SPOILER) != 0)
+#define aionlyevent(m) (((m)->flags & LL_AI) != 0)
 
 #define LL_postables                                                        \
     (LL_WISH | LL_ACHIEVE | LL_UMONST | LL_DIVINEGIFT | LL_LIFESAVE \
@@ -485,6 +490,14 @@ struct savefile_info {
 /* Supply GnollHack_enter macro if not supplied by port */
 #ifndef GnollHack_enter
 #define GnollHack_enter(argc, argv) ((void) 0)
+#endif
+
+/* The legacy ports have a real, fatal error() (sys/winnt/winnt.c); the
+   distinctions the modern ports draw between these do not exist there. */
+#ifndef GNH_MOBILE
+#define fatal_error error
+#define nonfatal_error debugprint
+#define silent_nonfatal_error debugprint
 #endif
 
 

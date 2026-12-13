@@ -10,42 +10,40 @@
 
 extern boolean notonhead;
 
-STATIC_VAR NEARDATA boolean vis, far_noise;
-STATIC_VAR NEARDATA int64_t noisetime;
-STATIC_VAR NEARDATA struct obj *otmp;
+static NEARDATA boolean vis, far_noise;
+static NEARDATA int64_t noisetime;
+static NEARDATA struct obj *otmp;
 
-STATIC_VAR const char brief_feeling[] =
+static const char brief_feeling[] =
     "have a %s feeling for a moment, then it passes.";
 
-STATIC_DCL char *FDECL(mon_nam_too, (char *, struct monst *, struct monst *));
-STATIC_DCL int FDECL(hitmm, (struct monst *, struct monst *, struct attack *, struct obj*));
-STATIC_DCL int FDECL(gazemm, (struct monst *, struct monst *,
-                              struct attack *));
-STATIC_DCL int FDECL(gulpmm, (struct monst *, struct monst *,
-                              struct attack *));
-STATIC_DCL int FDECL(explmm, (struct monst *, struct monst *,
-                              struct attack *));
-STATIC_DCL int FDECL(mdamagem, (struct monst *, struct monst *, struct attack *, struct obj*));
-STATIC_DCL void FDECL(mswingsm, (struct monst *, struct monst *,
-                                 struct obj *, int));
-STATIC_DCL void FDECL(noises, (struct monst *, struct attack *));
-STATIC_DCL void FDECL(missmm, (struct monst *, struct monst *,
-                               struct attack *));
-STATIC_DCL int FDECL(passivemm, (struct monst *, struct monst *,
-                                 BOOLEAN_P, int));
+static char *mon_nam_too(char *, struct monst *, struct monst *);
+static int hitmm(struct monst *, struct monst *, struct attack *, struct obj*);
+static int gazemm(struct monst *, struct monst *,
+                              struct attack *);
+static int gulpmm(struct monst *, struct monst *,
+                              struct attack *);
+static int explmm(struct monst *, struct monst *,
+                              struct attack *);
+static int mdamagem(struct monst *, struct monst *, struct attack *, struct obj*);
+static void mswingsm(struct monst *, struct monst *,
+                                 struct obj *, int);
+static void noises(struct monst *, struct attack *);
+static void missmm(struct monst *, struct monst *,
+                               struct attack *);
+static int passivemm(struct monst *, struct monst *,
+                                 boolean, int);
 
 /* Needed for the special case of monsters wielding vorpal blades (rare).
  * If we use this a lot it should probably be a parameter to mdamagem()
  * instead of a global variable.
  */
-STATIC_VAR int dieroll;
+static int dieroll;
 
 /* returns mon_nam(mon) relative to other_mon; normal name unless they're
    the same, in which case the reference is to {him|her|it} self */
-STATIC_OVL char *
-mon_nam_too(outbuf, mon, other_mon)
-char *outbuf;
-struct monst *mon, *other_mon;
+static char *
+mon_nam_too(char *outbuf, struct monst *mon, struct monst *other_mon)
 {
     if (mon != other_mon)
         Strcpy(outbuf, mon_nam(mon));
@@ -65,10 +63,8 @@ struct monst *mon, *other_mon;
     return outbuf;
 }
 
-STATIC_OVL void
-noises(magr, mattk)
-register struct monst *magr;
-register struct attack *mattk;
+static void
+noises(struct monst *magr, struct attack *mattk)
 {
     boolean farq = (distu(magr->mx, magr->my) > 15);
 
@@ -82,11 +78,9 @@ register struct attack *mattk;
     }
 }
 
-STATIC_OVL
+static
 void
-missmm(magr, mdef, mattk)
-register struct monst *magr, *mdef;
-struct attack *mattk;
+missmm(struct monst *magr, struct monst *mdef, struct attack *mattk)
 {
     const char *fmt;
     char buf[BUFSZ], mdef_name[BUFSZ];
@@ -124,11 +118,9 @@ struct attack *mattk;
  */
  /* have monsters fight each other */
 int
-fightm(mtmp, attack_only_hostiles)
-register struct monst *mtmp;
-boolean attack_only_hostiles;
+fightm(struct monst *mtmp, boolean attack_only_hostiles)
 {
-    register struct monst *mon, *nmon;
+    struct monst *mon, *nmon;
     int result, has_u_swallowed;
 #ifdef LINT
     nmon = 0;
@@ -216,9 +208,7 @@ boolean attack_only_hostiles;
  *                 returns same results as mattackm().
  */
 int
-mdisplacem(magr, mdef, quietly)
-register struct monst *magr, *mdef;
-boolean quietly;
+mdisplacem(struct monst *magr, struct monst *mdef, boolean quietly)
 {
     struct permonst *pa, *pd;
     int tx, ty, fx, fy;
@@ -244,15 +234,19 @@ boolean quietly;
         && magr->my != mdef->my)
         return MM_MISS;
 
+    /* Do not displace worms. */
+    if (magr->wormno || mdef->wormno || is_tailed_long_worm(magr->data) || is_tailed_long_worm(mdef->data))
+        return MM_MISS;
+
     update_m_facing(magr, mdef->mx - magr->mx, FALSE);
 
     /* undetected monster becomes un-hidden if it is displaced */
-    if (mdef->mundetected)
-        mdef->mundetected = 0;
+    if (is_mon_mundetected(mdef))
+        set_mon_mundetected(mdef, 0);
     if (M_AP_TYPE(mdef) && M_AP_TYPE(mdef) != M_AP_MONSTER)
         seemimic(mdef);
     /* wake up the displaced defender */
-    mdef->msleeping = 0;
+    set_mon_msleeping(mdef, 0);
     mdef->mstrategy &= ~STRAT_WAITMASK;
     finish_meating(mdef);
 
@@ -319,8 +313,7 @@ boolean quietly;
  * In the case of exploding monsters, the monster dies as well.
  */
 int
-mattackm(magr, mdef)
-register struct monst *magr, *mdef;
+mattackm(struct monst *magr, struct monst *mdef)
 {
     int i,          /* loop counter */
         tmp,        /* amour class difference */
@@ -344,6 +337,7 @@ register struct monst *magr, *mdef;
         return MM_MISS;
 
     //reset_monster_origin_coordinates(&youmonst);
+    debugprint("mattackm: magr: mnum=%d, mx=%d, my=%d, mdef: mnum=%d, mx=%d, my=%d, moves=%lld", magr->mnum, magr->mx, magr->my, mdef->mnum, mdef->mx, mdef->my, (long long)moves);
 
     /* Update facing */
     update_m_facing(magr, mdef->mx - magr->mx, TRUE);
@@ -353,14 +347,41 @@ register struct monst *magr, *mdef;
     if (is_confused(mdef) || !mon_can_move(mdef))
     {
         tmp += 4;
-        mdef->msleeping = 0;
+        set_mon_msleeping(mdef, 0);
         refresh_m_tile_gui_info(mdef, FALSE);
     }
 
-    /* undetect monsters become un-hidden if they are attacked */
-    if (mdef->mundetected) 
+    boolean played_stumble_sound = FALSE;
+    if (has_illusory_appearance(magr->data) && !is_peaceful(magr) && M_AP_TYPE(magr) != M_AP_NOTHING && canseemon(magr) && distmin(mdef->mx, mdef->my, magr->mx, magr->my) <= 1)
     {
-        mdef->mundetected = 0;
+        char nambuf[BUFSZ];
+        Strcpy(nambuf, Monnam(magr));
+        seemimic(magr);
+        if (!Can_detect_mimic(magr))
+        {
+            play_sfx_sound_at_location(SFX_STUMBLE_ON_MIMIC, magr->mx, magr->my);
+            played_stumble_sound = TRUE;
+            pline_ex(ATR_NONE, CLR_MSG_WARNING, "Wait!  %s is %s!", nambuf, a_monnam(magr));
+        }
+    }
+
+    if (has_illusory_appearance(mdef->data) && !is_peaceful(mdef) && M_AP_TYPE(mdef) != M_AP_NOTHING && canseemon(mdef) && !Can_detect_mimic(mdef) && distmin(mdef->mx, mdef->my, magr->mx, magr->my) <= 1)
+    {
+        char nambuf[BUFSZ];
+        Strcpy(nambuf, Monnam(mdef));
+        seemimic(mdef);
+        if (!Can_detect_mimic(magr))
+        {
+            if (!played_stumble_sound)
+                play_sfx_sound_at_location(SFX_STUMBLE_ON_MIMIC, mdef->mx, mdef->my);
+            pline_ex(ATR_NONE, CLR_MSG_WARNING, "Wait!  %s is %s!", nambuf, a_monnam(mdef));
+        }
+    }
+
+    /* undetect monsters become un-hidden if they are attacked */
+    if (is_mon_mundetected(mdef)) 
+    {
+        set_mon_mundetected(mdef, 0);
         newsym(mdef->mx, mdef->my);
         if (canseemon(mdef) && !sensemon(mdef))
         {
@@ -537,8 +558,8 @@ register struct monst *magr, *mdef;
                         {
                             if (flags.verbose && !Blind && vis)
                                 pline("%s %s %s!",
-                                    s_suffix(Monnam(magr)),
-                                    aobjnam(otmp, "strike"),
+                                    Monnam_possessive_ex(magr, cxname(otmp), "wielded by"),
+                                    otense(otmp, "strike"),
                                     strikeindex == 1 ? "a second time" : strikeindex == 2 ? "a third time" : "once more");
 
                         }
@@ -569,12 +590,12 @@ register struct monst *magr, *mdef;
                             {
                                 set_to_zero = TRUE;
                                 if (canseemon(magr))
-                                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s shatters from the blow!", s_suffix(Monnam(magr)), xname(omonwep));
+                                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s shatters from the blow!", Monnam_possessive_ex(magr, xname(omonwep), "wielded by"));
                             }
                             else
                             {
                                 if (canseemon(magr))
-                                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "One of %s %s shatters from the blow!", s_suffix(mon_nam(magr)), xname(omonwep));
+                                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "One of %s shatters from the blow!", mon_nam_possessive_ex(magr, xname(omonwep), "wielded by"));
                             }
                             m_useup(magr, omonwep);
                             if (set_to_zero)
@@ -851,11 +872,8 @@ register struct monst *magr, *mdef;
 }
 
 /* Returns the result of mdamagem(). */
-STATIC_OVL int
-hitmm(magr, mdef, mattk, omonwep)
-register struct monst *magr, *mdef;
-struct attack *mattk;
-struct obj* omonwep;
+static int
+hitmm(struct monst *magr, struct monst *mdef, struct attack *mattk, struct obj *omonwep)
 {
     if (vis) 
     {
@@ -902,7 +920,7 @@ struct obj* omonwep;
                 Sprintf(buf, "%s touches", magr_name);
                 break;
             case AT_TENT:
-                Sprintf(buf, "%s tentacles suck", s_suffix(magr_name));
+                Sprintf(buf, "%s suck", name_possessive(magr_name, "tentacles"));
                 break;
             case AT_TAIL:
                 Sprintf(buf, "%s lashes %s tail at", magr_name, mhis(magr));
@@ -930,10 +948,8 @@ struct obj* omonwep;
 }
 
 /* Returns the same values as mdamagem(). */
-STATIC_OVL int
-gazemm(magr, mdef, mattk)
-register struct monst *magr, *mdef;
-struct attack *mattk;
+static int
+gazemm(struct monst *magr, struct monst *mdef, struct attack *mattk)
 {
     if (!magr || !mdef || !mattk)
         return 0;
@@ -942,7 +958,7 @@ struct attack *mattk;
     if (dist2(magr->mx, magr->my, mdef->mx, mdef->my) > range * range)
         return 0; /* Out of range */
 
-    if ((mattk->aflags & ATTKFLAG_MUST_SEE_TARGET) && !m_cansee_m(magr, mdef))
+    if ((mattk->aflags & ATTKFLAGS_MUST_SEE_TARGET) && !m_cansee_m(magr, mdef))
         return 0;
 
     char buf[BUFSZ];
@@ -958,7 +974,7 @@ struct attack *mattk;
     }
 
     if (is_cancelled(magr)|| is_blinded(magr) || is_blinded(mdef)
-        || (is_invisible(magr) && !has_see_invisible(mdef)) || is_sleeping(mdef))
+        || (is_invisible(magr) && !can_mon_see_invisible(mdef)) || is_sleeping(mdef))
     {
         if (vis && canspotmon(mdef))
             pline("but nothing happens.");
@@ -970,7 +986,7 @@ struct attack *mattk;
         if (canseemon(mdef))
         {
             play_sfx_sound_at_location(SFX_GENERAL_REFLECTS, mdef->mx, mdef->my);
-            (void)mon_reflects(mdef, "The gaze is reflected away by %s %s.");
+            (void)mon_reflects(mdef, "The gaze is reflected away by %s.");
         }
         if (!is_blinded(mdef)) 
         {
@@ -979,12 +995,11 @@ struct attack *mattk;
                 if (canseemon(magr))
                 {
                     play_sfx_sound_at_location(SFX_GENERAL_REFLECTS, magr->mx, magr->my);
-                    (void)mon_reflects(magr,
-                        "The gaze is reflected away by %s %s.");
+                    (void)mon_reflects(magr, "The gaze is reflected away by %s.");
                 }
                 return MM_MISS;
             }
-            if (is_invisible(mdef) && !has_see_invisible(magr))
+            if (is_invisible(mdef) && !can_mon_see_invisible(magr))
             {
                 if (canseemon(magr)) 
                 {
@@ -1009,8 +1024,7 @@ struct attack *mattk;
 
 /* return True if magr is allowed to swallow mdef, False otherwise */
 boolean
-engulf_target(magr, mdef)
-struct monst *magr, *mdef;
+engulf_target(struct monst *magr, struct monst *mdef)
 {
     struct rm *lev;
     int dx, dy;
@@ -1019,9 +1033,13 @@ struct monst *magr, *mdef;
     if (mdef->data->msize >= MZ_HUGE)
         return FALSE;
 
+    /* can't swallow long worms */
+    if (mdef->wormno || is_tailed_long_worm(mdef->data))
+        return FALSE;
+
     /* (hypothetical) engulfers who can pass through walls aren't
      limited by rock|trees|bars */
-    if ((magr == &youmonst) ? Passes_walls : passes_walls(magr->data))
+    if ((magr == &youmonst) ? Passwall : passes_walls(magr->data))
         return TRUE;
 
     /* don't swallow something in a spot where attacker wouldn't
@@ -1040,10 +1058,8 @@ struct monst *magr, *mdef;
 }
 
 /* Returns the same values as mattackm(). */
-STATIC_OVL int
-gulpmm(magr, mdef, mattk)
-register struct monst *magr, *mdef;
-register struct attack *mattk;
+static int
+gulpmm(struct monst *magr, struct monst *mdef, struct attack *mattk)
 {
     xchar ax, ay, dx, dy;
     int status;
@@ -1065,7 +1081,7 @@ register struct attack *mattk;
     for (obj = mdef->minvent; obj; obj = obj->nobj)
         (void) snuff_lit(obj);
 
-    if (mdef->cham >= LOW_PM && is_vampshifter(mdef)
+    if (is_vampshifter(mdef)
         && newcham(mdef, &mons[mdef->cham], mdef->cham_subtype, FALSE, FALSE))
     {
         if (vis)
@@ -1142,10 +1158,8 @@ register struct attack *mattk;
     return status;
 }
 
-STATIC_OVL int
-explmm(magr, mdef, mattk)
-struct monst *magr, *mdef;
-struct attack *mattk;
+static int
+explmm(struct monst *magr, struct monst *mdef, struct attack *mattk)
 {
     int result;
 
@@ -1214,7 +1228,7 @@ struct attack *mattk;
     /* Kill off aggressor if it didn't die. */
     if (!(result & MM_AGR_DIED))
     {
-        boolean was_leashed = (magr->mleashed != 0);
+        boolean was_leashed = (is_mon_mleashed(magr));
 
         mondead_with_flags(magr, MONDEAD_FLAGS_NO_DEATH_ACTION);
         if (!DEADMONSTER(magr))
@@ -1250,11 +1264,8 @@ struct attack *mattk;
 /*
  *  See comment at top of mattackm(), for return values.
  */
-STATIC_OVL int
-mdamagem(magr, mdef, mattk, omonwep)
-register struct monst *magr, *mdef;
-register struct attack *mattk;
-register struct obj* omonwep;
+static int
+mdamagem(struct monst *magr, struct monst *mdef, struct attack *mattk, struct obj *omonwep)
 {
     struct obj *obj;
     char buf[BUFSZ];
@@ -1268,6 +1279,7 @@ register struct obj* omonwep;
     //boolean objectshatters = FALSE;
     int critstrikeroll = rn2(100);
     enum hit_tile_types hit_tile = HIT_GENERAL;
+    struct obj* otmp2 = 0;
 
     int extratmp = 0;
     double damage = 0;
@@ -1394,8 +1406,20 @@ register struct obj* omonwep;
     case AD_WERE:
     case AD_HEAL:
     case AD_PHYS:
- physical:
-        if (mattk->aatyp == AT_KICK && thick_skinned(pd)) 
+  physical:
+        if (is_shade(pd) 
+            && !(omonwep && shade_glare(omonwep, mdef))
+            && magr->data->body_material_type != MAT_SILVER /* Not silver monster */
+            && !is_angel(magr->data) /* Not blessed monster */
+            && !(mattk->aatyp == AT_CLAW && (magr->worn_item_flags & W_ARMG) != 0 && (otmp2 = which_armor(mdef, W_ARMS)) != 0 && (obj_counts_as_silver(otmp2) || is_obj_blessed(otmp2))) /* Not silver or blessed gauntlets */
+            )
+        {
+            damage = 0;
+            if (vis && canseemon(mdef) && !hittxtalreadydisplayed)
+                pline("But the attack passes harmlessly through %s.", mon_nam(mdef));
+            hittxtalreadydisplayed = TRUE;
+        }
+        else if (mattk->aatyp == AT_KICK && thick_skinned(pd)) 
         {
             damage = 0;
         } 
@@ -1472,6 +1496,7 @@ register struct obj* omonwep;
                 pline("May %s roast in peace.", mon_nam(mdef));
             return (MM_DEF_DIED | (grow_up(magr, mdef) ? 0 : MM_AGR_DIED));
         }
+        mburn_away_slime(mdef, vis && canseemon(mdef));
         damage += adjust_damage(destroy_mitem(mdef, SCROLL_CLASS, AD_FIRE), magr, mdef, AD_FIRE, ADFLAGS_NONE);
         damage += adjust_damage(destroy_mitem(mdef, SPBOOK_CLASS, AD_FIRE), magr, mdef, AD_FIRE, ADFLAGS_NONE);
         if (is_mon_immune_to_fire(mdef))
@@ -1698,7 +1723,7 @@ register struct obj* omonwep;
             if (vis && canspotmon(mdef) && !is_paralyzed(mdef))
             {
                 play_sfx_sound_at_location(SFX_SHARPNESS_SLICE, mdef->mx, mdef->my);
-                pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s strike slices a part of %s off!", s_suffix(Monnam(magr)), mon_nam(mdef));
+                pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s slices a part of %s off!", Monnam_possessive(magr, "strike"), mon_nam(mdef));
             }
             damage += adjust_damage((mdef->mhpmax * SHARPNESS_MAX_HP_PERCENTAGE_DAMAGE) / 100, magr, mdef, AD_PHYS, ADFLAGS_NONE);
         }
@@ -1728,7 +1753,7 @@ register struct obj* omonwep;
     case AD_BLND:
         if (can_blnd(magr, mdef, mattk->aatyp, (struct obj *) 0)) 
         {
-            register unsigned rnd_tmp;
+            unsigned rnd_tmp;
 
             if (vis && !is_blinded(mdef) && canspotmon(mdef))
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is blinded.", Monnam(mdef));
@@ -1746,10 +1771,10 @@ register struct obj* omonwep;
                 pline("%s gazes at %s but without effect.", Monnam(magr), mon_nam(mdef));
             break;
         }
-        else if (is_blinded(magr) || (is_invisible(mdef) && !has_see_invisible(magr)))
+        else if (is_blinded(magr) || (is_invisible(mdef) && !can_mon_see_invisible(magr)))
         {
             if (canseemon(magr))
-                pline("%s stares blindly at %s general direction.", Monnam(magr), s_suffix(mon_nam(mdef)));
+                pline("%s stares blindly at %s.", Monnam(magr), mon_nam_possessive(mdef, "general direction"));
             break;
         }
 #if 0
@@ -1759,7 +1784,7 @@ register struct obj* omonwep;
             {
                 pline("%s gazes at %s.", Monnam(magr), mon_nam(mdef));
                 play_sfx_sound_at_location(SFX_GENERAL_REFLECTS, mdef->mx, mdef->my);
-                (void)mon_reflects(mdef, "The gaze is reflected away by %s %s!");
+                (void)mon_reflects(mdef, "The gaze is reflected away by %s!");
             }
             break;
         }
@@ -1817,8 +1842,8 @@ register struct obj* omonwep;
                 if (vis && canseemon(mdef))
                 {
                     play_sfx_sound_at_location(SFX_VANISHES_IN_PUFF_OF_SMOKE, mdef->mx, mdef->my);
-                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Some writing vanishes from %s head!",
-                          s_suffix(mon_nam(mdef)));
+                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Some writing vanishes from %s!",
+                          mon_nam_possessive(mdef, mbodypart(mdef, HEAD)));
                     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is destroyed!", Monnam(mdef));
                 }
                 mondied(mdef);
@@ -1895,7 +1920,7 @@ register struct obj* omonwep;
             break;
         /* find an object to steal, non-cursed if magr is tame */
         for (obj = mdef->minvent; obj; obj = obj->nobj)
-            if (!is_tame(magr) || !obj->cursed)
+            if (!is_tame(magr) || !is_obj_cursed(obj))
                 break;
 
         if (obj)
@@ -1970,8 +1995,7 @@ register struct obj* omonwep;
             if (vis && canspotmon(magr))
             {
                 play_sfx_sound_at_location(SFX_MONSTER_IS_POISONED, mdef->mx, mdef->my);
-                pline("%s %s was poisoned!", s_suffix(Monnam(magr)),
-                    mpoisons_subj(magr, mattk));
+                pline("%s was poisoned!", Monnam_possessive(magr, mpoisons_subj(magr, mattk)));
 
             }
             if (resists_poison(mdef)) 
@@ -2017,9 +2041,9 @@ register struct obj* omonwep;
             if (vis && canspotmon(magr) && canseemon(mdef)) 
             {
                 play_sfx_sound_at_location(SFX_HELMET_BLOCKS_ATTACK, mdef->mx, mdef->my);
-                Strcpy(buf, s_suffix(Monnam(mdef)));
-                pline("%s helmet blocks %s attack to %s head.", buf,
-                      s_suffix(mon_nam(magr)), mhis(mdef));
+                Strcpy(buf, Monnam_possessive_ex(mdef, "helmet", "worn by"));
+                pline("%s blocks %s to %s %s.", buf,
+                      mon_nam_possessive(magr, "attack"), mhis(mdef), mbodypart(mdef, HEAD));
             }
             break;
         }
@@ -2032,7 +2056,7 @@ register struct obj* omonwep;
         {
             hit_tile = HIT_SLIMED;
             play_sfx_sound_at_location(SFX_START_SLIMING, mdef->mx, mdef->my);
-            start_delayed_sliming(mdef, FALSE);
+            start_delayed_sliming(mdef, magr, FALSE);
 #if 0
             if (!munslime(mdef, FALSE) && !DEADMONSTER(mdef)) {
                 if (newcham(mdef, &mons[PM_GREEN_SLIME], 0, FALSE,
@@ -2196,7 +2220,7 @@ register struct obj* omonwep;
     int hp_after = mdef->mhp;
     int damagedealt = hp_before - hp_after;
     update_mon_maxhp(mdef);
-    if (is_long_worm_with_tail(mdef->data) && isok(bhitpos.x, bhitpos.y) && !is_wseg_head(mdef, bhitpos.x, bhitpos.y))
+    if (is_tailed_long_worm(mdef->data) && isok(bhitpos.x, bhitpos.y) && !is_wseg_head(mdef, bhitpos.x, bhitpos.y))
         play_monster_weapon_hit_sound_at_location(magr, HIT_SURFACE_SOURCE_MONSTER, monst_to_any(mdef), get_pm_attack_index(magr->data, mattk), omonwep, damage, 0, bhitpos.x, bhitpos.y); 
     else
         play_monster_weapon_hit_sound(magr, HIT_SURFACE_SOURCE_MONSTER, monst_to_any(mdef), get_pm_attack_index(magr->data, mattk), omonwep, damage, 0);
@@ -2254,7 +2278,7 @@ register struct obj* omonwep;
              * DGST monsters don't die from undead corpses
              */
             num = mdef->mnum;
-            if (is_tame(magr) && !magr->isminion
+            if (is_tame(magr) && !is_mon_isminion(magr)
                 && !(mvitals[num].mvflags & MV_NOCORPSE)) 
             {
                 struct obj* virtualcorpse = mksobj(CORPSE, FALSE, FALSE, FALSE);
@@ -2278,11 +2302,11 @@ register struct obj* omonwep;
              * after monkilled() to provide better message ordering */
             if (mdef->cham >= LOW_PM)
             {
-                (void) newcham(magr, (struct permonst *) 0, 0, FALSE, TRUE);
+                (void) newcham_ex(magr, (struct permonst *) 0, 0, FALSE, TRUE, standard_poly_rnd_duration(), FALSE, FALSE, FALSE, FALSE);
             }
             else if (pd == &mons[PM_GREEN_SLIME] && !resists_slime(magr)) 
             {
-                (void) newcham(magr, &mons[PM_GREEN_SLIME], 0, FALSE, TRUE);
+                (void) newcham_ex(magr, &mons[PM_GREEN_SLIME], 0, FALSE, TRUE, -1, TRUE, is_peaceful(mdef), is_tame(mdef), FALSE);
             }
             else if (pd == &mons[PM_WRAITH] || pd == &mons[PM_SPECTRE] || pd == &mons[PM_KING_WRAITH])
             {
@@ -2304,10 +2328,7 @@ register struct obj* omonwep;
 }
 
 void
-paralyze_monst(mon, amt, verbosely)
-struct monst *mon;
-int amt;
-boolean verbosely;
+paralyze_monst(struct monst *mon, int amt, boolean verbosely)
 {
     if (verbosely)
     {
@@ -2325,10 +2346,7 @@ boolean verbosely;
 /* `mon' is hit by a sleep attack; return 1 if it's affected, 0 otherwise */
 /* lvl needs to specified only if otmp == 0, level -1 == cannot be resisted */
 int
-sleep_monst(mon, origobj, origmonst, amt, saving_throw_adjustment, tellstyle)
-struct monst *mon, *origmonst;
-struct obj* origobj;
-int amt, saving_throw_adjustment, tellstyle;
+sleep_monst(struct monst *mon, struct obj *origobj, struct monst *origmonst, int amt, int saving_throw_adjustment, int tellstyle)
 {
     if (!mon)
         return 0;
@@ -2395,8 +2413,7 @@ int amt, saving_throw_adjustment, tellstyle;
 
 /* sleeping grabber releases, engulfer doesn't; don't use for paralysis! */
 void
-slept_monst(mon)
-struct monst *mon;
+slept_monst(struct monst *mon)
 {
     if (!mon)
         return;
@@ -2404,16 +2421,14 @@ struct monst *mon;
     if (!mon_can_move(mon) && mon == u.ustuck
         && !sticks(youmonst.data) && !u.uswallow)
     {
-        pline("%s grip relaxes.", s_suffix(Monnam(mon)));
+        pline("%s relaxes.", Monnam_possessive(mon, "grip"));
         unstuck(mon);
     }
     newsym(mon->mx, mon->my);
 }
 
 void
-rustm(mdef, obj)
-struct monst *mdef;
-struct obj *obj;
+rustm(struct monst *mdef, struct obj *obj)
 {
     int dmgtyp = -1, chance = 1;
 
@@ -2440,11 +2455,8 @@ struct obj *obj;
         (void) erode_obj(obj, (char *) 0, dmgtyp, EF_GREASE | EF_VERBOSE);
 }
 
-STATIC_OVL void
-mswingsm(magr, mdef, otemp, strikeindex)
-struct monst *magr, *mdef;
-struct obj *otemp;
-int strikeindex;
+static void
+mswingsm(struct monst *magr, struct monst *mdef, struct obj *otemp, int strikeindex)
 {
     if (flags.verbose && !Blind && mon_visible(magr)) 
     {
@@ -2459,17 +2471,14 @@ int strikeindex;
  * Passive responses by defenders.  Does not replicate responses already
  * handled above.  Returns same values as mattackm.
  */
-STATIC_OVL int
-passivemm(magr, mdef, mhit, mdead)
-register struct monst *magr, *mdef;
-boolean mhit;
-int mdead;
+static int
+passivemm(struct monst *magr, struct monst *mdef, boolean mhit, int mdead)
 {
     if (!magr || !mdef)
         return 0;
 
-    register struct permonst *mddat = mdef->data;
-    register struct permonst *madat = magr->data;
+    struct permonst *mddat = mdef->data;
+    struct permonst *madat = magr->data;
     char buf[BUFSZ];
     int i;
     double damage = 0;
@@ -2506,8 +2515,8 @@ int mdead;
             play_sfx_sound_at_location(SFX_MONSTER_GETS_SPLASHED_BY_ACID, mdef->mx, mdef->my);
             Strcpy(buf, Monnam(magr));
             if (canseemon(magr))
-                pline("%s is splashed by %s %s!", buf,
-                      s_suffix(mon_nam(mdef)), hliquid("acid"));
+                pline("%s is splashed by %s!", buf,
+                      mon_nam_possessive(mdef, hliquid("acid")));
             if (is_mon_immune_to_acid(magr)) 
             {
                 if (canseemon(magr))
@@ -2557,9 +2566,9 @@ int mdead;
                     && (is_invisible(magr) || !is_invisible(mdef))) 
                 {
                     /* construct format string; guard against '%' in Monnam */
-                    Strcpy(buf, s_suffix(Monnam(mdef)));
+                    Strcpy(buf, Monnam_possessive(mdef, "gaze"));
                     (void) strNsubst(buf, "%", "%%", 0);
-                    Strcat(buf, " gaze is reflected by %s %s.");
+                    Strcat(buf, " is reflected by %s.");
 
                     if (mon_reflects(magr, canseemon(magr) ? buf : (char*)0))
                     {
@@ -2572,8 +2581,8 @@ int mdead;
                     if(!resists_paralysis(mdef))
                     {
                         if (canseemon(magr))
-                            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is frozen by %s gaze!", buf,
-                                  s_suffix(mon_nam(mdef)));
+                            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is frozen by %s!", buf,
+                                  mon_nam_possessive(mdef, "gaze"));
                         play_sfx_sound_at_location(SFX_ACQUIRE_PARALYSIS, mdef->mx, mdef->my);
                         paralyze_monst(magr, basedmg, FALSE);
                     }
@@ -2636,22 +2645,24 @@ int mdead;
                 if (canseemon(magr)) 
                 {
                     if (flaming(mdef->data))
-                        pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is engulfed in %s flames, but they do not burn %s.", Monnam(magr), s_suffix(mon_nam(mdef)), mon_nam(magr));
+                        pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is engulfed in %s, but they do not burn %s.", Monnam(magr), mon_nam_possessive(mdef, "flames"), mon_nam(magr));
                     else
                         pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is mildly warmed.", Monnam(magr));
                     golemeffects(magr, AD_FIRE, damage);
                 }
                 damage = 0;
+                mburn_away_slime(magr, canseemon(magr));
                 break;
             }
             if (canseemon(magr))
             {
                 play_sfx_sound_at_location(SFX_MONSTER_ON_FIRE, mdef->mx, mdef->my);
                 if (flaming(mdef->data))
-                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is engulfed in %s flames!", Monnam(magr), s_suffix(mon_nam(mdef)));
+                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is engulfed in %s!", Monnam(magr), mon_nam_possessive(mdef, "flames"));
                 else
                     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is suddenly very hot!", Monnam(magr));
             }
+            mburn_away_slime(magr, canseemon(magr));
             break;
         case AD_ELEC:
             hit_tile = HIT_ELECTROCUTED;
@@ -2703,9 +2714,7 @@ assess_dmg:
 
 /* hero or monster has successfully hit target mon with drain energy attack */
 void
-xdrainenergym(mon, givemsg)
-struct monst *mon;
-boolean givemsg;
+xdrainenergym(struct monst *mon, boolean givemsg)
 {
     if (mon->mspec_used < 20 /* limit draining */
         && (attacktype(mon->data, AT_MAGC)
@@ -2720,8 +2729,7 @@ boolean givemsg;
 /* "aggressive defense"; what type of armor prevents specified attack
    from touching its target? */
 int64_t
-attk_protection(aatyp)
-int aatyp;
+attk_protection(int aatyp)
 {
     int64_t w_mask = 0L;
 
@@ -2769,7 +2777,7 @@ int aatyp;
 }
 
 void
-reset_mhitm(VOID_ARGS)
+reset_mhitm(void)
 {
     vis = far_noise = FALSE;
     noisetime = 0L;

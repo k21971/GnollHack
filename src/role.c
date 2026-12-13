@@ -64,9 +64,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       {  7, 10, 10, 13,  7,  7 },
       { 15, 20, 20, 20, 15, 10 },
-      /* Init   Lower  Higher */
-      { 11, 0, 1, 8, 1, 0 }, /* Hit points */
-      { 3, 3, 1, 3, 1, 3 }, /* Energy 1d3+1*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 11, 0, 0, 8, 1, 0 }, /* Hit points */
+      { 3, 4, 1, 3, 1, 3 }, /* Energy */
       MAXULEV,
       10,
       0,
@@ -143,9 +143,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       { 16, 7, 7, 15, 16, 6 },
       { 30, 6, 7, 20, 30, 7 },
-      /* Init   Lower  Higher */
-      { 17, 0, 1, 12, 3, 0 }, /* Hit points */
-      { 0, 1, 0, 2, 0, 2 }, /* Energy 1d3*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 17, 0, 0, 12, 3, 0 }, /* Hit points */
+      { 0, 2, 0, 2, 0, 2 }, /* Energy */
       MAXULEV,
       10,
       0,
@@ -208,7 +208,7 @@ const struct Role roles[] = {
       "Warrior with a club and a sling",
       { "Extra score from amulets of life saving and other amulets", "Can practice cannibalism", "", "", ""},
       PM_CAVEMAN,
-      PM_LITTLE_DOG,
+      PM_SABER_TOOTH_TIGER_CUB,
       PM_SHAMAN_KARNOV,
       PM_NEANDERTHAL,
       PM_TIAMAT,
@@ -222,9 +222,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       { 10, 7,  9,  7,  8, 6 },
       { 30, 5, 15, 15, 30, 5 },
-      /* Init   Lower  Higher */
-      { 16, 0, 1, 12, 3, 1 }, /* Hit points */
-      { 1, 5, 1, 2, 1, 2 }, /* Energy 1d3-1*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 16, 0, 0, 12, 3, 1 }, /* Hit points */
+      { 1, 6, 1, 2, 1, 2 }, /* Energy */
       MAXULEV,
       0,
       0,
@@ -300,9 +300,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       {  7,  13, 13, 10, 11, 16 },
       { 15, 20, 20, 15, 25, 5 },
-      /* Init   Lower  Higher */
-      { 11, 0, 1, 7, 1, 0 }, /* Hit points */
-      { 6, 2, 2, 3, 2, 3 }, /* Energy 1d4+3*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 11, 0, 0, 7, 1, 0 }, /* Hit points */
+      { 6, 3, 2, 3, 2, 3 }, /* Energy */
       MAXULEV,
       10,
       0,
@@ -378,9 +378,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       { 15,  7, 13,  8, 14, 16 },
       { 30, 5, 15, 20, 25, 5 },
-      /* Init   Lower  Higher */
-      { 15, 0, 1, 11, 3, 1 }, /* Hit points */
-      { 2, 3, 1, 2, 1, 2 }, /* Energy 1d3+2*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 15, 0, 0, 11, 3, 1 }, /* Hit points */
+      { 2, 4, 1, 2, 1, 2 }, /* Energy */
       MAXULEV,
       10,
       0,
@@ -463,9 +463,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       { 10,  7, 10, 10, 10, 10 },
       { 20, 10, 20, 20, 20, 10 },
-      /* Init   Lower  Higher */
-      { 12, 0, 1, 8, 2, 1 }, /* Hit points */
-      { 4, 3, 2, 2, 2, 2 }, /* Energy 1d4+2*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 12, 0, 0, 8, 2, 1 }, /* Hit points */
+      { 4, 4, 2, 2, 2, 2 }, /* Energy */
       MAXULEV,
       10,
       30,
@@ -542,9 +542,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       { 7,   7, 13,  7,  7,  7 },
       { 15, 10, 30, 15, 20, 10 },
-      /* Init   Lower  Higher */
-      { 12, 0, 1, 7, 1, 0 }, /* Hit points */
-      { 6, 2, 2, 3, 2, 3 },  /* Energy 1d4+4*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 12, 0, 0, 7, 1, 0 }, /* Hit points */
+      { 6, 3, 2, 3, 2, 3 },  /* Energy */
       MAXULEV,
       0,
       0,
@@ -622,9 +622,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       { 7,   7,  7, 16,  7,  6 },
       { 20, 10, 10, 30, 20, 10 },
-      /* Init   Lower  Higher */
-      { 10, 0, 1, 8, 1, 0 }, /* Hit points */
-      { 3, 1, 1, 2, 1, 2 },  /* Energy 1d3*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 10, 0, 0, 8, 1, 0 }, /* Hit points */
+      { 3, 2, 1, 2, 1, 2 },  /* Energy */
       MAXULEV,
       10,
       0,
@@ -715,9 +715,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       { 13,  9,  9, 14, 13, 12 },
       { 30, 5, 10, 30, 20, 5 },
-      /* Init   Lower  Higher */
-      { 13, 0, 1, 9, 1, 0 }, /* Hit points */
-      { 3, 1, 1, 2, 1, 2 },  /* Energy 1d3*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 13, 0, 0, 9, 1, 0 }, /* Hit points */
+      { 3, 2, 1, 2, 1, 2 },  /* Energy */
       MAXULEV,
       10,
       0,
@@ -793,9 +793,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       { 10,  8, 7, 10, 17, 6 },
       { 30, 10, 8, 30, 14, 8 },
-      /* Init   Lower  Higher */
-      { 13, 0, 1, 9, 2, 1 }, /* Hit points */
-      { 0, 2, 0, 2, 0, 2 }, /* Energy  1d4*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 13, 0, 0, 9, 2, 1 }, /* Hit points */
+      { 0, 3, 0, 2, 0, 2 }, /* Energy */
       MAXULEV,
       10,
       0,
@@ -871,9 +871,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       { 7,  10,  6,  7,  7, 10 },
       { 15, 10, 10, 15, 30, 20 },
-      /* Init   Lower  Higher */
-      { 12, 0, 1, 6, 1, 1 }, /* Hit points */
-      { 3, 3, 0, 5, 0, 5 }, /* Energy */
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 12, 0, 0, 6, 0, 2 }, /* Hit points */
+      { 3, 4, 1, 3, 1, 3 }, /* Energy */
       MAXULEV,
       0,
       0,
@@ -949,9 +949,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       { 10, 7, 7,  7, 10, 7 },
       { 30, 6, 7, 20, 30, 7 },
-      /* Init   Lower  Higher */
-      { 14, 0, 1, 10, 2, 0 }, /* Hit points */
-      { 0, 1, 0, 2, 0, 2 },  /* Energy 1d3-1*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 14, 0, 0, 10, 2, 0 }, /* Hit points */
+      { 0, 2, 0, 2, 0, 2 },  /* Energy */
       MAXULEV,
       0,
       0,
@@ -1028,9 +1028,9 @@ const struct Role roles[] = {
       /* Str Int Wis Dex Con Cha */
       {  7, 13,  7,  7,  7,  7 },
       { 10, 30, 10, 20, 20, 10 },
-      /* Init   Lower  Higher */
-      { 10, 0, 1, 6, 1, 1 }, /* Hit points */
-      { 8, 2, 3, 3, 3, 3 }, /* Energy 1d6+4*/
+      /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+      { 10, 0, 0, 6, 0, 2 }, /* Hit points */
+      { 8, 3, 2, 5, 2, 5 }, /* Energy */
       MAXULEV,
       0,
       0,
@@ -1097,7 +1097,7 @@ struct Role urole = {
     /* Str Int Wis Dex Con Cha */
     { 7, 7, 7, 7, 7, 7 },
     { 20, 15, 15, 20, 20, 10 },
-    /* Init   Lower  Higher */
+    /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
     { 10, 0, 0, 8, 1, 0 }, /* Hit points: initial z, d; low-levels z, d; high-level, z, d  */
     { 2, 0, 0, 2, 0, 3 }, /* Energy: initial z, d; low-levels z, d; high-level, z, d */
     14,
@@ -1163,9 +1163,9 @@ const struct Race races[] = {
         /*    Str     Int Wis Dex Con Cha */
         { 3, 3, 3, 3, 3, 3 },
         { STR18(100), 18, 18, 18, 18, 18 },
-        /* Init   Lower  Higher */
+        /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
         { 12, 0, 1, 2, 1, 0 }, /* Hit points */
-        { 1, 2, 0, 2, 0, 2 }  /* Energy 1d4*/
+        { 2, 3, 0, 2, 0, 2 }  /* Energy */
     },
     {
         "elf",
@@ -1186,9 +1186,9 @@ const struct Race races[] = {
         /*  Str    Int Wis Dex Con Cha */
         { 3, 3, 3, 3, 3, 3 },
         { 18, 20, 20, 18, 16, 18 },
-        /* Init   Lower  Higher */
-        { 10, 0, 1, 1, 1, 0 }, /* Hit points */
-        { 5, 5, 1, 2, 1, 2 }  /* Energy  1d6*/
+        /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
+        { 10, 0, 2, 0, 1, 0 }, /* Hit points */
+        { 6, 6, 1, 2, 1, 2 }  /* Energy */
     },
     {
         "dwarf",
@@ -1209,9 +1209,9 @@ const struct Race races[] = {
         /*    Str     Int Wis Dex Con Cha */
         { 3, 3, 3, 3, 3, 3 },
         { STR18(100), 16, 16, 20, 20, 16 },
-        /* Init   Lower  Higher */
+        /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
         { 17, 0, 1, 3, 2, 0 }, /* Hit points */
-        { 0, 0, 0, 0, 0, 0 }  /* Energy 0d1*/
+        { 0, 2, -1, 2, -1, 2 }  /* Energy */
     },
     {
         "gnoll",
@@ -1232,9 +1232,9 @@ const struct Race races[] = {
         /*  Str    Int Wis Dex Con Cha */
         { 3, 3, 3, 3, 3, 3 },
         { STR18(100), 16, 16, 19, 19, 16 },
-        /* Init   Lower  Higher */
+        /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
         { 13, 0, 1, 3, 1, 0 }, /* Hit points */
-        { 0, 2, 0, 1, 0, 1 }  /* Energy 1d3*/
+        { 1, 3, 1, 0, 1, 0 }  /* Energy */
     },
     {
         "orc",
@@ -1255,9 +1255,9 @@ const struct Race races[] = {
         /*  Str    Int Wis Dex Con Cha */
         { 3, 3, 3, 3, 3, 3 },
         { STR18(100), 16, 16, 18, 18, 16 },
-        /* Init   Lower  Higher */
+        /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
         { 15, 0, 1, 3, 1, 0 }, /* Hit points */
-        { 0, 2, 0, 1, 0, 1 }  /* Energy 1d2*/
+        { 1, 3, 1, 0, 1, 0 }  /* Energy */
     },
     /* Array terminator */
     { 0, 0, 0, 0 }
@@ -1285,7 +1285,7 @@ struct Race urace = {
     /*    Str     Int Wis Dex Con Cha */
     { 3, 3, 3, 3, 3, 3 },
     { STR18(100), 18, 18, 18, 18, 18 },
-    /* Init   Lower  Higher */
+    /* Init (A+1dB) Lower (A+1dB) Higher (A+1dB)) */
     { 2, 0, 0, 2, 1, 0 }, /* Hit points */
     { 1, 0, 2, 0, 2, 0 }  /* Energy */
 };
@@ -1306,29 +1306,27 @@ const struct Align aligns[] = {
 };
 
 /* Filters */
-STATIC_VAR struct {
+static struct {
     boolean roles[SIZE(roles)];
     uint64_t mask;
 } rfilter;
 
-STATIC_DCL int NDECL(randrole_filtered);
-STATIC_DCL char *FDECL(promptsep, (char *, int));
-STATIC_DCL int FDECL(role_gendercount, (int));
-STATIC_DCL int FDECL(race_alignmentcount, (int));
+static int randrole_filtered(void);
+static char *promptsep(char *, int);
+static int role_gendercount(int);
+static int race_alignmentcount(int);
 
 /* used by str2XXX() */
-STATIC_VAR const char NEARDATA randomstr[] = "random";
+static const char NEARDATA randomstr[] = "random";
 
 boolean
-validrole(rolenum)
-int rolenum;
+validrole(int rolenum)
 {
     return (boolean) (rolenum >= 0 && rolenum < SIZE(roles) - 1);
 }
 
 int
-randrole(for_display)
-boolean for_display;
+randrole(boolean for_display)
 {
     int res = SIZE(roles) - 1;
 
@@ -1339,8 +1337,8 @@ boolean for_display;
     return res;
 }
 
-STATIC_OVL int
-randrole_filtered()
+static int
+randrole_filtered(void)
 {
     int i, n = 0, set[SIZE(roles)];
 
@@ -1356,8 +1354,7 @@ randrole_filtered()
 }
 
 int
-str2role(str)
-const char *str;
+str2role(const char *str)
 {
     int i;
     size_t len;
@@ -1389,8 +1386,7 @@ const char *str;
 }
 
 boolean
-validrace(rolenum, racenum)
-int rolenum, racenum;
+validrace(int rolenum, int racenum)
 {
     /* Assumes validrole */
     return (boolean) (racenum >= 0 && racenum < SIZE(races) - 1
@@ -1399,8 +1395,7 @@ int rolenum, racenum;
 }
 
 int
-randrace(rolenum)
-int rolenum;
+randrace(int rolenum)
 {
     int i, n = 0;
 
@@ -1426,8 +1421,7 @@ int rolenum;
 }
 
 int
-str2race(str)
-const char *str;
+str2race(const char *str)
 {
     int i;
     size_t len;
@@ -1456,8 +1450,7 @@ const char *str;
 }
 
 boolean
-validgend(rolenum, racenum, gendnum)
-int rolenum, racenum, gendnum;
+validgend(int rolenum, int racenum, int gendnum)
 {
     /* Assumes validrole and validrace */
     return (boolean) (gendnum >= 0 && gendnum < ROLE_GENDERS
@@ -1466,8 +1459,7 @@ int rolenum, racenum, gendnum;
 }
 
 int
-randgend(rolenum, racenum)
-int rolenum, racenum;
+randgend(int rolenum, int racenum)
 {
     int i, n = 0;
 
@@ -1494,8 +1486,7 @@ int rolenum, racenum;
 }
 
 int
-str2gend(str)
-const char *str;
+str2gend(const char *str)
 {
     int i;
     size_t len;
@@ -1523,8 +1514,7 @@ const char *str;
 }
 
 boolean
-validalign(rolenum, racenum, alignnum)
-int rolenum, racenum, alignnum;
+validalign(int rolenum, int racenum, int alignnum)
 {
     /* Assumes validrole and validrace */
     return (boolean) (alignnum >= 0 && alignnum < ROLE_ALIGNS
@@ -1533,8 +1523,7 @@ int rolenum, racenum, alignnum;
 }
 
 int
-randalign(rolenum, racenum)
-int rolenum, racenum;
+randalign(int rolenum, int racenum)
 {
     int i, n = 0;
 
@@ -1561,8 +1550,7 @@ int rolenum, racenum;
 }
 
 int
-str2align(str)
-const char *str;
+str2align(const char *str)
 {
     int i;
     size_t len;
@@ -1591,8 +1579,7 @@ const char *str;
 
 /* is rolenum compatible with any racenum/gendnum/alignnum constraints? */
 boolean
-ok_role(rolenum, racenum, gendnum, alignnum)
-int rolenum, racenum, gendnum, alignnum;
+ok_role(int rolenum, int racenum, int gendnum, int alignnum)
 {
     int i;
     uint64_t allow;
@@ -1636,8 +1623,7 @@ int rolenum, racenum, gendnum, alignnum;
 /* If pickhow == PICK_RIGID a role is returned only if there is  */
 /* a single possibility */
 int
-pick_role(racenum, gendnum, alignnum, pickhow)
-int racenum, gendnum, alignnum, pickhow;
+pick_role(int racenum, int gendnum, int alignnum, int pickhow)
 {
     int i;
     int roles_ok = 0, set[SIZE(roles)];
@@ -1659,8 +1645,7 @@ int racenum, gendnum, alignnum, pickhow;
 
 /* is racenum compatible with any rolenum/gendnum/alignnum constraints? */
 boolean
-ok_race(rolenum, racenum, gendnum, alignnum)
-int rolenum, racenum, gendnum, alignnum;
+ok_race(int rolenum, int racenum, int gendnum, int alignnum)
 {
     int i;
     uint64_t allow;
@@ -1704,8 +1689,7 @@ int rolenum, racenum, gendnum, alignnum;
    If pickhow == PICK_RIGID a race is returned only if there is
    a single possibility. */
 int
-pick_race(rolenum, gendnum, alignnum, pickhow)
-int rolenum, gendnum, alignnum, pickhow;
+pick_race(int rolenum, int gendnum, int alignnum, int pickhow)
 {
     int i;
     int races_ok = 0;
@@ -1731,9 +1715,7 @@ int rolenum, gendnum, alignnum, pickhow;
 /* is gendnum compatible with any rolenum/racenum/alignnum constraints? */
 /* gender and alignment are not comparable (and also not constrainable) */
 boolean
-ok_gend(rolenum, racenum, gendnum, alignnum)
-int rolenum, racenum, gendnum;
-int alignnum UNUSED;
+ok_gend(int rolenum, int racenum, int gendnum, int alignnum UNUSED)
 {
     int i;
     uint64_t allow;
@@ -1772,8 +1754,7 @@ int alignnum UNUSED;
 /* If pickhow == PICK_RIGID a gender is returned only if there is  */
 /* a single possibility */
 int
-pick_gend(rolenum, racenum, alignnum, pickhow)
-int rolenum, racenum, alignnum, pickhow;
+pick_gend(int rolenum, int racenum, int alignnum, int pickhow)
 {
     int i;
     int gends_ok = 0;
@@ -1799,10 +1780,7 @@ int rolenum, racenum, alignnum, pickhow;
 /* is alignnum compatible with any rolenum/racenum/gendnum constraints? */
 /* alignment and gender are not comparable (and also not constrainable) */
 boolean
-ok_align(rolenum, racenum, gendnum, alignnum)
-int rolenum, racenum;
-int gendnum UNUSED;
-int alignnum;
+ok_align(int rolenum, int racenum, int gendnum UNUSED, int alignnum)
 {
     int i;
     uint64_t allow;
@@ -1841,8 +1819,7 @@ int alignnum;
    If pickhow == PICK_RIGID an alignment is returned only if there is
    a single possibility. */
 int
-pick_align(rolenum, racenum, gendnum, pickhow)
-int rolenum, racenum, gendnum, pickhow;
+pick_align(int rolenum, int racenum, int gendnum, int pickhow)
 {
     int i;
     int aligns_ok = 0;
@@ -1866,7 +1843,7 @@ int rolenum, racenum, gendnum, pickhow;
 }
 
 void
-rigid_role_checks()
+rigid_role_checks(void)
 {
     int tmp;
 
@@ -1915,8 +1892,7 @@ rigid_role_checks()
 }
 
 boolean
-setrolefilter(bufp)
-const char *bufp;
+setrolefilter(const char *bufp)
 {
     int i;
     boolean reslt = TRUE;
@@ -1935,7 +1911,7 @@ const char *bufp;
 }
 
 boolean
-gotrolefilter()
+gotrolefilter(void)
 {
     int i;
 
@@ -1948,7 +1924,7 @@ gotrolefilter()
 }
 
 void
-clearrolefilter()
+clearrolefilter(void)
 {
     int i;
 
@@ -1963,13 +1939,11 @@ clearrolefilter()
 #define BP_ROLE 3
 #define NUM_BP 4
 
-STATIC_VAR char pa[NUM_BP];
-STATIC_VAR char post_attribs;
+static char pa[NUM_BP];
+static char post_attribs;
 
-STATIC_OVL char *
-promptsep(buf, num_post_attribs)
-char *buf;
-int num_post_attribs;
+static char *
+promptsep(char *buf, int num_post_attribs)
 {
     const char *conjuct = "and ";
 
@@ -1983,9 +1957,8 @@ int num_post_attribs;
     return buf;
 }
 
-STATIC_OVL int
-role_gendercount(rolenum)
-int rolenum;
+static int
+role_gendercount(int rolenum)
 {
     int gendcount = 0;
 
@@ -2000,9 +1973,8 @@ int rolenum;
     return gendcount;
 }
 
-STATIC_OVL int
-race_alignmentcount(racenum)
-int racenum;
+static int
+race_alignmentcount(int racenum)
 {
     int aligncount = 0;
 
@@ -2018,11 +1990,7 @@ int racenum;
 }
 
 char *
-root_plselection_prompt(suppliedbuf, buflen, rolenum, racenum, gendnum,
-                        alignnum)
-char *suppliedbuf;
-size_t buflen;
-int rolenum, racenum, gendnum, alignnum;
+root_plselection_prompt(char *suppliedbuf, size_t buflen, int rolenum, int racenum, int gendnum, int alignnum)
 {
     int k, gendercount = 0, aligncount = 0;
     char buf[BUFSZ];
@@ -2178,11 +2146,7 @@ int rolenum, racenum, gendnum, alignnum;
 }
 
 char *
-build_plselection_prompt(buf, buflen, rolenum, racenum, gendnum, alignnum, add_ynq)
-char *buf;
-size_t buflen;
-int rolenum, racenum, gendnum, alignnum;
-boolean add_ynq;
+build_plselection_prompt(char *buf, size_t buflen, int rolenum, int racenum, int gendnum, int alignnum, boolean add_ynq)
 {
     const char *defprompt = "Shall I pick a character for you?";
     const char *defprompt_ynq = "Shall I pick a character for you? [ynaq] ";
@@ -2265,7 +2229,7 @@ boolean add_ynq;
 #undef NUM_BP
 
 void
-plnamesuffix()
+plnamesuffix(void)
 {
     char *sptr, *eptr;
     int i;
@@ -2318,9 +2282,7 @@ plnamesuffix()
 /* show current settings for name, role, race, gender, and alignment
    in the specified window */
 void
-role_selection_prolog(which, where)
-int which;
-winid where;
+role_selection_prolog(int which, winid where)
 {
     static const char NEARDATA choosing[] = " choosing now",
                                not_yet[] = " not yet specified",
@@ -2408,10 +2370,7 @@ winid where;
 
 /* add a "pick alignment first"-type entry to the specified menu */
 void
-role_menu_extra(which, where, preselect)
-int which;
-winid where;
-boolean preselect;
+role_menu_extra(int which, winid where, boolean preselect)
 {
     static NEARDATA const char RS_menu_let[] = {
         '=',  /* name */
@@ -2570,7 +2529,7 @@ boolean preselect;
  * This code also replaces quest_init().
  */
 void
-role_init()
+role_init(void)
 {
     int alignmnt;
     struct permonst *pm;
@@ -2667,7 +2626,7 @@ role_init()
     /* 0 or 1; no gods are neuter, nor is gender randomized */
     quest_status.godgend = !strcmpi(align_gtitle(alignmnt), "goddess");
     if (Role_if(PM_MONK))
-        flags.paranoia_bits |= PARANOID_WIELDED_WEAPON;
+        flags.paranoia_bits |= PARANOID_WIELDED_WEAPON | PARANOID_VEGAN;
 
 #if 0
 /*
@@ -2699,14 +2658,13 @@ role_init()
 }
 
 const char *
-Hello(mtmp)
-struct monst *mtmp;
+Hello(struct monst *mtmp)
 {
     switch (Role_switch) {
     case PM_KNIGHT:
         return "Salutations"; /* Olde English */
     case PM_SAMURAI:
-        return (mtmp && mtmp->isshk)
+        return (mtmp && is_mon_isshk(mtmp))
                     ? "Irasshaimase"
                     : "Konnichi wa"; /* Japanese */
     case PM_TOURIST:
@@ -2721,7 +2679,7 @@ struct monst *mtmp;
 }
 
 const char *
-Goodbye()
+Goodbye(void)
 {
     switch (Role_switch) {
     case PM_KNIGHT:
@@ -2738,7 +2696,7 @@ Goodbye()
 }
 
 int
-u_to_glyph()
+u_to_glyph(void)
 {
 
     if (Upolyd || (uarmo && uarmo->otyp == MUMMY_WRAPPING))
@@ -2790,8 +2748,7 @@ u_to_glyph()
 }
 
 int
-player_to_glyph_index(roleidx, raceidx, genderidx, alignmentidx, levelidx)
-int roleidx, raceidx, genderidx, alignmentidx, levelidx;
+player_to_glyph_index(int roleidx, int raceidx, int genderidx, int alignmentidx, int levelidx)
 {
     //int number_of_roles = NUM_ROLES;
     int number_of_races = NUM_RACES;
@@ -2816,9 +2773,7 @@ int roleidx, raceidx, genderidx, alignmentidx, levelidx;
 
 
 boolean
-player_has_action_tile(action, roleidx, raceidx, genderidx, alignmentidx, levelidx)
-enum action_tile_types action;
-int roleidx, raceidx, genderidx, alignmentidx, levelidx;
+player_has_action_tile(enum action_tile_types action, int roleidx, int raceidx, int genderidx, int alignmentidx, int levelidx)
 {
     /* There's always a stand tile */
     if (action == ACTION_TILE_NO_ACTION)
@@ -2976,9 +2931,7 @@ int roleidx, raceidx, genderidx, alignmentidx, levelidx;
 }
 
 uint64_t
-get_player_action_flags(action, roleidx, raceidx, genderidx, alignmentidx, levelidx)
-enum action_tile_types action;
-int roleidx, raceidx, genderidx UNUSED, alignmentidx UNUSED, levelidx;
+get_player_action_flags(enum action_tile_types action, int roleidx, int raceidx, int genderidx UNUSED, int alignmentidx UNUSED, int levelidx)
 {
     /* There's always a stand tile */
     if (action == ACTION_TILE_NO_ACTION)
@@ -3036,22 +2989,20 @@ int roleidx, raceidx, genderidx UNUSED, alignmentidx UNUSED, levelidx;
 }
 
 uint64_t
-u_action_flags(action)
-enum action_tile_types action; 
+u_action_flags(enum action_tile_types action)
 {
     return Upolyd ? 0UL /* Monster action flags here */ :
         get_player_action_flags(action, urole.rolenum, urace.racenum, flags.female, u.ualign.type + 1, 0);
 }
 
 uint64_t 
-u_item_use_flags(VOID_ARGS)
+u_item_use_flags(void)
 {
     return u_action_flags(ACTION_TILE_ITEM_USE);
 }
 
 int
-glyph_to_player_mon(glyph)
-int glyph;
+glyph_to_player_mon(int glyph)
 {
     int offset = glyph - GLYPH_PLAYER_OFF;
 
@@ -3078,100 +3029,85 @@ int glyph;
 }
 
 int
-attack_glyph_to_player_mon(glyph)
-int glyph;
+attack_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_ATTACK_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-throw_glyph_to_player_mon(glyph)
-int glyph;
+throw_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_THROW_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-fire_glyph_to_player_mon(glyph)
-int glyph;
+fire_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_FIRE_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-nodir_cast_glyph_to_player_mon(glyph)
-int glyph;
+nodir_cast_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_CAST_NODIR_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-dir_cast_glyph_to_player_mon(glyph)
-int glyph;
+dir_cast_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_CAST_DIR_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-special_attack_glyph_to_player_mon(glyph)
-int glyph;
+special_attack_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_SPECIAL_ATTACK_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-kick_glyph_to_player_mon(glyph)
-int glyph;
+kick_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_KICK_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-item_use_glyph_to_player_mon(glyph)
-int glyph;
+item_use_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_ITEM_USE_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-door_use_glyph_to_player_mon(glyph)
-int glyph;
+door_use_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_DOOR_USE_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-death_glyph_to_player_mon(glyph)
-int glyph;
+death_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_DEATH_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-special_attack3_glyph_to_player_mon(glyph)
-int glyph;
+special_attack3_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_SPECIAL_ATTACK_3_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-passive_defense_glyph_to_player_mon(glyph)
-int glyph;
+passive_defense_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_PASSIVE_DEFENSE_OFF + GLYPH_PLAYER_OFF);
 }
 
 int
-special_attack2_glyph_to_player_mon(glyph)
-int glyph;
+special_attack2_glyph_to_player_mon(int glyph)
 {
     return glyph_to_player_mon(glyph - GLYPH_PLAYER_SPECIAL_ATTACK_2_OFF + GLYPH_PLAYER_OFF);
 }
 
 const char*
-get_advancement_description(roleid, raceid, advtype, ismana)
-int roleid, raceid, advtype;
-boolean ismana;
+get_advancement_description(int roleid, int raceid, int advtype, boolean ismana)
 {
     if (roleid < 0 || raceid < 0 || roleid >= NUM_ROLES || raceid >= NUM_RACES)
         return "";
@@ -3226,10 +3162,10 @@ boolean ismana;
 
 NEARDATA struct Role saved_urole;
 NEARDATA struct Race saved_urace;
-STATIC_VAR boolean urolerace_values_saved = FALSE;
+static boolean urolerace_values_saved = FALSE;
 
 void
-save_initial_urolerace_values(VOID_ARGS)
+save_initial_urolerace_values(void)
 {
     if (!urolerace_values_saved)
     {
@@ -3243,7 +3179,7 @@ save_initial_urolerace_values(VOID_ARGS)
 }
 
 void
-reset_urolerace(VOID_ARGS)
+reset_urolerace(void)
 {
     memcpy((genericptr_t)&urole, (genericptr_t)&saved_urole,
         sizeof(struct Role));

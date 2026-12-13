@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using GnollHackX;
 
 // To learn more about WinUI, the WinUI project structure,
@@ -17,13 +17,17 @@ public partial class App : MauiWinUIApplication
 	/// </summary>
 	public App()
 	{
+        // WORKAROUND(WA-MAUI-0034): Unpackaged Windows preferences are rewritten in place and silently reset when unreadable
+        GnollHackM.GHWinUIEssentials.InstallPreferences();
         this.InitializeComponent();
 		this.RequestedTheme = ApplicationTheme.Dark;
 		GHApp.WindowsApp = this;
-        GHApp.InitializeGC();
+        AppUtils.InitializeGC();
+        // WORKAROUND(WA-MAUI-0019): Re-entrant window activation throws "already activated" or "already deactivated"
         Microsoft.UI.Xaml.Application.Current.UnhandledException += (s, e) =>
         {
             GHApp.MaybeWriteGHLog(e.Exception.Message);
+            GnollHackM.NativeLibraryPreflightWindows.HandleBlockedAssemblyLoad(e.Exception);
 
             if (e.Exception is InvalidOperationException ioe && ioe.Message != null &&
                 ((ioe.Message.Contains("already deactivated")) 
@@ -36,5 +40,18 @@ public partial class App : MauiWinUIApplication
     }
 
     protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();
+
+#if DEBUG
+    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+    {
+        base.OnLaunched(args);
+        /* A synthetic Smart App Control block for testing the blocked-file message, raised where GNOLLHACK-K0's was */
+        if (System.Environment.GetEnvironmentVariable("GNOLLHACK_TEST_BLOCKED_LOAD") == "1")
+            throw new System.IO.FileLoadException("Simulated application control block", System.IO.Path.Combine(System.AppContext.BaseDirectory, "SkiaSharp.Views.Windows.dll"))
+            {
+                HResult = unchecked((int)0x800711C7)
+            };
+    }
+#endif
 }
 

@@ -8,8 +8,7 @@
 #include "hack.h"
 
 void
-were_change(mon)
-register struct monst *mon;
+were_change(struct monst *mon)
 {
     if (!mon)
         return;
@@ -55,13 +54,13 @@ register struct monst *mon;
     if (mon == &youmonst)
     {
         /* update innate intrinsics (mainly Drain_resistance) */
+        /* Keep u.mmlev upon were changes */
         set_uasmon(); /* new_were() doesn't do this */
     }
 }
 
 int
-counter_were(pm)
-int pm;
+counter_were(int pm)
 {
     switch (pm) {
     case PM_WEREWOLF:
@@ -87,8 +86,7 @@ int pm;
 
 /* convert monsters similar to werecritters into appropriate werebeast */
 int
-were_beastie(pm)
-int pm;
+were_beastie(int pm)
 {
     switch (pm) {
     case PM_WERERAT:
@@ -116,13 +114,12 @@ int pm;
 }
 
 void
-new_were(mon)
-register struct monst *mon;
+new_were(struct monst *mon)
 {
     if (!mon)
         return;
 
-    register int pm;
+    int pm;
 
     pm = counter_were(mon->mnum);
     if (pm < LOW_PM) {
@@ -134,16 +131,16 @@ register struct monst *mon;
     {
         play_sfx_sound_at_location(SFX_POLYMORPH_SUCCESS, mon->mx, mon->my);
         pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s changes into a %s.", Monnam(mon),
-            is_human(&mons[pm]) ? "human" : pm_monster_name(&mons[pm], mon->female) + 4);
+            is_human(&mons[pm]) ? "human" : pm_monster_name(&mons[pm], is_mon_female(mon)) + 4);
     }
 
     set_mon_data(mon, &mons[pm], mon->subtype);
     if (!mon_can_move(mon)) 
     {
         /* transformation wakens and/or revitalizes */
-        mon->msleeping = 0;
+        set_mon_msleeping(mon, 0);
         mon->mfrozen = 0; /* not asleep or paralyzed */
-        mon->mcanmove = 1;
+        set_mon_mcanmove(mon, 1);
         mon->mprops[SLEEPING] = 0;
         mon->mprops[PARALYZED] = 0;
     }
@@ -154,13 +151,13 @@ register struct monst *mon;
     possibly_unwield(mon, FALSE);
 }
 
+/*
+ * Parameters:
+ *   visible: number of visible helpers created
+ */
 /* a lycanthrope (even you) summons a horde */
 int
-were_summon(ptr, yours, visible, genbuf)
-struct permonst *ptr;
-boolean yours;
-int *visible; /* number of visible helpers created */
-char *genbuf;
+were_summon(struct permonst *ptr, boolean yours, int *visible, char *genbuf)
 {
     int i, typ, pm = monsndx(ptr);
     struct monst *mtmp;
@@ -210,14 +207,14 @@ char *genbuf;
                 *visible += 1;
         }
         if (yours && mtmp)
-            (void) tamedog(mtmp, (struct obj *) 0, TAMEDOG_FORCE_NON_UNIQUE, FALSE, 0, FALSE, FALSE);
+            (void) tamedog(mtmp, (struct obj *) 0, TAMEDOG_FORCE_NON_UNIQUE, FALSE, 0, FALSE, FALSE, "");
     }
     makemon_animation_wait_until_end();
     return total;
 }
 
 void
-you_were()
+you_were(void)
 {
     char qbuf[QBUFSZ];
     boolean controllable_poly = Polymorph_control && !(Stunned || Unaware);
@@ -235,8 +232,7 @@ you_were()
 }
 
 void
-you_unwere(purify)
-boolean purify;
+you_unwere(boolean purify)
 {
     boolean controllable_poly = Polymorph_control && !(Stunned || Unaware);
 
@@ -258,8 +254,7 @@ boolean purify;
 
 /* lycanthropy is being caught or cured, but no shape change is involved */
 void
-set_ulycn(which)
-int which;
+set_ulycn(int which)
 {
     u.ulycn = which;
     /* add or remove lycanthrope's innate intrinsics (Drain_resistance) */

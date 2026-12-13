@@ -9,7 +9,6 @@
 #define IOSCONF_H
 
 // #define PORT_ID "iOS" /* Need to use "Unix" since nhdat uses a commond Android version for all mobile platforms */
-#define error debuglog
 
 #define NO_FILE_LINKS /* if no hard links */
 #define LOCKDIR "." /* where to put locks */ 
@@ -53,6 +52,11 @@
 #undef SNAPSHOT_DIR
 #endif
 #define SNAPSHOT_DIR        "snapshot" /* Note: this is just used to create a directory, SNAPSHOT_FILE still needs to have the full path */
+
+#ifdef AI_DIR
+#undef AI_DIR
+#endif
+#define AI_DIR              "ai" /* Note: this is just used to create a directory, AI_FILE still needs to have the full path */
 #endif
 
 //#undef MAIL

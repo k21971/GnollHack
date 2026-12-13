@@ -9,21 +9,21 @@
 
 #include "hack.h"
 
-STATIC_DCL int FDECL(throw_obj, (struct obj *, int, BOOLEAN_P));
-STATIC_DCL boolean FDECL(ok_to_throw, (int *));
-STATIC_DCL void NDECL(autoquiver);
-STATIC_DCL int FDECL(gem_accept, (struct monst *, struct obj *));
-STATIC_DCL void FDECL(tmiss, (struct obj *, struct monst *, BOOLEAN_P));
-STATIC_DCL int FDECL(throw_gold, (struct obj *));
-STATIC_DCL void FDECL(breakmsg, (struct obj *, int, int, BOOLEAN_P));
-STATIC_DCL boolean FDECL(toss_up, (struct obj *, BOOLEAN_P));
-STATIC_DCL void FDECL(sho_obj_return_to_u, (struct obj * obj));
-STATIC_DCL boolean FDECL(mhurtle_step, (genericptr_t, int, int));
+static int throw_obj(struct obj *, int, boolean);
+static boolean ok_to_throw(int *);
+static void autoquiver(void);
+static int gem_accept(struct monst *, struct obj *);
+static void tmiss(struct obj *, struct monst *, boolean);
+static int throw_gold(struct obj *);
+static void breakmsg(struct obj *, int, int, boolean);
+static boolean toss_up(struct obj *, boolean);
+static void sho_obj_return_to_u(struct obj * obj);
+static boolean mhurtle_step(genericptr_t, int, int);
 
-STATIC_VAR NEARDATA const char toss_objs[] = { ALLOW_COUNT, COIN_CLASS,
+static NEARDATA const char toss_objs[] = { ALLOW_COUNT, COIN_CLASS,
                                            ALL_CLASSES, WEAPON_CLASS, GEM_CLASS, 0 };
 /* different default choices when wielding a sling (gold must be included) */
-STATIC_VAR NEARDATA const char bullets[] = { ALLOW_COUNT, COIN_CLASS, ALL_CLASSES,
+static NEARDATA const char bullets[] = { ALLOW_COUNT, COIN_CLASS, ALL_CLASSES,
                                          GEM_CLASS, WEAPON_CLASS, 0 };
 
 /* thrownobj (decl.c) tracks an object until it lands */
@@ -31,11 +31,8 @@ STATIC_VAR NEARDATA const char bullets[] = { ALLOW_COUNT, COIN_CLASS, ALL_CLASSE
 extern boolean notonhead; /* for long worms */
 
 /* Throw the selected object, asking for direction */
-STATIC_OVL int
-throw_obj(obj, shotlimit, firing)
-struct obj *obj;
-int shotlimit;
-boolean firing;
+static int
+throw_obj(struct obj *obj, int shotlimit, boolean firing)
 {
     if (!obj)
         return 0;
@@ -47,7 +44,8 @@ boolean firing;
     //boolean weakmultishot;
 
     /* ask "in what direction?" */
-    if (!getdir((char *) 0)) {
+    debugprint_pos();
+    if (!getdir((char *) 0, firing ? "Fire" : "Throw", getdir_objname(obj))) {
         /* No direction specified, so cancel the throw;
          * might need to undo an object split.
          * We used to use freeinv(obj),addinv(obj) here, but that can
@@ -174,7 +172,10 @@ boolean firing;
         if (context.multishot_target_killed == TRUE)
         {
             context.multishot_target_killed = FALSE;
-            break;
+            if (!flags.multishot_always_fire)
+                break;
+            else if (m_shot.i < m_shot.n && ParanoidMultiShot && yn_query(firing ? "Target was killed. Continue firing?" : "Target was killed. Continue throwing?") != 'y')
+                break;
         }
     }
     m_shot.n = m_shot.i = 0;
@@ -183,12 +184,12 @@ boolean firing;
     return 1;
 }
 
+/*
+ * Parameters:
+ *   thrown: 1 = obj is thrown, 2 = obj is launcher
+ */
 struct multishot_result
-get_multishot_stats(magr, otmp, weapon, thrown)
-struct monst* magr;
-struct obj* otmp;
-struct obj* weapon;
-uchar thrown; /* 1 = obj is thrown, 2 = obj is launcher */
+get_multishot_stats(struct monst *magr, struct obj *otmp, struct obj *weapon, uchar thrown)
 {
     struct multishot_result res = { 1, 1, 1.0 };
     if (!magr)
@@ -204,7 +205,7 @@ uchar thrown; /* 1 = obj is thrown, 2 = obj is launcher */
         /* martial arts */
         if (isyou)
         {
-            skilllevel = adjusted_limited_skill_level(P_MARTIAL_ARTS, FALSE, TRUE);
+            skilllevel = adjusted_limited_skill_level(P_MARTIAL_ARTS, FALSE, TRUE, TRUE);
         }
         else
         {
@@ -393,10 +394,13 @@ uchar thrown; /* 1 = obj is thrown, 2 = obj is launcher */
 }
 
 
+/*
+ * Parameters:
+ *   shotlimit_p: (see dothrow())
+ */
 /* common to dothrow() and dofire() */
-STATIC_OVL boolean
-ok_to_throw(shotlimit_p)
-int *shotlimit_p; /* (see dothrow()) */
+static boolean
+ok_to_throw(int *shotlimit_p)
 {
     /* kludge to work around parse()'s pre-decrement of `multi' */
     *shotlimit_p = (multi || save_cm) ? multi + 1 : 0;
@@ -422,9 +426,9 @@ int *shotlimit_p; /* (see dothrow()) */
 
 /* t command - throw */
 int
-dothrow()
+dothrow(void)
 {
-    register struct obj *obj;
+    struct obj *obj;
     int shotlimit;
 
     /*
@@ -450,8 +454,8 @@ dothrow()
 
 /* KMH -- Automatically fill quiver */
 /* Suggested by Jeffrey Bay <jbay@convex.hp.com> */
-STATIC_OVL void
-autoquiver()
+static void
+autoquiver(void)
 {
     struct obj *otmp, *oammo = 0, *omissile = 0, *omisc = 0, *altammo = 0;
 
@@ -461,7 +465,7 @@ autoquiver()
     /* Scan through the inventory */
     for (otmp = invent; otmp; otmp = otmp->nobj) 
     {
-        if (otmp->owornmask || otmp->oartifact || !otmp->dknown) 
+        if (otmp->owornmask || otmp->oartifact || !is_obj_dknown(otmp)) 
         {
             ; /* Skip it */
         }
@@ -526,7 +530,7 @@ autoquiver()
 
 /* f command -- fire: throw from the quiver */
 int
-dofire()
+dofire(void)
 {
     int shotlimit;
     struct obj *obj;
@@ -616,8 +620,7 @@ dofire()
 
 /* if in midst of multishot shooting/throwing, stop early */
 void
-endmultishot(verbose)
-boolean verbose;
+endmultishot(boolean verbose)
 {
     if (m_shot.i < m_shot.n) {
         if (verbose && !context.mon_moving) {
@@ -629,13 +632,15 @@ boolean verbose;
     }
 }
 
+/*
+ * Parameters:
+ *   verbosely: usually True; False if caller has given drop message
+ */
 /* Object hits floor at hero's feet.
    Called from drop(), throwit(), hold_another_object(). */
 /* returns TRUE if obj is gone */
 boolean
-hitfloor(obj, verbosely)
-struct obj *obj;
-boolean verbosely; /* usually True; False if caller has given drop message */
+hitfloor(struct obj *obj, boolean verbosely)
 {
     if (IS_SOFT(levl[u.ux][u.uy].typ) || u.uinwater || u.uswallow) {
         return dropy(obj);
@@ -660,11 +665,7 @@ boolean verbosely; /* usually True; False if caller has given drop message */
  * before the failed callback.
  */
 boolean
-walk_path(src_cc, dest_cc, check_proc, arg)
-coord *src_cc;
-coord *dest_cc;
-boolean FDECL((*check_proc), (genericptr_t, int, int));
-genericptr_t arg;
+walk_path(coord *src_cc, coord *dest_cc, boolean (*check_proc)(genericptr_t, int, int), genericptr_t arg)
 {
     int x, y, dx, dy, x_change, y_change, err, i, prev_x, prev_y;
     boolean keep_going = TRUE;
@@ -745,9 +746,7 @@ genericptr_t arg;
    vs drag-to-dest; original callers use first mode, jumping wants second,
    grappling hook backfire and thrown chained ball need third */
 boolean
-hurtle_jump(arg, x, y)
-genericptr_t arg;
-int x, y;
+hurtle_jump(genericptr_t arg, int x, int y)
 {
     boolean res;
     int64_t save_EWwalking = EWwalking;
@@ -778,9 +777,7 @@ int x, y;
  *      o let jumps go over boulders
  */
 boolean
-hurtle_step(arg, x, y)
-genericptr_t arg;
-int x, y;
+hurtle_step(genericptr_t arg, int x, int y)
 {
     int ox, oy, *range = (int *) arg;
     struct obj *obj;
@@ -807,7 +804,7 @@ int x, y;
     via_jumping = (EWwalking & I_SPECIAL) != 0L;
     stopping_short = (via_jumping && *range < 2);
 
-    if (!Passes_walls || !(may_pass = may_passwall(x, y))) 
+    if (!Passwall || !(may_pass = may_passwall(x, y))) 
     {
         boolean odoor_diag = (IS_DOOR(levl[x][y].typ)
                               && (levl[x][y].doormask & D_ISOPEN)
@@ -897,16 +894,16 @@ int x, y;
          * going to end up past the current spot rather than on it;
          * for that, we need to know that the range is not exhausted
          * and also that the next spot doesn't contain an obstacle */
-        && !(mon->mundetected && hides_under(mon) && (Flying || Levitation))
-        && !(mon->mundetected && mon->data->mlet == S_EEL
-             && (Flying || Levitation || Walks_on_water))
+        && !(is_mon_mundetected(mon) && hides_under(mon) && (Flying || Levitating))
+        && !(is_mon_mundetected(mon) && mon->data->mlet == S_EEL
+             && (Flying || Levitating || Walks_on_water))
 #endif
         )
     {
         const char *mnam, *pronoun;
         int glyph = glyph_at(x, y);
 
-        mon->mundetected = 0; /* wakeup() will handle mimic */
+        set_mon_mundetected(mon, 0); /* wakeup() will handle mimic */
         mnam = a_monnam(mon); /* after unhiding */
         pronoun = noit_mhim(mon);
 
@@ -956,6 +953,7 @@ int x, y;
     ox = u.ux;
     oy = u.uy;
     u_on_newpos(x, y); /* set u.<ux,uy>, u.usteed-><mx,my>; cliparound(); */
+    maybe_unhide_at(u.ux, u.uy);
     newsym(ox, oy);    /* update old position */
     debugprint_pos();
     vision_recalc(1);  /* update for new position */
@@ -1036,10 +1034,8 @@ int x, y;
     return TRUE;
 }
 
-STATIC_OVL boolean
-mhurtle_step(arg, x, y)
-genericptr_t arg;
-int x, y;
+static boolean
+mhurtle_step(genericptr_t arg, int x, int y)
 {
     struct monst *mon = (struct monst *) arg;
 
@@ -1050,6 +1046,8 @@ int x, y;
         remove_monster(mon->mx, mon->my);
         newsym(mon->mx, mon->my);
         place_monster(mon, x, y);
+        if (mon->wormno)
+            worm_move(mon);
         newsym(mon->mx, mon->my);
         set_apparxy(mon);
         (void) mintrap(mon);
@@ -1066,9 +1064,7 @@ int x, y;
  * kick or throw and be only.
  */
 void
-hurtle(dx, dy, range, verbose)
-int dx, dy, range;
-boolean verbose;
+hurtle(int dx, int dy, int range, boolean verbose)
 {
     coord uc, cc;
 
@@ -1125,9 +1121,7 @@ boolean verbose;
 
 /* Move a monster through the air for a few squares. */
 void
-mhurtle(mon, dx, dy, range)
-struct monst *mon;
-int dx, dy, range;
+mhurtle(struct monst *mon, int dx, int dy, int range)
 {
     coord mc, cc;
 
@@ -1138,7 +1132,7 @@ int dx, dy, range;
     /* Is the monster stuck or too heavy to push?
      * (very large monsters have too much inertia, even floaters and flyers)
      */
-    if (mon->data->msize >= MZ_HUGE || mon == u.ustuck || mon->mtrapped)
+    if (mon->data->msize >= MZ_HUGE || mon == u.ustuck || is_mon_mtrapped(mon))
         return;
 
     /* Make sure dx and dy are [-1,0,1] */
@@ -1160,11 +1154,7 @@ int dx, dy, range;
 }
 
 void
-check_shop_obj(obj, x, y, broken, sellitem)
-struct obj *obj;
-xchar x, y;
-boolean broken;
-boolean sellitem;
+check_shop_obj(struct obj *obj, xchar x, xchar y, boolean broken, boolean sellitem)
 {
     debugprint_pos();
     boolean costly_xy;
@@ -1180,7 +1170,7 @@ boolean sellitem;
             (void) stolen_value(obj, u.ux, u.uy, is_peaceful(shkp),
                                 FALSE);
         if (broken)
-            obj->no_charge = 1;
+            set_obj_no_charge(obj, 1);
     } else if (costly_xy) {
         char *oshops = in_rooms(x, y, SHOPBASE);
 
@@ -1194,7 +1184,7 @@ boolean sellitem;
                 if (sellitem)
                     sellobj(obj, x, y);
                 else
-                    obj->no_charge = 1;
+                    set_obj_no_charge(obj, 1);
             }
         }
     }
@@ -1205,10 +1195,8 @@ boolean sellitem;
  *
  * Returns TRUE if the object is gone.
  */
-STATIC_OVL boolean
-toss_up(obj, hitsroof)
-struct obj *obj;
-boolean hitsroof;
+static boolean
+toss_up(struct obj *obj, boolean hitsroof)
 {
     const char *action;
     boolean isinstakill = FALSE;
@@ -1309,7 +1297,7 @@ boolean hitsroof;
                 damage = 1;
             else if (damage > 6)
                 damage = 6;
-            if (is_shade(youmonst.data) && !shade_glare(obj))
+            if (is_shade(youmonst.data) && !shade_glare(obj, &youmonst))
                 damage = 0;
         }
         if (damage > 1 && less_damage)
@@ -1359,9 +1347,8 @@ boolean hitsroof;
 }
 
 /* the currently thrown object is returning to you (not for boomerangs) */
-STATIC_OVL void
-sho_obj_return_to_u(obj)
-struct obj *obj;
+static void
+sho_obj_return_to_u(struct obj *obj)
 {
     /* might already be our location (bounced off a wall) */
     if ((u.dx || u.dy) && (bhitpos.x != u.ux || bhitpos.y != u.uy)) {
@@ -1370,9 +1357,9 @@ struct obj *obj;
         tmp_at(DISP_FLASH, obj_to_missile_glyph(obj, get_missile_index(u.dx, u.dy), rn2_on_display_rng));
         while (isok(x,y) && (x != u.ux || y != u.uy)) {
             tmp_at(x, y);
-            if (obj && ((is_poisonable(obj) && obj->opoisoned) || obj->material != objects[obj->otyp].oc_material || obj->elemental_enchantment || obj->exceptionality || obj->mythic_prefix || obj->mythic_suffix || obj->oeroded || obj->oeroded2))
+            if (obj && ((is_poisonable(obj) && is_obj_opoisoned(obj)) || obj->material != objects[obj->otyp].oc_material || obj->elemental_enchantment || obj->exceptionality || obj->mythic_prefix || obj->mythic_suffix || obj->oeroded || obj->oeroded2))
             {
-                show_missile_info(x, y, obj->opoisoned, obj->material, obj->special_quality, obj->elemental_enchantment, obj->exceptionality, obj->mythic_prefix, obj->mythic_suffix, obj->oeroded, obj->oeroded2, get_missile_flags(obj, FALSE), get_obj_height(obj), 0, 0);
+                show_missile_info(x, y, is_obj_opoisoned(obj), obj->material, obj->special_quality, obj->elemental_enchantment, obj->exceptionality, obj->mythic_prefix, obj->mythic_suffix, obj->oeroded, obj->oeroded2, get_missile_flags(obj, FALSE), get_obj_height(obj), 0, 0);
                 flush_screen(1);
             }
             adjusted_delay_output();
@@ -1384,21 +1371,23 @@ struct obj *obj;
     }
 }
 
+/*
+ * Parameters:
+ *   wep_mask: used to re-equip returning boomerang / aklys / Mjollnir / Javelin of Returning
+ */
 /* throw an object, NB: obj may be consumed in the process */
 void
-throwit(obj, wep_mask)
-struct obj *obj;
-int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / Javelin of Returning */
+throwit(struct obj *obj, int64_t wep_mask)
 {
-    register struct monst *mon;
-    register int range, urange;
+    struct monst *mon;
+    int range, urange;
     boolean impaired = (Confusion || Stunned || Blind
                                      || Hallucination || Fumbling);
     boolean tethered_weapon = is_obj_tethered_weapon(obj, wep_mask);
     boolean isinstakill = FALSE;
 
     notonhead = FALSE; /* reset potentially stale value */
-    if ((obj->cursed || obj->greased || Tottering) && (u.dx || u.dy) && (Tottering ? rn2(7) : !rn2(7)))
+    if ((is_obj_cursed(obj) || is_obj_greased(obj) || Tottering) && (u.dx || u.dy) && (Tottering ? rn2(7) : !rn2(7)))
     {
         boolean slipok = TRUE;
 
@@ -1409,7 +1398,7 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
         else 
         {
             /* only slip if it's greased or meant to be thrown */
-            if (obj->greased || throwing_weapon(obj))
+            if (is_obj_greased(obj) || throwing_weapon(obj))
                 /* BUG: this message is grammatically incorrect if obj has
                    a plural name; greased gloves or boots for instance. */
                 pline("%s as you throw it!", Tobjnam(obj, "slip"));
@@ -1441,7 +1430,7 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
     }
 
     thrownobj = obj;
-    thrownobj->was_thrown = 1;
+    set_obj_was_thrown(thrownobj, 1);
 
     if (u.uswallow) 
     {
@@ -1494,7 +1483,7 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
     }
     else if (obj->otyp == BOOMERANG && !Underwater) 
     {
-        if (Is_airlevel(&u.uz) || Levitation)
+        if (Is_airlevel(&u.uz) || Levitating)
             hurtle(-u.dx, -u.dy, 1, TRUE);
         mon = boomhit(obj, u.dx, u.dy);
 
@@ -1521,7 +1510,7 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
             range = weapon_range(obj, (struct obj*)0);
 
         urange = 0;
-        if (Is_airlevel(&u.uz) || Levitation) 
+        if (Is_airlevel(&u.uz) || Levitating) 
         {
             /* action, reaction... */
             if(youmonst.data->cwt)
@@ -1541,14 +1530,14 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
 
         mon = bhit(u.dx, u.dy, range, 0,
                    tethered_weapon ? THROWN_TETHERED_WEAPON : THROWN_WEAPON,
-                   (int FDECL((*), (MONST_P, OBJ_P, MONST_P))) 0,
-                   (int FDECL((*), (OBJ_P, OBJ_P, MONST_P))) 0, 
-                   (int FDECL((*), (TRAP_P, OBJ_P, MONST_P))) 0, 
+                   (int (*)(struct monst *, struct obj *, struct monst *)) 0,
+                   (int (*)(struct obj *, struct obj *, struct monst *)) 0, 
+                   (int (*)(struct trap *, struct obj *, struct monst *)) 0, 
                    &obj, &youmonst, TRUE, FALSE);
         thrownobj = obj; /* obj may be null now */
 
         /* have to do this after bhit() so u.ux & u.uy are correct */
-        if (Is_airlevel(&u.uz) || Levitation)
+        if (Is_airlevel(&u.uz) || Levitating)
             hurtle(-u.dx, -u.dy, urange, TRUE);
 
         if (!obj) 
@@ -1567,7 +1556,7 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
     {
         boolean obj_gone;
 
-        if (mon->isshk && obj->where == OBJ_MINVENT && obj->ocarry == mon) 
+        if (is_mon_isshk(mon) && obj->where == OBJ_MINVENT && obj->ocarry == mon) 
         {
             thrownobj = (struct obj *) 0;
             return; /* alert shk caught it */
@@ -1584,7 +1573,7 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
         mon = m_at(bhitpos.x, bhitpos.y);
 
         /* [perhaps this should be moved into thitmonst or hmon] */
-        if (mon && mon->isshk
+        if (mon && is_mon_isshk(mon)
             && (!inside_shop(u.ux, u.uy)
                 || !index(in_rooms(mon->mx, mon->my, SHOPBASE), *u.ushops)))
             hot_pursuit(mon);
@@ -1678,7 +1667,7 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
                         pline(Blind ? "%s lands %s your %s."
                                     : "%s back to you, landing %s your %s.",
                               Blind ? Something : Tobjnam(obj, "return"),
-                              Levitation ? "beneath" : "at",
+                              Levitating ? "beneath" : "at",
                               makeplural(body_part(FOOT)));
                     }
                     else 
@@ -1712,7 +1701,7 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
  //               if (tethered_weapon)
  //                   tmp_at(DISP_END, 0);
                 /* when this location is stepped on, the weapon will be
-                   auto-picked up due to 'obj->was_thrown' of 1;
+                   auto-picked up due to 'is_obj_was_thrown(obj)' of 1;
                    addinv() prevents thrown Mjollnir from being placed
                    into the quiver slot, but an aklys will end up there if
                    that slot is empty at the time; since hero will need to
@@ -1746,14 +1735,14 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
 
         obj_no_longer_held(obj);
 
-        if (mon && mon->isshk && is_pick(obj))
+        if (mon && is_mon_isshk(mon) && is_pick(obj))
         {
             if (cansee(bhitpos.x, bhitpos.y))
                 pline("%s snatches up %s.", Monnam(mon), the(xname(obj)));
-            if (*u.ushops || obj->unpaid)
+            if (*u.ushops || is_obj_unpaid(obj))
                 check_shop_obj(obj, bhitpos.x, bhitpos.y, FALSE, TRUE);
             else if (costly_spot(bhitpos.x, bhitpos.y))
-                obj->no_charge = 1;
+                set_obj_no_charge(obj, 1);
             (void) mpickobj(mon, obj); /* may merge and free obj */
             thrownobj = (struct obj *) 0;
             return;
@@ -1779,10 +1768,10 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
             container_impact_dmg(obj, u.ux, u.uy);
         /* charge for items thrown out of shop;
            shk takes possession for items thrown into one */
-        if ((*u.ushops || obj->unpaid) && obj != uball)
+        if ((*u.ushops || is_obj_unpaid(obj)) && obj != uball)
             check_shop_obj(obj, bhitpos.x, bhitpos.y, FALSE, FALSE);
         else if (costly_spot(bhitpos.x, bhitpos.y))
-            obj->no_charge = 1;
+            set_obj_no_charge(obj, 1);
 
         if (obj_sheds_light(obj))
             vision_full_recalc = 1;
@@ -1799,10 +1788,7 @@ int64_t wep_mask; /* used to re-equip returning boomerang / aklys / Mjollnir / J
 
 /* an object may hit a monster; various factors adjust chance of hitting */
 int
-omon_adj(mon, obj, mon_notices)
-struct monst *mon;
-struct obj *obj;
-boolean mon_notices;
+omon_adj(struct monst *mon, struct obj *obj, boolean mon_notices)
 {
     int tmp = 0;
 
@@ -1811,19 +1797,19 @@ boolean mon_notices;
         /* size of target affects the chance of hitting */
         tmp += (mon->data->msize - MZ_MEDIUM); /* -2..+5 */
         /* sleeping target is more likely to be hit */
-        if (mon->msleeping) {
+        if (is_mon_msleeping(mon)) {
             tmp += 2;
             if (mon_notices)
             {
-                mon->msleeping = 0;
+                set_mon_msleeping(mon, 0);
                 refresh_m_tile_gui_info(mon, TRUE);
             }
         }
         /* ditto for immobilized target */
-        if (!mon->mcanmove || !mon->data->mmove) {
+        if (!is_mon_mcanmove(mon) || !mon->data->mmove) {
             tmp += 4;
             if (mon_notices && mon->data->mmove && !rn2(10)) {
-                mon->mcanmove = 1;
+                set_mon_mcanmove(mon, 1);
                 mon->mfrozen = 0;
                 refresh_m_tile_gui_info(mon, TRUE);
             }
@@ -1849,11 +1835,8 @@ boolean mon_notices;
 }
 
 /* thrown object misses target monster */
-STATIC_OVL void
-tmiss(obj, mon, maybe_wakeup)
-struct obj *obj;
-struct monst *mon;
-boolean maybe_wakeup;
+static void
+tmiss(struct obj *obj, struct monst *mon, boolean maybe_wakeup)
 {
     const char *missile = mshot_xname(obj);
 
@@ -1876,23 +1859,23 @@ boolean maybe_wakeup;
      && mon->m_id == quest_status.leader_m_id)
 
 /*
+ * Parameters:
+ *   obj: thrownobj or kickedobj or uwep
+ */
+/*
  * Object thrown by player arrives at monster's location.
  * Return 1 if obj has disappeared or otherwise been taken care of,
  * 0 if caller must take care of it.
  * Also used for kicked objects and for polearms/grapnel applied at range.
  */
 int
-thitmonst(mon, obj, is_golf, hitres_ptr)
-struct monst *mon;
-struct obj *obj; /* thrownobj or kickedobj or uwep */
-boolean is_golf;
-uchar* hitres_ptr;
+thitmonst(struct monst *mon, struct obj *obj, boolean is_golf, uchar *hitres_ptr)
 {
     if (!mon || !obj)
         return 0;
 
-    register int tmp;     /* Base chance to hit */
-    register int disttmp; /* distance modifier */
+    int tmp;     /* Base chance to hit */
+    int disttmp; /* distance modifier */
     int otyp = obj->otyp, hmode;
     boolean guaranteed_hit = (u.uswallow && mon == u.ustuck);
     int dieroll;
@@ -1915,7 +1898,7 @@ uchar* hitres_ptr;
      */
 
     /* Plusses have been divided into poly-case, non-poly-case, and always-case */
-    polytmp += youmonst.data->mlevel;
+    polytmp += (int)youmonst.data->mlevel;
     nonpolytmp += (int)(TO_HIT_LEVEL_MULTIPLIER * (double)u.ulevel);
     tmp = -1 + Luck + u_ranged_strdex_to_hit_bonus() + find_mac(mon) + u.ubasehitinc + u.uhitinc;
 
@@ -2012,7 +1995,7 @@ uchar* hitres_ptr;
     {
         /* AIS: changes to wakeup() means that it's now less inappropriate here
            than it used to be, but the manual version works just as well */
-        mon->msleeping = 0;
+        set_mon_msleeping(mon, 0);
         mon->mstrategy &= ~STRAT_WAITMASK;
         refresh_m_tile_gui_info(mon, TRUE);
 
@@ -2036,7 +2019,7 @@ uchar* hitres_ptr;
             else 
             {
                 /* angry leader caught it and isn't returning it */
-                if (*u.ushops || obj->unpaid) /* not very likely... */
+                if (*u.ushops || is_obj_unpaid(obj)) /* not very likely... */
                     check_shop_obj(obj, mon->mx, mon->my, FALSE, FALSE);
                 (void) mpickobj(mon, obj);
             }
@@ -2048,7 +2031,7 @@ uchar* hitres_ptr;
     dieroll = rnd(20);
 
     boolean is_golf_swing_with_stone = (hmode == HMON_GOLF && (obj->oclass == GEM_CLASS || objects[obj->otyp].oc_skill == -P_SLING));
-    int tohit_skill_bonus = weapon_skill_hit_bonus((struct obj*)0, P_NONE, FALSE, FALSE, 2, 0, TRUE, TRUE);
+    int tohit_skill_bonus = weapon_skill_hit_bonus((struct obj*)0, P_NONE, FALSE, FALSE, 2, 0, TRUE, TRUE, FALSE, TRUE);
 
     if (obj->oclass == WEAPON_CLASS || is_weptool(obj) || obj->oclass == GEM_CLASS) 
     {
@@ -2069,7 +2052,7 @@ uchar* hitres_ptr;
             else if (uwep)
             {
                 tmp += weapon_to_hit_value(uwep, mon, &youmonst, 2);    //tmp += uwep->enchantment - greatest_erosion(uwep);
-                nonpolytmp += weapon_skill_hit_bonus(uwep, is_golf_swing_with_stone ? P_THROWN_WEAPON : P_NONE, FALSE, FALSE, TRUE, 0, TRUE, FALSE); //Players get skill bonuses
+                nonpolytmp += weapon_skill_hit_bonus(uwep, is_golf_swing_with_stone ? P_THROWN_WEAPON : P_NONE, FALSE, FALSE, TRUE, 0, TRUE, FALSE, FALSE, TRUE); //Players get skill bonuses
 //                if (uwep->oartifact)
 //                    tmp += spec_abon(uwep, mon);
                 /*
@@ -2097,7 +2080,7 @@ uchar* hitres_ptr;
                 tmp -= 2;
             /* we know we're dealing with a weapon or weptool handled
                by WEAPON_SKILLS once ammo objects have been excluded */
-            nonpolytmp += weapon_skill_hit_bonus(obj, is_golf_swing_with_stone ? P_THROWN_WEAPON : P_NONE, FALSE, FALSE, TRUE, 0, TRUE, TRUE);
+            nonpolytmp += weapon_skill_hit_bonus(obj, is_golf_swing_with_stone ? P_THROWN_WEAPON : P_NONE, FALSE, FALSE, TRUE, 0, TRUE, TRUE, FALSE, TRUE);
         }
 
         /* If poly'd, give maximum of player hit chance and polymorph form hit dice, otherwise use normal player chance */
@@ -2160,12 +2143,12 @@ uchar* hitres_ptr;
                 else
                     broken = !rn2(max(2, 20 - 2 * chance));
 
-                if (obj->blessed && !(pasdmg & 2) && (!(pasdmg & 1) || !rn2(2)))
+                if (is_obj_blessed(obj) && !(pasdmg & 2) && (!(pasdmg & 1) || !rn2(2)))
                     broken = 0;
 
                 if (broken) 
                 {
-                    if (*u.ushops || obj->unpaid)
+                    if (*u.ushops || is_obj_unpaid(obj))
                         check_shop_obj(obj, bhitpos.x, bhitpos.y, TRUE, FALSE);
                     debugprint("thitmonst: %d", obj->otyp);
                     obfree(obj, (struct obj *) 0);
@@ -2255,7 +2238,7 @@ uchar* hitres_ptr;
     else if (befriend_with_obj(mon->data, obj)
                || (is_tame(mon) && dogfood(mon, obj) <= ACCFOOD)) 
     {
-        if (tamedog(mon, obj, TAMEDOG_NO_FORCED_TAMING, FALSE, 0, TRUE, TRUE))
+        if (tamedog(mon, obj, TAMEDOG_NO_FORCED_TAMING, FALSE, 0, TRUE, TRUE, ""))
         {
             if (hitres_ptr)
                 *hitres_ptr = 2;
@@ -2264,7 +2247,7 @@ uchar* hitres_ptr;
         else 
         {
             tmiss(obj, mon, FALSE);
-            mon->msleeping = 0;
+            set_mon_msleeping(mon, 0);
             mon->mstrategy &= ~STRAT_WAITMASK;
             refresh_m_tile_gui_info(mon, TRUE);
         }
@@ -2291,9 +2274,8 @@ uchar* hitres_ptr;
                 }
             }
         }
-        pline("%s into %s %s.", Tobjnam(obj, "vanish"),
-              s_suffix(mon_nam(mon)),
-              is_animal(u.ustuck->data) ? "entrails" : "currents");
+        pline("%s into %s.", Tobjnam(obj, "vanish"),
+              mon_nam_possessive(mon, is_animal(u.ustuck->data) ? "entrails" : "currents"));
     } 
     else 
     {
@@ -2303,28 +2285,27 @@ uchar* hitres_ptr;
     return 0;
 }
 
-STATIC_OVL int
-gem_accept(mon, obj)
-register struct monst *mon;
-register struct obj *obj;
+static int
+gem_accept(struct monst *mon, struct obj *obj)
 {
     char buf[BUFSZ];
     boolean is_buddy = sgn(mon->data->maligntyp) == sgn(u.ualign.type);
     boolean is_gem = obj->material == MAT_GEMSTONE;
     int ret = 0;
     int luck_change = 0;
-    STATIC_VAR NEARDATA const char nogood[] = " is not interested in your junk.";
-    STATIC_VAR NEARDATA const char acceptgift[] = " accepts your gift.";
-    STATIC_VAR NEARDATA const char maybeluck[] = " hesitatingly";
-    STATIC_VAR NEARDATA const char noluck[] = " graciously";
-    STATIC_VAR NEARDATA const char addluck[] = " gratefully";
+    static NEARDATA const char nogood[] = " is not interested in your junk.";
+    static NEARDATA const char acceptgift[] = " accepts your gift.";
+    static NEARDATA const char maybeluck[] = " hesitatingly";
+    static NEARDATA const char noluck[] = " graciously";
+    static NEARDATA const char addluck[] = " gratefully";
 
     Strcpy(buf, Monnam(mon));
-    mon->mpeaceful = 1;
-    mon->mavenge = 0;
+    set_mon_mpeaceful(mon, 1);
+    set_mon_mavenge(mon, 0);
+    set_mhostility(mon);
 
     /* object properly identified */
-    if (obj->dknown && objects[obj->otyp].oc_name_known) {
+    if (is_obj_dknown(obj) && objects[obj->otyp].oc_name_known) {
         if (is_gem) {
             if (is_buddy) {
                 Strcat(buf, addluck);
@@ -2366,7 +2347,7 @@ register struct obj *obj;
         }
     }
     Strcat(buf, acceptgift);
-    if (*u.ushops || obj->unpaid)
+    if (*u.ushops || is_obj_unpaid(obj))
         check_shop_obj(obj, mon->mx, mon->my, TRUE, FALSE);
     (void) mpickobj(mon, obj); /* may merge and free obj */
     ret = 1;
@@ -2413,20 +2394,22 @@ register struct obj *obj;
  */
 
 /*
+ * Parameters:
+ *   x, y: object location (ox, oy may not be right)
+ *   from_invent: thrown or dropped by player; maybe on shop bill
+ */
+/*
  * The hero causes breakage of an object (throwing, dropping it, etc.)
  * Return 0 if the object didn't break, 1 if the object broke.
  */
 boolean
-hero_breaks(obj, x, y, from_invent)
-struct obj *obj;
-xchar x, y;          /* object location (ox, oy may not be right) */
-boolean from_invent; /* thrown or dropped by player; maybe on shop bill */
+hero_breaks(struct obj *obj, xchar x, xchar y, boolean from_invent)
 {
     boolean in_view = Blind ? FALSE : (from_invent || cansee(x, y));
 
     if (!breaktest(obj))
         return FALSE;
-    if (obj->owornmask && obj->where == OBJ_INVENT && obj->cursed && is_obj_worn(obj) && !cursed_items_are_positive_mon(&youmonst) && !Curse_resistance)
+    if (obj->owornmask && obj->where == OBJ_INVENT && is_obj_cursed(obj) && is_obj_worn(obj) && !cursed_items_are_positive_mon(&youmonst) && !Curse_resistance)
     {
         play_sfx_sound(SFX_MALIGNANT_AURA_SURROUNDS);
         pline_ex(ATR_NONE, CLR_MSG_WARNING, "A malignant force momentarily surrounds %s, preventing you from breaking %s.", yname(obj), is_plural(obj) ? "them" : "it");
@@ -2438,14 +2421,16 @@ boolean from_invent; /* thrown or dropped by player; maybe on shop bill */
 }
 
 /*
+ * Parameters:
+ *   x, y: object location (ox, oy may not be right)
+ */
+/*
  * The object is going to break for a reason other than the hero doing
  * something to it.
  * Return FALSE if the object doesn't break, TRUE if the object broke.
  */
 boolean
-breaks(obj, x, y)
-struct obj *obj;
-xchar x, y; /* object location (ox, oy may not be right) */
+breaks(struct obj *obj, xchar x, xchar y)
 {
     boolean in_view = Blind ? FALSE : cansee(x, y);
 
@@ -2457,9 +2442,7 @@ xchar x, y; /* object location (ox, oy may not be right) */
 }
 
 void
-release_camera_demon(obj, x, y)
-struct obj *obj;
-xchar x, y;
+release_camera_demon(struct obj *obj, xchar x, xchar y)
 {
     struct monst *mtmp;
     if (!rn2(3)
@@ -2469,26 +2452,27 @@ xchar x, y;
             pline("%s is released!", Hallucination
                                          ? An(rndmonnam(NULL))
                                          : "The picture-painting demon");
-        mtmp->mpeaceful = !obj->cursed;
+        set_mon_mpeaceful(mtmp, !is_obj_cursed(obj));
         set_mhostility(mtmp);
         newsym(mtmp->mx, mtmp->my);
     }
 }
 
-STATIC_VAR NEARDATA int64_t lastmovetime = 0L;
-STATIC_VAR NEARDATA boolean peaceful_shk = FALSE;
+static NEARDATA int64_t lastmovetime = 0L;
+static NEARDATA boolean peaceful_shk = FALSE;
 
+/*
+ * Parameters:
+ *   x, y: object location (ox, oy may not be right)
+ *   hero_caused: is this the hero's fault?
+ */
 /*
  * Unconditionally break an object. Assumes all resistance checks
  * and break messages have been delivered prior to getting here.
  * Returns TRUE if obj is gone
  */
 boolean
-breakobj(obj, x, y, hero_caused, from_invent)
-struct obj *obj;
-xchar x, y;          /* object location (ox, oy may not be right) */
-boolean hero_caused; /* is this the hero's fault? */
-boolean from_invent;
+breakobj(struct obj *obj, xchar x, xchar y, boolean hero_caused, boolean from_invent)
 {
     boolean fracture = FALSE;
 
@@ -2499,8 +2483,8 @@ boolean from_invent;
             change_luck(-2, TRUE);
         break;
     case POT_WATER:      /* really, all potions */
-        obj->in_use = 1; /* in case it's fatal */
-        if (obj->otyp == POT_OIL && obj->lamplit) {
+        set_obj_in_use(obj, 1); /* in case it's fatal */
+        if (obj->otyp == POT_OIL && is_obj_lamplit(obj)) {
             explode_oil(obj, x, y);
         } else if (distu(x, y) <= 2) {
             if (!has_innate_breathless(youmonst.data) || haseyes(youmonst.data)) {
@@ -2544,10 +2528,10 @@ boolean from_invent;
     }
 
     if (hero_caused) {
-        if (from_invent || obj->unpaid) {
-            if (*u.ushops || obj->unpaid)
+        if (from_invent || is_obj_unpaid(obj)) {
+            if (*u.ushops || is_obj_unpaid(obj))
                 check_shop_obj(obj, x, y, TRUE, FALSE);
-        } else if (!obj->no_charge && costly_spot(x, y)) {
+        } else if (!is_obj_no_charge(obj) && costly_spot(x, y)) {
             /* it is assumed that the obj is a floor-object */
             debugprint_pos();
             char *o_shop = in_rooms(x, y, SHOPBASE);
@@ -2602,8 +2586,7 @@ boolean from_invent;
  * Return 0 if the object isn't going to break, 1 if it is.
  */
 boolean
-breaktest(obj)
-struct obj *obj;
+breaktest(struct obj *obj)
 {
     if (!obj || is_obj_indestructible(obj) || obj_resists(obj, 1, 99))
         return 0;
@@ -2623,11 +2606,8 @@ struct obj *obj;
     }
 }
 
-STATIC_OVL void
-breakmsg(obj, x, y, in_view)
-struct obj *obj;
-int x, y;
-boolean in_view;
+static void
+breakmsg(struct obj *obj, int x, int y, boolean in_view)
 {
     if (!obj)
         return;
@@ -2673,12 +2653,11 @@ boolean in_view;
     }
 }
 
-STATIC_OVL int
-throw_gold(obj)
-struct obj *obj;
+static int
+throw_gold(struct obj *obj)
 {
     int range, odx, ody;
-    register struct monst *mon;
+    struct monst *mon;
     uchar hitres = 0;
 
     if (!u.dx && !u.dy && !u.dz) {
@@ -2719,9 +2698,9 @@ struct obj *obj;
             bhitpos.y = u.uy;
         } else {
             mon = bhit(u.dx, u.dy, range, 0, THROWN_WEAPON,
-                       (int FDECL((*), (MONST_P, OBJ_P, MONST_P))) 0,
-                       (int FDECL((*), (OBJ_P, OBJ_P, MONST_P))) 0, 
-                       (int FDECL((*), (TRAP_P, OBJ_P, MONST_P))) 0, 
+                       (int (*)(struct monst *, struct obj *, struct monst *)) 0,
+                       (int (*)(struct obj *, struct obj *, struct monst *)) 0, 
+                       (int (*)(struct trap *, struct obj *, struct monst *)) 0, 
                        &obj, &youmonst, TRUE, FALSE);
             if (!obj)
                 return 1; /* object is gone */
@@ -2749,7 +2728,7 @@ struct obj *obj;
 }
 
 void
-reset_throw(VOID_ARGS)
+reset_throw(void)
 {
     peaceful_shk = FALSE;
     lastmovetime = 0;

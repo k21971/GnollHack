@@ -14,29 +14,29 @@
 #include "mfndpos.h"
 #include <ctype.h>
 
-STATIC_VAR boolean vamp_rise_msg;
+static boolean vamp_rise_msg;
 
-STATIC_DCL void FDECL(sanity_check_single_mon, (struct monst *, BOOLEAN_P,
-                                                const char *));
-STATIC_DCL boolean FDECL(restrap, (struct monst *));
-STATIC_DCL int64_t FDECL(mm_aggression, (struct monst *, struct monst *));
-STATIC_DCL int64_t FDECL(mm_displacement, (struct monst *, struct monst *));
-//STATIC_DCL int NDECL(pick_animal);
-STATIC_DCL void FDECL(kill_eggs, (struct obj *));
-STATIC_DCL int FDECL(pickvampshape, (struct monst *));
-STATIC_DCL boolean FDECL(isspecmon, (struct monst *));
-STATIC_DCL boolean FDECL(validspecmon, (struct monst *, int));
-STATIC_DCL struct permonst *FDECL(accept_newcham_form, (int));
-STATIC_DCL struct obj *FDECL(make_corpse, (struct monst *, unsigned, BOOLEAN_P));
-STATIC_DCL void FDECL(lifesaved_monster, (struct monst *));
-STATIC_DCL void FDECL(save_traits_mon, (struct monst*, BOOLEAN_P));
-STATIC_DCL struct monst* FDECL(get_saved_traits_mon, (struct monst*, BOOLEAN_P));
-STATIC_DCL void FDECL(add_knight_slaying_score, (struct monst*));
+static void sanity_check_single_mon(struct monst *, boolean,
+                                                const char *);
+static boolean restrap(struct monst *);
+static int64_t mm_aggression(struct monst *, struct monst *);
+static int64_t mm_displacement(struct monst *, struct monst *);
+//static int pick_animal(void);
+static void kill_eggs(struct obj *);
+static int pickvampshape(struct monst *);
+static boolean isspecmon(struct monst *);
+static boolean validspecmon(struct monst *, int);
+static struct permonst *accept_newcham_form(int);
+static struct obj *make_corpse(struct monst *, unsigned, boolean);
+static void lifesaved_monster(struct monst *);
+static void save_traits_mon(struct monst*, boolean);
+static struct monst* get_saved_traits_mon(struct monst*, boolean);
+static void add_knight_slaying_score(struct monst*);
 
 /* note: duplicated in dog.c */
 #define LEVEL_SPECIFIC_NOCORPSE(mdat) \
     (Is_really_rogue_level(&u.uz)            \
-     || ((level.flags.graveyard || In_quest(&u.uz)) && is_undead(mdat) && rn2(3)))
+     || ((is_levflag_graveyard(&level.flags) || In_quest(&u.uz)) && is_undead(mdat) && rn2(3)))
 
 #define livelog_mon_nam(mtmp) \
     x_monnam(mtmp, ARTICLE_THE, (char *) 0,                 \
@@ -51,10 +51,7 @@ const char *warnings[] = {
 
 
 void
-sanity_check_single_mon(mtmp, chk_geno, msg)
-struct monst *mtmp;
-boolean chk_geno;
-const char *msg;
+sanity_check_single_mon(struct monst *mtmp, boolean chk_geno, const char *msg)
 {
     if (mtmp->data < &mons[LOW_PM] || mtmp->data >= &mons[NUM_MONSTERS]) {
         impossible("illegal mon data %s; mnum=%d (%s)",
@@ -72,7 +69,7 @@ const char *msg;
         if (DEADMONSTER(mtmp)) {
 #if 0
             /* bad if not fmons list or if not vault guard */
-            if (strcmp(msg, "fmon") || !mtmp->isgd)
+            if (strcmp(msg, "fmon") || !is_mon_isgd(mtmp))
                 impossible("dead monster on %s; %s at <%d,%d>",
                            msg, mons[mndx].mname, mtmp->mx, mtmp->my);
 #endif
@@ -81,25 +78,25 @@ const char *msg;
         if (chk_geno && (mvitals[mndx].mvflags & MV_GENOCIDED) != 0)
             impossible("genocided %s in play (%s)", mons[mndx].mname, msg);
     }
-    if (mtmp->isshk && !has_eshk(mtmp))
+    if (is_mon_isshk(mtmp) && !has_eshk(mtmp))
         impossible("shk without eshk (%s)", msg);
-    if (mtmp->ispriest && !has_epri(mtmp))
+    if (is_mon_ispriest(mtmp) && !has_epri(mtmp))
         impossible("priest without epri (%s)", msg);
-    if (mtmp->issmith && !has_esmi(mtmp))
+    if (is_mon_issmith(mtmp) && !has_esmi(mtmp))
         impossible("smith without esmi (%s)", msg);
-    if (mtmp->isnpc && !has_enpc(mtmp))
+    if (is_mon_isnpc(mtmp) && !has_enpc(mtmp))
         impossible("non-player character without enpc (%s)", msg);
-    if (mtmp->isgd && !has_egd(mtmp))
+    if (is_mon_isgd(mtmp) && !has_egd(mtmp))
         impossible("guard without egd (%s)", msg);
-    if (mtmp->isminion && !has_emin(mtmp))
+    if (is_mon_isminion(mtmp) && !has_emin(mtmp))
         impossible("minion without emin (%s)", msg);
     /* guardian angel on astral level is tame but has emin rather than edog */
-    if (mtmp->mtame && !has_edog(mtmp) && !mtmp->isminion)
+    if (mtmp->mtame && !has_edog(mtmp) && !is_mon_isminion(mtmp))
         impossible("pet without edog (%s)", msg);
 }
 
 void
-mon_sanity_check()
+mon_sanity_check(void)
 {
     int x, y;
     struct monst *mtmp, *m;
@@ -107,11 +104,11 @@ mon_sanity_check()
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
         /* dead monsters should still have sane data */
         sanity_check_single_mon(mtmp, TRUE, "fmon");
-        if (DEADMONSTER(mtmp) && !mtmp->isgd)
+        if (DEADMONSTER(mtmp) && !is_mon_isgd(mtmp))
             continue;
 
         x = mtmp->mx, y = mtmp->my;
-        if (!isok(x, y) && !(mtmp->isgd && x == 0 && y == 0)) {
+        if (!isok(x, y) && !(is_mon_isgd(mtmp) && x == 0 && y == 0)) {
             impossible("mon (%s) claims to be at <%d,%d>?",
                        fmt_ptr((genericptr_t) mtmp), x, y);
         } else if (mtmp == u.usteed) {
@@ -141,7 +138,7 @@ mon_sanity_check()
                     impossible("steed (%s) is on the map at <%d,%d>!",
                                fmt_ptr((genericptr_t) mtmp), x, y);
                 else if ((mtmp->mx != x || mtmp->my != y)
-                         && !is_long_worm_with_tail(mtmp->data))
+                         && !is_tailed_long_worm(mtmp->data))
                     impossible("map mon (%s) at <%d,%d> is found at <%d,%d>?",
                                fmt_ptr((genericptr_t) mtmp),
                                mtmp->mx, mtmp->my, x, y);
@@ -155,8 +152,7 @@ mon_sanity_check()
 
 /* convert the monster index of an undead to its living counterpart */
 int
-undead_to_corpse(mndx)
-int mndx;
+undead_to_corpse(int mndx)
 {
     switch (mndx) {
     case PM_KOBOLD_ZOMBIE:
@@ -212,8 +208,7 @@ int mndx;
  * if mode is 1.
  */
 int
-genus(mndx, mode)
-int mndx, mode;
+genus(int mndx, int mode)
 {
     switch (mndx) {
     /* Quest guardians */
@@ -280,8 +275,7 @@ int mndx, mode;
 
 /* return monster index if chameleon, or NON_PM if not */
 int
-pm_to_cham(mndx)
-int mndx;
+pm_to_cham(int mndx)
 {
     int mcham = NON_PM;
 
@@ -296,7 +290,7 @@ int mndx;
 
 /* for deciding whether corpse will carry along full monster data */
 #define KEEPTRAITS(mon)                                                 \
-    ((mon)->isshk || (mon)->mtame || unique_corpstat((mon)->data)       \
+    (is_mon_isshk((mon)) || (mon)->mtame || unique_corpstat((mon)->data)       \
      || is_reviver((mon)->data) || pm_has_female_name((mon)->data)      \
         /* normally quest leader will be unique, */                     \
         /* but he or she might have been polymorphed  */                \
@@ -309,16 +303,13 @@ int mndx;
  * G_NOCORPSE set in order to prevent wishing for one, finding tins of one,
  * etc....
  */
-STATIC_OVL struct obj *
-make_corpse(mtmp, corpseflags, createcorpse)
-register struct monst *mtmp;
-unsigned corpseflags;
-boolean createcorpse;
+static struct obj *
+make_corpse(struct monst *mtmp, unsigned corpseflags, boolean createcorpse)
 {
     if (!mtmp)
         return (struct obj*) 0;
 
-    register struct permonst *mdat = mtmp->data;
+    struct permonst *mdat = mtmp->data;
     int mndx = mtmp->mnum;
     int num;
     struct obj *obj = (struct obj *) 0;
@@ -333,6 +324,7 @@ boolean createcorpse;
     boolean istame = is_tame(mtmp);
     boolean isquestmonster = In_quest(&u.uz)
         && (mtmp->mnum == urole.enemy1num || mtmp->mnum == urole.enemy2num || mtmp->data->mlet == urole.enemy1sym || mtmp->data->mlet == urole.enemy2sym);
+    boolean is_death_timing_known = canspotmon(mtmp) && cansee(x, y); /* Logic: Saw both the monster die AND the appearance of the corpse */
 
     /* Monsters that create death items with or without the corpse */
     if (!istame && !isquestmonster)
@@ -458,7 +450,8 @@ boolean createcorpse;
                 if (obj)
                 {
                     obj->enchantment = 0;
-                    obj->cursed = obj->blessed = FALSE;
+                    set_obj_cursed(obj, FALSE);
+                    set_obj_blessed(obj, FALSE);
                     if (is_exceptional)
                         obj->exceptionality = EXCEPTIONALITY_EXCEPTIONAL;
                 }
@@ -471,7 +464,8 @@ boolean createcorpse;
         if (obj)
         {
             obj->enchantment = 0;
-            obj->cursed = obj->blessed = FALSE;
+            set_obj_cursed(obj, FALSE);
+            set_obj_blessed(obj, FALSE);
             obj->exceptionality = EXCEPTIONALITY_ELITE;
         }
         break;
@@ -481,7 +475,8 @@ boolean createcorpse;
         if (obj)
         {
             obj->enchantment = 0;
-            obj->cursed = obj->blessed = FALSE;
+            set_obj_cursed(obj, FALSE);
+            set_obj_blessed(obj, FALSE);
             obj->exceptionality = EXCEPTIONALITY_ELITE;
         }
         break;
@@ -490,14 +485,14 @@ boolean createcorpse;
     case PM_BLACK_UNICORN:
         if (mtmp->mrevived && rn2(2)) {
             if (canseemon(mtmp))
-                pline("%s recently regrown horn crumbles to dust.",
-                    s_suffix(Monnam(mtmp)));
+                pline("%s crumbles to dust.",
+                    Monnam_possessive(mtmp, "recently regrown horn"));
         }
         else if(!istame && !isquestmonster)
         {
             obj = mksobj_found_at(UNICORN_HORN, x, y, TRUE, FALSE);
             if (obj && mtmp->mrevived)
-                obj->degraded_horn = 1;
+                set_obj_degraded_horn(obj, 1);
         }
         goto default_1;
     case PM_LONG_WORM:
@@ -535,6 +530,8 @@ boolean createcorpse;
     case PM_COUATL:
     case PM_ALEAX:
     case PM_ARCHON:
+    case PM_GRIFFON:
+    case PM_ELDER_GRIFFON:
         if (!istame && !isquestmonster)
         {
             if ((!mtmp->mrevived && !rn2(2)) || (mtmp->mrevived && !rn2(10)))
@@ -548,9 +545,11 @@ boolean createcorpse;
                     break;
                 case PM_GIANT_COCKATRICE:
                 case PM_HARPY:
-                case PM_RAVEN:
+                case PM_ELDER_GRIFFON:
                     obj->quan = rnd(2);
                     break;
+                case PM_RAVEN:
+                case PM_GRIFFON:
                 case PM_COCKATRICE:
                     obj->quan = 1;
                     break;
@@ -605,7 +604,7 @@ boolean createcorpse;
     case PM_RED_MOLD:
     {
         sporequan++;
-        if (!istame && !isquestmonster && !mtmp->mcloned && (!rn2(2) || mndx == PM_MUCILAGINOUS_CUBE))
+        if (!istame && !isquestmonster && !is_mon_mcloned(mtmp) && (!rn2(2) || mndx == PM_MUCILAGINOUS_CUBE))
         {
             obj = mksobj_found_at(HEAP_OF_SPORAL_POWDER, x, y, FALSE, FALSE);
             obj->quan = sporequan > 1 ? rnd(sporequan) : 1;
@@ -868,7 +867,7 @@ boolean createcorpse;
         /* we have to do this here because most other places
            expect there to be an object coming back; not this one */
            /* first, make some powder */
-        if (!istame && !isquestmonster && !mtmp->mcloned && !rn2(2))
+        if (!istame && !isquestmonster && !is_mon_mcloned(mtmp) && !rn2(2))
         {
             obj = mksobj_found_at(HEAP_OF_SPORAL_POWDER, x, y, FALSE, FALSE);
             obj->quan = 1;
@@ -904,7 +903,7 @@ boolean createcorpse;
         {
             return (struct obj*) 0;
         }
-        else if (mtmp->leaves_no_corpse) 
+        else if (is_mon_leaves_no_corpse(mtmp)) 
         {
             return (struct obj*) 0;
         }
@@ -917,8 +916,13 @@ boolean createcorpse;
             obj = mkcorpstat(CORPSE, is_keeping_traits ? mtmp : 0,
                              mdat, x, y, corpstatflags);
 
-            if (obj && !is_keeping_traits && mtmp->facing_right)
-                obj->speflags |= SPEFLAGS_FACING_RIGHT;
+            if (obj)
+            {
+                if (!is_keeping_traits && is_mon_facing_right(mtmp))
+                    obj->speflags |= SPEFLAGS_FACING_RIGHT;
+                if (is_death_timing_known)
+                    obj->item_flags |= ITEM_FLAGS_DEATH_TIMING_KNOWN;
+            }
 
             if (burythem) 
             {
@@ -945,7 +949,7 @@ boolean createcorpse;
     /* //Note:Corpse stats can be read from OMONST
     if (has_mname(mtmp))
         obj = oname(obj, MNAME(mtmp));
-    else if(mtmp->isshk && ESHK(mtmp))
+    else if(is_mon_isshk(mtmp) && ESHK(mtmp))
         obj = oname(obj, shkname(mtmp));
     if (has_umname(mtmp))
         obj = uoname(obj, UMNAME(mtmp));
@@ -956,10 +960,10 @@ boolean createcorpse;
      *  underneath it, you could be told the corpse type of a
      *  monster that you never knew was there without this.
      *  The code in hitmu() substitutes the word "something"
-     *  if the corpse's obj->dknown is 0.
+     *  if the corpse's is_obj_dknown(obj) is 0.
      */
     if (Blind && !sensemon(mtmp))
-        obj->dknown = 0;
+        set_obj_dknown(obj, 0);
 
     stackobj(obj);
     newsym(x, y);
@@ -968,16 +972,18 @@ boolean createcorpse;
 
 
 int
-randomtruegem()
+randomtruegem(void)
 {
     return rnd_class(FIRST_GEM, LAST_GEM);
 }
 
 
+/*
+ * Parameters:
+ *   reagentstyle: 0 = all, 1 = priest only, 2 = wizard (no priest specific reagents)
+ */
 int
-random_reagent_otyp(alsotruegems, evenoreprobs, reagentstyle)
-boolean alsotruegems, evenoreprobs;
-int reagentstyle; //0 = all, 1 = priest only, 2 = wizard (no priest specific reagents)
+random_reagent_otyp(boolean alsotruegems, boolean evenoreprobs, int reagentstyle)
 {
     int otyp = 0;
 
@@ -1018,8 +1024,7 @@ int reagentstyle; //0 = all, 1 = priest only, 2 = wizard (no priest specific rea
 
 
 int
-randomore(evenprobs)
-boolean evenprobs;
+randomore(boolean evenprobs)
 {
     int totalprob = 0, i;
 
@@ -1054,8 +1059,7 @@ boolean evenprobs;
 
 /* check mtmp and water/lava for compatibility, 0 (survived), 1 (died) */
 int
-minliquid(mtmp)
-register struct monst *mtmp;
+minliquid(struct monst *mtmp)
 {
     boolean inpool, inlava, infountain;
 
@@ -1071,9 +1075,9 @@ register struct monst *mtmp;
     /* Flying and levitation keeps our steed out of the liquid
        (but not water-walking or swimming; note: if hero is in a
        water location on the Plane of Water, flight and levitating
-       are blocked so this (Flying || Levitation) test fails there
+       are blocked so this (Flying || Levitating) test fails there
        and steed will be subject to water effects, as intended) */
-    if (mtmp == u.usteed && (Flying || Levitation))
+    if (mtmp == u.usteed && (Flying || Levitating))
         return 0;
 
     /* Gremlin multiplying won't go on forever since the hit points
@@ -1151,6 +1155,7 @@ register struct monst *mtmp;
             } 
             else
             {
+                mburn_away_slime(mtmp, canseemon(mtmp));
                 deduct_monster_hp(mtmp, adjust_damage(1, (struct monst*)0, mtmp, AD_FIRE, ADFLAGS_NONE));
                 if (DEADMONSTER(mtmp)) 
                 {
@@ -1170,6 +1175,8 @@ register struct monst *mtmp;
             }
             return 1;
         }
+        else if (likes_lava(mtmp->data))
+            mburn_away_slime(mtmp, canseemon(mtmp));
     } 
     else if (inpool) 
     {
@@ -1229,9 +1236,7 @@ register struct monst *mtmp;
 }
 
 int
-mcalcmove(mon, return_expected_value)
-struct monst *mon;
-boolean return_expected_value;
+mcalcmove(struct monst *mon, boolean return_expected_value)
 {
     int mmove = mon->data->mmove;
     int mmove_adj;
@@ -1287,7 +1292,7 @@ boolean return_expected_value;
    individual monster's metabolism; some of these might need to
    be reclassified to occur more in proportion with movement rate */
 void
-update_monster_timeouts()
+update_monster_timeouts(void)
 {
     struct monst *mtmp;
     int i;
@@ -1346,10 +1351,13 @@ update_monster_timeouts()
                     switch (i)
                     {
                     case STONED:
-                        (void)munstone(mtmp, mtmp->delayed_killer_by_you); /* check if the monster has found something that helps */
+                        (void)munstone(mtmp, is_mon_delayed_killer_by_you(mtmp)); /* check if the monster has found something that helps */
                         break;
                     case SLIMED:
-                        (void)munslime(mtmp, mtmp->delayed_killer_by_you); /* check if the monster has found something that helps */
+                        if (resists_slime(mtmp))
+                            mcuresliming(mtmp, TRUE);
+                        else
+                            (void)munslime(mtmp, is_mon_delayed_killer_by_you(mtmp)); /* check if the monster has found something that helps */
                         break;
                     case STRANGLED:
                         if (canseemon(mtmp) && !is_breathless(mtmp))
@@ -1423,7 +1431,7 @@ update_monster_timeouts()
                         {
                             if (!resists_ston(mtmp))
                             {
-                                minstapetrify(mtmp, mtmp->delayed_killer_by_you);
+                                minstapetrify(mtmp, is_mon_delayed_killer_by_you(mtmp));
                                 if (Punished && uchain && uchain->where == OBJ_FREE) /* You were engulfed and then the monster got petrified */
                                     placebc();
                                 if (mtmp == u.ustuck)
@@ -1437,17 +1445,14 @@ update_monster_timeouts()
                         {
                             if (!resists_slime(mtmp))
                             {
-                                (void)newcham(mtmp, &mons[PM_GREEN_SLIME], 0, FALSE, TRUE);
+                                /* Use newcham_ex with identity_death=TRUE */
+                                (void)newcham_ex(mtmp, &mons[PM_GREEN_SLIME], 0, FALSE, TRUE, -1, TRUE, (mtmp->mon_flags & MON_FLAGS_SLIMER_PEACEFUL) != 0, (mtmp->mon_flags & MON_FLAGS_SLIMER_TAME) != 0, is_mon_delayed_killer_by_you(mtmp));
+
                                 break_charm(mtmp, FALSE);
 
-                                if (mtmp->mtame)
-                                    mtmp->mtame = 0;
-                                if (is_peaceful(mtmp))
-                                {
-                                    mtmp->mpeaceful = 0;
-                                    newsym(mtmp->mx, mtmp->my);
-                                }
+                                newsym(mtmp->mx, mtmp->my);
                             }
+                            mtmp->mon_flags &= ~(MON_FLAGS_SLIMER_PEACEFUL | MON_FLAGS_SLIMER_TAME);
                         }
                         break;
                     case SICK:
@@ -1523,7 +1528,7 @@ update_monster_timeouts()
                         break;
                     case LAUGHING:
                         mtmp->mfrozen += 1;
-                        mtmp->mcanmove = 0;
+                        set_mon_mcanmove(mtmp, 0);
                         refresh_m_tile_gui_info(mtmp, TRUE);
                         if (canseemon(mtmp))
                         {
@@ -1544,7 +1549,7 @@ update_monster_timeouts()
                         break;
                     case FUMBLING:
                         mtmp->mfrozen += 2;
-                        mtmp->mcanmove = 0;
+                        set_mon_mcanmove(mtmp, 0);
                         refresh_m_tile_gui_info(mtmp, TRUE);
                         if (canseemon(mtmp))
                         {
@@ -1574,19 +1579,42 @@ update_monster_timeouts()
 
                 }
             }
+
+            /* an expired property may have killed the monster */
+            if (DEADMONSTER(mtmp))
+                break;
         }
 
+        if (DEADMONSTER(mtmp))
+            continue;
 
         /* reduce basic stat timers */
         boolean need_update = FALSE;
-        if (mtmp->mfrozen && !--mtmp->mfrozen)
-            mtmp->mcanmove = 1, need_update = TRUE;
+        if (mtmp->mfrozen && !--mtmp->mfrozen) {
+            set_mon_mcanmove(mtmp, 1);
+            need_update = TRUE;
+        }
         if (mtmp->mstaying && !--mtmp->mstaying)
-            mtmp->mwantstomove = 1;
+            set_mon_mwantstomove(mtmp, 1);
         if (mtmp->mcarrying && !--mtmp->mcarrying)
-            mtmp->mwantstodrop = 1;
+            set_mon_mwantstodrop(mtmp, 1);
         if (mtmp->mflee_timer && !--mtmp->mflee_timer)
-            mtmp->mflee = 0;
+            set_mon_mflee(mtmp, 0);
+        /* polymorph reversion timer */
+        if (mtmp->mpolytimer && !--mtmp->mpolytimer)
+        {
+            if (has_unchanging(mtmp))
+            {
+                /* monster has Unchanging — extend timer instead of reverting */
+                int dur = rnd(100 * (int)mtmp->data->mlevel + 1);
+                mtmp->mpolytimer = (short)min(dur, 32000);
+            }
+            else if (revert_mon_polymorph(mtmp, FALSE, FALSE, canspotmon(mtmp), is_tame(mtmp)))
+            {
+                /* successfully reverted */
+                need_update = TRUE;
+            }
+        }
         if (mtmp->notalktimer > 0)
             mtmp->notalktimer--;
         if (mtmp->notraveltimer > 0)
@@ -1624,10 +1652,10 @@ update_monster_timeouts()
 }
 
 int
-movemon()
+movemon(void)
 {
-    register struct monst *mtmp, *nmtmp;
-    register boolean somebody_can_move = FALSE;
+    struct monst *mtmp, *nmtmp;
+    boolean somebody_can_move = FALSE;
 
     /*
      * Some of you may remember the former assertion here that
@@ -1675,8 +1703,8 @@ movemon()
            guards who have led the hero back to civilization get moved
            off the map too; gd_move() decides whether the temporary
            corridor can be removed and guard discarded (via clearing
-           mon->isgd flag so that dmonsfree() will get rid of mon) */
-        if (mtmp->isgd && !mtmp->mx) 
+           is_mon_isgd(mon) flag so that dmonsfree() will get rid of mon) */
+        if (is_mon_isgd(mtmp) && !mtmp->mx) 
         {
             /* parked at <0,0>; eventually isgd should get set to false */
             if (monstermoves > mtmp->mlstmv) 
@@ -1725,18 +1753,18 @@ movemon()
                 continue;
         }
 
-        if (is_hider(mtmp->data))
+        if (is_hider(mtmp->data) || has_illusory_appearance(mtmp->data))
         {
-            /* unwatched mimics and piercers may hide again  [MRS] */
+            /* unwatched mimics, rakshasas, and piercers may hide again  [MRS] */
             if (restrap(mtmp))
                 continue;
             if (M_AP_TYPE(mtmp) == M_AP_FURNITURE
                 || M_AP_TYPE(mtmp) == M_AP_OBJECT)
                 continue;
-            if (mtmp->mundetected)
+            if (is_mon_mundetected(mtmp))
                 continue;
         } 
-        else if (mtmp->data->mlet == S_EEL && !mtmp->mundetected
+        else if (mtmp->data->mlet == S_EEL && !is_mon_mundetected(mtmp)
                    && (is_fleeing(mtmp) || distu(mtmp->mx, mtmp->my) > 2)
                    && !canseemon(mtmp) && !rn2(4)) 
         {
@@ -1748,7 +1776,7 @@ movemon()
         }
 
         /* continue if the monster died fighting */
-        if ((Conflict || is_crazed(mtmp) || is_mon_protecting(mtmp)) && !mtmp->iswiz && !is_blinded(mtmp)) 
+        if ((Conflict || is_crazed(mtmp) || is_mon_protecting(mtmp)) && !is_mon_iswiz(mtmp) && !is_blinded(mtmp)) 
         {
             /* Note:
              *  Conflict does not take effect in the first round.
@@ -1802,10 +1830,9 @@ movemon()
  * has young and old forms).
  */
 int
-meatmetal(mtmp)
-register struct monst *mtmp;
+meatmetal(struct monst *mtmp)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     struct permonst *ptr;
     int poly, grow, heal, mstone;
 
@@ -1832,7 +1859,7 @@ register struct monst *mtmp;
         if (is_metallic(otmp) && !obj_resists(otmp, 5, 95)
             && touch_artifact(otmp, mtmp)) 
         {
-            if (rust_causing_and_ironvorous(mtmp->data) && otmp->oerodeproof) 
+            if (rust_causing_and_ironvorous(mtmp->data) && is_obj_oerodeproof(otmp)) 
             {
                 if (canseemon(mtmp) && flags.verbose) 
                 {
@@ -1840,7 +1867,7 @@ register struct monst *mtmp;
                           distant_name(otmp, doname));
                 }
                 /* The object's rustproofing is gone now */
-                otmp->oerodeproof = 0;
+                set_obj_oerodeproof(otmp, 0);
                 increase_mon_property(mtmp, STUNNED, 5 + rnd(10));
                 if (canseemon(mtmp) && flags.verbose)
                 {
@@ -1940,10 +1967,9 @@ register struct monst *mtmp;
  * has young and old forms).
  */
 int
-meatrock(mtmp)
-register struct monst* mtmp;
+meatrock(struct monst *mtmp)
 {
-    register struct obj* otmp;
+    struct obj* otmp;
     struct permonst* ptr;
     int poly, grow, heal, mstone;
 
@@ -2055,8 +2081,7 @@ register struct monst* mtmp;
 
 /* monster eats a pile of objects */
 int
-meatobj(mtmp) /* for gelatinous cubes */
-struct monst *mtmp;
+meatobj(struct monst *mtmp) /* for gelatinous cubes */
 {
     if (!mtmp)
         return 0;
@@ -2115,7 +2140,7 @@ struct monst *mtmp;
                    /* cockatrice corpses handled above; this
                       touch_petrifies() check catches eggs */
                    || ((otmp->otyp == CORPSE || otmp->otyp == EGG
-                        || otmp->globby)
+                        || is_obj_globby(otmp))
                        && ((otmp->corpsenm >= LOW_PM && touch_petrifies(&mons[otmp->corpsenm])
                             && !resists_ston(mtmp))
                            || (otmp->corpsenm == PM_GREEN_SLIME
@@ -2146,7 +2171,7 @@ struct monst *mtmp;
                 /* give this one even if !verbose */
                 if (otmp->oclass == SCROLL_CLASS
                     && !strcmpi(OBJ_DESCR(objects[otmp->otyp]), "YUM YUM"))
-                    pline("Yum%c", otmp->blessed ? '!' : '.');
+                    pline("Yum%c", is_obj_blessed(otmp) ? '!' : '.');
             } 
             else 
             {
@@ -2162,7 +2187,7 @@ struct monst *mtmp;
             }
             if (Has_contents(otmp))
             {
-                register struct obj *otmp3;
+                struct obj *otmp3;
 
                 /* contents of eaten containers become engulfed; this
                    is arbitrary, but otherwise g.cubes are too powerful */
@@ -2222,10 +2247,9 @@ struct monst *mtmp;
 }
 
 void
-mpickgold(mtmp)
-register struct monst *mtmp;
+mpickgold(struct monst *mtmp)
 {
-    register struct obj *gold;
+    struct obj *gold;
     int mat_idx;
 
     if (onnopickup(mtmp->mx, mtmp->my, mtmp))
@@ -2241,7 +2265,7 @@ register struct monst *mtmp;
         (void)add_to_minv(mtmp, gold);
         if (cansee(mtmp->mx, mtmp->my)) 
         {
-            if (flags.verbose && !mtmp->isgd)
+            if (flags.verbose && !is_mon_isgd(mtmp))
                 pline("%s picks up some %s.", Monnam(mtmp),
                       mat_idx == MAT_GOLD ? "gold" : "money");
             newsym(mtmp->mx, mtmp->my);
@@ -2250,15 +2274,13 @@ register struct monst *mtmp;
 }
 
 boolean
-mpickstuff(mtmp, str)
-register struct monst *mtmp;
-register const char *str;
+mpickstuff(struct monst *mtmp, const char *str)
 {
-    register struct obj *otmp, *otmp2, *otmp3;
+    struct obj *otmp, *otmp2, *otmp3;
     int carryamt = 0;
 
     /* prevent shopkeepers from leaving the door of their shop */
-    if (mtmp->isshk && inhishop(mtmp))
+    if (is_mon_isshk(mtmp) && inhishop(mtmp))
         return FALSE;
 
     if (onnopickup(mtmp->mx, mtmp->my, mtmp))
@@ -2321,8 +2343,7 @@ register const char *str;
 }
 
 int
-curr_mon_load(mtmp)
-struct monst *mtmp;
+curr_mon_load(struct monst *mtmp)
 {
     int curload = 0;
     struct obj *obj;
@@ -2337,8 +2358,7 @@ struct monst *mtmp;
 }
 
 int
-max_mon_load(mtmp)
-struct monst *mtmp;
+max_mon_load(struct monst *mtmp)
 {
     int64_t carrcap = 0;
 
@@ -2380,18 +2400,13 @@ struct monst *mtmp;
  *       likesgold handling m_move results in picking up the whole stack.
  */
 int
-can_carry(mtmp, otmp)
-struct monst* mtmp;
-struct obj* otmp;
+can_carry(struct monst *mtmp, struct obj *otmp)
 {
     return can_carry_core(mtmp, otmp, FALSE);
 }
 
 int
-can_carry_core(mtmp, otmp, steed_ok)
-struct monst *mtmp;
-struct obj *otmp;
-boolean steed_ok;
+can_carry_core(struct monst *mtmp, struct obj *otmp, boolean steed_ok)
 {
     int iquan, otyp = otmp->otyp, newload = otmp->owt;
     struct permonst *mdat = mtmp->data;
@@ -2443,7 +2458,7 @@ boolean steed_ok;
     /* steeds don't pick up stuff (to avoid shop abuse) */
     if (!steed_ok && mtmp == u.usteed)
         return 0;
-    if (mtmp->isshk)
+    if (is_mon_isshk(mtmp))
         return iquan; /* no limit */
     if (is_peaceful(mtmp) && !is_tame(mtmp))
         return 0;
@@ -2465,13 +2480,14 @@ boolean steed_ok;
     return iquan;
 }
 
+/*
+ * Parameters:
+ *   poss: coord poss[9]
+ *   info: int64_t info[9]
+ */
 /* return number of acceptable neighbour positions */
 int
-mfndpos(mon, poss, info, flag)
-struct monst* mon;
-coord* poss; /* coord poss[9] */
-int64_t* info;  /* int64_t info[9] */
-int64_t flag;
+mfndpos(struct monst *mon, coord *poss, int64_t *info, int64_t flag)
 {
     xchar x = mon->mx;
     xchar y = mon->my;
@@ -2479,17 +2495,17 @@ int64_t flag;
 }
 
 
+/*
+ * Parameters:
+ *   poss: coord poss[9]
+ *   info: int64_t info[9]
+ */
 /* return number of acceptable neighbour positions */
 int
-mfndpos_xy(mon, x, y, poss, info, flag)
-struct monst *mon;
-xchar x, y;
-coord *poss; /* coord poss[9] */
-int64_t *info;  /* int64_t info[9] */
-int64_t flag;
+mfndpos_xy(struct monst *mon, xchar x, xchar y, coord *poss, int64_t *info, int64_t flag)
 {
     struct permonst *mdat = mon->data;
-    register struct trap *ttmp;
+    struct trap *ttmp;
     xchar nx, ny;
     int cnt = 0;
     uchar ntyp;
@@ -2524,7 +2540,7 @@ int64_t flag;
         {
             rockok = treeok = TRUE;
         } 
-        else if ((mw_tmp = MON_WEP(mon)) && mw_tmp->cursed
+        else if ((mw_tmp = MON_WEP(mon)) && is_obj_cursed(mw_tmp)
                    && mon->weapon_strategy == NO_WEAPON_WANTED) 
         {
             rockok = is_pick(mw_tmp);
@@ -2612,7 +2628,7 @@ nexttry: /* eels prefer the water, but if there is no water nearby,
             {
                 int dispx, dispy;
                 boolean monseeu = (!is_blinded(mon)
-                                   && (!Invis || has_see_invisible(mon)));
+                                   && (!Invis || can_mon_see_invisible(mon)));
                 boolean checkobj = OBJ_AT(nx, ny);
 
                 /* Displacement also displaces the Elbereth/scare monster,
@@ -2686,7 +2702,7 @@ nexttry: /* eels prefer the water, but if there is no water nearby,
                     }
                     /* Note: ALLOW_SANCT only prevents movement, not
                        attack, into a temple. */
-                    if (level.flags.has_temple && *in_rooms(nx, ny, TEMPLE)
+                    if (is_levflag_has_temple(&level.flags) && *in_rooms(nx, ny, TEMPLE)
                         && !*in_rooms(x, y, TEMPLE)
                         && in_your_sanctuary((struct monst *) 0, nx, ny))
                     {
@@ -2783,22 +2799,25 @@ nexttry: /* eels prefer the water, but if there is no water nearby,
     return cnt;
 }
 
+/*
+ * Parameters:
+ *   magr: monster that is currently deciding where to move
+ *   mdef: another monster which is next to it
+ */
 /* Monster against monster special attacks; for the specified monster
    combinations, this allows one monster to attack another adjacent one
    in the absence of Conflict.  There is no provision for targetting
    other monsters; just hand to hand fighting when they happen to be
    next to each other. */
-STATIC_OVL int64_t
-mm_aggression(magr, mdef)
-struct monst *magr, /* monster that is currently deciding where to move */
-             *mdef; /* another monster which is next to it */
+static int64_t
+mm_aggression(struct monst *magr, struct monst *mdef)
 {
     /* peaceful NPCs should not attack anyone; if they are attacked, they will retaliate */
-    if (is_peaceful(magr) && (magr->issmith || magr->ispriest || magr->isnpc || magr->isshk))
+    if (is_peaceful(magr) && (is_mon_issmith(magr) || is_mon_ispriest(magr) || is_mon_isnpc(magr) || is_mon_isshk(magr)))
         return 0L;
 
     /* peaceful NPCs should not be attacked by anyone */
-    if (is_peaceful(mdef) && (mdef->issmith || mdef->ispriest || mdef->isnpc || mdef->isshk))
+    if (is_peaceful(mdef) && (is_mon_issmith(mdef) || is_mon_ispriest(mdef) || is_mon_isnpc(mdef) || is_mon_isshk(mdef)))
         return 0L;
 
     /* supposedly purple worms are attracted to shrieking because they
@@ -2826,7 +2845,7 @@ struct monst *magr, /* monster that is currently deciding where to move */
     if (mon_has_bloodlust(magr))
     {
         if(is_peaceful(mdef) && !is_tame(mdef) && is_living(mdef->data) && !is_vampshifter(mdef) && !is_demon(mdef->data)
-            && !mdef->isshk && !mdef->ispriest && !mdef->issmith && !mdef->isnpc && !mdef->iswiz)
+            && !is_mon_isshk(mdef) && !is_mon_ispriest(mdef) && !is_mon_issmith(mdef) && !is_mon_isnpc(mdef) && !is_mon_iswiz(mdef))
             return ALLOW_M;
     }
 #endif
@@ -2834,11 +2853,14 @@ struct monst *magr, /* monster that is currently deciding where to move */
     return 0L;
 }
 
+/*
+ * Parameters:
+ *   magr: monster that is currently deciding where to move
+ *   mdef: another monster which is next to it
+ */
 /* Monster displacing another monster out of the way */
-STATIC_OVL int64_t
-mm_displacement(magr, mdef)
-struct monst *magr, /* monster that is currently deciding where to move */
-             *mdef; /* another monster which is next to it */
+static int64_t
+mm_displacement(struct monst *magr, struct monst *mdef)
 {
     struct permonst *pa = magr->data, *pd = mdef->data;
 
@@ -2851,7 +2873,7 @@ struct monst *magr, /* monster that is currently deciding where to move */
         && !(magr->mx != mdef->mx && magr->my != mdef->my
              && NODIAG(mdef->mnum))
         /* no displacing trapped monsters or multi-location longworms */
-        && !mdef->mtrapped && (!mdef->wormno || !count_wsegs(mdef))
+        && !is_mon_mtrapped(mdef) && (!mdef->wormno || !count_wsegs(mdef))
         /* riders can move anything; others, same size or smaller only */
         && (is_rider(pa) || pa->msize >= pd->msize))
         return ALLOW_MDISP;
@@ -2860,9 +2882,7 @@ struct monst *magr, /* monster that is currently deciding where to move */
 
 /* Is the square close enough for the monster to move or attack into? */
 boolean
-monnear(mon, x, y)
-struct monst *mon;
-int x, y;
+monnear(struct monst *mon, int x, int y)
 {
     int distance = dist2(mon->mx, mon->my, x, y);
 
@@ -2873,9 +2893,7 @@ int x, y;
 
 /* Is the square close enough for a tame monster to follow you to the next level? */
 boolean
-mon_somewhat_near(mon, x, y)
-struct monst* mon;
-int x, y;
+mon_somewhat_near(struct monst *mon, int x, int y)
 {
     int distance = dist2(mon->mx, mon->my, x, y);
 
@@ -2885,7 +2903,7 @@ int x, y;
 
 /* really free dead monsters */
 void
-dmonsfree()
+dmonsfree(void)
 {
     struct monst **mtmp, *freetmp;
     int count = 0;
@@ -2894,9 +2912,31 @@ dmonsfree()
     for (mtmp = &fmon; *mtmp;) 
     {
         freetmp = *mtmp;
-        if (DEADMONSTER(freetmp) && !freetmp->isgd) 
+        if (DEADMONSTER(freetmp) && !is_mon_isgd(freetmp)) 
         {
             lastfreemnum = freetmp->mnum; /* Debug */
+
+            /* Insurance to remove dangling monster pointers */
+            if (isok(freetmp->mx, freetmp->my) && level.monsters[freetmp->mx][freetmp->my] == freetmp)
+            {
+                if (!restoring && !reseting && !saving && !check_pointing && !program_state.in_bones)
+                    silent_impossible("Dangling monster pointer 1 (mnum=%d, tame=%d, wormno=%u) removed at <%d,%d>", freetmp->mnum, is_tame(freetmp), freetmp->wormno, freetmp->mx, freetmp->my);
+                else
+                    debugprint("Dangling monster pointer 2 (mnum=%d, tame=%d, wormno=%u) removed at <%d,%d>", freetmp->mnum, is_tame(freetmp), freetmp->wormno, freetmp->mx, freetmp->my);
+                
+                level.monsters[freetmp->mx][freetmp->my] = 0; // same as remove_monster but without debug
+            }
+            /* This should never happen, but if it does, remove the worm */
+            if (freetmp->wormno)
+            {
+                debugprint_pos();
+                wormgone(freetmp);
+            }
+            else if (is_tailed_long_worm(freetmp->data) && !saving && !restoring && !reseting && !check_pointing && !program_state.in_bones)
+            {
+                debugprint("dmonsfree (long worm): mnum=%d, mx=%d, my=%d, mid=%u, wormno=%u, tame=%d", freetmp->mnum, freetmp->mx, freetmp->my, freetmp->m_id, freetmp->wormno, is_tame(freetmp));
+                check_and_remove_worm_from_map(freetmp);
+            }
 
             *mtmp = freetmp->nmon;
             freetmp->nmon = NULL;
@@ -2915,8 +2955,7 @@ dmonsfree()
 
 /* called when monster is moved to larger structure */
 void
-replmon(mtmp, mtmp2)
-struct monst *mtmp, *mtmp2;
+replmon(struct monst *mtmp, struct monst *mtmp2)
 {
     struct obj *otmp;
 
@@ -2961,20 +3000,28 @@ struct monst *mtmp, *mtmp2;
         u.ustuck = mtmp2;
     if (u.usteed == mtmp)
         u.usteed = mtmp2;
-    if (mtmp2->isshk)
+    if (is_mon_isshk(mtmp2))
         replshk(mtmp, mtmp2);
 
     /* discard the old monster */
-    /* DEBUG */ mtmp->mon_flags |= MON_FLAGS_DEBUG_REPLMON;
+    mtmp->mon_flags |= MON_FLAGS_DEBUG_REPLMON; /* DEBUG */
+    /* check worm has been removed from the map */
+    if (is_tailed_long_worm(mtmp->data) && !saving && !restoring && !reseting && !check_pointing && !program_state.in_bones)
+    {
+        debugprint("replmon (long worm): mnum=%d, mx=%d, my=%d, mid=%u, wormno=%u, tame=%d", mtmp->mnum, mtmp->mx, mtmp->my, mtmp->m_id, mtmp->wormno, is_tame(mtmp));
+        check_and_remove_worm_from_map(mtmp);
+    }
     dealloc_monst(mtmp);
 }
 
+/*
+ * Parameters:
+ *   monst_list: &migrating_mons or &mydogs or null
+ */
 /* release mon from the display and the map's monster list,
    maybe transfer it to one of the other monster lists */
 void
-relmon(mon, monst_list)
-struct monst *mon;
-struct monst **monst_list; /* &migrating_mons or &mydogs or null */
+relmon(struct monst *mon, struct monst **monst_list)
 {
     if (!mon)
         return;
@@ -2988,7 +3035,6 @@ struct monst **monst_list; /* &migrating_mons or &mydogs or null */
     {
         panic("relmon: no fmon available.");
         return;
-
     }
 
     if (unhide) 
@@ -2996,14 +3042,15 @@ struct monst **monst_list; /* &migrating_mons or &mydogs or null */
         /* can't remain hidden across level changes (exception: wizard
            clone can continue imitating some other monster form); also,
            might be imitating a boulder so need line-of-sight unblocking */
-        mon->mundetected = 0;
+        set_mon_mundetected(mon, 0);
         if (M_AP_TYPE(mon) && M_AP_TYPE(mon) != M_AP_MONSTER)
             seemimic(mon);
     }
 
     if (on_map) 
     {
-        mon->mtrapped = 0;
+        set_mon_mtrapped(mon, 0);
+        debugprint_pos();
         if (mon->wormno)
             remove_worm(mon);
         else
@@ -3043,8 +3090,7 @@ struct monst **monst_list; /* &migrating_mons or &mydogs or null */
 }
 
 void
-copy_mextra(mtmp2, mtmp1)
-struct monst *mtmp2, *mtmp1;
+copy_mextra(struct monst *mtmp2, struct monst *mtmp1)
 {
     if (!mtmp2 || !mtmp1 || !mtmp1->mextra)
         return;
@@ -3143,8 +3189,8 @@ struct monst *mtmp2, *mtmp1;
             if (MOBJ(mtmp1)->oextra)
                 copy_oextra(MOBJ(mtmp2), MOBJ(mtmp1));
             MOBJ(mtmp2)->timed = 0;
-            MOBJ(mtmp2)->lamplit = 0;
-            MOBJ(mtmp2)->makingsound = 0;
+            set_obj_lamplit(MOBJ(mtmp2), 0);
+            set_obj_makingsound(MOBJ(mtmp2), 0);
             MOBJ(mtmp2)->ox = mtmp2->mx;
             MOBJ(mtmp2)->oy = mtmp2->my;
         }
@@ -3154,8 +3200,7 @@ struct monst *mtmp2, *mtmp1;
 }
 
 void
-dealloc_mextra(m)
-struct monst *m;
+dealloc_mextra(struct monst *m)
 {
     struct mextra *x = m->mextra;
 
@@ -3191,8 +3236,7 @@ struct monst *m;
 }
 
 void
-dealloc_monst(mon)
-struct monst *mon;
+dealloc_monst(struct monst *mon)
 {
     if (mon->nmon)
     {
@@ -3203,66 +3247,146 @@ struct monst *mon;
         dealloc_mextra(mon);
     if (mon->timed)
         mon_stop_timers(mon);
-    if (mon->isshk)
+    if (mon->m_id == context.view_pet_mid)
+        context.view_pet_mid = 0;
+    if (is_mon_isshk(mon))
         debugprint("deallocated shk: mnum=%d, m_id=%u", mon->mnum, mon->m_id);
-    /* DEBUG */ mon->mon_flags |= MON_FLAGS_DEBUG_DEALLOCATED;
+    if (mon->mon_flags & MON_FLAGS_DEBUG_DEALLOCATED)
+        silent_impossible("mon already deallocated: mnum=%d, mx=%d, my=%d, mid=%u, replmon=%d", mon->mnum, mon->mx, mon->my, mon->m_id, (mon->mon_flags & MON_FLAGS_DEBUG_REPLMON) != 0);
+    else
+        mon->mon_flags |= MON_FLAGS_DEBUG_DEALLOCATED; /* DEBUG */ 
     free((genericptr_t) mon);
 }
 
+/* mtmp is dead but is on migrating_mons: send its inventory on to its destination
+   level, and move the body to fmon so that dmonsfree() frees it */
+static void
+detach_migrating_mon(struct monst *mtmp, boolean is_mon_dead)
+{
+    struct obj *otmp, *otmp2;
+    struct monst *mtmp2;
+
+    for (otmp = mtmp->minvent; otmp; otmp = otmp2)
+    {
+        otmp2 = otmp->nobj;
+        /* objects that release_monster_objects() removes from the game stay in minvent for it;
+           the condition must match the one there */
+        if (((otmp->speflags & SPEFLAGS_CLONED_ITEM) || ((is_mon_issummoned(mtmp) || is_mon_ispartymember(mtmp)) && (!is_mon_dead || otmp->oclass == COIN_CLASS)))
+            && !is_obj_unremovable_from_the_game(otmp)
+            && !is_quest_artifact(otmp)
+            )
+            continue;
+
+        otmp->item_flags &= ~ITEM_FLAGS_GIVEN_BY_HERO;
+        if (otmp->owornmask & W_WEP)
+            setmnotwielded(mtmp, otmp);
+        obj_extract_self(otmp);
+        add_to_migration(otmp);
+        otmp->ox = mtmp->mux; /* destination dnum */
+        otmp->oy = mtmp->muy; /* destination dlevel */
+        /* carried down by the monster, so nothing breaks on delivery */
+        otmp->owornmask = (int64_t) (MIGR_RANDOM | MIGR_NOBREAK);
+    }
+
+    /* wormno holds the segment count while migrating */
+    mtmp->wormno = 0;
+
+    if (mtmp == migrating_mons)
+    {
+        migrating_mons = mtmp->nmon;
+    }
+    else
+    {
+        for (mtmp2 = migrating_mons; mtmp2; mtmp2 = mtmp2->nmon)
+        {
+            if (mtmp2->nmon == mtmp)
+            {
+                mtmp2->nmon = mtmp->nmon;
+                break;
+            }
+        }
+    }
+    mtmp->nmon = fmon;
+    fmon = mtmp;
+}
+
+/*
+ * Parameters:
+ *   mptr: reflects mtmp->data _prior_ to mtmp's death
+ */
 /* remove effects of mtmp from other data structures */
 void
-m_detach(mtmp, mptr, is_mon_dead)
-struct monst *mtmp;
-struct permonst *mptr; /* reflects mtmp->data _prior_ to mtmp's death */
-boolean is_mon_dead;
+m_detach(struct monst *mtmp, struct permonst *mptr, boolean is_mon_dead)
 {
     boolean onmap = (mtmp->mx > 0);
 
-    debugprint("m_detach: mnum=%d, mid=%u", mtmp->mnum, mtmp->m_id);
-    issue_breadcrumb3("m_detach (mnum, mid)", mtmp->mnum, (int)mtmp->m_id);
+    char bcbuf[BUFSZ];
+    Sprintf(bcbuf, "m_detach: mnum=%d (%s), mid=%u, wormno=%u, mx=%d, my=%d, peaceful=%d, tame=%d, moves=%lld", mtmp->mnum, mtmp->data->mname, mtmp->m_id, mtmp->wormno, mtmp->mx, mtmp->my, is_peaceful(mtmp), is_tame(mtmp), (long long)moves);
+    debugprint("%s", bcbuf);
+    issue_breadcrumb(bcbuf);
 
     if (mtmp == context.polearm.hitmon)
         context.polearm.hitmon = 0;
-    if (mtmp->mleashed)
+    if (is_mon_mleashed(mtmp))
         m_unleash(mtmp, FALSE);
     /* to prevent an infinite release_monster_objects-flooreffects-hmon-killed loop */
-    mtmp->mtrapped = 0;
+    set_mon_mtrapped(mtmp, 0);
     mtmp->mhp = 0; /* simplify some tests: force mhp to 0 */
-    release_monster_objects(mtmp, 0, FALSE, is_mon_dead);
-    if (onmap || mtmp == level.monsters[0][0]) 
+    if (!onmap)
     {
+        struct monst *mtmp2;
+        boolean migrating = FALSE;
+
+        for (mtmp2 = migrating_mons; mtmp2; mtmp2 = mtmp2->nmon)
+        {
+            if (mtmp2 == mtmp)
+            {
+                migrating = TRUE;
+                break;
+            }
+        }
+        if (migrating)
+        {
+            debugprint("m_detach: mnum=%d died while migrating to %d/%d", mtmp->mnum, mtmp->mux, mtmp->muy);
+            detach_migrating_mon(mtmp, is_mon_dead);
+        }
+    }
+    release_monster_objects(mtmp, 0, FALSE, is_mon_dead);
+    if (onmap || mtmp == level.monsters[0][0])
+    {
+        debugprint_pos();
         if (mtmp->wormno)
             remove_worm(mtmp);
         else
             remove_monster(mtmp->mx, mtmp->my);
     }
+    unstuck(mtmp);
     if (emitted_light_range(mptr))
         del_light_source(LS_MONSTER, monst_to_any(mtmp));
     if (mon_ambient_sound(mptr))
         del_sound_source(SOUNDSOURCE_MONSTER, monst_to_any(mtmp));
-    if (M_AP_TYPE(mtmp))
+    if (M_AP_TYPE(mtmp) && onmap)
         seemimic(mtmp);
     if (onmap)
         newsym(mtmp->mx, mtmp->my);
-    unstuck(mtmp);
     if (onmap)
         fill_pit(mtmp->mx, mtmp->my);
 
-    if (mtmp->isshk)
+    if (is_mon_isshk(mtmp))
         shkgone(mtmp);
+    debugprint_pos();
     if (mtmp->wormno)
         wormgone(mtmp);
     iflags.purge_monsters++;
 
     /* Some debug info */
-    iflags.purge_debug_isspec = (int)mtmp->isgd + 2 * (int)mtmp->isshk;
+    iflags.purge_debug_isspec = (int)is_mon_isgd(mtmp) + 2 * (int)is_mon_isshk(mtmp);
     iflags.purge_debug_mnum = mtmp->mnum;
 }
 
 /* find the worn amulet of life saving which will save a monster */
 struct obj *
-mlifesaver(mon)
-struct monst *mon;
+mlifesaver(struct monst *mon)
 {
     if (!is_not_living(mon->data) || is_vampshifter(mon)) 
     {
@@ -3274,9 +3398,8 @@ struct monst *mon;
     return (struct obj *) 0;
 }
 
-STATIC_OVL void
-lifesaved_monster(mtmp)
-struct monst *mtmp;
+static void
+lifesaved_monster(struct monst *mtmp)
 {
     if (!mtmp)
         return;
@@ -3296,7 +3419,7 @@ struct monst *mtmp;
             play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, mtmp->mx, mtmp->my, FALSE);
             play_sfx_sound_at_location(SFX_LIFE_SAVED, mtmp->mx, mtmp->my);
             special_effect_wait_until_action(0);
-            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s medallion begins to glow!", s_suffix(Monnam(mtmp)));
+            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s begins to glow!", Monnam_possessive_ex(mtmp, "medallion", "worn by"));
             makeknown(AMULET_OF_LIFE_SAVING);
             /* amulet is visible, but monster might not be */
             if (canseemon(mtmp)) 
@@ -3316,13 +3439,13 @@ struct monst *mtmp;
         check_mon_wearable_items_next_turn(mtmp);
 
         surviver = !(mvitals[mtmp->mnum].mvflags & MV_GENOCIDED);
-        mtmp->mcanmove = 1;
+        set_mon_mcanmove(mtmp, 1);
         mtmp->mfrozen = 0;
-        mtmp->mwantstomove = 1;
+        set_mon_mwantstomove(mtmp, 1);
         mtmp->mstaying = 0;
         mtmp->mcarrying = 0;
-        mtmp->mwantstodrop = 1;
-        if (mtmp->mtame && !mtmp->isminion) 
+        set_mon_mwantstodrop(mtmp, 1);
+        if (mtmp->mtame && !is_mon_isminion(mtmp)) 
         {
             wary_dog(mtmp, !surviver);
         }
@@ -3345,23 +3468,28 @@ struct monst *mtmp;
 }
 
 void
-mondead(mtmp)
-register struct monst* mtmp;
+mondead(struct monst *mtmp)
 {
     mondead_with_flags(mtmp, 0UL);
 }
 
 void
-mondead_with_flags(mtmp, mondeadflags)
-register struct monst *mtmp;
-uint64_t mondeadflags;
+mondead_with_flags(struct monst *mtmp, uint64_t mondeadflags)
 {
+    if (!mtmp)
+        return;
+
     struct permonst *mptr;
     int tmp;
     boolean disintegrated = (mondeadflags & MONDEAD_FLAGS_DISINTEGRATED) != 0;
     boolean disgested = (mondeadflags & MONDEAD_FLAGS_DIGESTED) != 0;
     boolean stoned = (mondeadflags & MONDEAD_FLAGS_STONED) != 0;
     boolean disintegested = disintegrated || disgested || (mondeadflags & MONDEAD_FLAGS_GENERIC_NO_CORPSE) != 0;
+
+    char bcbuf[BUFSZ];
+    Sprintf(bcbuf, "mondead_with_flags: mnum=%d (%s), mid=%u, wormno=%u, mx=%d, my=%d, peaceful=%d, tame=%d, flags=%lld", mtmp->mnum, mtmp->data->mname, mtmp->m_id, mtmp->wormno, mtmp->mx, mtmp->my, is_peaceful(mtmp), is_tame(mtmp), (long long)mondeadflags);
+    debugprint("%s", bcbuf);
+    issue_breadcrumb(bcbuf);
 
     reset_monster_origin_coordinates(mtmp);
     mtmp->mhp = 0; /* in case caller hasn't done this */
@@ -3371,6 +3499,30 @@ uint64_t mondeadflags;
     lifesaved_monster(mtmp);
     if (!DEADMONSTER(mtmp))
         return;
+
+    /* Mplayer rehumanization: if a polymorphed mplayer has MMONST (preserved
+       original identity), revert to original form instead of dying.
+       Mirrors player rehumanize() behavior. Disintegration, digestion,
+       Unchanging, and genocide of the original form all bypass this. */
+    if (has_mmonst(mtmp)
+        && is_mplayer(MMONST(mtmp)->data)
+        && !has_unchanging(mtmp)
+        && !disintegested
+        && !(mvitals[MMONST(mtmp)->mnum].mvflags & MV_GENOCIDED))
+    {
+        int stored_hp = MMONST(mtmp)->mhp;
+
+        if (revert_mon_polymorph(mtmp, FALSE, FALSE, canspotmon(mtmp), TRUE))
+        {
+            /* Restore HP from the saved original-form HP */
+            update_mon_maxhp(mtmp);
+            mtmp->mhp = max(1, stored_hp);
+            if (mtmp->mhp > mtmp->mhpmax)
+                mtmp->mhp = mtmp->mhpmax;
+            newsym(mtmp->mx, mtmp->my);
+            return; /* monster survives */
+        }
+    }
 
     if (is_vampshifter(mtmp))
     {
@@ -3400,12 +3552,12 @@ uint64_t mondeadflags;
                              spec_mon ? (char *) 0 : "seemingly dead",
                              (SUPPRESS_INVISIBLE | SUPPRESS_IT), FALSE),
                     spec_death ? "reconstitutes" : "transforms");
-            mtmp->mcanmove = 1;
+            set_mon_mcanmove(mtmp, 1);
             mtmp->mfrozen = 0;
-            mtmp->mwantstomove = 1;
+            set_mon_mwantstomove(mtmp, 1);
             mtmp->mstaying = 0;
             mtmp->mcarrying = 0;
-            mtmp->mwantstodrop = 1;
+            set_mon_mwantstodrop(mtmp, 1);
             mtmp->mcomingtou = 0;
             mtmp->yell_x = 0;
             mtmp->yell_y = 0;
@@ -3474,7 +3626,7 @@ uint64_t mondeadflags;
     /* dead vault guard is actually kept at coordinate <0,0> until
        his temporary corridor to/from the vault has been removed;
        need to do this after life-saving and before m_detach() */
-    if (mtmp->isgd && !grddead(mtmp))
+    if (is_mon_isgd(mtmp) && !grddead(mtmp))
         return;
 
     if (!(mondeadflags & MONDEAD_FLAGS_NO_DEATH_ACTION))
@@ -3521,12 +3673,12 @@ uint64_t mondeadflags;
         /* This needs to be here, so that role_score corresponds to mvitals[].died */
         add_knight_slaying_score(mtmp);
         mvitals[tmp].died++;
-        if(mtmp->female)
+        if(is_mon_female(mtmp))
             mvitals[tmp].died_female++;
     }
     /* if it's a (possibly polymorphed) quest leader, mark him as dead */
     if (mtmp->m_id == quest_status.leader_m_id)
-        quest_status.leader_is_dead = TRUE;
+        set_qstatus_leader_is_dead(TRUE);
     /* if the mail daemon dies, no more mail delivery.  -3. */
     if (tmp == PM_MAIL_DAEMON)
     {
@@ -3553,45 +3705,47 @@ uint64_t mondeadflags;
     /* Stop any dialogue if currently speaking */
     stop_all_dialogue_of_mon(mtmp);
 
-    if (mtmp->iswiz)
+    if (is_mon_iswiz(mtmp))
         wizdead();
     if (mtmp->data->msound == MS_NEMESIS)
         nemdead();
+    if (mtmp->data->msound == MS_LEADER)
+        leaddead();
     if (is_medusa(mtmp->data))
     {
         issue_achievement(GUI_ACHIEVEMENT_DEFEATED_MEDUSA);
-        if (flags.showscore && !u.uachieve.killed_medusa)
+        if (flags.showscore && !is_uachieve_killed_medusa())
             context.botl = 1;
-        if (!u.uachieve.killed_medusa)
+        if (!is_uachieve_killed_medusa())
         {
             achievement_gained("Defeated Medusa");
             livelog_printf(LL_ACHIEVE | LL_UMONST, "%s", "killed Medusa");
         }
-        u.uachieve.killed_medusa = 1;
+        set_uachieve_killed_medusa(1);
     }
     else if (mtmp->data == &mons[PM_YACC])
     {
         issue_achievement(GUI_ACHIEVEMENT_DEFEATED_YACC);
-        if (flags.showscore && !u.uachieve.killed_yacc)
+        if (flags.showscore && !is_uachieve_killed_yacc())
             context.botl = 1;
-        if (!u.uachieve.killed_yacc)
+        if (!is_uachieve_killed_yacc())
         {
             achievement_gained("Defeated Yacc");
             livelog_printf(LL_ACHIEVE | LL_UMONST, "%s", "killed Yacc");
         }
-        u.uachieve.killed_yacc = 1;
+        set_uachieve_killed_yacc(1);
     }
     else if (mtmp->data == &mons[PM_DEMOGORGON])
     {
         issue_achievement(GUI_ACHIEVEMENT_DEFEATED_DEMOGORGON);
-        if (flags.showscore && !u.uachieve.killed_demogorgon)
+        if (flags.showscore && !is_uachieve_killed_demogorgon())
             context.botl = 1;
-        if (!u.uachieve.killed_demogorgon)
+        if (!is_uachieve_killed_demogorgon())
         {
             achievement_gained("Defeated Demogorgon");
             livelog_printf(LL_ACHIEVE | LL_UMONST, "%s", "killed Demogorgon");
         }
-        u.uachieve.killed_demogorgon = 1;
+        set_uachieve_killed_demogorgon(1);
     }
     else if (mtmp->data == &mons[PM_DEATH])
     {
@@ -3644,7 +3798,7 @@ uint64_t mondeadflags;
     }
 
     if (mtmp->data == &mons[PM_HIGH_PRIEST] && Is_sanctum(&u.uz)
-        && mtmp->ispriest && has_epri(mtmp) && EPRI(mtmp)->shralign == A_NONE)
+        && is_mon_ispriest(mtmp) && has_epri(mtmp) && EPRI(mtmp)->shralign == A_NONE)
     {
         issue_achievement(GUI_ACHIEVEMENT_DEFEATED_HIGH_PRIEST_OF_MOLOCH);
     }
@@ -3734,14 +3888,14 @@ uint64_t mondeadflags;
         break;
     }
 
-    if (!u.uachieve.role_achievement &&
+    if (!is_uachieve_role_achievement() &&
         (      (Role_if(PM_ARCHAEOLOGIST) && mtmp->mnum == PM_AMONKET)
             || (Role_if(PM_ROGUE) && mtmp->mnum == PM_CROESUS)
             || (Role_if(PM_KNIGHT) && mtmp->mnum == PM_ASMODEUS)
             )
        )
     {
-        u.uachieve.role_achievement = 1;
+        set_uachieve_role_achievement(1);
         char abuf[BUFSZ];
         char* ra_desc = get_role_achievement_description(1);
         strcpy_capitalized_for_title(abuf, ra_desc);
@@ -3764,9 +3918,8 @@ uint64_t mondeadflags;
     m_detach(mtmp, mptr, TRUE);
 }
 
-STATIC_OVL void
-add_knight_slaying_score(mtmp)
-struct monst* mtmp;
+static void
+add_knight_slaying_score(struct monst *mtmp)
 {
     if (!mtmp)
         return;
@@ -3789,12 +3942,14 @@ struct monst* mtmp;
     }
 }
 
+/*
+ * Parameters:
+ *   magr: killer, if swallowed
+ *   was_swallowed: digestion
+ */
 /* TRUE if corpse might be dropped, magr may die if mon was swallowed */
 boolean
-corpse_chance(mon, magr, was_swallowed)
-struct monst *mon;
-struct monst *magr;    /* killer, if swallowed */
-boolean was_swallowed; /* digestion */
+corpse_chance(struct monst *mon, struct monst *magr, boolean was_swallowed)
 {
     struct permonst *mdat = mon->data;
     int i, tmp;
@@ -3803,7 +3958,7 @@ boolean was_swallowed; /* digestion */
     {
         if (cansee(mon->mx, mon->my) && !was_swallowed)
         {
-            pline("%s body crumbles into dust.", s_suffix(Monnam(mon)));
+            pline("%s crumbles into dust.", Monnam_possessive(mon, "body"));
             if (iflags.using_gui_sounds)
             {
                 delay_output_milliseconds(100);
@@ -3830,8 +3985,8 @@ boolean was_swallowed; /* digestion */
                 if (magr == &youmonst) 
                 {
                     There_ex(ATR_NONE, CLR_MSG_NEGATIVE, "is an explosion in your %s!", body_part(STOMACH));
-                    Sprintf(killer.name, "%s explosion",
-                            s_suffix(mon_monster_name(mon)));
+                    Strcpy(killer.name,
+                            name_possessive(mon_monster_name(mon), "explosion"));
                     losehp(adjust_damage(tmp, mon, &youmonst, AD_PHYS, ADFLAGS_NONE), killer.name, KILLED_BY_AN);
                 } 
                 else
@@ -3852,7 +4007,7 @@ boolean was_swallowed; /* digestion */
                 return FALSE;
             }
 
-            Sprintf(killer.name, "%s explosion", s_suffix(mon_monster_name(mon)));
+            Strcpy(killer.name, name_possessive(mon_monster_name(mon), "explosion"));
             killer.format = KILLED_BY_AN;
             
             if (mdat->mattk[i].damn)
@@ -3873,8 +4028,8 @@ boolean was_swallowed; /* digestion */
     if (LEVEL_SPECIFIC_NOCORPSE(mdat))
         return FALSE;
 
-    if (((bigmonst(mdat) || mdat == &mons[PM_LIZARD]) && !mon->mcloned)
-        || is_golem(mdat) || is_mplayer(mdat) || is_rider(mdat) || mon->isshk)
+    if (((bigmonst(mdat) || mdat == &mons[PM_LIZARD]) && !is_mon_mcloned(mon))
+        || is_golem(mdat) || is_mplayer(mdat) || is_rider(mdat) || is_mon_isshk(mon))
         return TRUE;
 
     if(leaves_corpses_randomly(mdat))
@@ -3888,8 +4043,7 @@ boolean was_swallowed; /* digestion */
 
 /* drop (perhaps) a cadaver and remove monster */
 void
-mondied(mdef) /* mondead + perhaps make a corpse */
-register struct monst *mdef;
+mondied(struct monst *mdef) /* mondead + perhaps make a corpse */
 {
     mondead(mdef);
     if (!DEADMONSTER(mdef))
@@ -3901,9 +4055,16 @@ register struct monst *mdef;
 
 /* monster disappears, not dies */
 void
-mongone(mdef)
-struct monst *mdef;
+mongone(struct monst *mdef)
 {
+    if (!mdef)
+        return;
+
+    char bcbuf[BUFSZ];
+    Sprintf(bcbuf, "mongone: mnum=%d (%s), mid=%u, wormno=%u, mx=%d, my=%d, peaceful=%d, tame=%d", mdef->mnum, mdef->data->mname, mdef->m_id, mdef->wormno, mdef->mx, mdef->my, is_peaceful(mdef), is_tame(mdef));
+    debugprint("%s", bcbuf);
+    issue_breadcrumb(bcbuf);
+
     mdef->mhp = 0; /* can skip some inventory bookkeeping */
 
     if (!program_state.in_bones || program_state.gameover)
@@ -3919,9 +4080,9 @@ struct monst *mdef;
 
     /* dead vault guard is actually kept at coordinate <0,0> until
        his temporary corridor to/from the vault has been removed */
-    if (mdef->isgd && !grddead(mdef))
+    if (is_mon_isgd(mdef) && !grddead(mdef))
         return;
-    if(mdef->iswiz)
+    if(is_mon_iswiz(mdef))
         context.no_of_wizards--;
 
     /* hero is thrown from his steed when it disappears */
@@ -3939,8 +4100,7 @@ struct monst *mdef;
 
 /* drop a statue or rock and remove monster */
 void
-monstone(mdef)
-struct monst *mdef;
+monstone(struct monst *mdef)
 {
     struct obj *otmp, *obj, *oldminvent;
     xchar x = mdef->mx, y = mdef->my;
@@ -3963,7 +4123,7 @@ struct monst *mdef;
     if (!DEADMONSTER(mdef))
         return;
 
-    mdef->mtrapped = 0; /* (see m_detach) */
+    set_mon_mtrapped(mdef, 0); /* (see m_detach) */
 
     if ((int) mdef->data->msize > MZ_TINY
         || !rn2(2 + ((int) (mdef->data->geno & G_FREQ) > 2))) {
@@ -3994,9 +4154,9 @@ struct monst *mdef;
                 place_object(obj, x, y);
             } else {
                 debugprint("monstone3");
-                if (obj->lamplit)
+                if (is_obj_lamplit(obj))
                     end_burn(obj, TRUE);
-                if (obj->makingsound)
+                if (is_obj_makingsound(obj))
                     end_sound(obj, TRUE);
                 obj->nobj = oldminvent;
                 oldminvent = obj;
@@ -4042,11 +4202,16 @@ struct monst *mdef;
 
 /* another monster has killed the monster mdef */
 void
-monkilled(mdef, fltxt, adtyp, xkill_flags)
-struct monst *mdef;
-const char *fltxt;
-int adtyp, xkill_flags;
+monkilled(struct monst *mdef, const char *fltxt, int adtyp, int xkill_flags)
 {
+    if (!mdef)
+        return;
+
+    char bcbuf[BUFSZ];
+    Sprintf(bcbuf, "monkilled: mnum=%d (%s), mid=%u, wormno=%u, mx=%d, my=%d, peaceful=%d, tame=%d, flags=%d", mdef->mnum, mdef->data->mname, mdef->m_id, mdef->wormno, mdef->mx, mdef->my, is_peaceful(mdef), is_tame(mdef), xkill_flags);
+    debugprint("%s", bcbuf);
+    issue_breadcrumb(bcbuf);
+
     boolean be_sad = FALSE; /* true if unseen pet is killed */
     if ((mdef->wormno ? worm_known(mdef) : cansee(mdef->mx, mdef->my))
         && fltxt)
@@ -4076,8 +4241,7 @@ int adtyp, xkill_flags;
 }
 
 void
-unstuck(mtmp)
-struct monst *mtmp;
+unstuck(struct monst *mtmp)
 {
     if (u.ustuck == mtmp) {
         if (u.uswallow) {
@@ -4103,32 +4267,34 @@ struct monst *mtmp;
 }
 
 void
-killed(mtmp)
-struct monst *mtmp;
+killed(struct monst *mtmp)
 {
     xkilled(mtmp, XKILL_GIVEMSG);
 }
 
 void
-killed_by_stoning(mtmp)
-struct monst* mtmp;
+killed_by_stoning(struct monst *mtmp)
 {
     xkilled(mtmp, XKILL_GIVEMSG | XKILL_STONED);
 }
 
 void
-killed_by_disintegration(mtmp)
-struct monst* mtmp;
+killed_by_disintegration(struct monst *mtmp)
 {
     xkilled(mtmp, XKILL_GIVEMSG | XKILL_DISINTEGRATED);
 }
 
+/*
+ * Parameters:
+ *   xkill_flags: 1: suppress message, 2: suppress corpse, 4: pacifist
+ */
 /* the player has killed the monster mtmp */
 void
-xkilled(mtmp, xkill_flags)
-struct monst *mtmp;
-int xkill_flags; /* 1: suppress message, 2: suppress corpse, 4: pacifist */
+xkilled(struct monst *mtmp, int xkill_flags)
 {
+    if (!mtmp)
+        return;
+
     int tmp, mndx, x = mtmp->mx, y = mtmp->my;
     schar luck_change = 0;
     struct permonst *mdat;
@@ -4142,6 +4308,11 @@ int xkill_flags; /* 1: suppress message, 2: suppress corpse, 4: pacifist */
             noconduct = (xkill_flags & XKILL_NOCONDUCT) != 0,
             stoned = (xkill_flags & XKILL_STONED) != 0,
             disintegrated = (xkill_flags & XKILL_DISINTEGRATED) != 0;
+
+    char bcbuf[BUFSZ];
+    Sprintf(bcbuf, "xkilled: mnum=%d (%s), mid=%u, wormno=%u, mx=%d, my=%d, peaceful=%d, tame=%d, flags=%d", mtmp->mnum, mtmp->data->mname, mtmp->m_id, mtmp->wormno, mtmp->mx, mtmp->my, is_peaceful(mtmp), is_tame(mtmp), xkill_flags);
+    debugprint("%s", bcbuf);
+    issue_breadcrumb(bcbuf);
 
     if(!nomsg && !stoned)
         play_simple_monster_sound(mtmp, MONSTER_SOUND_TYPE_DEATH);
@@ -4184,7 +4355,7 @@ int xkill_flags; /* 1: suppress message, 2: suppress corpse, 4: pacifist */
         }
     }
 
-    if (mtmp->mtrapped && (t = t_at(x, y)) != 0
+    if (is_mon_mtrapped(mtmp) && (t = t_at(x, y)) != 0
         && is_pit(t->ttyp)) 
     {
         if (sobj_at(BOULDER, x, y))
@@ -4197,12 +4368,12 @@ int xkill_flags; /* 1: suppress message, 2: suppress corpse, 4: pacifist */
     }
 
     /* your pet knows who just killed it...watch out */
-    if (mtmp->mtame && !mtmp->isminion)
+    if (mtmp->mtame && !is_mon_isminion(mtmp))
         EDOG(mtmp)->killed_by_u = 1;
 
     /* shopkeeper adds lost money in debit bill */
     int64_t shkmoney = 0;
-    if (mtmp->isshk && has_eshk(mtmp))
+    if (is_mon_isshk(mtmp) && has_eshk(mtmp))
     {
         shkmoney += money_cnt(mtmp->minvent);
         shkmoney += max(0, ESHK(mtmp)->robbed + ESHK(mtmp)->debit - ESHK(mtmp)->credit);
@@ -4228,7 +4399,7 @@ int xkill_flags; /* 1: suppress message, 2: suppress corpse, 4: pacifist */
         mondead_with_flags(mtmp, (disintegrated ? MONDEAD_FLAGS_DISINTEGRATED : 0UL) | (nocorpse ? MONDEAD_FLAGS_GENERIC_NO_CORPSE : 0UL));
 
     /* shopkeeper adds lost money in debit bill in the case heor she is revived */
-    if (mtmp->isshk && has_eshk(mtmp))
+    if (is_mon_isshk(mtmp) && has_eshk(mtmp))
     {
         ESHK(mtmp)->debit += shkmoney;
     }
@@ -4272,7 +4443,7 @@ int xkill_flags; /* 1: suppress message, 2: suppress corpse, 4: pacifist */
             /* no extra item from kops--too easy to abuse */
             && mdat->mlet != S_KOP
             /* no items from cloned or revived monsters */
-            && !mtmp->mcloned && !mtmp->mrevived)
+            && !is_mon_mcloned(mtmp) && !mtmp->mrevived)
         {
             otmp = mkobj_with_flags(RANDOM_CLASS, TRUE, TRUE, TRUE, mtmp, MAT_NONE, 0L, 0L, MKOBJ_FLAGS_FOUND_THIS_TURN | (is_lord(mdat) || is_prince(mdat) || (mdat->geno & G_UNIQ) ? MKOBJ_FLAGS_ALSO_RARE : 0UL));
             /* don't create large objects from small monsters */
@@ -4301,7 +4472,7 @@ int xkill_flags; /* 1: suppress message, 2: suppress corpse, 4: pacifist */
             if (burycorpse && cadaver && cansee(x, y) && !is_invisible(mtmp)
                 && cadaver->where == OBJ_BURIED && !nomsg)
             {
-                pline("%s corpse ends up buried.", s_suffix(Monnam(mtmp)));
+                pline("%s ends up buried.", Monnam_possessive(mtmp, "corpse"));
             }
         }
     }
@@ -4313,7 +4484,7 @@ int xkill_flags; /* 1: suppress message, 2: suppress corpse, 4: pacifist */
 cleanup:
     /* punish bad behaviour */
     if (is_human(mdat) && !is_not_living(mdat) && !is_were(mdat)
-        && !(mtmp->ispriest && has_epri(mtmp) && EPRI(mtmp)->shralign == A_NONE) /* Killing Moloch's (high) priests do not make you murderer */
+        && !(is_mon_ispriest(mtmp) && has_epri(mtmp) && EPRI(mtmp)->shralign == A_NONE) /* Killing Moloch's (high) priests do not make you murderer */
         && (!always_hostile(mdat) && mtmp->mhostility <= 0)
         && (mndx < PM_ARCHAEOLOGIST || mndx > PM_WIZARD)
         && u.ualign.type != A_CHAOTIC) 
@@ -4338,37 +4509,57 @@ cleanup:
 
     if (mtmp->m_id == quest_status.leader_m_id)
     { /* REAL BAD! */
-        luck_change += -5;
+        luck_change += -20;
     }
 
     change_luck((int)luck_change, TRUE);
 
     /* give experience points */
-    tmp = experience(mtmp, (int) mvitals[mndx].died);
+    tmp = experience(mtmp, (int)mvitals[mtmp->mnum].died);
     more_experienced(tmp, 0);
     newexplevel(); /* will decide if you go up */
+
+    /* check if polymorphed player should grow up from this kill */
+    (void) u_grow_up(mtmp);
 
     /* adjust alignment points */
     if (mtmp->m_id == quest_status.leader_m_id) 
     { /* REAL BAD! */
         play_sfx_sound(SFX_GUILTY);
         adjalign(-(u.ualign.record + ALIGNLIM / 2));
-        pline_ex(ATR_NONE, u.uevent.qcompleted ? CLR_MSG_WARNING : CLR_MSG_NEGATIVE, "That was %sa bad idea...",
-              u.uevent.qcompleted ? "probably " : "");
-    } 
+        u.ugangr += 7; /* instantly become "extremely" angry */
+        pline_ex(ATR_NONE, is_uevent_qcompleted() ? CLR_MSG_WARNING : CLR_MSG_NEGATIVE, "That was %sa bad idea...",
+              is_uevent_qcompleted() ? "probably " : "");
+        struct monst* mon;
+        for (mon = fmon; mon; mon = mon->nmon)
+        {
+            if (DEADMONSTER(mon))
+                continue;
+            if (mon->mnum == urole.guardnum && is_mon_mpeaceful(mon))
+            {
+                set_mon_mpeaceful(mon, 0);
+                newsym(mon->mx, mon->my);
+            }
+        }
+    }
     else if (mdat->msound == MS_NEMESIS)
     { /* Real good! */
-        adjalign((ALIGNLIM / 4));
+        if (!is_qstatus_killed_leader()) {
+            adjalign((ALIGNLIM / 4));
+        } else if (!is_qstatus_leader_is_dead()) {
+            adjalign((ALIGNLIM / 8));
+        }
     }
-    else if (mdat->msound == MS_GUARDIAN) 
+    else if (mdat->msound == MS_GUARDIAN || is_mon_quest_companion(mtmp)) 
     { /* Bad */
         adjalign(-(ALIGNLIM / 8));
+        context.quest_guardians_and_companions_killed++;
         if (!Hallucination)
             pline_ex(ATR_NONE, CLR_MSG_WARNING, "That was probably a bad idea...");
         else
             pline_ex(ATR_NONE, CLR_MSG_HALLUCINATED, "Whoopsie-daisy!");
     } 
-    else if (mtmp->ispriest) 
+    else if (is_mon_ispriest(mtmp)) 
     {
         adjalign((p_coaligned(mtmp)) ? -2 : 2);
         /* cancel divine protection for killing your priest */
@@ -4402,8 +4593,7 @@ cleanup:
 /* changes the monster into a stone monster of the same type
    this should only be called when poly_when_stoned() is true */
 void
-mon_to_stone(mtmp)
-struct monst *mtmp;
+mon_to_stone(struct monst *mtmp)
 {
     if (!mtmp)
         return;
@@ -4430,8 +4620,7 @@ struct monst *mtmp;
 }
 
 boolean
-vamp_stone(mtmp)
-struct monst *mtmp;
+vamp_stone(struct monst *mtmp)
 {
     if (is_vampshifter(mtmp)) 
     {
@@ -4456,12 +4645,12 @@ struct monst *mtmp;
                        : is_flying(mtmp) ? "drops to the"
                           : "writhes on the",
                     surface(x,y));
-            mtmp->mcanmove = 1;
+            set_mon_mcanmove(mtmp, 1);
             mtmp->mfrozen = 0;
-            mtmp->mwantstomove = 1;
+            set_mon_mwantstomove(mtmp, 1);
             mtmp->mstaying = 0;
             mtmp->mcarrying = 0;
-            mtmp->mwantstodrop = 1;
+            set_mon_mwantstodrop(mtmp, 1);
             mtmp->mcomingtou = 0;
             mtmp->yell_x = 0;
             mtmp->yell_y = 0;
@@ -4508,9 +4697,7 @@ struct monst *mtmp;
 
 /* drop monster into "limbo" - that is, migrate to the current level */
 void
-m_into_limbo(mtmp, has_effects)
-struct monst *mtmp;
-boolean has_effects;
+m_into_limbo(struct monst *mtmp, boolean has_effects)
 {
     if (!mtmp)
         return;
@@ -4538,16 +4725,13 @@ boolean has_effects;
 /* make monster mtmp next to you (if possible);
    might place monst on far side of a wall or boulder */
 void
-mnexto(mtmp)
-struct monst* mtmp;
+mnexto(struct monst *mtmp)
 {
     mnexto2(mtmp, FALSE);
 }
 
 void
-mnexto2(mtmp, has_effects)
-struct monst *mtmp;
-boolean has_effects;
+mnexto2(struct monst *mtmp, boolean has_effects)
 {
     coord mm;
     boolean couldspot = canspotmon(mtmp);
@@ -4582,8 +4766,7 @@ boolean has_effects;
 
 /* like mnexto() but requires destination to be directly accessible */
 void
-maybe_mnexto(mtmp)
-struct monst *mtmp;
+maybe_mnexto(struct monst *mtmp)
 {
     coord mm;
     struct permonst *ptr = mtmp->data;
@@ -4602,6 +4785,10 @@ struct monst *mtmp;
     } while (--tryct > 0);
 }
 
+/*
+ * Parameters:
+ *   move_other, has_effects: make sure mtmp gets to x, y! so move m_at(x, y)
+ */
 /* mnearto()
  * Put monster near (or at) location if possible.
  * Returns:
@@ -4614,10 +4801,7 @@ struct monst *mtmp;
  * will be False on the nested call so there won't be any further recursion.
  */
 int
-mnearto(mtmp, x, y, move_other, has_effects)
-register struct monst *mtmp;
-xchar x, y;
-boolean move_other, has_effects; /* make sure mtmp gets to x, y! so move m_at(x, y) */
+mnearto(struct monst *mtmp, xchar x, xchar y, boolean move_other, boolean has_effects)
 {
     struct monst *othermon = (struct monst *) 0;
     xchar newx, newy;
@@ -4627,7 +4811,9 @@ boolean move_other, has_effects; /* make sure mtmp gets to x, y! so move m_at(x,
     if (mtmp->mx == x && mtmp->my == y && m_at(x, y) == mtmp)
         return res;
 
-    if (move_other && (othermon = m_at(x, y)) != 0) {
+    if (move_other && (othermon = m_at(x, y)) != 0) 
+    {
+        debugprint_pos();
         if (othermon->wormno)
             remove_worm(othermon);
         else
@@ -4668,8 +4854,7 @@ boolean move_other, has_effects; /* make sure mtmp gets to x, y! so move m_at(x,
 /* monster responds to player action; not the same as a passive attack;
    assumes reason for response has been tested, and response _must_ be made */
 void
-m_respond(mtmp)
-struct monst *mtmp;
+m_respond(struct monst *mtmp)
 {
     if (mtmp->data->msound == MS_SHRIEK) 
     {
@@ -4693,7 +4878,7 @@ struct monst *mtmp;
     }
     if (is_medusa(mtmp->data))
     {
-        register int i;
+        int i;
         for (i = 0; i < NATTK; i++)
             if (mtmp->data->mattk[i].aatyp == AT_GAZE)
             {
@@ -4709,9 +4894,7 @@ struct monst *mtmp;
    where mtmp was already hostile; it checks for situations where the player
    shouldn't be attacking and any ramifications /that/ might have. */
 void
-setmangry(mtmp, via_attack)
-struct monst *mtmp;
-boolean via_attack;
+setmangry(struct monst *mtmp, boolean via_attack)
 {
     boolean Elbereth_Hypocrite = FALSE;
 
@@ -4738,7 +4921,7 @@ boolean via_attack;
     }
 
     struct obj* scroll = noncursed_sobj_at(SCR_SCARE_MONSTER, u.ux, u.uy);
-    if (via_attack && scroll && !scroll->cursed
+    if (via_attack && scroll && !is_obj_cursed(scroll)
         /* only hypocritical if monster is vulnerable to scroll of scare monster (or
            peaceful--not vulnerable but attacking it is hypocritical) */
         && (onscary(u.ux, u.uy, mtmp) || is_peaceful(mtmp)))
@@ -4760,8 +4943,8 @@ boolean via_attack;
         return;
     if (is_tame(mtmp))
         return;
-    mtmp->mpeaceful = 0;
-    if (mtmp->ispriest) 
+    set_mon_mpeaceful(mtmp, 0);
+    if (is_mon_ispriest(mtmp)) 
     {
         if (p_coaligned(mtmp))
             adjalign(-5); /* very bad */
@@ -4775,7 +4958,7 @@ boolean via_attack;
 
     if (couldsee(mtmp->mx, mtmp->my)) 
     {
-        if (humanoid(mtmp->data) || is_speaking(mtmp->data) || mtmp->isshk || mtmp->isgd)
+        if (humanoid(mtmp->data) || is_speaking(mtmp->data) || is_mon_isshk(mtmp) || is_mon_isgd(mtmp))
         {
             play_simple_monster_sound(mtmp, MONSTER_SOUND_TYPE_GET_ANGRY);
             pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s gets angry!", Monnam(mtmp));
@@ -4790,11 +4973,11 @@ boolean via_attack;
     update_game_music();
 
     /* attacking your own quest leader will anger his or her guardians */
-    if (!context.mon_moving /* should always be the case here */
-        && mtmp->data == &mons[quest_info(MS_LEADER)])
+    if (!context.mon_moving /* only for player-initiated attacks */
+        && mtmp->mnum == quest_info(MS_LEADER))
     {
         struct monst *mon;
-        struct permonst *q_guardian = &mons[quest_info(MS_GUARDIAN)];
+        int guardian_mnum = quest_info(MS_GUARDIAN);
         int got_mad = 0;
 
         /* guardians will sense this attack even if they can't see it */
@@ -4802,9 +4985,9 @@ boolean via_attack;
         {
             if (DEADMONSTER(mon))
                 continue;
-            if (mon->data == q_guardian && mon->mpeaceful)
+            if ((mon->mnum == guardian_mnum || is_mon_quest_companion(mon)) && is_mon_mpeaceful(mon))
             {
-                mon->mpeaceful = 0;
+                set_mon_mpeaceful(mon, 0);
                 newsym(mon->mx, mon->my);
                 if (canspotmon(mon))
                     ++got_mad;
@@ -4812,7 +4995,7 @@ boolean via_attack;
         }
         if (got_mad && !Hallucination)
         {
-            const char *who = pm_common_name(q_guardian);
+            const char *who = pm_common_name(&mons[guardian_mnum]);
 
             if (got_mad > 1)
                 who = makeplural(who);
@@ -4833,9 +5016,9 @@ boolean via_attack;
         {
             if (DEADMONSTER(mon))
                 continue;
-            if ((mon->mon_flags & MON_FLAGS_BOSS_HOSTILITY) != 0 && mon->mpeaceful)
+            if ((mon->mon_flags & MON_FLAGS_BOSS_HOSTILITY) != 0 && is_mon_mpeaceful(mon))
             {
-                mon->mpeaceful = 0;
+                set_mon_mpeaceful(mon, 0);
                 last_mon = mon;
                 newsym(mon->mx, mon->my);
                 if (canspotmon(mon))
@@ -4858,6 +5041,7 @@ boolean via_attack;
         };
         struct monst *mon;
         int mndx = mtmp->mnum;
+        boolean got_angry = FALSE;
 
         for (mon = fmon; mon; mon = mon->nmon) 
         {
@@ -4872,7 +5056,7 @@ boolean via_attack;
             {
                 boolean exclaimed = FALSE;
 
-                if (humanoid(mon->data) || mon->isshk || mon->ispriest || mon->issmith || mon->isnpc) 
+                if (humanoid(mon->data) || is_mon_isshk(mon) || is_mon_ispriest(mon) || is_mon_issmith(mon) || is_mon_isnpc(mon)) 
                 {
                     if (is_watch(mon->data)) 
                     {
@@ -4891,13 +5075,14 @@ boolean via_attack;
                         }
                         /* shopkeepers and temple priests might gasp in
                            surprise, but they won't become angry here */
-                        if (mon->isshk || mon->ispriest || mon->issmith || mon->isnpc)
+                        if (is_mon_isshk(mon) || is_mon_ispriest(mon) || is_mon_issmith(mon) || is_mon_isnpc(mon))
                             continue;
 
                         if ((int)mon->data->mlevel < rn2(10))
                         {
                             monflee(mon, rn2(50) + 25, TRUE, !exclaimed);
                             exclaimed = TRUE;
+                            newsym(mon->mx, mon->my);
                         }
                         if (is_tame(mon)) 
                         {
@@ -4906,14 +5091,16 @@ boolean via_attack;
                         }
                         else 
                         {
-                            mon->mpeaceful = 0;
+                            set_mon_mpeaceful(mon, 0);
+                            mtmp->mstrategy &= ~STRAT_WAITMASK;
                             adjalign(-1);
-                            update_game_music();
+                            got_angry = TRUE;
                             if (!exclaimed)
                             {
                                 play_simple_monster_sound(mon, MONSTER_SOUND_TYPE_GET_ANGRY);
                                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s gets angry!", Monnam(mon));
                             }
+                            newsym(mon->mx, mon->my);
                         }
                     }
                 } 
@@ -4927,28 +5114,31 @@ boolean via_attack;
                         exclaimed = TRUE;
                     }
                     if (rn2(6))
+                    {
                         monflee(mon, rn2(25) + 15, TRUE, !exclaimed);
+                        newsym(mon->mx, mon->my);
+                    }
                 }
             }
         }
+        if (got_angry)
+            update_game_music();
     }
     flush_screen(1);
 }
 
 /* wake up a monster, possibly making it angry in the process */
 void
-wakeup(mtmp, via_attack)
-register struct monst *mtmp;
-boolean via_attack;
+wakeup(struct monst *mtmp, boolean via_attack)
 {
-    mtmp->msleeping = 0;
+    set_mon_msleeping(mtmp, 0);
     if (M_AP_TYPE(mtmp)) 
     {
         seemimic(mtmp);
     } 
-    else if (context.forcefight && !context.mon_moving && mtmp->mundetected)
+    else if (context.forcefight && !context.mon_moving && is_mon_mundetected(mtmp))
     {
-        mtmp->mundetected = 0;
+        set_mon_mundetected(mtmp, 0);
         newsym(mtmp->mx, mtmp->my);
     }
     finish_meating(mtmp);
@@ -4960,15 +5150,14 @@ boolean via_attack;
 
 /* Wake up nearby monsters without angering them. */
 void
-wake_nearby()
+wake_nearby(void)
 {
     wake_nearto(u.ux, u.uy, u.ulevel * 20);
 }
 
 /* Wake up monsters near some particular location. */
 void
-wake_nearto(x, y, distance)
-int x, y, distance;
+wake_nearto(int x, int y, int distance)
 {
     struct monst *mtmp;
     int cnt = 0;
@@ -4978,7 +5167,7 @@ int x, y, distance;
         if (distance == 0 || dist2(mtmp->mx, mtmp->my, x, y) < distance) {
             /* sleep for N turns uses mtmp->mfrozen, but so does paralysis
                so we leave mfrozen monsters alone */
-            mtmp->msleeping = 0; /* wake indeterminate sleep */
+            set_mon_msleeping(mtmp, 0); /* wake indeterminate sleep */
             refresh_m_tile_gui_info(mtmp, FALSE);
             cnt++;
             if (!(mtmp->data->geno & G_UNIQ))
@@ -4986,7 +5175,7 @@ int x, y, distance;
             if (context.mon_moving)
                 continue;
             if (is_tame(mtmp)) {
-                if (!mtmp->isminion)
+                if (!is_mon_isminion(mtmp))
                     EDOG(mtmp)->whistletime = moves;
                 /* Clear mtrack. This is to fix up a pet who is
                    stuck "fleeing" its master. */
@@ -5000,8 +5189,7 @@ int x, y, distance;
 
 /* NOTE: we must check for mimicry before calling this routine */
 void
-seemimic(mtmp)
-register struct monst *mtmp;
+seemimic(struct monst *mtmp)
 {
     boolean is_blocker_appear = (is_lightblocker_mappear(mtmp));
 
@@ -5025,9 +5213,9 @@ register struct monst *mtmp;
 
 /* force all chameleons to become normal */
 void
-rescham()
+rescham(void)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
     int mcham;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
@@ -5046,16 +5234,16 @@ rescham()
             seemimic(mtmp);
             /* we pretend that the mimic doesn't
                know that it has been unmasked */
-            mtmp->msleeping = 1;
+            set_mon_msleeping(mtmp, 1);
         }
     }
 }
 
 /* Let the chameleons change again -dgk */
 void
-restartcham()
+restartcham(void)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) 
     {
@@ -5066,7 +5254,7 @@ restartcham()
             mtmp->cham = pm_to_cham(mtmp->mnum);
             mtmp->cham_subtype = mtmp->cham != NON_PM ? mtmp->subtype : 0;
         }
-        if (is_mimic(mtmp->data) && mtmp->msleeping
+        if (is_mimic(mtmp->data) && is_mon_msleeping(mtmp)
             && cansee(mtmp->mx, mtmp->my)) 
         {
             set_mimic_sym(mtmp);
@@ -5079,8 +5267,7 @@ restartcham()
    against shape-changing might be different now than it was at the
    time the level was saved. */
 void
-restore_cham(mon)
-struct monst *mon;
+restore_cham(struct monst *mon)
 {
     int mcham;
 
@@ -5106,16 +5293,15 @@ struct monst *mon;
 }
 
 /* unwatched hiders may hide again; if so, returns True */
-STATIC_OVL boolean
-restrap(mtmp)
-register struct monst *mtmp;
+static boolean
+restrap(struct monst *mtmp)
 {
     struct trap *t;
 
     if (is_cancelled(mtmp) || M_AP_TYPE(mtmp) || cansee(mtmp->mx, mtmp->my)
         || rn2(3) || mtmp == u.ustuck
         /* can't hide while trapped except in pits */
-        || (mtmp->mtrapped && (t = t_at(mtmp->mx, mtmp->my)) != 0
+        || (is_mon_mtrapped(mtmp) && (t = t_at(mtmp->mx, mtmp->my)) != 0
             && !is_pit(t->ttyp))
         || (sensemon(mtmp) && distu(mtmp->mx, mtmp->my) <= 2))
         return FALSE;
@@ -5126,9 +5312,15 @@ register struct monst *mtmp;
         newsym(mtmp->mx, mtmp->my);
         return TRUE;
     }
+    else if (has_illusory_appearance(mtmp->data))
+    {
+        set_rakshasa_appearance(mtmp);
+        newsym(mtmp->mx, mtmp->my);
+        return TRUE;
+    }
     else if (levl[mtmp->mx][mtmp->my].typ == ROOM || levl[mtmp->mx][mtmp->my].typ == GRASS || levl[mtmp->mx][mtmp->my].typ == GROUND)
     {
-        mtmp->mundetected = 1;
+        set_mon_mundetected(mtmp, 1);
         newsym(mtmp->mx, mtmp->my);
         return TRUE;
     }
@@ -5136,10 +5328,43 @@ register struct monst *mtmp;
     return FALSE;
 }
 
+/* reveal a hider at <x,y> that has nothing left to hide under, or an eel out of water */
+void
+maybe_unhide_at(xchar x, xchar y)
+{
+    if (!isok(x, y))
+        return;
+
+    struct monst *mtmp;
+    boolean undetected, trapped;
+
+    if ((mtmp = m_at(x, y)) != 0)
+    {
+        undetected = is_mon_mundetected(mtmp);
+        trapped = is_mon_mtrapped(mtmp);
+    }
+    else if (x == u.ux && y == u.uy)
+    {
+        mtmp = &youmonst;
+        undetected = u.uundetected;
+        trapped = (u.utrap != 0);
+    }
+    else
+        return;
+
+    if (undetected
+        && ((hides_under(mtmp->data) && (!OBJ_AT(x, y) || trapped))
+            || (mtmp->data->mlet == S_EEL && !is_pool(x, y))))
+    {
+        (void) hideunder(mtmp);
+        if (mtmp == &youmonst)
+            debugprint("maybe_unhide_at: hero at <%d,%d>, hidden=%d", (int) x, (int) y, (int) u.uundetected);
+    }
+}
+
 /* monster/hero tries to hide under something at the current location */
 boolean
-hideunder(mtmp)
-struct monst *mtmp;
+hideunder(struct monst *mtmp)
 {
     struct trap *t;
     boolean undetected = FALSE, is_u = (mtmp == &youmonst);
@@ -5148,7 +5373,7 @@ struct monst *mtmp;
     if (mtmp == u.ustuck) {
         ; /* can't hide if holding you or held by you */
     } else if (is_u ? (u.utrap && u.utraptype != TT_PIT)
-                    : (mtmp->mtrapped && (t = t_at(x, y)) != 0
+                    : (is_mon_mtrapped(mtmp) && (t = t_at(x, y)) != 0
                        && !is_pit(t->ttyp))) {
         ; /* can't hide while stuck in a non-pit trap */
     } else if (mtmp->data->mlet == S_EEL) {
@@ -5166,7 +5391,7 @@ struct monst *mtmp;
     if (is_u)
         u.uundetected = undetected;
     else
-        mtmp->mundetected = undetected ? TRUE : FALSE; /* Since mundetected is not a boolean (either a bitfield / unsigned int or uchar) */
+        set_mon_mundetected(mtmp, undetected); /* Since mundetected is not a boolean (either a bitfield / unsigned int or uchar) */
 
     newsym(x, y);
 
@@ -5175,13 +5400,12 @@ struct monst *mtmp;
 
 /* called when returning to a previously visited level */
 void
-hide_monst(mon)
-struct monst *mon;
+hide_monst(struct monst *mon)
 {
     boolean hider_under = hides_under(mon->data) || mon->data->mlet == S_EEL;
 
     if ((is_hider(mon->data) || hider_under)
-        && !(mon->mundetected || M_AP_TYPE(mon))) {
+        && !(is_mon_mundetected(mon) || M_AP_TYPE(mon))) {
         xchar x = mon->mx, y = mon->my;
         char save_viz = viz_array[y][x];
 
@@ -5190,7 +5414,7 @@ struct monst *mon;
         if (is_hider(mon->data))
             (void) restrap(mon);
         /* try again if mimic missed its 1/3 chance to hide */
-        if (is_mimic(mon->data) && !M_AP_TYPE(mon))
+        if ((is_mimic(mon->data) || has_illusory_appearance(mon->data)) && !M_AP_TYPE(mon))
             (void) restrap(mon);
         if (hider_under)
             (void) hideunder(mon);
@@ -5198,12 +5422,11 @@ struct monst *mon;
     }
 }
 
-STATIC_VAR short *animal_list = 0; /* list of PM values for animal monsters */
-STATIC_VAR int animal_list_count;
+static short *animal_list = 0; /* list of PM values for animal monsters */
+static int animal_list_count;
 
 void
-mon_animal_list(construct)
-boolean construct;
+mon_animal_list(boolean construct)
 {
     if (construct) {
         short animal_temp[SPECIAL_PM];
@@ -5228,8 +5451,8 @@ boolean construct;
 }
 
 #if 0
-STATIC_OVL int
-pick_animal()
+static int
+pick_animal(void)
 {
     int res = PM_NEWT;
 
@@ -5250,16 +5473,14 @@ pick_animal()
 #endif
 
 void
-decide_to_shapeshift(mon, shiftflags)
-struct monst *mon;
-int shiftflags;
+decide_to_shapeshift(struct monst *mon, int shiftflags)
 {
     if (!mon)
         return;
 
     struct permonst *ptr = 0;
     int mndx, subtype = 0;
-    unsigned was_female = mon->female;
+    unsigned was_female = is_mon_female(mon);
     boolean msg = FALSE, dochng = FALSE;
 
     if ((shiftflags & SHIFT_MSG)
@@ -5315,14 +5536,13 @@ int shiftflags;
             /* for vampshift, override the 10% chance for sex change */
             ptr = mon->data;
             if (!is_male(ptr) && !is_female(ptr) && !is_neuter(ptr))
-                mon->female = was_female;
+                set_mon_female(mon, was_female);
         }
     }
 }
 
-STATIC_OVL int
-pickvampshape(mon)
-struct monst *mon;
+static int
+pickvampshape(struct monst *mon)
 {
     int mndx = mon->cham, wolfchance = 10;
     /* avoid picking monsters with lowercase display symbols ('d' for wolf
@@ -5352,21 +5572,18 @@ struct monst *mon;
 }
 
 /* nonshapechangers who warrant special polymorph handling */
-STATIC_OVL boolean
-isspecmon(mon)
-struct monst *mon;
+static boolean
+isspecmon(struct monst *mon)
 {
-    return (mon->isshk || mon->ispriest || mon->issmith || mon->isnpc || mon->isgd
+    return (is_mon_isshk(mon) || is_mon_ispriest(mon) || is_mon_issmith(mon) || is_mon_isnpc(mon) || is_mon_isgd(mon)
             || mon->m_id == quest_status.leader_m_id);
 }
 
 /* restrict certain special monsters (shopkeepers, aligned priests,
    vault guards) to forms that allow them to behave sensibly (catching
    gold, speaking?) so that they don't need too much extra code */
-STATIC_OVL boolean
-validspecmon(mon, mndx)
-struct monst *mon;
-int mndx;
+static boolean
+validspecmon(struct monst *mon, int mndx)
 {
     if (mndx == NON_PM)
         return TRUE; /* caller wants random */
@@ -5388,9 +5605,7 @@ int mndx;
 
 /* prevent wizard mode user from specifying invalid vampshifter shape */
 boolean
-validvamp(mon, mndx_p, monclass)
-struct monst *mon;
-int *mndx_p, monclass;
+validvamp(struct monst *mon, int *mndx_p, int monclass)
 {
     /* simplify caller's usage */
     if (!is_vampshifter(mon))
@@ -5441,8 +5656,7 @@ int *mndx_p, monclass;
 }
 
 int
-select_newcham_form(mon)
-struct monst *mon;
+select_newcham_form(struct monst *mon)
 {
     int mndx = NON_PM, tryct;
 
@@ -5863,9 +6077,8 @@ struct monst *mon;
 }
 
 /* this used to be inline within newcham() but monpolycontrol needs it too */
-STATIC_OVL struct permonst *
-accept_newcham_form(mndx)
-int mndx;
+static struct permonst *
+accept_newcham_form(int mndx)
 {
     struct permonst *mdat;
 
@@ -5886,38 +6099,56 @@ int mndx;
 }
 
 void
-mgender_from_permonst(mtmp, mdat)
-struct monst *mtmp;
-struct permonst *mdat;
+mgender_from_permonst(struct monst *mtmp, struct permonst *mdat)
 {
     if (is_male(mdat)) {
-        if (mtmp->female)
-            mtmp->female = FALSE;
+        if (is_mon_female(mtmp))
+            set_mon_female(mtmp, FALSE);
     } else if (is_female(mdat)) {
-        if (!mtmp->female)
-            mtmp->female = TRUE;
+        if (!is_mon_female(mtmp))
+            set_mon_female(mtmp, TRUE);
     } else if (!is_neuter(mdat)) {
         if (!rn2(10))
-            mtmp->female = !mtmp->female;
+            set_mon_female(mtmp, !is_mon_female(mtmp));
     }
 }
 
+/*
+ * Parameters:
+ *   polyspot: change is the result of wand or spell of polymorph
+ *   msg: "The oldmon turns into a newmon!"
+ */
 /* make a chameleon take on another shape, or a polymorph target
    (possibly self-inflicted) become a different monster;
    returns 1 if it actually changes form */
 int
-newcham(mtmp, mdat, subtype, polyspot, msg)
-struct monst *mtmp;
-struct permonst *mdat;
-unsigned short subtype;
-boolean polyspot; /* change is the result of wand or spell of polymorph */
-boolean msg;      /* "The oldmon turns into a newmon!" */
+newcham(struct monst *mtmp, struct permonst *mdat, unsigned short subtype, boolean polyspot, boolean msg)
 {
+    return newcham_ex(mtmp, mdat, subtype, polyspot, msg, -1, FALSE, FALSE, FALSE, FALSE);
+}
+
+/* Extended version: duration > 0 = timed, duration == 0 = standard rnd, duration < 0 = permanent */
+int
+newcham_ex(struct monst *mtmp, struct permonst *mdat, unsigned short subtype, boolean polyspot, boolean msg, int duration, boolean identity_death, boolean killer_peaceful, boolean killer_tame, boolean killed_by_you)
+{
+    if (!mtmp)
+        return 0;
+
     int hpn, hpd;
     int mndx, tryct;
     struct permonst *olddata = mtmp->data;
     int oldmnum = mtmp->mnum;
     char *p, oldname[BUFSZ], l_oldname[BUFSZ], newname[BUFSZ];
+    struct obj* lifesaveitem = identity_death ? mlifesaver(mtmp) : 0;
+    boolean is_important = identity_death
+        && (unique_corpstat(mtmp->data)
+            || (has_mmonst(mtmp) && unique_corpstat(MMONST(mtmp)->data))
+            || mbirth_limit(mtmp->mnum) < MAXMONNO
+            || mtmp->m_id == quest_status.leader_m_id);
+    int tmp_xp = identity_death && killed_by_you ? experience(mtmp, (int)(mvitals[mtmp->mnum].died < 255 ? mvitals[mtmp->mnum].died + 1 : 255)) : 0;
+
+    debugprint("newcham0");
+    issue_breadcrumb3("newcham (mnum, mid)", mtmp->mnum, (int)mtmp->m_id);
 
     /* Riders are immune to polymorph and green slime
        (but apparent Rider might actually be a doppelganger) */
@@ -5997,7 +6228,9 @@ boolean msg;      /* "The oldmon turns into a newmon!" */
         && has_mname(mtmp) && (p = strstr(MNAME(mtmp), " the ")) != 0)
         *p = '\0';
 
-    if (mtmp->wormno) { /* throw tail away */
+    if (mtmp->wormno) 
+    { /* throw tail away */
+        debugprint_pos();
         wormgone(mtmp);
         debugprint_pos();
         place_monster(mtmp, mtmp->mx, mtmp->my);
@@ -6055,7 +6288,7 @@ boolean msg;      /* "The oldmon turns into a newmon!" */
                 SOUNDSOURCE_MONSTER, mon_ambient_subtype(mtmp->data), monst_to_any(mtmp));
     }
 
-    if (mtmp->mundetected)
+    if (is_mon_mundetected(mtmp))
         (void) hideunder(mtmp);
     if (u.ustuck == mtmp) {
         if (u.uswallow) {
@@ -6091,13 +6324,15 @@ boolean msg;      /* "The oldmon turns into a newmon!" */
             unstuck(mtmp);
     }
 
+    debugprint_pos();
+
 #ifndef DCC30_BUG
-    if (is_long_worm_with_tail(mdat) && (mtmp->wormno = get_wormno()) != 0) {
+    if (is_tailed_long_worm(mdat) && (mtmp->wormno = get_wormno()) != 0) {
 #else
     /* DICE 3.0 doesn't like assigning and comparing mtmp->wormno in the
      * same expression.
      */
-    if (is_long_worm_with_tail(mdat)
+    if (is_tailed_long_worm(mdat)
         && (mtmp->wormno = get_wormno(), mtmp->wormno != 0)) {
 #endif
         /* we can now create worms with tails - 11/91 */
@@ -6145,7 +6380,7 @@ boolean msg;      /* "The oldmon turns into a newmon!" */
      */
     /* former giants can't continue carrying boulders */
     if (mtmp->minvent && !throws_rocks(mdat)) {
-        register struct obj *otmp, *otmp2;
+        struct obj *otmp, *otmp2;
 
         for (otmp = mtmp->minvent; otmp; otmp = otmp2) {
             otmp2 = otmp->nobj;
@@ -6164,7 +6399,155 @@ boolean msg;      /* "The oldmon turns into a newmon!" */
         }
     }
 
+    if (identity_death && has_mmonst(mtmp))
+    {
+        if (lifesaveitem)
+        {
+            if (cansee(mtmp->mx, mtmp->my))
+            {
+                pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "But wait...");
+                play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, mtmp->mx, mtmp->my, FALSE);
+                play_sfx_sound_at_location(SFX_LIFE_SAVED, mtmp->mx, mtmp->my);
+                special_effect_wait_until_action(0);
+                pline_ex(ATR_NONE, CLR_MSG_ATTENTION,
+                    "%s begins to glow!", Monnam_possessive_ex(mtmp, "medallion", "worn by"));
+                makeknown(AMULET_OF_LIFE_SAVING);
+                if (canseemon(mtmp))
+                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION,
+                        "The form of %s seems more volatile!", mon_nam(mtmp));
+                play_sfx_sound_at_location(SFX_ITEM_CRUMBLES_TO_DUST, mtmp->mx, mtmp->my);
+                pline_The_ex(ATR_NONE, CLR_MSG_ATTENTION, "medallion crumbles to dust!");
+                special_effect_wait_until_end(0);
+            }
+            m_useup(mtmp, lifesaveitem);
+            check_mon_wearable_items_next_turn(mtmp);
+            duration = standard_poly_rnd_duration();
+        }
+        else if (is_important)
+        {
+            duration = standard_poly_rnd_duration();
+        }
+        else // if (has_mmonst(mtmp))
+        {
+            free_mmonst(mtmp);
+            duration = -1; /* Should be already used by the caller, but let us make it sure here */
+        }
+
+        /* Award kill credit for the destroyed original identity */
+        if (!has_mmonst(mtmp))
+        {
+            /* Vanquished count for original form (always, like mondead) */
+            if (mvitals[oldmnum].died < 255)
+                mvitals[oldmnum].died++;
+
+            if (killed_by_you)
+            {
+                /* XP based on original form */
+                more_experienced(tmp_xp, 0);
+                newexplevel();
+
+                /* Pacifism conduct */
+                if (!u.uconduct.killer++)
+                    livelog_printf(LL_CONDUCT, "%s", "killed for the first time through lethal transformation");
+            }
+
+            /* Allegiance updates for the new monster */
+            if (killer_tame)
+            {
+                if (!mtmp->mtame)
+                    tamedog(mtmp, (struct obj*)0, TAMEDOG_FORCE_ALL, FALSE, 0, FALSE, FALSE, "");
+            }
+            else if (killer_peaceful)
+            {
+                if (mtmp->mtame)
+                    mtmp->mtame = 0;
+                if (!is_peaceful(mtmp))
+                    set_mon_mpeaceful(mtmp, 1);
+            }
+            else
+            {
+                if (mtmp->mtame)
+                    mtmp->mtame = 0;
+                if (is_peaceful(mtmp))
+                    set_mon_mpeaceful(mtmp, 0);
+            }
+            newsym(mtmp->mx, mtmp->my);
+        }
+    }
+
+    /* Set polymorph timer:
+     *   duration > 0  -> timed polymorph for that many turns
+     *   duration == 0 -> standard random duration (rn1(500, 500))
+     *   duration < 0  -> permanent polymorph (mpolytimer stays 0)
+     */
+    mtmp->mon_flags &= ~MON_FLAGS_REVERT_POLYMORPH;
+    if (duration > 0)
+        mtmp->mpolytimer = (short)min(duration, 32000);
+    else if (duration == 0)
+    {
+        int stddur = standard_poly_rnd_duration(); /* This is random, so need to save to a variable */
+        mtmp->mpolytimer = (short)min(stddur, 32000);
+    }
+    else
+        mtmp->mpolytimer = 0; /* permanent */
+
     return 1;
+}
+
+/*
+ * Calculate polymorph duration from the source object.
+ * For potions, uses the BUC-dependent dice formula from object data.
+ * For wands and spellbooks, uses the spell/wand duration dice formula.
+ * For NULL or other classes, returns the default rn1(500, 500).
+ */
+int
+get_obj_polymorph_duration(struct obj *otmp)
+{
+    int polyduration = 0;
+
+    if (otmp)
+    {
+        if (otmp->oclass == POTION_CLASS)
+        {
+            int dicebuc = (int)objects[otmp->otyp].oc_potion_normal_dice_buc_multiplier;
+            if (objects[otmp->otyp].oc_potion_normal_dice == -1 || objects[otmp->otyp].oc_potion_normal_diesize == -1)
+                polyduration = -1;
+            else if (objects[otmp->otyp].oc_potion_normal_dice == 0 && objects[otmp->otyp].oc_potion_normal_diesize == 0 && objects[otmp->otyp].oc_potion_normal_plus == 0)
+                polyduration = 0;
+            else
+                polyduration = (int)max(1,
+                    objects[otmp->otyp].oc_potion_normal_diesize == 0 ? 0 :
+                    d(max(0, objects[otmp->otyp].oc_potion_normal_dice + dicebuc * bcsign(otmp)),
+                        max(1, objects[otmp->otyp].oc_potion_normal_diesize))
+                    + objects[otmp->otyp].oc_potion_normal_plus
+                    + bcsign(otmp) * objects[otmp->otyp].oc_potion_normal_buc_multiplier);
+            if (otmp->odiluted)
+            {
+                if (polyduration < 0)
+                    polyduration = 0; /* Not permanent anymore */
+                else if (polyduration >= 2)
+                    polyduration /= 2;
+            }
+        }
+        else if (otmp->oclass == WAND_CLASS || otmp->oclass == SPBOOK_CLASS)
+        {
+            if (objects[otmp->otyp].oc_spell_dur_dice == -1 || objects[otmp->otyp].oc_spell_dur_diesize == -1)
+                polyduration = -1;
+            else if (objects[otmp->otyp].oc_spell_dur_dice == 0 && objects[otmp->otyp].oc_spell_dur_diesize == 0 && objects[otmp->otyp].oc_spell_dur_plus == 0)
+                polyduration = 0;
+            else
+                polyduration = (int)max(1,
+                    objects[otmp->otyp].oc_spell_dur_dice == 0 || objects[otmp->otyp].oc_spell_dur_diesize == 0 ? 0 :
+                    d(max(1, (int)objects[otmp->otyp].oc_spell_dur_dice),
+                        max(1, (int)objects[otmp->otyp].oc_spell_dur_diesize))
+                    + (int)objects[otmp->otyp].oc_spell_dur_plus);
+        }
+    }
+
+    if (polyduration == 0)
+        polyduration = standard_poly_rnd_duration();
+
+    return polyduration;
 }
 
 /* sometimes an egg will be special */
@@ -6176,8 +6559,7 @@ boolean msg;      /* "The oldmon turns into a newmon!" */
  * NON_PM if the given monster can't be hatched.
  */
 int
-can_be_hatched(mnum)
-int mnum;
+can_be_hatched(int mnum)
 {
     /* ranger quest nemesis has the oviparous bit set, making it
        be possible to wish for eggs of that unique monster; turn
@@ -6202,11 +6584,13 @@ int mnum;
     return NON_PM;
 }
 
+/*
+ * Parameters:
+ *   mnum: parent monster; caller must handle lays_eggs() check
+ */
 /* type of egg laid by #sit; usually matches parent */
 int
-egg_type_from_parent(mnum, force_ordinary)
-int mnum; /* parent monster; caller must handle lays_eggs() check */
-boolean force_ordinary;
+egg_type_from_parent(int mnum, boolean force_ordinary)
 {
     if (mons[mnum].mflags6 & M6_HATCHLING)
         mnum = little_to_big(mnum);
@@ -6225,9 +6609,7 @@ boolean force_ordinary;
 /* decide whether an egg of the indicated monster type is viable;
    also used to determine whether an egg or tin can be created... */
 boolean
-dead_species(m_idx, egg)
-int m_idx;
-boolean egg;
+dead_species(int m_idx, boolean egg)
 {
     int alt_idx;
 
@@ -6247,9 +6629,8 @@ boolean egg;
 }
 
 /* kill off any eggs of genocided monsters */
-STATIC_OVL void
-kill_eggs(obj_list)
-struct obj *obj_list;
+static void
+kill_eggs(struct obj *obj_list)
 {
     struct obj *otmp;
 
@@ -6279,7 +6660,7 @@ struct obj *obj_list;
 
 /* kill all members of genocided species */
 void
-kill_genocided_monsters()
+kill_genocided_monsters(void)
 {
     struct monst *mtmp, *mtmp2;
     boolean kill_cham;
@@ -6322,10 +6703,7 @@ kill_genocided_monsters()
 }
 
 void
-golemeffects(mon, damtype, damage)
-register struct monst *mon;
-int damtype;
-double damage;
+golemeffects(struct monst *mon, int damtype, double damage)
 {
     double heal = 0;
     int slow = 0;
@@ -6366,8 +6744,7 @@ double damage;
 }
 
 boolean
-angry_guards(silent)
-boolean silent;
+angry_guards(boolean silent)
 {
     struct monst *mtmp;
     int ct = 0, nct = 0, sct = 0, slct = 0;
@@ -6385,13 +6762,13 @@ boolean silent;
                     sct++;
             }
             if (!mon_can_move(mtmp)) {
-                mtmp->msleeping = 0;
+                set_mon_msleeping(mtmp, 0);
                 mtmp->mfrozen = 0;
-                mtmp->mcanmove = 1;
+                set_mon_mcanmove(mtmp, 1);
                 if(mon_can_move(mtmp))
                     slct++;
             }
-            mtmp->mpeaceful = 0;
+            set_mon_mpeaceful(mtmp, 0);
             newsym(mtmp->mx, mtmp->my);
         }
     }
@@ -6416,7 +6793,7 @@ boolean silent;
 }
 
 void
-pacify_guards()
+pacify_guards(void)
 {
     struct monst *mtmp;
 
@@ -6425,18 +6802,17 @@ pacify_guards()
             continue;
         if (is_watch(mtmp->data))
         {
-            mtmp->mpeaceful = 1;
+            set_mon_mpeaceful(mtmp, 1);
+            set_mhostility(mtmp);
             newsym(mtmp->mx, mtmp->my);
         }
     }
 }
 
 void
-mimic_hit_msg(mtmp, otyp)
-struct monst *mtmp;
-short otyp;
+mimic_hit_msg(struct monst *mtmp, short otyp)
 {
-    short ap = mtmp->mappearance;
+    short ap = (short)mtmp->mappearance;
 
     switch (M_AP_TYPE(mtmp)) {
     case M_AP_NOTHING:
@@ -6456,8 +6832,7 @@ short otyp;
 }
 
 boolean
-usmellmon(mdat)
-struct permonst *mdat;
+usmellmon(struct permonst *mdat)
 {
     if (!mdat)
         return FALSE;
@@ -6584,10 +6959,12 @@ struct permonst *mdat;
     return msg_given ? TRUE : FALSE;
 }
 
+/*
+ * Parameters:
+ *   isfemale: 1 = female, 2 = neuter, transgender or the like
+ */
 const char* 
-pm_monster_name(ptr, isfemale)
-struct permonst* ptr;
-uchar isfemale; /* 1 = female, 2 = neuter, transgender or the like */
+pm_monster_name(struct permonst *ptr, uchar isfemale)
 {
     if (!ptr)
         return "";
@@ -6601,19 +6978,24 @@ uchar isfemale; /* 1 = female, 2 = neuter, transgender or the like */
 
 }
 
-const char* mon_monster_name(mon)
-struct monst* mon;
+const char* mon_monster_name(struct monst *mon)
 {
     if (!mon)
         return "";
 
-    boolean isfemale = (mon == &youmonst ? flags.female : mon->female);
+    /* If disguised as another monster and not telepathically sensed, return that monster's name */
+    if (mon != &youmonst && M_AP_TYPE(mon) == M_AP_MONSTER && mon->mappearance < NUM_MONSTERS && !Can_detect_mimic(mon))
+    {
+        boolean isfemale = is_mon_female(mon);
+        return pm_monster_name(&mons[mon->mappearance], isfemale);
+    }
+
+    boolean isfemale = (mon == &youmonst ? flags.female : is_mon_female(mon));
     return pm_monster_name(mon->data, isfemale);
 
 }
 
-const char* corpse_monster_name(corpse)
-struct obj* corpse;
+const char* corpse_monster_name(struct obj *corpse)
 {
     if (!corpse || !(corpse->otyp == CORPSE || corpse->otyp == STATUE || corpse->otyp == EGG))
         return "";
@@ -6645,8 +7027,7 @@ struct obj* corpse;
     }
 }
 
-const char* pm_female_name(ptr)
-struct permonst* ptr;
+const char* pm_female_name(struct permonst *ptr)
 {
     if (!ptr)
         return "";
@@ -6659,9 +7040,11 @@ struct permonst* ptr;
 }
 
 
-const char* pm_general_name(ptr, gender)
-struct permonst* ptr;
-uchar gender; /* 0 = male, 1 = female, 2 = unknown */
+/*
+ * Parameters:
+ *   gender: 0 = male, 1 = female, 2 = unknown
+ */
+const char* pm_general_name(struct permonst *ptr, uchar gender)
 {
     if (!ptr)
         return "";
@@ -6678,8 +7061,7 @@ uchar gender; /* 0 = male, 1 = female, 2 = unknown */
     }
 }
 
-const char* pm_common_name(ptr)
-struct permonst* ptr;
+const char* pm_common_name(struct permonst *ptr)
 {
     if (!ptr)
         return "";
@@ -6691,8 +7073,7 @@ struct permonst* ptr;
 
 }
 
-const char* mon_common_name(mon)
-struct monst* mon;
+const char* mon_common_name(struct monst *mon)
 {
     if (!mon)
         return "";
@@ -6701,8 +7082,7 @@ struct monst* mon;
 
 }
 
-const char* corpse_common_name(corpse)
-struct obj* corpse;
+const char* corpse_common_name(struct obj *corpse)
 {
     if (!corpse || !(corpse->otyp == CORPSE || corpse->otyp == STATUE || corpse->otyp == EGG))
         return "";
@@ -6726,12 +7106,12 @@ struct obj* corpse;
     }
 }
 
-const char* pm_plural_name(ptr, style)
-struct permonst* ptr;
-uchar style; /* 0 = dwarf lords and dwarf ladies, 1 = dwarf lords and ladies, 
-                2 = dwarf lords or dwarf ladies, 3 = dwarf lords or ladies, 
+/* uchar style: 0 = dwarf lords and dwarf ladies, 1 = dwarf lords and ladies,
+                2 = dwarf lords or dwarf ladies, 3 = dwarf lords or ladies,
                 4 = dwarf royals
                 Note: There is no difference if there is no female / common name */
+
+const char* pm_plural_name(struct permonst *ptr, uchar style)
 {
     if (!ptr)
         return "";
@@ -6780,8 +7160,7 @@ uchar style; /* 0 = dwarf lords and dwarf ladies, 1 = dwarf lords and ladies,
 
 
 boolean 
-is_female_corpse_or_statue(corpse)
-struct obj* corpse;
+is_female_corpse_or_statue(struct obj *corpse)
 {
     if (!corpse || !(corpse->otyp == CORPSE || corpse->otyp == STATUE || corpse->otyp == EGG))
         return FALSE;
@@ -6790,7 +7169,7 @@ struct obj* corpse;
 
     if (mtmp)
     {
-        return mtmp->female;
+        return is_mon_female(mtmp);
     }
     else
     {
@@ -6815,8 +7194,7 @@ struct obj* corpse;
 
 
 boolean
-is_corpse_or_statue_facing_right(corpse)
-struct obj* corpse;
+is_corpse_or_statue_facing_right(struct obj *corpse)
 {
     if (!corpse || !(corpse->otyp == CORPSE || corpse->otyp == STATUE || corpse->otyp == EGG))
         return FALSE;
@@ -6825,7 +7203,7 @@ struct obj* corpse;
 
     if (mtmp)
     {
-        return mtmp->facing_right;
+        return is_mon_facing_right(mtmp);
     }
     else
     {
@@ -6837,8 +7215,7 @@ struct obj* corpse;
 }
 
 int
-count_mon_runeswords(mon)
-struct monst* mon;
+count_mon_runeswords(struct monst *mon)
 {
     if (!mon || !mon->minvent)
         return 0;
@@ -6853,16 +7230,14 @@ struct monst* mon;
     return cnt;
 }
 
-STATIC_OVL void
-save_traits_mon(mtmp, save_mextra)
-struct monst* mtmp;
-boolean save_mextra;
+static void
+save_traits_mon(struct monst *mtmp, boolean save_mextra)
 {
-    if (mtmp->ispriest)
+    if (is_mon_ispriest(mtmp))
         forget_temple_entry(mtmp); /* EPRI() */
-    if (mtmp->issmith)
+    if (is_mon_issmith(mtmp))
         forget_smithy_entry(mtmp); /* ESMI() */
-    if (mtmp->isnpc)
+    if (is_mon_isnpc(mtmp))
         forget_npc_entry(mtmp); /* ENPC() */
 
     if (!has_mmonst(mtmp))
@@ -6898,10 +7273,8 @@ boolean save_mextra;
 /* returns a pointer to a new monst structure based on
  * the one contained within the obj.
  */
-STATIC_OVL struct monst*
-get_saved_traits_mon(mtmp, copyof)
-struct monst* mtmp;
-boolean copyof;
+static struct monst*
+get_saved_traits_mon(struct monst *mtmp, boolean copyof)
 {
     struct monst* mtmp2 = (struct monst*)0;
     struct monst* mnew = (struct monst*)0;
@@ -6929,16 +7302,16 @@ boolean copyof;
 }
 
 int
-revert_mon_polymorph(mtmp, override_mextra, polyspot, msg)
-struct monst* mtmp;
-boolean override_mextra, polyspot, msg;
+revert_mon_polymorph(struct monst *mtmp, boolean override_mextra, boolean polyspot, boolean msg, boolean use_revert)
 {
     if (!mtmp)
         return 0;
 
+    mtmp->mon_flags &= ~MON_FLAGS_REVERT_POLYMORPH;
+
     short oldmnum = mtmp->mnum;
     short oldsubtype = mtmp->subtype;
-    unsigned int oldfemale = mtmp->female;
+    unsigned int oldfemale = is_mon_female(mtmp);
     unsigned int oldmappearance = mtmp->mappearance;
     uchar oldmaptype = mtmp->m_ap_type;
 
@@ -6960,7 +7333,9 @@ boolean override_mextra, polyspot, msg;
         struct monst* mtraits = get_saved_traits_mon(mtmp, FALSE);
         if (mtraits)
         {
-            if (mtmp->wormno) { /* throw tail away */
+            if (mtmp->wormno) 
+            { /* throw tail away */
+                debugprint_pos();
                 wormgone(mtmp);
                 debugprint_pos();
                 place_monster(mtmp, mtmp->mx, mtmp->my);
@@ -6974,6 +7349,7 @@ boolean override_mextra, polyspot, msg;
             mtmp->subtype = mtraits->subtype;
             mtmp->cham = NON_PM;
             mtmp->cham_subtype = 0;
+            mtmp->mpolytimer = 0;
             mtmp->movement = 0;
             mtmp->m_lev = mtraits->m_lev;
             mtmp->acurr = mtraits->acurr; 
@@ -6997,7 +7373,7 @@ boolean override_mextra, polyspot, msg;
             mtmp->heads_left = mtraits->heads_left;
             mtmp->mappearance = mtraits->mappearance;
             mtmp->m_ap_type = mtraits->m_ap_type;
-            mtmp->female = mtraits->female;
+            set_mon_female(mtmp, is_mon_female(mtraits));
             mtmp->heads_tamed = mtraits->heads_tamed;
             if (override_mextra)
             {
@@ -7128,7 +7504,7 @@ boolean override_mextra, polyspot, msg;
                 SOUNDSOURCE_MONSTER, mon_ambient_subtype(mtmp->data), monst_to_any(mtmp));
     }
 
-    if (mtmp->mundetected)
+    if (is_mon_mundetected(mtmp))
         (void)hideunder(mtmp);
     if (u.ustuck == mtmp) {
         if (u.uswallow) {
@@ -7169,12 +7545,12 @@ boolean override_mextra, polyspot, msg;
     }
 
 #ifndef DCC30_BUG
-    if (is_long_worm_with_tail(mdat) && (mtmp->wormno = get_wormno()) != 0) {
+    if (is_tailed_long_worm(mdat) && (mtmp->wormno = get_wormno()) != 0) {
 #else
     /* DICE 3.0 doesn't like assigning and comparing mtmp->wormno in the
      * same expression.
      */
-    if (is_long_worm_with_tail(mdat)
+    if (is_tailed_long_worm(mdat)
         && (mtmp->wormno = get_wormno(), mtmp->wormno != 0)) {
 #endif
         /* we can now create worms with tails - 11/91 */
@@ -7184,23 +7560,31 @@ boolean override_mextra, polyspot, msg;
 
     newsym(mtmp->mx, mtmp->my);
 
-    if (oldmnum == mtmp->mnum && oldsubtype == mtmp->subtype && oldfemale == mtmp->female && oldmappearance == mtmp->mappearance && oldmaptype == mtmp->m_ap_type) // Is the same
+    if (oldmnum == mtmp->mnum && oldsubtype == mtmp->subtype && oldfemale == is_mon_female(mtmp) && oldmappearance == mtmp->mappearance && oldmaptype == mtmp->m_ap_type) // Is the same
         return 1;
 
-    if (msg) {
+    if (msg) 
+    {
         play_sfx_sound_at_location(SFX_POLYMORPH_SUCCESS, mtmp->mx, mtmp->my);
         Strcpy(newname, noname_monnam(mtmp, ARTICLE_A));
         /* oldname was capitalized above; newname will be lower case */
-        if (!strcmpi(newname, "it")) { /* can't see or sense it now */
+        if (!strcmpi(newname, "it")) 
+        { /* can't see or sense it now */
             if (!!strcmpi(oldname, "it")) /* could see or sense it before */
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s disappears!", oldname);
             (void)usmellmon(mdat);
         }
-        else { /* can see or sense it now */
+        else 
+        { /* can see or sense it now */
             if (!strcmpi(oldname, "it")) /* couldn't see or sense it before */
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s appears!", upstart(newname));
             else
-                pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s turns into %s!", oldname, newname);
+            {
+                if (use_revert)
+                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s reverts back into %s!", oldname, newname);
+                else
+                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s turns into %s!", oldname, newname);
+            }
         }
     }
 
@@ -7218,7 +7602,7 @@ boolean override_mextra, polyspot, msg;
      */
      /* former giants can't continue carrying boulders */
     if (mtmp->minvent && !throws_rocks(mdat)) {
-        register struct obj* otmp, * otmp2;
+        struct obj* otmp, * otmp2;
 
         for (otmp = mtmp->minvent; otmp; otmp = otmp2) {
             otmp2 = otmp->nobj;
@@ -7240,9 +7624,22 @@ boolean override_mextra, polyspot, msg;
     return 1;
 }
 
+/* reverts a polymorph that expired during elapsed-time catch-up, once the monster is on the map */
+int
+revert_pending_mon_polymorph(struct monst *mtmp)
+{
+    if (!mtmp || !(mtmp->mon_flags & MON_FLAGS_REVERT_POLYMORPH) || DEADMONSTER(mtmp)
+        || !isok(mtmp->mx, mtmp->my) || m_at(mtmp->mx, mtmp->my) != mtmp)
+        return 0;
+
+    debugprint("revert_pending_mon_polymorph: mnum=%d, mx=%d, my=%d", mtmp->mnum, mtmp->mx, mtmp->my);
+    mtmp->mpolytimer = 0;
+    return revert_mon_polymorph(mtmp, FALSE, FALSE, FALSE, is_tame(mtmp));
+}
+
 
 void
-reset_mon(VOID_ARGS)
+reset_mon(void)
 {
     vamp_rise_msg = 0;
 }

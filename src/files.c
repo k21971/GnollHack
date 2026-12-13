@@ -51,7 +51,7 @@ const
 #include <dirent.h>
 #include <stdlib.h>
 #include <sys/resource.h>
-#ifdef GNH_IOS
+#if defined(GNH_IOS) || defined(GNH_MAC)
 #include <fcntl.h>
 #include <errno.h>
 #include <sys/param.h>
@@ -82,7 +82,7 @@ char whereis_file[255] = WHEREIS_FILE;
 
 #ifdef PREFIXES_IN_USE
 #define FQN_NUMBUF 4
-STATIC_VAR char fqn_filename_buffer[FQN_NUMBUF][FQN_MAX_FILENAME];
+static char fqn_filename_buffer[FQN_NUMBUF][FQN_MAX_FILENAME];
 #endif
 
 #if !defined(MFLOPPY) && !defined(VMS) && !defined(WIN32)
@@ -117,8 +117,10 @@ char lock[PL_NSIZ + 27 + GNH_EXTRA_BSIZ]; /* long enough for username+-+name+.99
 #define BACKUP_EXTENSION "bup"       /* extension for backup save files */
 #define ALT_BACKUP_EXTENSION "bak"   /* extension for backup save files (alternative) */
 #define TEMP_BACKUP_EXTENSION "tmp"  /* extension for temp backup save files */
+#define PRERECOVERY_EXTENSION "rec"  /* before TEMP_BACKUP_EXTENSION: the save file crash recovery replaced */
 #define SAVE_FILE_TRACKING_EXTENSION "ghsft"  /* extension for save file tracking files */
 #define RUNNING_EXTENSION ".0"  /* running */
+#define LEVEL_TEMP_EXTENSION ".new"  /* a level file being written; must not end in 0 (filter_running) */
 
 #ifdef WIN32
 #include <io.h>
@@ -146,32 +148,32 @@ struct level_ftrack {
 #endif /*HOLD_LOCKFILE_OPEN*/
 
 #define WIZKIT_MAX 128
-STATIC_VAR char wizkit[WIZKIT_MAX];
-STATIC_DCL FILE *NDECL(fopen_wizkit_file);
-STATIC_DCL void FDECL(wizkit_addinv, (struct obj *));
+static char wizkit[WIZKIT_MAX];
+static FILE *fopen_wizkit_file(void);
+static void wizkit_addinv(struct obj *);
 #ifndef MICRO
-STATIC_DCL void FDECL(print_special_savefile_extension, (char*, const char*));
-STATIC_DCL void FDECL(print_error_savefile_extension, (char*));
-STATIC_DCL void FDECL(print_imported_savefile_extension, (char*));
+static void print_special_savefile_extension(char*, const char*);
+static void print_error_savefile_extension(char*);
+static void print_imported_savefile_extension(char*);
 #endif
 #ifdef WHEREIS_FILE
-STATIC_DCL void FDECL(write_whereis, (int));
+static void write_whereis(boolean);
 #endif
 
 #ifdef AMIGA
 extern char PATH[]; /* see sys/amiga/amidos.c */
 extern char bbs_id[];
-STATIC_VAR int lockptr;
+static int lockptr;
 #ifdef __SASC_60
 #include <proto/dos.h>
 #endif
 
 #include <libraries/dos.h>
-extern void FDECL(amii_set_text_font, (char *, int));
+extern void amii_set_text_font(char *, int);
 #endif
 
 #if defined(WIN32) || defined(MSDOS)
-STATIC_VAR int lockptr;
+static int lockptr;
 #ifdef MSDOS
 #define Delay(a) msleep(a)
 #endif
@@ -202,56 +204,60 @@ extern int n_dgns; /* from dungeon.c */
 #endif
 
 #ifdef SELECTSAVED
-STATIC_PTR int FDECL(CFDECLSPEC savegamedata_strcmp_wrap, (const void *, const void *));
+static int CFDECLSPEC savegamedata_strcmp_wrap(const void *, const void *);
 #endif
-STATIC_DCL char *FDECL(set_bonesfile_name, (char *, d_level *));
-STATIC_DCL char *NDECL(set_bonestemp_name);
+static char *set_bonesfile_name(char *, d_level *);
+static char *set_bonestemp_name(void);
 #ifdef COMPRESS
-STATIC_DCL void FDECL(redirect, (const char *, const char *, FILE *,
-                                 BOOLEAN_P));
+static void redirect(const char *, const char *, FILE *,
+                                 boolean);
 #endif
 #if defined(COMPRESS) || defined(ZLIB_COMP)
-STATIC_DCL void FDECL(docompress_file, (const char *, BOOLEAN_P));
+static void docompress_file(const char *, boolean);
 #endif
 #if defined(ZLIB_COMP)
-STATIC_DCL boolean FDECL(make_compressed_name, (const char *, char *));
+static boolean make_compressed_name(const char *, char *);
 #endif
 #ifndef USE_FCNTL
-STATIC_DCL char *FDECL(make_lockname, (const char *, char *));
+static char *make_lockname(const char *, char *);
 #endif
-STATIC_DCL void FDECL(set_configfile_name, (const char *));
-STATIC_DCL FILE *FDECL(fopen_config_file, (const char *, int));
-STATIC_DCL int FDECL(get_nhsyms, (char*, nhsym*, BOOLEAN_P, int, const char*));
-boolean FDECL(proc_wizkit_line, (char *));
-boolean FDECL(parse_config_line, (char *));
-STATIC_DCL boolean FDECL(parse_conf_file, (FILE *, boolean (*proc)(char *)));
-STATIC_DCL FILE *NDECL(fopen_sym_file);
-boolean FDECL(proc_symset_line, (char *));
-STATIC_DCL void FDECL(set_symhandling, (char *, int));
+static void set_configfile_name(const char *);
+static FILE *fopen_config_file(const char *, int);
+static int get_nhsyms(char*, nhsym*, boolean, int, const char*);
+boolean proc_wizkit_line(char *);
+boolean parse_config_line(char *);
+static boolean parse_conf_file(FILE *, boolean (*proc)(char *));
+static FILE *fopen_sym_file(void);
+boolean proc_symset_line(char *);
+static void set_symhandling(char *, int);
 #ifdef NOCWD_ASSUMPTIONS
-STATIC_DCL void FDECL(adjust_prefix, (char *, int));
+static void adjust_prefix(char *, int);
 #endif
-STATIC_DCL boolean FDECL(config_error_nextline, (const char *));
-STATIC_DCL void NDECL(free_config_sections);
-STATIC_DCL char *FDECL(choose_random_part, (char *, CHAR_P));
-STATIC_DCL boolean FDECL(is_config_section, (const char *));
-STATIC_DCL boolean FDECL(handle_config_section, (char *));
+static boolean config_error_nextline(const char *);
+static void free_config_sections(void);
+static char *choose_random_part(char *, char);
+static boolean is_config_section(const char *);
+static boolean handle_config_section(char *);
 #ifdef SELF_RECOVER
-STATIC_DCL boolean FDECL(copy_bytes, (int, int));
+static boolean copy_bytes(int, int);
 #endif
 #ifdef HOLD_LOCKFILE_OPEN
-STATIC_DCL int FDECL(open_levelfile_exclusively, (const char *, int, int));
+static int open_levelfile_exclusively(const char *, int, int);
 #endif
 
-STATIC_DCL void FDECL(livelog_write_string, (unsigned int, const char*));
-STATIC_DCL void FDECL(livelog_post_to_forum, (unsigned int, const char*));
-STATIC_DCL void FDECL(livelog_post_to_forum_rt, (unsigned int, struct u_realtime, const char*));
-STATIC_DCL int FDECL(copy_savefile, (const char*, const char*));
+static void livelog_write_string(unsigned int, const char*);
+static void livelog_post_to_forum(unsigned int, const char*);
+static void livelog_post_to_forum_rt(unsigned int, struct u_realtime, const char*);
+static int copy_savefile(const char*, const char*);
+static void get_levelfile_temp_name(char *, int);
+static boolean move_file_replacing(const char *, const char *);
+static boolean replace_file(const char *, const char *);
+static boolean query_restore_prerecovery_savefile(const char *, boolean, int);
 
 #define INBUF_SIZ (8 * BUFSZ)
 
-STATIC_VAR char config_section_chosen[INBUF_SIZ]; // = (char*)0;
-STATIC_VAR char config_section_current[INBUF_SIZ]; // = (char*)0;
+static char config_section_chosen[INBUF_SIZ]; // = (char*)0;
+static char config_section_current[INBUF_SIZ]; // = (char*)0;
 
 /*
  * fname_encode()
@@ -277,11 +283,7 @@ STATIC_VAR char config_section_current[INBUF_SIZ]; // = (char*)0;
  *          "This%20is%20a%20%25%20test%21"
  */
 char *
-fname_encode(legal, quotechar, s, callerbuf, bufsz)
-const char *legal;
-char quotechar;
-char *s, *callerbuf;
-int bufsz;
+fname_encode(const char *legal, char quotechar, char *s, char *callerbuf, int bufsz)
 {
     char *sp, *op;
     int cnt = 0;
@@ -314,8 +316,7 @@ int bufsz;
     return callerbuf;
 }
 
-int is_running_savefile_name(savefilename)
-const char* savefilename;
+int is_running_savefile_name(const char *savefilename)
 {
     if (!savefilename || !*savefilename)
         return FALSE;
@@ -335,8 +336,7 @@ const char* savefilename;
     return TRUE;
 }
 
-int is_temp_savefile_name(savefilename)
-const char* savefilename;
+int is_temp_savefile_name(const char *savefilename)
 {
     if (!savefilename || !*savefilename)
         return FALSE;
@@ -356,8 +356,7 @@ const char* savefilename;
     return TRUE;
 }
 
-int is_error_savefile_name(savefilename)
-const char* savefilename;
+int is_error_savefile_name(const char *savefilename)
 {
     if (!savefilename || !*savefilename)
         return FALSE;
@@ -377,8 +376,7 @@ const char* savefilename;
     return TRUE;
 }
 
-int is_imported_error_savefile_name(savefilename)
-const char* savefilename;
+int is_imported_error_savefile_name(const char *savefilename)
 {
     if (!savefilename || !*savefilename)
         return FALSE;
@@ -399,8 +397,7 @@ const char* savefilename;
     return TRUE;
 }
 
-int is_imported_savefile_name(savefilename)
-const char* savefilename;
+int is_imported_savefile_name(const char *savefilename)
 {
     if (!savefilename || !*savefilename)
         return FALSE;
@@ -420,8 +417,7 @@ const char* savefilename;
     return TRUE;
 }
 
-int is_imported_backup_savefile_name(savefilename)
-const char* savefilename;
+int is_imported_backup_savefile_name(const char *savefilename)
 {
     if (!savefilename || !*savefilename)
         return FALSE;
@@ -442,8 +438,7 @@ const char* savefilename;
     return TRUE;
 }
 
-int is_save_file_tracking_file_name(savefilename)
-const char* savefilename;
+int is_save_file_tracking_file_name(const char *savefilename)
 {
     if (!savefilename || !*savefilename)
         return FALSE;
@@ -463,8 +458,7 @@ const char* savefilename;
     return TRUE;
 }
 
-int is_backup_savefile_name(savefilename)
-const char* savefilename;
+int is_backup_savefile_name(const char *savefilename)
 {
     if (!savefilename || !*savefilename)
         return FALSE;
@@ -508,10 +502,7 @@ const char* savefilename;
  *      bufsz       size of callerbuf
  */
 char *
-fname_decode(quotechar, s, callerbuf, bufsz)
-char quotechar;
-char *s, *callerbuf;
-int bufsz;
+fname_decode(char quotechar, char *s, char *callerbuf, int bufsz)
 {
     char *sp, *op;
     int k, calc, cnt = 0;
@@ -561,10 +552,7 @@ int bufsz;
 
 /*ARGSUSED*/
 const char *
-fqname(basenam, whichprefix, buffnum)
-const char *basenam;
-int whichprefix UNUSED_if_not_PREFIXES_IN_USE;
-int buffnum UNUSED_if_not_PREFIXES_IN_USE;
+fqname(const char *basenam, int whichprefix UNUSED_if_not_PREFIXES_IN_USE, int buffnum UNUSED_if_not_PREFIXES_IN_USE)
 {
 #ifndef PREFIXES_IN_USE
     return basenam;
@@ -590,9 +578,12 @@ int buffnum UNUSED_if_not_PREFIXES_IN_USE;
 #endif
 }
 
+/*
+ * Parameters:
+ *   reasonbuf: reasonbuf must be at least BUFSZ, supplied by caller
+ */
 int
-validate_prefix_locations(reasonbuf)
-char *reasonbuf; /* reasonbuf must be at least BUFSZ, supplied by caller */
+validate_prefix_locations(char *reasonbuf)
 {
 #if defined(NOCWD_ASSUMPTIONS)
     FILE *fp;
@@ -642,9 +633,7 @@ char *reasonbuf; /* reasonbuf must be at least BUFSZ, supplied by caller */
 /* fopen a file, with OS-dependent bells and whistles */
 /* NOTE: a simpler version of this routine also exists in util/dlb_main.c */
 FILE *
-fopen_datafile(filename, mode, prefix)
-const char *filename, *mode;
-int prefix;
+fopen_datafile(const char *filename, const char *mode, int prefix)
 {
     FILE *fp;
 
@@ -658,7 +647,7 @@ int prefix;
 #ifdef MFLOPPY
 /* Set names for bones[] and lock[] */
 void
-set_lock_and_bones()
+set_lock_and_bones(void)
 {
     if (!ramdisk) {
         Strcpy(levels, permbones);
@@ -686,9 +675,7 @@ set_lock_and_bones()
  * but be careful if you use it for other things -dgk
  */
 void
-set_levelfile_name(file, lev)
-char *file;
-int lev;
+set_levelfile_name(char *file, int lev)
 {
     char *tf;
 
@@ -703,9 +690,7 @@ int lev;
 }
 
 int
-create_levelfile(lev, errbuf)
-int lev;
-char errbuf[];
+create_levelfile(int lev, char errbuf[])
 {
     int fd;
     const char *fq_lock;
@@ -746,11 +731,96 @@ char errbuf[];
     return fd;
 }
 
+/* The file a level is written to until commit_levelfile_temp() moves it over the level file; leaves
+   lock named for lev */
+static void
+get_levelfile_temp_name(char *buf, int lev)
+{
+    set_levelfile_name(lock, lev);
+    Strcpy(buf, fqname(lock, LEVELPREFIX, 0));
+    Strcat(buf, LEVEL_TEMP_EXTENSION);
+}
+
+/* Like create_levelfile(), but the level file itself stays as it was until commit_levelfile_temp() */
+int
+create_levelfile_temp(int lev, char errbuf[])
+{
+    int fd;
+    char fq_temp[FQN_MAX_FILENAME + BUFSZ];
+
+    if (errbuf)
+        *errbuf = '\0';
+    get_levelfile_temp_name(fq_temp, lev);
+    fd = open(fq_temp, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, FCMASK);
+    if (fd >= 0)
+        level_info[lev].flags |= LFILE_EXISTS;
+    else if (errbuf)
+    {
+        Sprintf(errbuf, "Cannot create temporary file for level %d (errno %d).", lev, errno);
+        maybe_report_file_descriptors(errbuf, errno);
+    }
+    return fd;
+}
+
+/* Atomic where the platform allows; TRUE on success. On GNH_WIN a failure leaves the Windows error
+   code in errno. */
+static boolean
+move_file_replacing(const char *from, const char *to)
+{
+#if defined(GNH_WIN)
+    int err = gnhwin_move_file_replacing(from, to);
+
+    if (err)
+        errno = err;
+    return (boolean) !err;
+#elif defined(WIN32)
+    return replace_file(from, to);
+#else
+    return (boolean) (rename(from, to) == 0);
+#endif
+}
+
+/* Moves a closed temporary level file over the level file. The temporary file holds the only copy
+   of a level being left, so if the move fails it is copied instead, which is not atomic. */
+boolean
+commit_levelfile_temp(int lev)
+{
+    char fq_temp[FQN_MAX_FILENAME + BUFSZ], fq_level[FQN_MAX_FILENAME + BUFSZ];
+
+    get_levelfile_temp_name(fq_temp, lev);
+    Strcpy(fq_level, fqname(lock, LEVELPREFIX, 0));
+#ifdef HOLD_LOCKFILE_OPEN
+    if (lev == 0)
+        really_close();
+#endif
+    if (move_file_replacing(fq_temp, fq_level))
+        return TRUE;
+    debugprint("commit_levelfile_temp: moving level %d failed (error %d)", lev, errno);
+    if (copy_savefile(fq_level, fq_temp) == 0)
+    {
+        (void) unlink(fq_temp);
+        return TRUE;
+    }
+    nonfatal_error("commit_levelfile_temp: cannot store level %d (errno %d)", lev, errno);
+    /* A flagged level with no file makes returning to it fatal and refuses every save */
+    if (access(fq_level, F_OK) != 0)
+        level_info[lev].flags &= ~LFILE_EXISTS;
+    return FALSE;
+}
+
+void
+delete_levelfile_temp(int lev)
+{
+    char fq_temp[FQN_MAX_FILENAME + BUFSZ];
+
+    get_levelfile_temp_name(fq_temp, lev);
+    (void) unlink(fq_temp);
+}
+
 #if defined(UNIX) && defined(GNH_MOBILE)
 /* This changes the soft limit */
 boolean
-increase_file_descriptor_limit_to_at_least(new_cur_minimum)
-uint64_t new_cur_minimum;
+increase_file_descriptor_limit_to_at_least(uint64_t new_cur_minimum)
 {
     struct rlimit rlim;
     if (getrlimit(RLIMIT_NOFILE, &rlim) == 0) 
@@ -778,8 +848,7 @@ uint64_t new_cur_minimum;
 }
 
 int
-get_file_descriptor_limit(is_max_limit)
-boolean is_max_limit;
+get_file_descriptor_limit(boolean is_max_limit)
 {
     struct rlimit rlim;
     if (getrlimit(RLIMIT_NOFILE, &rlim) == 0)
@@ -812,10 +881,10 @@ boolean is_max_limit;
 #endif
 
 char *
-gnh_lsof(VOID_ARGS)
+gnh_lsof(void)
 {
     char* outptr = 0;
-#if defined (GNH_IOS) && defined(UNIX)
+#if (defined(GNH_IOS) || defined(GNH_MAC)) && defined(UNIX)
 #define GNH_LSOF_BUFFER_SIZE (MAXPATHLEN + 1 + BUFSZ * 2)
 #define GNH_LSOF_OUTPUT_BUFFER_SIZE (GNH_LSOF_BUFFER_SIZE + BUFSZ * 2)
     int flags;
@@ -866,9 +935,7 @@ gnh_lsof(VOID_ARGS)
 #endif
 
 void
-maybe_report_file_descriptors(logtext, error_number)
-const char* logtext UNUSED;
-int error_number UNUSED;
+maybe_report_file_descriptors(const char *logtext UNUSED, int error_number UNUSED)
 {
 #if defined(UNIX) && defined(GNH_MOBILE)
     if (error_number == EMFILE)
@@ -892,7 +959,7 @@ int error_number UNUSED;
             Sprintf(extbuf, " (c:%s, m:%s)", curbuf, maxbuf);
         }
 
-#if defined(GNH_IOS)
+#if defined(GNH_IOS) || defined(GNH_MAC)
         char* ptr = gnh_lsof();
         if (ptr)
         {
@@ -973,9 +1040,7 @@ int error_number UNUSED;
 }
 
 int
-open_levelfile(lev, errbuf)
-int lev;
-char errbuf[];
+open_levelfile(int lev, char errbuf[])
 {
     int fd;
     const char *fq_lock;
@@ -1014,8 +1079,7 @@ char errbuf[];
 }
 
 void
-delete_levelfile(lev)
-int lev;
+delete_levelfile(int lev)
 {
     /*
      * Level 0 might be created by port specific code that doesn't
@@ -1033,7 +1097,7 @@ int lev;
 }
 
 void
-delete_excess_levelfiles(VOID_ARGS)
+delete_excess_levelfiles(void)
 {
     /* These might happen if a backup save file is restored after crash */
     xchar ltmp;
@@ -1052,10 +1116,16 @@ delete_excess_levelfiles(VOID_ARGS)
 }
 
 void
-clearlocks()
+clearlocks(void)
 {
 #ifdef HANGUPHANDLING
     if (program_state.preserve_locks)
+        return;
+#endif
+#ifdef GNH_MOBILE
+    /* Before getlock(), lock may still name a finished game's files, which another process may
+       now be playing */
+    if (!program_state.levelfiles_claimed)
         return;
 #endif
 #if !defined(PC_LOCKING) && defined(MFLOPPY) && !defined(AMIGA)
@@ -1064,19 +1134,26 @@ clearlocks()
         eraseall(permbones, alllevels);
 #else
     {
-        register int x;
+        int x;
 
 #ifndef NO_SIGNAL
         (void) signal(SIGINT, SIG_IGN);
 #endif
 #if !defined(ANDROID) && !defined(GNH_MOBILE)
 #if defined(UNIX) || defined(VMS)
-        sethanguphandler((void FDECL((*), (int) )) SIG_IGN);
+        sethanguphandler((void (*)(int)) SIG_IGN);
 #endif
 #endif
+        /* level 0 first, so an interrupted cleanup leaves no checkpoint to recover from */
+        delete_levelfile(0);
+        delete_levelfile_temp(0);
         /* can't access maxledgerno() before dungeons are created -dlc */
-        for (x = (n_dgns ? maxledgerno() : 0); x >= 0; x--)
+        for (x = (n_dgns ? maxledgerno() : 0); x > 0; x--)
+        {
             delete_levelfile(x); /* not all levels need be present */
+            delete_levelfile_temp(x);
+        }
+        set_levelfile_name(lock, 0);
     }
 #endif /* ?PC_LOCKING,&c */
 
@@ -1088,10 +1165,8 @@ clearlocks()
 
 #if defined(SELECTSAVED)
 /* qsort comparison routine */
-STATIC_OVL int CFDECLSPEC
-savegamedata_strcmp_wrap(p, q)
-const void *p;
-const void *q;
+static int CFDECLSPEC
+savegamedata_strcmp_wrap(const void *p, const void *q)
 {
     if (!p || !q)
         return 0;
@@ -1112,10 +1187,8 @@ const void *q;
 #endif
 
 #ifdef HOLD_LOCKFILE_OPEN
-STATIC_OVL int
-open_levelfile_exclusively(name, lev, oflag)
-const char *name;
-int lev, oflag;
+static int
+open_levelfile_exclusively(const char *name, int lev, int oflag)
 {
     int reslt, fd;
 
@@ -1152,7 +1225,7 @@ int lev, oflag;
 }
 
 void
-really_close()
+really_close(void)
 {
     int fd;
 
@@ -1169,9 +1242,10 @@ really_close()
 }
 
 int
-nhclose(fd)
-int fd;
+nhclose(int fd)
 {
+    if (fd == restoring_savefile_fd)
+        restoring_savefile_fd = -1;
     if (lftrack.fd == fd) {
         really_close(); /* close it, but reopen it to hold it */
         fd = open_levelfile(0, (char *) 0);
@@ -1183,9 +1257,10 @@ int fd;
 #else /* !HOLD_LOCKFILE_OPEN */
 
 int
-nhclose(fd)
-int fd;
+nhclose(int fd)
 {
+    if (fd == restoring_savefile_fd)
+        restoring_savefile_fd = -1;
     return close(fd);
 }
 #endif /* ?HOLD_LOCKFILE_OPEN */
@@ -1197,10 +1272,8 @@ int fd;
 /* set up "file" to be file name for retrieving bones, and return a
  * bonesid to be read/written in the bones file.
  */
-STATIC_OVL char *
-set_bonesfile_name(file, lev)
-char *file;
-d_level *lev;
+static char *
+set_bonesfile_name(char *file, d_level *lev)
 {
     s_level *sptr;
     char *dptr;
@@ -1258,8 +1331,8 @@ d_level *lev;
  * (we are not reading or writing level files while writing bones files, so
  * the same array may be used instead of copying.)
  */
-STATIC_OVL char *
-set_bonestemp_name()
+static char *
+set_bonestemp_name(void)
 {
     char *tf;
 
@@ -1274,10 +1347,7 @@ set_bonestemp_name()
 }
 
 int
-create_bonesfile(lev, bonesid, errbuf)
-d_level *lev;
-char **bonesid;
-char errbuf[];
+create_bonesfile(d_level *lev, char **bonesid, char errbuf[])
 {
     const char *file;
     int fd;
@@ -1324,7 +1394,7 @@ char errbuf[];
 #ifdef MFLOPPY
 /* remove partial bonesfile in process of creation */
 void
-cancel_bonesfile()
+cancel_bonesfile(void)
 {
     const char *tempname;
 
@@ -1336,8 +1406,7 @@ cancel_bonesfile()
 
 /* move completed bones file to proper name */
 void
-commit_bonesfile(lev)
-d_level *lev;
+commit_bonesfile(d_level *lev)
 {
     const char *fq_bones, *tempname;
     int ret;
@@ -1362,9 +1431,7 @@ d_level *lev;
 }
 
 int
-open_bonesfile(lev, bonesid)
-d_level *lev;
-char **bonesid;
+open_bonesfile(d_level *lev, char **bonesid)
 {
     const char *fq_bones;
     int fd;
@@ -1381,8 +1448,7 @@ char **bonesid;
 }
 
 int
-delete_bonesfile(lev)
-d_level *lev;
+delete_bonesfile(d_level *lev)
 {
     (void) set_bonesfile_name(bones, lev);
     return !(unlink(fqname(bones, BONESPREFIX, 0)) < 0);
@@ -1391,7 +1457,7 @@ d_level *lev;
 /* assume we're compressing the recently read or created bonesfile, so the
  * file name is already set properly */
 void
-compress_bonesfile()
+compress_bonesfile(void)
 {
     nh_compress(fqname(bones, BONESPREFIX, 0));
 }
@@ -1403,8 +1469,7 @@ compress_bonesfile()
 /* set savefile name in OS-dependent manner from pre-existing plname,
  * avoiding troublesome characters */
 void
-set_savefile_name(regularize_it)
-boolean regularize_it;
+set_savefile_name(boolean regularize_it)
 {
 #ifdef VMS
     Sprintf(SAVEF, "[.save]%d%s", getuid(), plname);
@@ -1465,18 +1530,15 @@ boolean regularize_it;
 
 #ifdef INSURANCE
 void
-save_savefile_name(fd)
-int fd;
+save_savefile_name(int fd)
 {
-    (void) write(fd, (genericptr_t) SAVEF, sizeof(SAVEF));
+    IGNORE_RESULT write(fd, (genericptr_t) SAVEF, sizeof(SAVEF));
 }
 #endif
 
 #ifndef MICRO
-STATIC_OVL void
-print_special_savefile_extension(printbuf, ext)
-char* printbuf;
-const char* ext;
+static void
+print_special_savefile_extension(char *printbuf, const char *ext)
 {
 #ifdef VMS
     {
@@ -1495,29 +1557,27 @@ const char* ext;
 #endif
 }
 
-STATIC_OVL void
-print_error_savefile_extension(printbuf)
-char* printbuf;
+static void
+print_error_savefile_extension(char *printbuf)
 {
     print_special_savefile_extension(printbuf, ERROR_EXTENSION);
 }
 
-STATIC_OVL void
-print_imported_savefile_extension(printbuf)
-char* printbuf;
+static void
+print_imported_savefile_extension(char *printbuf)
 {
     print_special_savefile_extension(printbuf, IMPORTED_EXTENSION);
 }
 
 /* change pre-existing savefile name to indicate an error savefile */
 void
-set_error_savefile(VOID_ARGS)
+set_error_savefile(void)
 {
     print_error_savefile_extension(SAVEF);
 }
 
 void
-set_imported_savefile(VOID_ARGS)
+set_imported_savefile(void)
 {
     print_imported_savefile_extension(SAVEF);
 }
@@ -1525,7 +1585,7 @@ set_imported_savefile(VOID_ARGS)
 
 /* create save file, overwriting one if it already exists */
 int
-create_savefile()
+create_savefile(void)
 {
     const char *fq_save;
     int fd;
@@ -1557,7 +1617,7 @@ create_savefile()
 
 /* open savefile for reading */
 int
-open_savefile()
+open_savefile(void)
 {
     const char *fq_save;
     int fd;
@@ -1574,8 +1634,7 @@ open_savefile()
 
 /* open savefile for reading */
 int
-open_savefilepath(filepath)
-const char* filepath;
+open_savefilepath(const char *filepath)
 {
     int fd;
 #ifdef MAC
@@ -1589,16 +1648,14 @@ const char* filepath;
 
 /* delete savefile */
 int
-delete_savefile(VOID_ARGS)
+delete_savefile(void)
 {
     (void) unlink(fqname(SAVEF, SAVEPREFIX, 0));
     return 0; /* for open_and_validate_saved_game(TRUE, (boolean*)0) (ex-xxxmain.c) test */
 }
 
 int
-ask_delete_invalid_savefile(adjective, allow_replace_backup)
-const char* adjective;
-boolean allow_replace_backup;
+ask_delete_invalid_savefile(const char *adjective, boolean allow_replace_backup)
 {
     struct special_view_info info = { 0 };
     char txtbuf[BUFSZ * 4] = "";
@@ -1606,7 +1663,26 @@ boolean allow_replace_backup;
     int res;
     if (!adjective)
         adjective = "invalid";
-    if (allow_replace_backup && check_has_backup_savefile())
+    if (allow_replace_backup)
+    {
+        char probbuf[BUFSZ];
+        int rpres;
+
+        Sprintf(probbuf, "is %s", adjective);
+        if (ask_restore_prerecovery_savefile(probbuf, FALSE))
+        {
+            pline("Replacing %s save file \"%s\".", an(adjective), SAVEF);
+            (void) delete_tmp_backup_savefile();
+            rpres = restore_prerecovery_savefile();
+            issue_breadcrumb2("ask_delete_invalid_savefile: restore_prerecovery_savefile returned", rpres);
+            if (!rpres)
+                return -2;
+            pline("Replacing \"%s\" failed.", SAVEF);
+        }
+    }
+    /* a backup that loads and is not merely a copy of this save */
+    boolean keep_backup = check_has_backup_savefile() && !backup_savefile_matches_savefile();
+    if (allow_replace_backup && keep_backup)
     {
         info.viewtype = SPECIAL_VIEW_GUI_YN_CONFIRMATION_DEFAULT_N;
         Sprintf(titlebuf, "Replace %s Save File", str_upper_start(adjective));
@@ -1614,11 +1690,16 @@ boolean allow_replace_backup;
         Sprintf(txtbuf, "Save file \"%s\" is %s. Replace it with its backup?", SAVEF, adjective);
         info.text = txtbuf;
         res = open_special_view(info);
+        Sprintf(txtbuf, "ask_delete_invalid_savefile: %s, replace with backup answered %c",
+                adjective, (res > ' ' && res < 127) ? res : '?');
+        issue_breadcrumb(txtbuf);
         if (res == 'y')
         {
             pline("Replacing %s save file \"%s\".", an(adjective), SAVEF);
             (void)delete_tmp_backup_savefile();
-            if (!restore_backup_savefile(TRUE))
+            int rbres = restore_backup_savefile(TRUE);
+            issue_breadcrumb2("ask_delete_invalid_savefile: restore_backup_savefile returned", rbres);
+            if (!rbres)
                 return -2;
             else
                 pline("Replacing \"%s\" failed.", SAVEF);
@@ -1627,14 +1708,20 @@ boolean allow_replace_backup;
     info.viewtype = SPECIAL_VIEW_GUI_YN_CONFIRMATION_DEFAULT_Y;
     Sprintf(titlebuf, "Delete %s Save File", str_upper_start(adjective));
     info.title = titlebuf;
-    Sprintf(txtbuf, "Save file \"%s\" is %s. Delete it?", SAVEF, adjective);
+    if (keep_backup)
+        Sprintf(txtbuf, "Save file \"%s\" is %s. Delete it? Its backup save file is kept.",
+                SAVEF, adjective);
+    else
+        Sprintf(txtbuf, "Save file \"%s\" is %s. Delete it?", SAVEF, adjective);
     info.text = txtbuf;
     res = open_special_view(info);
     if (res == 'y')
     {
         pline("Deleting %s save file \"%s\".", an(adjective), SAVEF);
         (void) delete_tmp_backup_savefile();
-        (void) delete_backup_savefile();
+        (void) delete_prerecovery_savefile();
+        if (!keep_backup)
+            (void) delete_backup_savefile();
         return delete_savefile();
     }
     else
@@ -1644,7 +1731,7 @@ boolean allow_replace_backup;
 }
 
 int
-query_about_corrupted_savefile(VOID_ARGS)
+query_about_corrupted_savefile(void)
 {
     if (check_has_backup_savefile())
     {
@@ -1653,7 +1740,7 @@ query_about_corrupted_savefile(VOID_ARGS)
         int res;
         info.viewtype = SPECIAL_VIEW_GUI_YN_CONFIRMATION_DEFAULT_N;
         info.title = "Corrupted Save File";
-        Sprintf(txtbuf, "Save file \"%s\" is corrupted, but you have a backup save file.  Continue loading the corrupted save file anyway?", SAVEF);
+        Sprintf(txtbuf, "Save file \"%s\" is corrupted. Do you want to delete this save file and load the backup save file instead?", SAVEF);
         info.text = txtbuf;
         res = open_special_view(info);
         if (res == 'y')
@@ -1662,11 +1749,15 @@ query_about_corrupted_savefile(VOID_ARGS)
     return 0;
 }
 
-STATIC_VAR char fq_tmp_backup[GNH_FILEPATH_SIZ];
+static char fq_tmp_backup[GNH_FILEPATH_SIZ];
+static boolean prerecovery_declined = FALSE; /* the player declined the pre-recovery save file during this load */
 
+/*
+ * Parameters:
+ *   filename: Filename must have already been uncompressed
+ */
 int
-make_tmp_backup_savefile_from_uncompressed_savefile(filename)
-const char* filename; /* Filename must have already been uncompressed */
+make_tmp_backup_savefile_from_uncompressed_savefile(const char *filename)
 {
     Strcpy(fq_tmp_backup, "");
     if (sysopt.make_backup_savefiles && filename && *filename && !plname_from_imported_savefile) /* Imported save file comes with its own backup */
@@ -1709,7 +1800,7 @@ const char* filename; /* Filename must have already been uncompressed */
 }
 
 int
-move_tmp_backup_savefile_to_actual_backup_savefile(VOID_ARGS)
+move_tmp_backup_savefile_to_actual_backup_savefile(void)
 {
     /* fq_tmp_backup is compressed */
     if (sysopt.make_backup_savefiles && *fq_tmp_backup)
@@ -1749,8 +1840,7 @@ move_tmp_backup_savefile_to_actual_backup_savefile(VOID_ARGS)
 }
 
 int
-restore_backup_savefile(dodelete_existing)
-boolean dodelete_existing;
+restore_backup_savefile(boolean dodelete_existing)
 {
     if (sysopt.make_backup_savefiles && *SAVEF)
     {
@@ -1783,8 +1873,79 @@ boolean dodelete_existing;
     return -1; /* Making backups is not on */
 }
 
+/* Restores the named character's backup save file if its save file is missing;
+   plname and SAVEF are left unchanged. Returns as restore_backup_savefile(). */
 int
-delete_backup_savefile(VOID_ARGS)
+restore_backup_savefile_for_name(const char *name, const char *caller)
+{
+    char saved_plname[PL_NSIZ], saved_savef[SAVESIZE], namebuf[PL_NSIZ], buf[BUFSZ];
+    int res;
+
+    if (!name || !*name)
+        return -1;
+
+    Strncpy(namebuf, name, PL_NSIZ - 1);
+    namebuf[PL_NSIZ - 1] = '\0';
+    Strcpy(saved_plname, plname);
+    Strcpy(saved_savef, SAVEF);
+    Strcpy(plname, namebuf);
+    set_savefile_name(TRUE);
+    res = restore_backup_savefile(FALSE);
+    Strcpy(plname, saved_plname);
+    Strcpy(SAVEF, saved_savef);
+    debugprint("%s: restore_backup_savefile returned %d", caller ? caller : "", res);
+    Sprintf(buf, "%s: restore_backup_savefile returned", caller ? caller : "");
+    issue_breadcrumb2(buf, res);
+    return res;
+}
+
+/* TRUE if both files open and have the same contents */
+static boolean
+files_have_same_contents(const char *fq_a, const char *fq_b)
+{
+    static char buf1[4096], buf2[4096];
+    int fd1, fd2, n1, n2;
+    boolean same = FALSE;
+
+    fd1 = open(fq_a, O_RDONLY | O_BINARY, 0);
+    fd2 = open(fq_b, O_RDONLY | O_BINARY, 0);
+    if (fd1 >= 0 && fd2 >= 0)
+    {
+        do
+        {
+            n1 = (int) read(fd1, buf1, (readLenType) (sizeof buf1));
+            n2 = (int) read(fd2, buf2, (readLenType) (sizeof buf2));
+            same = (n1 == n2 && n1 >= 0 && !memcmp(buf1, buf2, (size_t) n1));
+        } while (same && n1 > 0);
+    }
+    if (fd1 >= 0)
+        (void) close(fd1);
+    if (fd2 >= 0)
+        (void) close(fd2);
+    return same;
+}
+
+/* TRUE if the backup save file has the same contents as the save file */
+boolean
+backup_savefile_matches_savefile(void)
+{
+    char bakbuf[FQN_MAX_FILENAME + BUFSZ];
+    const char *fq_save;
+    boolean same;
+
+    if (!sysopt.make_backup_savefiles || !*SAVEF)
+        return FALSE;
+    fq_save = fqname(SAVEF, SAVEPREFIX, 0);
+    Strcpy(bakbuf, fq_save);
+    print_special_savefile_extension(bakbuf, BACKUP_EXTENSION);
+    nh_uncompress(bakbuf);
+    same = files_have_same_contents(fq_save, bakbuf);
+    nh_compress(bakbuf);
+    return same;
+}
+
+int
+delete_backup_savefile(void)
 {
     if (sysopt.make_backup_savefiles && *SAVEF)
     {
@@ -1800,7 +1961,7 @@ delete_backup_savefile(VOID_ARGS)
 }
 
 int
-delete_tmp_backup_savefile(VOID_ARGS)
+delete_tmp_backup_savefile(void)
 {
     if (sysopt.make_backup_savefiles && *SAVEF)
     {
@@ -1816,8 +1977,383 @@ delete_tmp_backup_savefile(VOID_ARGS)
     return -1; /* Making backups is not on */
 }
 
+/* The fully qualified save file name with up to three extensions appended */
+static void
+get_savefile_variant_name(char *buf, const char *ext1, const char *ext2, const char *ext3)
+{
+    Strcpy(buf, fqname(SAVEF, SAVEPREFIX, 0));
+    if (ext1)
+        print_special_savefile_extension(buf, ext1);
+    if (ext2)
+        print_special_savefile_extension(buf, ext2);
+    if (ext3)
+        print_special_savefile_extension(buf, ext3);
+}
+
+static void
+get_prerecovery_savefile_name(char *buf)
+{
+    get_savefile_variant_name(buf, PRERECOVERY_EXTENSION, TEMP_BACKUP_EXTENSION, (const char *) 0);
+}
+
+static void
+get_tracking_file_name(char *buf)
+{
+    get_savefile_variant_name(buf, SAVE_FILE_TRACKING_EXTENSION, (const char *) 0, (const char *) 0);
+}
+
+static void
+get_prerecovery_tracking_file_name(char *buf)
+{
+    get_savefile_variant_name(buf, SAVE_FILE_TRACKING_EXTENSION, PRERECOVERY_EXTENSION, TEMP_BACKUP_EXTENSION);
+}
+
+/* Renames from over to; TRUE on success */
+static boolean
+replace_file(const char *from, const char *to)
+{
+    /* POSIX rename() replaces the target atomically; Windows refuses an existing one */
+    if (rename(from, to) == 0)
+        return TRUE;
+    (void) unlink(to);
+    return (boolean) (rename(from, to) == 0);
+}
+
+/* TRUE if fq_file is a version-compatible save file, with its header copied to
+   *vers_ptr and *stats_ptr; plbuf, if given, must match the stored name */
+static boolean
+read_savefile_header(const char *fq_file, const char *plbuf,
+                     struct version_info *vers_ptr, struct save_game_stats *stats_ptr)
+{
+    int fd, pltmpsiz = 0;
+    struct savefile_info sfi;
+    char tmpplbuf[PL_NSIZ];
+    boolean ok = FALSE;
+
+    fd = open(fq_file, O_RDONLY | O_BINARY, 0);
+    if (fd < 0)
+        return FALSE;
+    if ((int) read(fd, (genericptr_t) vers_ptr, (readLenType) sizeof *vers_ptr) == (int) sizeof *vers_ptr
+        && (int) read(fd, (genericptr_t) &sfi, (readLenType) sizeof sfi) == (int) sizeof sfi
+        && (int) read(fd, (genericptr_t) &pltmpsiz, (readLenType) sizeof pltmpsiz) == (int) sizeof pltmpsiz
+        && pltmpsiz > 0 && pltmpsiz <= PL_NSIZ
+        && (int) read(fd, (genericptr_t) tmpplbuf, (readLenType) pltmpsiz) == pltmpsiz
+        && (int) read(fd, (genericptr_t) stats_ptr, (readLenType) sizeof *stats_ptr) == (int) sizeof *stats_ptr)
+    {
+        tmpplbuf[PL_NSIZ - 1] = '\0';
+        ok = check_version(vers_ptr, fq_file, FALSE)
+             && (!plbuf || !strncmp(tmpplbuf, plbuf, PL_NSIZ));
+    }
+    (void) close(fd);
+    return ok;
+}
+
+#ifdef GNH_MOBILE
+/* Fixed phrase comparing the save file on disk with the running game: "missing", "unreadable",
+   "recovered elsewhere" when it records more crash recoveries than this game, so another
+   process rebuilt this game, else "not recovered" */
+const char *
+describe_savefile_recoveries(void)
+{
+    struct version_info vers;
+    struct save_game_stats stats;
+    const char *fq_save;
+
+    if (!*SAVEF)
+        return "missing";
+    fq_save = fqname(SAVEF, SAVEPREFIX, 0);
+    if (access(fq_save, F_OK) != 0)
+        return "missing";
+    if (!read_savefile_header(fq_save, plname, &vers, &stats))
+        return "unreadable";
+    return stats.num_recoveries > n_game_recoveries ? "recovered elsewhere" : "not recovered";
+}
+
+/* Fixed phrase for this process's instance lock. During a game "not held" means the acquire in
+   getlock() failed open. */
+const char *
+describe_game_instance_lock(void)
+{
+    switch (game_instance_lock_state())
+    {
+    case GAME_INSTANCE_LOCK_ACQUIRED:
+        return "held";
+    case GAME_INSTANCE_LOCK_NOT_HELD:
+        return "not held";
+    default:
+        return "unsupported";
+    }
+}
+
+/* TRUE if another process holds the instance lock of the named character's game; builds the
+   level 0 name the way getlock() and check_crash() do */
+boolean
+game_in_progress_elsewhere(const char *name)
+{
+    char namelock[BUFSZ];
+
+    if (!name || !*name)
+        return FALSE;
+    Sprintf(namelock, "%d%s", (int) getuid(), name);
+    regularize(namelock);
+    set_levelfile_name(namelock, 0);
+    return (boolean) (probe_game_instance_lock(fqname(namelock, LEVELPREFIX, 0))
+                      == GAME_INSTANCE_LOCK_ELSEWHERE);
+}
+
+/* Tells the player that another window is playing this character */
+void
+show_game_already_running(const char *text)
+{
+    show_save_name_message("Game Already Running", text);
+}
+
+/* Tells the player why a character name cannot be used */
+void
+show_save_name_message(const char *title, const char *text)
+{
+    if (open_special_view && iflags.window_inited)
+    {
+        struct special_view_info info = { 0 };
+        info.viewtype = SPECIAL_VIEW_MESSAGE;
+        info.title = title;
+        info.text = text;
+        (void) open_special_view(info);
+    }
+}
+
+/* Ends a game start whose character another process is playing. Called before
+   levelfiles_claimed is set, so clearlocks() leaves that process's files alone. Does not
+   return. */
+void
+refuse_game_in_progress_elsewhere(void)
+{
+    debugprint("getlock: game in progress in another process");
+    issue_breadcrumb("getlock: game in progress in another process");
+    show_game_already_running("This character is already being played in another GnollHack window. "
+                              "Save or exit the game there, then load it here.");
+    nh_bail(EXIT_SUCCESS, (char *) 0, TRUE);
+}
+
+/* Moves the backup save file to the imported save file name. The game is then listed as
+   imported, and loading it makes it non-scoring for good (reset_save_file_name()). No scoring
+   copy is left: the backup is moved, not copied, and the temporary and pre-recovery copies are
+   deleted. Returns 0 on success, -1 if there is no backup, -2 if an imported save file already
+   exists, -3 if the move failed. */
 int
-delete_error_savefile(VOID_ARGS)
+restore_backup_as_imported_savefile(void)
+{
+    char bakbuf[FQN_MAX_FILENAME + BUFSZ], impbuf[FQN_MAX_FILENAME + BUFSZ];
+
+    if (!sysopt.make_backup_savefiles || !*SAVEF)
+        return -1;
+    get_savefile_variant_name(bakbuf, BACKUP_EXTENSION, (const char *) 0, (const char *) 0);
+    get_savefile_variant_name(impbuf, IMPORTED_EXTENSION, (const char *) 0, (const char *) 0);
+    nh_uncompress(bakbuf);
+    if (access(bakbuf, F_OK) != 0)
+        return -1;
+    nh_uncompress(impbuf);
+    if (access(impbuf, F_OK) == 0)
+    {
+        /* Never overwrite another imported game */
+        nh_compress(impbuf);
+        nh_compress(bakbuf);
+        return -2;
+    }
+    if (rename(bakbuf, impbuf) != 0)
+    {
+        nh_compress(bakbuf);
+        return -3;
+    }
+    nh_compress(impbuf);
+    (void) delete_tmp_backup_savefile();
+    (void) delete_prerecovery_savefile();
+    return 0;
+}
+#endif /* GNH_MOBILE */
+
+/* TRUE if both headers describe the same game: role, race, difficulty and debug mode match, and
+   explore, modern and casual modes match unless the game switched into explore mode between
+   the older header and the newer one */
+static boolean
+same_game_stats(const struct save_game_stats *older, const struct save_game_stats *newer)
+{
+    if (older->rolenum != newer->rolenum || older->racenum != newer->racenum
+        || older->game_difficulty != newer->game_difficulty || older->debug_mode != newer->debug_mode)
+        return FALSE;
+
+    if (older->explore_mode == newer->explore_mode)
+        return (boolean) (older->modern_mode == newer->modern_mode && older->casual_mode == newer->casual_mode);
+    else if (!older->explore_mode && newer->explore_mode)
+        return TRUE;
+    else
+        return FALSE;
+}
+
+int
+delete_prerecovery_savefile(void)
+{
+    char prebuf[FQN_MAX_FILENAME + BUFSZ], pretrkbuf[FQN_MAX_FILENAME + BUFSZ];
+
+    if (!*SAVEF)
+        return -1;
+    get_prerecovery_tracking_file_name(pretrkbuf);
+    (void) unlink(pretrkbuf);
+    get_prerecovery_savefile_name(prebuf);
+    nh_uncompress(prebuf);
+    if (access(prebuf, F_OK) != 0)
+        return -2; /* Pre-recovery save file does not exist */
+    return unlink(prebuf);
+}
+
+/* 1 if the pre-recovery save file exists and can replace the save file; 0 if it is
+   absent or unusable, which leaves it in place; -1 if it duplicated the backup save
+   file and was deleted */
+static int
+check_prerecovery_savefile(void)
+{
+    char prebuf[FQN_MAX_FILENAME + BUFSZ], bakbuf[FQN_MAX_FILENAME + BUFSZ];
+    char fq_save[FQN_MAX_FILENAME + BUFSZ];
+    struct version_info vers;
+    struct save_game_stats prestats, savestats;
+    boolean duplicate = FALSE, usable;
+
+    if (!*SAVEF)
+        return 0;
+    get_prerecovery_savefile_name(prebuf);
+    nh_uncompress(prebuf);
+    if (access(prebuf, F_OK) != 0)
+        return 0;
+    get_savefile_variant_name(fq_save, (const char *) 0, (const char *) 0, (const char *) 0);
+    if (sysopt.make_backup_savefiles)
+    {
+        get_savefile_variant_name(bakbuf, BACKUP_EXTENSION, (const char *) 0, (const char *) 0);
+        nh_uncompress(bakbuf);
+        duplicate = files_have_same_contents(prebuf, bakbuf);
+        nh_compress(bakbuf);
+    }
+    if (duplicate)
+    {
+        nh_compress(prebuf);
+        (void) delete_prerecovery_savefile();
+        issue_breadcrumb("check_prerecovery_savefile: duplicate of the backup save file deleted");
+        return -1;
+    }
+    /* The file name already carries the character name; the save file's own
+       header is compared only when it is readable */
+    usable = read_savefile_header(prebuf, (const char *) 0, &vers, &prestats)
+             && (!read_savefile_header(fq_save, (const char *) 0, &vers, &savestats)
+                 || same_game_stats(&prestats, &savestats));
+    nh_compress(prebuf);
+    if (!usable)
+        debugprint("check_prerecovery_savefile: present but not usable");
+    return usable ? 1 : 0;
+}
+
+/* Replaces the save file with the pre-recovery save file, and its tracking file
+   with the pre-recovery one; 0 on success */
+int
+restore_prerecovery_savefile(void)
+{
+    char prebuf[FQN_MAX_FILENAME + BUFSZ], fq_save[FQN_MAX_FILENAME + BUFSZ];
+    char trkbuf[FQN_MAX_FILENAME + BUFSZ], pretrkbuf[FQN_MAX_FILENAME + BUFSZ];
+
+    if (!*SAVEF)
+        return -1;
+    get_prerecovery_savefile_name(prebuf);
+    get_savefile_variant_name(fq_save, (const char *) 0, (const char *) 0, (const char *) 0);
+    nh_uncompress(prebuf);
+    if (access(prebuf, F_OK) != 0)
+        return -2;
+    nh_uncompress(fq_save);
+    if (!replace_file(prebuf, fq_save))
+    {
+        if (copy_savefile(fq_save, prebuf) != 0)
+            return -4;
+        (void) unlink(prebuf);
+    }
+    nh_compress(fq_save);
+    /* A tracking file beside the save belongs to the file just replaced */
+    get_tracking_file_name(trkbuf);
+    get_prerecovery_tracking_file_name(pretrkbuf);
+    (void) unlink(trkbuf);
+    if (access(pretrkbuf, F_OK) == 0)
+        (void) replace_file(pretrkbuf, trkbuf);
+    return 0;
+}
+
+/* Asks whether to restore the pre-recovery save file; problem completes "Save file X ...".
+   A "no" makes the silent fallback skip it during this load. */
+static boolean
+query_restore_prerecovery_savefile(const char *problem, boolean to_main_screen, int viewtype)
+{
+    char txtbuf[BUFSZ * 2 + SAVESIZE];
+    struct special_view_info info = { 0 };
+    int res;
+
+    info.viewtype = viewtype;
+    info.title = "Restore Earlier Save File";
+    Sprintf(txtbuf,
+            "Save file \"%s\" %s. Crash recovery rebuilt it and kept the save file it replaced. "
+            "Do you want to restore that earlier save file%s? The backup save file is not affected.",
+            SAVEF, problem, to_main_screen ? " and return to the main screen" : "");
+    info.text = txtbuf;
+    res = open_special_view(info);
+    Sprintf(txtbuf, "ask_restore_prerecovery_savefile: answered %c",
+            (res > ' ' && res < 127) ? res : '?');
+    issue_breadcrumb(txtbuf);
+    if (res != 'y')
+        prerecovery_declined = TRUE;
+    return (boolean) (res == 'y');
+}
+
+boolean
+ask_restore_prerecovery_savefile(const char *problem, boolean to_main_screen)
+{
+    if (!open_special_view || !iflags.window_inited || iflags.debug_fuzzer
+        || check_prerecovery_savefile() != 1)
+        return FALSE;
+    return query_restore_prerecovery_savefile(problem, to_main_screen,
+                                              SPECIAL_VIEW_GUI_YN_CONFIRMATION_DEFAULT_Y);
+}
+
+/* For a panic during a load, when the windows are gone. Defaults to no because the GUI answers with
+   the default when it fast-forwards a game over. 1 if the pre-recovery save file was restored, 0 if
+   it was not and remains, -1 if there is none to offer. */
+int
+offer_prerecovery_savefile_after_panic(void)
+{
+    int res;
+
+    if (!open_special_view || iflags.debug_fuzzer || check_prerecovery_savefile() != 1)
+        return -1;
+    if (!query_restore_prerecovery_savefile("could not be loaded", FALSE,
+                                            SPECIAL_VIEW_GUI_YN_CONFIRMATION_DEFAULT_N))
+        return 0;
+    res = restore_prerecovery_savefile();
+    issue_breadcrumb2("offer_prerecovery_savefile_after_panic: restore returned", res);
+    return res ? 0 : 1;
+}
+
+/* Replaces a save file that failed to load: with the pre-recovery save file unless
+   the player declined it during this load, otherwise with the backup save file.
+   0 on success, with *desc_ptr naming the replacement. */
+int
+restore_fallback_savefile(const char **desc_ptr)
+{
+    if (!prerecovery_declined && check_prerecovery_savefile() == 1
+        && !restore_prerecovery_savefile())
+    {
+        *desc_ptr = "the earlier save file";
+        issue_breadcrumb("restore_fallback_savefile: earlier save file restored");
+        return 0;
+    }
+    *desc_ptr = "the back-up save file";
+    return restore_backup_savefile(TRUE);
+}
+
+int
+delete_error_savefile(void)
 {
     if (*SAVEF)
     {
@@ -1832,8 +2368,89 @@ delete_error_savefile(VOID_ARGS)
     return -1;
 }
 
+static int
+delete_save_file_tracking_file(void)
+{
+    char trkbuf[FQN_MAX_FILENAME + BUFSZ];
+
+    if (!*SAVEF)
+        return -1;
+    get_tracking_file_name(trkbuf);
+    if (access(trkbuf, F_OK) != 0)
+        return -2; /* Tracking file does not exist */
+    return unlink(trkbuf);
+}
+
+/* An imported save file's backup is the regular save file name plus the backup and imported
+   extensions, the order the import writes. An imported error save file has no backup of its own. */
+static int
+delete_imported_backup_savefile(void)
+{
+    char bakbuf[FQN_MAX_FILENAME + BUFSZ];
+    boolean saved_from_error = plname_from_error_savefile;
+
+    if (!sysopt.make_backup_savefiles || !plname_from_imported_savefile || plname_from_error_savefile || !*plname)
+        return -1;
+
+    plname_from_error_savefile = FALSE;
+    plname_from_imported_savefile = FALSE;
+    set_savefile_name(TRUE);
+    Strcpy(bakbuf, fqname(SAVEF, SAVEPREFIX, 0));
+    plname_from_error_savefile = saved_from_error;
+    plname_from_imported_savefile = TRUE;
+    set_savefile_name(TRUE);
+
+    print_special_savefile_extension(bakbuf, BACKUP_EXTENSION);
+    print_imported_savefile_extension(bakbuf);
+    nh_uncompress(bakbuf);
+    if (access(bakbuf, F_OK) != 0)
+        return -2; /* Imported backup file does not exist */
+    return unlink(bakbuf);
+}
+
+/* Deletes the save file named by SAVEF and every file kept beside it: the backup and temporary
+   backup, the pre-recovery and error save files, the save file tracking file and, for an
+   imported save file, the imported backup */
+void
+delete_character_savefiles(void)
+{
+    (void) delete_imported_backup_savefile();
+    (void) delete_tmp_backup_savefile();
+    (void) delete_backup_savefile();
+    (void) delete_prerecovery_savefile();
+    (void) delete_error_savefile();
+    (void) delete_save_file_tracking_file();
+    (void) delete_savefile_if_exists();
+}
+
+/* Deletes the file sets of every save named plname: regular, imported, and imported error.
+   The regular set includes its error save file. */
+void
+delete_same_name_savefiles(void)
+{
+    boolean saved_from_error = plname_from_error_savefile;
+    boolean saved_from_imported = plname_from_imported_savefile;
+
+    plname_from_error_savefile = FALSE;
+    plname_from_imported_savefile = FALSE;
+    set_savefile_name(TRUE);
+    delete_character_savefiles();
+
+    plname_from_imported_savefile = TRUE;
+    set_savefile_name(TRUE);
+    delete_character_savefiles();
+
+    plname_from_error_savefile = TRUE;
+    set_savefile_name(TRUE);
+    delete_character_savefiles();
+
+    plname_from_error_savefile = saved_from_error;
+    plname_from_imported_savefile = saved_from_imported;
+    set_savefile_name(TRUE);
+}
+
 int
-delete_running_files(VOID_ARGS)
+delete_running_files(void)
 {
     int lev, fd;
     char errbuf[BUFSZ + PL_NSIZ + GNH_EXTRA_BSIZ];
@@ -1851,6 +2468,7 @@ delete_running_files(VOID_ARGS)
 #endif
     for (lev = 0; lev < 256; lev++)
     {
+        delete_levelfile_temp(lev);
         fd = open_levelfile(lev, errbuf);
         if (fd >= 0) /* exists */
         {
@@ -1864,7 +2482,7 @@ delete_running_files(VOID_ARGS)
     return 0;
 }
 
-boolean check_has_backup_savefile(VOID_ARGS)
+boolean check_has_backup_savefile(void)
 {
     if (sysopt.make_backup_savefiles && *SAVEF)
     {
@@ -1895,7 +2513,7 @@ boolean check_has_backup_savefile(VOID_ARGS)
 }
 
 int
-delete_savefile_if_exists(VOID_ARGS)
+delete_savefile_if_exists(void)
 {
     if (*SAVEF)
     {
@@ -1910,10 +2528,10 @@ delete_savefile_if_exists(VOID_ARGS)
 
 /* returns 1 if save file exists, otherwise 0 */
 boolean
-check_existing_save_file()
+check_existing_save_file(void)
 {
     const char* fq_save;
-    register int fd;
+    int fd;
     fq_save = fqname(SAVEF, SAVEPREFIX, 1); /* level files take 0 */
 
 #if defined(MICRO) && defined(MFLOPPY)
@@ -1934,7 +2552,7 @@ check_existing_save_file()
 
 /* returns 1 if save file exists, otherwise 0 */
 boolean
-check_existing_error_save_file()
+check_existing_error_save_file(void)
 {
     const char* fq_save;
     char fq_error[FQN_MAX_FILENAME + BUFSZ];
@@ -1959,15 +2577,15 @@ check_existing_error_save_file()
 
 /* try to open up a save file and prepare to restore it */
 int
-open_and_validate_saved_game(allow_replace_backup, is_backup_ptr)
-boolean allow_replace_backup;
-boolean* is_backup_ptr;
+open_and_validate_saved_game(boolean allow_replace_backup, boolean *is_backup_ptr)
 {
     const char *fq_save;
     int fd;
     boolean backup_replaced = FALSE;
     if (is_backup_ptr)
         *is_backup_ptr = FALSE;
+    if (allow_replace_backup)
+        prerecovery_declined = FALSE; /* a new load; the nested reopens pass FALSE */
 
     reset_restpref();
     set_savefile_name(TRUE);
@@ -2041,14 +2659,14 @@ boolean* is_backup_ptr;
 }
 
 void 
-mode_message(VOID_ARGS)
+mode_message(void)
 {
     if (discover || CasualMode)
         You_ex(ATR_NONE, CLR_MSG_HINT, "are in %s mode.", get_game_mode_text(TRUE));
 }
 
 void
-create_gamestate_levelfile(VOID_ARGS)
+create_gamestate_levelfile(void)
 {
     /* Set up level 0 file to keep the game state.
      */
@@ -2059,15 +2677,17 @@ create_gamestate_levelfile(VOID_ARGS)
     }
     else
     {
-        hackpid = 1;
-        (void)write(fd, (genericptr_t)&hackpid, sizeof(hackpid));
+        IGNORE_RESULT write(fd, (genericptr_t)&hackpid, sizeof(hackpid));
         close(fd);
     }
 }
 
+/*
+ * Parameters:
+ *   load_code: corresponds to exit_hack_code at start
+ */
 int
-load_saved_game(load_code)
-int load_code; // corresponds to exit_hack_code at start
+load_saved_game(int load_code)
 {
     reseting = TRUE;
     boolean is_backup = FALSE;
@@ -2095,16 +2715,18 @@ int load_code; // corresponds to exit_hack_code at start
         int loadres = dorestore0(fd);
         if (!loadres && !is_backup) //This deletes the save file in normal modes
         {
-            if (!restore_backup_savefile(TRUE))
+            const char *fallback_desc = "";
+
+            if (!restore_fallback_savefile(&fallback_desc))
             {
-                pline("Restoring save file failed.  Replaced save file with back-up save file.");
+                pline("Restoring save file failed.  Replaced save file with %s.", fallback_desc);
                 mark_synch(); /* flush output */
                 fd = open_and_validate_saved_game(FALSE, (boolean*)0);
                 if (fd >= 0)
                 {
                     if (load_code == EXITHACK_NORMAL)
                     {
-                        pline("Restoring back-up save file...");
+                        pline("Restoring %s...", fallback_desc);
                         mark_synch(); /* flush output */
                     }
                     loadres = dorestore0(fd);
@@ -2124,6 +2746,9 @@ int load_code; // corresponds to exit_hack_code at start
         /* Success! */
         encounter_init();
         delete_excess_levelfiles();
+
+        /* Post crash context data to GUI */
+        post_crash_context();
 
         maybe_issue_simple_gui_command(load_code != EXITHACK_RESTART_EXISTING, GUI_CMD_FADE_FROM_BLACK_SLOWLY_NONBLOCKING);
 
@@ -2180,8 +2805,7 @@ int load_code; // corresponds to exit_hack_code at start
 }
 
 void
-reset_save_file_name(savefilekept)
-boolean savefilekept;
+reset_save_file_name(boolean savefilekept)
 {
     if (plname_from_error_savefile || plname_from_imported_savefile)
     {
@@ -2232,11 +2856,7 @@ boolean savefilekept;
 
 #if defined(SELECTSAVED)
 struct save_game_data 
-newsavegamedata(playername, filename, gamestats, is_running, is_error_savefile, is_imported_savefile)
-char* playername;
-char* filename;
-struct save_game_stats gamestats;
-boolean is_running, is_error_savefile, is_imported_savefile;
+newsavegamedata(char *playername, char *filename, struct save_game_stats gamestats, boolean is_running, boolean is_error_savefile, boolean is_imported_savefile)
 {
     struct save_game_data svgd = { 0 };
     svgd.playername = playername;
@@ -2249,9 +2869,7 @@ boolean is_running, is_error_savefile, is_imported_savefile;
 }
 
 char *
-plname_from_file(filename, stats_ptr)
-const char *filename;
-struct save_game_stats* stats_ptr;
+plname_from_file(const char *filename, struct save_game_stats *stats_ptr)
 {
     int fd;
     char *result = 0;
@@ -2326,9 +2944,7 @@ struct save_game_stats* stats_ptr;
 }
 
 char*
-plname_from_running(filename, stats_ptr)
-const char* filename;
-struct save_game_stats* stats_ptr;
+plname_from_running(const char *filename, struct save_game_stats *stats_ptr)
 {
     int fd;
     char* result = 0;
@@ -2366,38 +2982,32 @@ struct save_game_stats* stats_ptr;
 }
 
 #if defined(UNIX) && (defined(ANDROID) || defined(GNH_MOBILE))
-int filter_running(entry)
-const struct dirent* entry;
+int filter_running(const struct dirent *entry)
 {
     return *entry->d_name && entry->d_name[strlen(entry->d_name) - 1] == '0';
 }
 
-int filter_error(entry)
-const struct dirent* entry;
+int filter_error(const struct dirent *entry)
 {
     return is_error_savefile_name(entry->d_name);
 }
 
-int filter_imported(entry)
-const struct dirent* entry;
+int filter_imported(const struct dirent *entry)
 {
     return is_imported_savefile_name(entry->d_name);
 }
 
-int filter_imported_error(entry)
-const struct dirent* entry;
+int filter_imported_error(const struct dirent *entry)
 {
     return is_imported_error_savefile_name(entry->d_name);
 }
 
-int filter_backup(entry)
-const struct dirent* entry;
+int filter_backup(const struct dirent *entry)
 {
     return is_backup_savefile_name(entry->d_name);
 }
 
-int filter_imported_backup(entry)
-const struct dirent* entry;
+int filter_imported_backup(const struct dirent *entry)
 {
     return is_imported_backup_savefile_name(entry->d_name);
 }
@@ -2405,8 +3015,25 @@ const struct dirent* entry;
 #endif
 #endif /* defined(SELECTSAVED) */
 
+#if defined(SELECTSAVED)
+static boolean
+save_flags_match_mode(uchar save_flags, boolean all_modes)
+{
+    if (all_modes)
+        return TRUE;
+    return (boolean)(((save_flags & SAVEFLAGS_TOURNAMENT_MODE) != 0) == (TournamentMode != 0));
+}
+#endif
+
 struct save_game_data *
-get_saved_games()
+get_saved_games(void)
+{
+    return get_saved_games_ex(FALSE);
+}
+
+/* The saves and running games of the current mode, or of every mode with all_modes */
+struct save_game_data *
+get_saved_games_ex(boolean all_modes UNUSED)
 {
 #if defined(SELECTSAVED)
     int j = 0;
@@ -2423,10 +3050,17 @@ get_saved_games()
         //char fq_save_ibuf[SAVESIZE + BUFSZ] = "";
         char fq_lock_rbuf[SAVESIZE + BUFSZ] = "";
         char saved_plname[PL_NSIZ] = "";
+        boolean saved_from_error = plname_from_error_savefile;
+        boolean saved_from_imported = plname_from_imported_savefile;
 
         Strcpy(saved_plname, plname);
         Strcpy(plname, "*");
+        /* The search pattern is always the regular one */
+        plname_from_error_savefile = FALSE;
+        plname_from_imported_savefile = FALSE;
         set_savefile_name(FALSE);
+        plname_from_error_savefile = saved_from_error;
+        plname_from_imported_savefile = saved_from_imported;
 #ifdef GNH_WIN
         Sprintf(fq_lock_rbuf, "%d*.0", getuid());
         Strcpy(foundfileprefix, "save\\");
@@ -2503,9 +3137,7 @@ get_saved_games()
                         r = plname_from_file(usedfoundfile, &gamestats);
                         if (r)
                         {
-                            if (TournamentMode && !(gamestats.save_flags & SAVEFLAGS_TOURNAMENT_MODE))
-                                continue;
-                            if (!TournamentMode && (gamestats.save_flags & SAVEFLAGS_TOURNAMENT_MODE) != 0)
+                            if (!save_flags_match_mode(gamestats.save_flags, all_modes))
                                 continue;
                             result[j++] = newsavegamedata(r, usedfoundfile, gamestats, FALSE, is_imported ? isimportederror : is_error, is_imported);
                         }
@@ -2572,9 +3204,7 @@ get_saved_games()
                         r = plname_from_running(usedfoundfile, &gamestats);
                         if (r)
                         {
-                            if (TournamentMode && !(gamestats.save_flags & SAVEFLAGS_TOURNAMENT_MODE))
-                                continue;
-                            if (!TournamentMode && (gamestats.save_flags & SAVEFLAGS_TOURNAMENT_MODE) != 0)
+                            if (!save_flags_match_mode(gamestats.save_flags, all_modes))
                                 continue;
                             result[j++] = newsavegamedata(r, usedfoundfile, gamestats, TRUE, FALSE, FALSE);
                         }
@@ -2620,9 +3250,7 @@ get_saved_games()
                         r = plname_from_file(filename, &gamestats);
                         if (r)
                         {
-                            if (TournamentMode && !(gamestats.save_flags & SAVEFLAGS_TOURNAMENT_MODE))
-                                continue;
-                            if (!TournamentMode && (gamestats.save_flags & SAVEFLAGS_TOURNAMENT_MODE) != 0)
+                            if (!save_flags_match_mode(gamestats.save_flags, all_modes))
                                 continue;
                             result[j++] = newsavegamedata(r, filename, gamestats, FALSE, FALSE, FALSE);
                         }
@@ -2653,7 +3281,8 @@ get_saved_games()
                 boolean isbackupfile = !!filter_backup(namelist[i]);
                 boolean isimportedbackupfile = !!filter_imported_backup(namelist[i]);
                 boolean isimportedfile = !!filter_imported(namelist[i]);
-                if (isbackupfile || isimportedbackupfile || (TournamentMode && isimportedfile))
+                boolean istrackingfile = !!is_save_file_tracking_file_name(namelist[i]->d_name);
+                if (isbackupfile || isimportedbackupfile || istrackingfile || (TournamentMode && isimportedfile && !all_modes))
                     continue;
                 char filename[BUFSZ + PL_NSIZ + 64];
                 char* r;
@@ -2661,9 +3290,7 @@ get_saved_games()
                 r = plname_from_file(filename, &gamestats);
                 if (r)
                 {
-                    if (TournamentMode && !(gamestats.save_flags & SAVEFLAGS_TOURNAMENT_MODE))
-                        continue;
-                    if (!TournamentMode && (gamestats.save_flags & SAVEFLAGS_TOURNAMENT_MODE) != 0)
+                    if (!save_flags_match_mode(gamestats.save_flags, all_modes))
                         continue;
                     boolean iserrorfile = filter_error(namelist[i]) || filter_imported_error(namelist[i]);
                     result[j++] = newsavegamedata(r, filename, gamestats, FALSE, iserrorfile, isimportedfile);
@@ -2678,9 +3305,7 @@ get_saved_games()
                 r = plname_from_running(namelist2[i]->d_name, &gamestats);
                 if (r)
                 {
-                    if (TournamentMode && !(gamestats.save_flags & SAVEFLAGS_TOURNAMENT_MODE))
-                        continue;
-                    if (!TournamentMode && (gamestats.save_flags & SAVEFLAGS_TOURNAMENT_MODE) != 0)
+                    if (!save_flags_match_mode(gamestats.save_flags, all_modes))
                         continue;
                     result[j++] = newsavegamedata(r, namelist2[i]->d_name, gamestats, TRUE, FALSE, FALSE);
                 }
@@ -2707,8 +3332,7 @@ get_saved_games()
 }
 
 void
-free_saved_games(saved)
-struct save_game_data *saved;
+free_saved_games(struct save_game_data *saved)
 {
     if (saved) 
     {
@@ -2726,11 +3350,8 @@ struct save_game_data *saved;
 
 #ifdef COMPRESS
 
-STATIC_OVL void
-redirect(filename, mode, stream, uncomp)
-const char *filename, *mode;
-FILE *stream;
-boolean uncomp;
+static void
+redirect(const char *filename, const char *mode, FILE *stream, boolean uncomp)
 {
     if (freopen(filename, mode, stream) == (FILE *) 0) {
         (void) fprintf(stderr, "freopen of %s for %scompress failed\n",
@@ -2746,10 +3367,8 @@ boolean uncomp;
  *
  * cf. child() in unixunix.c.
  */
-STATIC_OVL void
-docompress_file(filename, uncomp)
-const char *filename;
-boolean uncomp;
+static void
+docompress_file(const char *filename, boolean uncomp)
 {
 #define MAX_FILE_NAME_BUFFER_SIZE GNH_FILEPATH_SIZ
     char cfn[MAX_FILE_NAME_BUFFER_SIZE];
@@ -2906,8 +3525,7 @@ boolean uncomp;
 
 /* compress file */
 void
-nh_compress(filename)
-const char *filename UNUSED_if_not_COMPRESS;
+nh_compress(const char *filename UNUSED_if_not_COMPRESS)
 {
 #if !defined(COMPRESS) && !defined(ZLIB_COMP)
 #ifdef PRAGMA_UNUSED
@@ -2920,8 +3538,7 @@ const char *filename UNUSED_if_not_COMPRESS;
 
 /* uncompress file if it exists */
 void
-nh_uncompress(filename)
-const char *filename UNUSED_if_not_COMPRESS;
+nh_uncompress(const char *filename UNUSED_if_not_COMPRESS)
 {
 #if !defined(COMPRESS) && !defined(ZLIB_COMP)
 #ifdef PRAGMA_UNUSED
@@ -2933,10 +3550,8 @@ const char *filename UNUSED_if_not_COMPRESS;
 }
 
 #ifdef ZLIB_COMP /* RLC 09 Mar 1999: Support internal ZLIB */
-STATIC_OVL boolean
-make_compressed_name(filename, cfn)
-const char *filename;
-char *cfn;
+static boolean
+make_compressed_name(const char *filename, char *cfn)
 {
 #ifndef SHORT_FILENAMES
     /* Assume free-form filename with no 8.3 restrictions */
@@ -2966,10 +3581,8 @@ char *cfn;
 #endif /* SHORT_FILENAMES */
 }
 
-STATIC_OVL void
-docompress_file(filename, uncomp)
-const char *filename;
-boolean uncomp;
+static void
+docompress_file(const char *filename, boolean uncomp)
 {
     gzFile compressedfile;
     FILE *uncompressedfile;
@@ -3096,10 +3709,10 @@ boolean uncomp;
 
 /* ----------  BEGIN FILE LOCKING HANDLING ----------- */
 
-STATIC_VAR int nesting = 0;
+static int nesting = 0;
 
 #if defined(NO_FILE_LINKS) || defined(USE_FCNTL) /* implies UNIX */
-STATIC_VAR int lockfd; /* for lock_file() to pass to unlock_file() */
+static int lockfd; /* for lock_file() to pass to unlock_file() */
 #endif
 #ifdef USE_FCNTL
 struct flock sflock; /* for unlocking, same as above */
@@ -3108,10 +3721,8 @@ struct flock sflock; /* for unlocking, same as above */
 #define HUP if (!program_state.done_hup)
 
 #ifndef USE_FCNTL
-STATIC_OVL char *
-make_lockname(filename, lockname)
-const char *filename;
-char *lockname;
+static char *
+make_lockname(const char *filename, char *lockname)
 {
 #if defined(UNIX) || defined(VMS) || defined(AMIGA) || defined(WIN32) \
     || defined(MSDOS)
@@ -3145,10 +3756,7 @@ char *lockname;
 
 /* lock a file */
 boolean
-lock_file(filename, whichprefix, retryct)
-const char *filename;
-int whichprefix;
-int retryct;
+lock_file(const char *filename, int whichprefix, int retryct)
 {
 #if defined(PRAGMA_UNUSED) && !(defined(UNIX) || defined(VMS)) \
     && !(defined(AMIGA) || defined(WIN32) || defined(MSDOS))
@@ -3211,7 +3819,7 @@ int retryct;
             return FALSE;
         }
 #else
-        register int errnosv = errno;
+        int errnosv = errno;
 
         switch (errnosv) { /* George Barbanis */
         case EEXIST:
@@ -3311,8 +3919,7 @@ int retryct;
 
 /* unlock file, which must be currently locked by lock_file */
 void
-unlock_file(filename)
-const char *filename;
+unlock_file(const char *filename)
 {
 #ifndef USE_FCNTL
     char locknambuf[GNH_FILEPATH_SIZ];
@@ -3388,9 +3995,8 @@ const char *backward_compat_configfile = "GnollHack.cnf";
 
 /* remember the name of the file we're accessing;
    if may be used in option reject messages */
-STATIC_OVL void
-set_configfile_name(fname)
-const char *fname;
+static void
+set_configfile_name(const char *fname)
 {
     Strncpy(configfile, fname, sizeof configfile - 1);
     configfile[sizeof configfile - 1] = '\0';
@@ -3400,10 +4006,8 @@ const char *fname;
 #define fopenp fopen
 #endif
 
-STATIC_OVL FILE *
-fopen_config_file(filename, src)
-const char *filename;
-int src;
+static FILE *
+fopen_config_file(const char *filename, int src)
 {
     FILE *fp;
 #if (defined(UNIX) || defined(VMS)) && !(defined(ANDROID) || defined(GNH_MOBILE))
@@ -3538,18 +4142,21 @@ int src;
 }
 
 /*
+ * Parameters:
+ *   bufp: current pointer
+ *   list: return list
+ *   modlist: TRUE: list is being modified in place
+ *   size: return list size
+ *   name: name of option for error message
+ */
+/*
  * Retrieve a list of integers from buf into a nhsym array.
  *
  * NOTE: zeros are inserted unless modlist is TRUE, in which case the list
  *  location is unchanged.  Callers must handle zeros if modlist is FALSE.
  */
-STATIC_OVL int
-get_nhsyms(bufp, list, modlist, size, name)
-char* bufp;       /* current pointer */
-nhsym* list;      /* return list */
-boolean modlist;  /* TRUE: list is being modified in place */
-int size;         /* return list size */
-const char* name; /* name of option for error message */
+static int
+get_nhsyms(char *bufp, nhsym *list, boolean modlist, int size, const char *name)
 {
     unsigned int num = 0;
     int count = 0;
@@ -3604,10 +4211,8 @@ const char* name; /* name of option for error message */
 }
 
 #ifdef NOCWD_ASSUMPTIONS
-STATIC_OVL void
-adjust_prefix(bufp, prefixid)
-char *bufp;
-int prefixid;
+static void
+adjust_prefix(char *bufp, int prefixid)
 {
     char *ptr;
 
@@ -3625,10 +4230,8 @@ int prefixid;
 #endif
 
 /* Choose at random one of the sep separated parts from str. Mangles str. */
-STATIC_OVL char *
-choose_random_part(str,sep)
-char *str;
-char sep;
+static char *
+choose_random_part(char *str, char sep)
 {
     int nsep = 1;
     int csep;
@@ -3665,8 +4268,8 @@ char sep;
     return (char *) 0;
 }
 
-STATIC_OVL void
-free_config_sections()
+static void
+free_config_sections(void)
 {
     Strcpy(config_section_chosen, "");
     Strcpy(config_section_current, "");
@@ -3682,18 +4285,16 @@ free_config_sections()
 #endif
 }
 
-STATIC_OVL boolean
-is_config_section(str)
-const char *str;
+static boolean
+is_config_section(const char *str)
 {
     const char *a = rindex(str, ']');
 
     return (a && *str == '[' && *(a+1) == '\0' && (int)(a - str) > 0);
 }
 
-STATIC_OVL boolean
-handle_config_section(buf)
-char *buf;
+static boolean
+handle_config_section(char *buf)
 {
     if (is_config_section(buf)) 
     {
@@ -3727,8 +4328,7 @@ char *buf;
 
 /* find the '=' or ':' */
 char *
-find_optparam(buf)
-const char *buf;
+find_optparam(const char *buf)
 {
     char *bufp, *altp;
 
@@ -3741,8 +4341,7 @@ const char *buf;
 }
 
 boolean
-parse_config_line(origbuf)
-char *origbuf;
+parse_config_line(char *origbuf)
 {
 #if defined(MICRO) && !defined(NOCWD_ASSUMPTIONS)
     static boolean ramdisk_specified = FALSE;
@@ -3989,6 +4588,14 @@ char *origbuf;
         sysopt.snapshotfile = dupstr(bufp);
 #endif
     }
+    else if (src == SET_IN_SYS && match_varname(buf, "AIFILE", 6))
+    {
+#if defined (DUMPLOG)
+        if (sysopt.aifile)
+            free((genericptr_t)sysopt.aifile);
+        sysopt.aifile = dupstr(bufp);
+#endif
+    }
     else if (src == SET_IN_SYS && match_varname(buf, "DUMPHTMLFILE", 12)) {
 #if defined (DUMPHTML)
         if (sysopt.dumphtmlfile)
@@ -4001,6 +4608,13 @@ char *origbuf;
         if (sysopt.snaphtmlfile)
             free((genericptr_t)sysopt.snaphtmlfile);
         sysopt.snaphtmlfile = dupstr(bufp);
+#endif
+    }
+    else if (src == SET_IN_SYS && match_varname(buf, "AIHTMLFILE", 10)) {
+#if defined (DUMPHTML)
+        if (sysopt.aihtmlfile)
+            free((genericptr_t)sysopt.aihtmlfile);
+        sysopt.aihtmlfile = dupstr(bufp);
 #endif
     }
     else if (src == SET_IN_SYS && match_varname(buf, "DUMPHTMLFONTNAME", 16)) {
@@ -4497,8 +5111,7 @@ char *origbuf;
 
 #ifdef USER_SOUNDS
 boolean
-can_read_file(filename)
-const char *filename;
+can_read_file(const char *filename)
 {
     return (boolean) (access(filename, 4) == 0);
 }
@@ -4515,13 +5128,10 @@ struct _config_error_frame {
     struct _config_error_frame *next;
 };
 
-STATIC_VAR struct _config_error_frame *config_error_data = 0;
+static struct _config_error_frame *config_error_data = 0;
 
 void
-config_error_init(from_file, sourcename, secure)
-boolean from_file;
-const char *sourcename;
-boolean secure;
+config_error_init(boolean from_file, const char *sourcename, boolean secure)
 {
     struct _config_error_frame *tmp = (struct _config_error_frame *)
         alloc(sizeof (struct _config_error_frame));
@@ -4542,9 +5152,8 @@ boolean secure;
     config_error_data = tmp;
 }
 
-STATIC_OVL boolean
-config_error_nextline(line)
-const char *line;
+static boolean
+config_error_nextline(const char *line)
 {
     struct _config_error_frame *ced = config_error_data;
 
@@ -4569,8 +5178,7 @@ const char *line;
 
 /* varargs 'config_error_add()' moved to pline.c */
 void
-config_erradd(buf)
-const char *buf;
+config_erradd(const char *buf)
 {
     char lineno[QBUFSZ];
 
@@ -4600,7 +5208,7 @@ const char *buf;
 }
 
 int
-config_error_done()
+config_error_done(void)
 {
     int n;
     struct _config_error_frame *tmp = config_error_data;
@@ -4621,9 +5229,7 @@ config_error_done()
 }
 
 boolean
-read_config_file(filename, src)
-const char *filename;
-int src;
+read_config_file(const char *filename, int src)
 {
     FILE *fp;
     boolean rv = TRUE;
@@ -4645,8 +5251,8 @@ int src;
     return rv;
 }
 
-STATIC_OVL FILE *
-fopen_wizkit_file()
+static FILE *
+fopen_wizkit_file(void)
 {
     FILE *fp;
     char *envp;
@@ -4715,17 +5321,16 @@ fopen_wizkit_file()
 }
 
 /* add to hero's inventory if there's room, otherwise put item on floor */
-STATIC_DCL void
-wizkit_addinv(obj)
-struct obj *obj;
+static void
+wizkit_addinv(struct obj *obj)
 {
-    if (!obj || obj == &zeroobj)
+    if (!obj || obj == &naughtobj)
         return;
 
     /* subset of starting inventory pre-ID */
-    obj->dknown = 1;
-    if (Role_if(PM_PRIEST))
-        obj->bknown = 1;
+    set_obj_dknown(obj, 1);
+    if (Role_if(PM_PRIEST) || See_blessedness)
+        set_obj_bknown(obj, 1);
     debugprint_pos();
     /* same criteria as lift_object()'s check for available inventory slot */
     if (obj->oclass != COIN_CLASS && inv_cnt(FALSE) >= 52
@@ -4744,8 +5349,7 @@ struct obj *obj;
 
 
 boolean
-proc_wizkit_line(buf)
-char *buf;
+proc_wizkit_line(char *buf)
 {
     struct obj *otmp;
 
@@ -4755,7 +5359,7 @@ char *buf;
     otmp = readobjnam(buf, (struct obj*) 0, TRUE, (boolean*)0);
 
     if (otmp) {
-        if (otmp != &zeroobj)
+        if (otmp != &naughtobj)
             wizkit_addinv(otmp);
     } else {
         /* .60 limits output line width to 79 chars */
@@ -4766,7 +5370,7 @@ char *buf;
 }
 
 void
-read_wizkit()
+read_wizkit(void)
 {
     FILE *fp;
 
@@ -4792,10 +5396,8 @@ read_wizkit()
  *
  * Continued lines are merged together with one space in between.
  */
-STATIC_OVL boolean
-parse_conf_file(fp, proc)
-FILE *fp;
-boolean FDECL((*proc), (char *));
+static boolean
+parse_conf_file(FILE *fp, boolean (*proc)(char*))
 {
     char inbuf[INBUF_SIZ];
     boolean rv = TRUE; /* assume successful parse */
@@ -4965,13 +5567,13 @@ extern struct symsetentry *symset_list;  /* options.c */
 extern struct symparse loadsyms[];       /* drawing.c */
 extern const char *known_handling[];     /* drawing.c */
 extern const char *known_restrictions[]; /* drawing.c */
-STATIC_VAR int symset_count = 0;             /* for pick-list building only */
-STATIC_VAR boolean chosen_symset_start = FALSE, chosen_symset_end = FALSE;
-STATIC_VAR int symset_which_set = 0;
+static int symset_count = 0;             /* for pick-list building only */
+static boolean chosen_symset_start = FALSE, chosen_symset_end = FALSE;
+static int symset_which_set = 0;
 
-STATIC_OVL
+static
 FILE *
-fopen_sym_file()
+fopen_sym_file(void)
 {
     FILE *fp;
 
@@ -4984,8 +5586,7 @@ fopen_sym_file()
  *         0 if it wasn't found in the sym file or other problem.
  */
 int
-read_sym_file(which_set)
-int which_set;
+read_sym_file(int which_set)
 {
     FILE *fp = fopen_sym_file();
     if (!fp)
@@ -5021,17 +5622,14 @@ int which_set;
 }
 
 boolean
-proc_symset_line(buf)
-char *buf;
+proc_symset_line(char *buf)
 {
     return !((boolean) parse_sym_line(buf, symset_which_set));
 }
 
 /* returns 0 on error */
 int
-parse_sym_line(buf, which_set)
-char *buf;
-int which_set;
+parse_sym_line(char *buf, int which_set)
 {
     nhsym val;
     int i;
@@ -5211,10 +5809,8 @@ int which_set;
     return 1;
 }
 
-STATIC_OVL void
-set_symhandling(handling, which_set)
-char *handling;
-int which_set;
+static void
+set_symhandling(char *handling, int which_set)
 {
     int i = 0;
 
@@ -5241,8 +5837,7 @@ int which_set;
 /* verify that we can write to scoreboard file; if not, try to create one */
 /*ARGUSED*/
 void
-check_recordfile(dir)
-const char *dir UNUSED_if_not_OS2_CODEVIEW;
+check_recordfile(const char *dir UNUSED_if_not_OS2_CODEVIEW)
 {
 #if defined(PRAGMA_UNUSED) && !defined(OS2_CODEVIEW)
 #pragma unused(dir)
@@ -5350,8 +5945,7 @@ const char *dir UNUSED_if_not_OS2_CODEVIEW;
 }
 
 int
-check_current_fd(str)
-const char* str;
+check_current_fd(const char *str)
 {
 #ifdef UNIX
     const char* fq_record = fqname(RECORD, SCOREPREFIX, 0);
@@ -5370,11 +5964,14 @@ const char* str;
 
 /* ----------  BEGIN PANIC/IMPOSSIBLE/TESTING LOG ----------- */
 
+/*
+ * Parameters:
+ *   type: panic, impossible, trickery
+ *   reason: explanation
+ */
 /*ARGSUSED*/
 void
-paniclog(type, reason)
-const char *type;   /* panic, impossible, trickery */
-const char *reason; /* explanation */
+paniclog(const char *type, const char *reason)
 {
 #ifdef PANICLOG
     FILE *lfile;
@@ -5405,11 +6002,13 @@ const char *reason; /* explanation */
     return;
 }
 
+/*
+ * Parameters:
+ *   filenm: ad hoc file name
+ *   reason: explanation
+ */
 void
-testinglog(filenm, type, reason)
-const char *filenm;   /* ad hoc file name */
-const char *type;
-const char *reason;   /* explanation */
+testinglog(const char *filenm, const char *type, const char *reason)
 {
     FILE *lfile;
     char fnbuf[BUFSZ];
@@ -5432,19 +6031,110 @@ const char *reason;   /* explanation */
 #ifdef SELF_RECOVER
 
 /* ----------  BEGIN INTERNAL RECOVER ----------- */
+
+/* Why the last recover_savefile() gave up. A fixed phrase, never formatted:
+   the crash reporter groups events by message text, so variable detail goes
+   to debugprint() instead. */
+static const char *recover_failure_reason = (const char *) 0;
+
+const char *
+get_recover_savefile_failure_reason(void)
+{
+    return recover_failure_reason ? recover_failure_reason
+                                  : "reason not recorded";
+}
+
+/* Common tail for a truncated or invalid level 0 checkpoint header. The
+   caller has already set recover_failure_reason. */
+static void
+recover_header_read_failed(int gfd)
+{
+    raw_printf("\nError reading %s -- can't recover.\n", lock);
+    (void) nhclose(gfd);
+}
+
+/* TRUE if the level 0 file ends before a complete level number, i.e. no
+   checkpoint was ever written into it. FALSE if it has one, or on an open or
+   read error, which recover_savefile() then reports. */
 boolean
-recover_savefile()
+level0_file_lacks_checkpoint(const char *fq_level0)
+{
+    int fd, rlen, hpid, savelev;
+    boolean lacks = FALSE;
+
+    fd = open(fq_level0, O_RDONLY | O_BINARY, 0);
+    if (fd < 0)
+        return FALSE;
+
+    rlen = (int) read(fd, (genericptr_t) &hpid, (readLenType) sizeof hpid);
+    if (rlen >= 0 && rlen < (int) sizeof hpid)
+    {
+        lacks = TRUE;
+    }
+    else if (rlen == (int) sizeof hpid)
+    {
+        rlen = (int) read(fd, (genericptr_t) &savelev,
+                          (readLenType) sizeof savelev);
+        if (rlen >= 0 && rlen < (int) sizeof savelev)
+            lacks = TRUE;
+    }
+    (void) close(fd);
+    return lacks;
+}
+
+#ifdef GNH_MOBILE
+/* Fixed phrase for this game's level 0 file: "missing", or its owner, "ours" or "another
+   process's" by the PID at its start, and whether it holds a checkpoint */
+const char *
+describe_level0_file(void)
+{
+    char namelock[BUFSZ];
+    const char *fq_level0;
+    int fd, pid = 0;
+    boolean ours, checkpoint;
+
+    /* A copy, so the global lock name is left as the caller had it */
+    Strcpy(namelock, lock);
+    set_levelfile_name(namelock, 0);
+    fq_level0 = fqname(namelock, LEVELPREFIX, 0);
+    if ((fd = open(fq_level0, O_RDONLY | O_BINARY, 0)) < 0)
+        return "missing";
+    if ((int) read(fd, (genericptr_t) &pid, (readLenType) sizeof pid) != (int) sizeof pid)
+        pid = 0;
+    (void) close(fd);
+    ours = (boolean) (pid == hackpid);
+    checkpoint = (boolean) !level0_file_lacks_checkpoint(fq_level0);
+    if (ours)
+        return checkpoint ? "ours with checkpoint" : "ours without checkpoint";
+    return checkpoint ? "another process's with checkpoint" : "another process's without checkpoint";
+}
+#endif
+
+boolean
+recover_savefile(void)
 {
     int gfd, lfd, sfd;
     int lev, savelev, hpid;
     int pltmpsiz;
+    int rlen;
     xchar levc;
     struct version_info version_data;
     int processed[256];
-    char savename[SAVESIZE], errbuf[BUFSZ];
+    char savename[SAVESIZE], errbuf[BUFSZ] = "";
+    char fq_recovered[FQN_MAX_FILENAME + BUFSZ];
+    const char *fq_save;
     struct savefile_info sfi;
     struct save_game_stats gamestats;
     char tmpplbuf[PL_NSIZ];
+    char fq_existing[FQN_MAX_FILENAME + BUFSZ], prebuf[FQN_MAX_FILENAME + BUFSZ];
+    char trkbuf[FQN_MAX_FILENAME + BUFSZ], pretrkbuf[FQN_MAX_FILENAME + BUFSZ];
+    struct version_info existing_version;
+    struct save_game_stats existing_stats;
+    boolean have_existing = FALSE, kept_prerecovery = FALSE;
+    int n_other_levels = 0;
+    long long state_at, state_bytes;
+
+    recover_failure_reason = (const char *) 0;
 
     for (lev = 0; lev < 256; lev++)
         processed[lev] = 0;
@@ -5458,40 +6148,125 @@ recover_savefile()
      *  and game state
      */
     gfd = open_levelfile(0, errbuf);
-    if (gfd < 0) {
+    if (gfd < 0)
+    {
         raw_printf("%s\n", errbuf);
+        recover_failure_reason =
+            "the level 0 checkpoint file could not be opened";
+        debugprint("recover_savefile: open level 0 failed (%s)", errbuf);
         return FALSE;
     }
-    if (read(gfd, (genericptr_t) &hpid, (readLenType)sizeof hpid) != sizeof hpid) {
+    rlen = (int) read(gfd, (genericptr_t) &hpid, (readLenType)sizeof hpid);
+    if (rlen != (int) sizeof hpid)
+    {
         raw_printf("\n%s\n%s\n",
             "Checkpoint data incompletely written or subsequently clobbered.",
                    "Recovery impossible.");
+        recover_failure_reason =
+            "the checkpoint file was incompletely written";
+        debugprint("recover_savefile: pid read %d of %d",
+                   rlen, (int) sizeof hpid);
         (void) nhclose(gfd);
         return FALSE;
     }
-    if (read(gfd, (genericptr_t) &savelev, (readLenType)sizeof(savelev))
-        != sizeof(savelev)) {
+    rlen = (int) read(gfd, (genericptr_t) &savelev,
+                      (readLenType)sizeof(savelev));
+    if (rlen != (int) sizeof(savelev))
+    {
         raw_printf(
          "\nCheckpointing was not in effect for %s -- recovery impossible.\n",
                    lock);
+        recover_failure_reason = "checkpointing was not in effect";
+        debugprint("recover_savefile: level number read %d of %d",
+                   rlen, (int) sizeof(savelev));
         (void) nhclose(gfd);
         return FALSE;
     }
-    if ((read(gfd, (genericptr_t) savename, (readLenType)sizeof savename)
-         != sizeof savename)
-        || (read(gfd, (genericptr_t) &version_data, (readLenType)sizeof version_data)
-            != sizeof version_data)
-        || (read(gfd, (genericptr_t) &sfi, (readLenType)sizeof sfi) != sizeof sfi)
-        || (read(gfd, (genericptr_t) &pltmpsiz, (readLenType)sizeof pltmpsiz)
-            != sizeof pltmpsiz) || (pltmpsiz > PL_NSIZ)
-        || (read(gfd, (genericptr_t) &tmpplbuf, (readLenType)pltmpsiz) != pltmpsiz)
-        || (read(gfd, (genericptr_t)&gamestats, (readLenType)sizeof gamestats) != sizeof gamestats)
-        )
+    rlen = (int) read(gfd, (genericptr_t) savename,
+                      (readLenType)sizeof savename);
+    if (rlen != (int) sizeof savename)
     {
-        raw_printf("\nError reading %s -- can't recover.\n", lock);
-        (void) nhclose(gfd);
+        recover_failure_reason = "the save file name could not be read";
+        debugprint("recover_savefile: save name read %d of %d",
+                   rlen, (int) sizeof savename);
+        recover_header_read_failed(gfd);
         return FALSE;
     }
+    rlen = (int) read(gfd, (genericptr_t) &version_data,
+                      (readLenType)sizeof version_data);
+    if (rlen != (int) sizeof version_data)
+    {
+        recover_failure_reason = "the version information could not be read";
+        debugprint("recover_savefile: version read %d of %d",
+                   rlen, (int) sizeof version_data);
+        recover_header_read_failed(gfd);
+        return FALSE;
+    }
+    rlen = (int) read(gfd, (genericptr_t) &sfi, (readLenType)sizeof sfi);
+    if (rlen != (int) sizeof sfi)
+    {
+        recover_failure_reason =
+            "the save file information could not be read";
+        debugprint("recover_savefile: savefile info read %d of %d",
+                   rlen, (int) sizeof sfi);
+        recover_header_read_failed(gfd);
+        return FALSE;
+    }
+    rlen = (int) read(gfd, (genericptr_t) &pltmpsiz,
+                      (readLenType)sizeof pltmpsiz);
+    if (rlen != (int) sizeof pltmpsiz)
+    {
+        recover_failure_reason = "the player name size could not be read";
+        debugprint("recover_savefile: name size read %d of %d",
+                   rlen, (int) sizeof pltmpsiz);
+        recover_header_read_failed(gfd);
+        return FALSE;
+    }
+    if (pltmpsiz > PL_NSIZ)
+    {
+        recover_failure_reason = "the player name size was out of range";
+        debugprint("recover_savefile: name size %d exceeds %d",
+                   pltmpsiz, (int) PL_NSIZ);
+        recover_header_read_failed(gfd);
+        return FALSE;
+    }
+    rlen = (int) read(gfd, (genericptr_t) &tmpplbuf, (readLenType)pltmpsiz);
+    if (rlen != pltmpsiz)
+    {
+        recover_failure_reason = "the player name could not be read";
+        debugprint("recover_savefile: player name read %d of %d",
+                   rlen, pltmpsiz);
+        recover_header_read_failed(gfd);
+        return FALSE;
+    }
+    rlen = (int) read(gfd, (genericptr_t) &gamestats,
+                      (readLenType)sizeof gamestats);
+    if (rlen != (int) sizeof gamestats)
+    {
+        recover_failure_reason = "the game statistics could not be read";
+        debugprint("recover_savefile: game stats read %d of %d",
+                   rlen, (int) sizeof gamestats);
+        recover_header_read_failed(gfd);
+        return FALSE;
+    }
+
+    set_savefile_name(TRUE);
+    get_savefile_variant_name(fq_existing, (const char *) 0, (const char *) 0, (const char *) 0);
+    nh_uncompress(fq_existing);
+    tmpplbuf[PL_NSIZ - 1] = '\0';
+    have_existing = read_savefile_header(fq_existing, tmpplbuf, &existing_version, &existing_stats)
+                    && same_game_stats(&existing_stats, &gamestats);
+    debugprint("recover_savefile: checkpoint version=%llx, moves=%lld, time=%lld, recoveries=%llu; save %s, version=%llx, moves=%lld, time=%lld",
+               (unsigned long long) version_data.incarnation, (long long) gamestats.umoves,
+               (long long) gamestats.time_stamp, (unsigned long long) gamestats.num_recoveries,
+               have_existing ? "present" : "absent or unusable",
+               have_existing ? (unsigned long long) existing_version.incarnation : 0ULL,
+               have_existing ? (long long) existing_stats.umoves : 0LL,
+               have_existing ? (long long) existing_stats.time_stamp : 0LL);
+
+    state_at = (long long) lseek(gfd, (off_t) 0, SEEK_CUR);
+    state_bytes = (long long) lseek(gfd, (off_t) 0, SEEK_END) - state_at;
+    (void) lseek(gfd, (off_t) state_at, SEEK_SET);
 
     /* Add number of recoveries by one and update gamestats time_stamp so it can be used for new save file tracking */
     gamestats.num_recoveries++;
@@ -5506,90 +6281,131 @@ recover_savefile()
      *  (non-level-based) game state
      *  other levels
      */
-    set_savefile_name(TRUE);
-    sfd = create_savefile();
-    if (sfd < 0) {
+    /* built aside and moved over the save only when complete, so a failed
+       recovery leaves an existing save file untouched */
+    Strcpy(fq_recovered, fqname(SAVEF, SAVEPREFIX, 0));
+    print_special_savefile_extension(fq_recovered, TEMP_BACKUP_EXTENSION);
+    sfd = open(fq_recovered, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, FCMASK);
+    if (sfd < 0)
+    {
         raw_printf("\nCannot recover savefile %s.\n", SAVEF);
+        recover_failure_reason =
+            "the recovered save file could not be created";
+        debugprint("recover_savefile: create save failed (errno %d)", errno);
         (void) nhclose(gfd);
         return FALSE;
     }
 
     lfd = open_levelfile(savelev, errbuf);
-    if (lfd < 0) {
+    if (lfd < 0)
+    {
         raw_printf("\n%s\n", errbuf);
+        recover_failure_reason = "the current level file could not be opened";
+        debugprint("recover_savefile: open level %d failed (%s)",
+                   savelev, errbuf);
         (void) nhclose(gfd);
         (void) nhclose(sfd);
-        delete_savefile();
+        (void) unlink(fq_recovered);
         return FALSE;
     }
 
     if (write(sfd, (genericptr_t) &version_data, sizeof version_data)
-        != sizeof version_data) {
+        != sizeof version_data)
+    {
         raw_printf("\nError writing %s; recovery failed.", SAVEF);
+        recover_failure_reason =
+            "the version information could not be written";
+        debugprint("recover_savefile: write version failed (errno %d)",
+                   errno);
         (void) nhclose(gfd);
         (void) nhclose(sfd);
         (void) nhclose(lfd);
-        delete_savefile();
+        (void) unlink(fq_recovered);
         return FALSE;
     }
 
-    if (write(sfd, (genericptr_t) &sfi, sizeof sfi) != sizeof sfi) {
+    if (write(sfd, (genericptr_t) &sfi, sizeof sfi) != sizeof sfi)
+    {
         raw_printf("\nError writing %s; recovery failed (savefile_info).\n",
                    SAVEF);
+        recover_failure_reason =
+            "the save file information could not be written";
+        debugprint("recover_savefile: write savefile info failed (errno %d)",
+                   errno);
         (void) nhclose(gfd);
         (void) nhclose(sfd);
         (void) nhclose(lfd);
-        delete_savefile();
+        (void) unlink(fq_recovered);
         return FALSE;
     }
 
     if (write(sfd, (genericptr_t) &pltmpsiz, sizeof pltmpsiz)
-        != sizeof pltmpsiz) {
+        != sizeof pltmpsiz)
+    {
         raw_printf("Error writing %s; recovery failed (player name size).\n",
                    SAVEF);
+        recover_failure_reason = "the player name size could not be written";
+        debugprint("recover_savefile: write name size failed (errno %d)",
+                   errno);
         (void) nhclose(gfd);
         (void) nhclose(sfd);
         (void) nhclose(lfd);
-        delete_savefile();
+        (void) unlink(fq_recovered);
         return FALSE;
     }
 
-    if (write(sfd, (genericptr_t) &tmpplbuf, pltmpsiz) != pltmpsiz) {
+    if (write(sfd, (genericptr_t) &tmpplbuf, pltmpsiz) != pltmpsiz)
+    {
         raw_printf("Error writing %s; recovery failed (player name).\n",
                    SAVEF);
+        recover_failure_reason = "the player name could not be written";
+        debugprint("recover_savefile: write player name failed (errno %d)",
+                   errno);
         (void) nhclose(gfd);
         (void) nhclose(sfd);
         (void) nhclose(lfd);
-        delete_savefile();
+        (void) unlink(fq_recovered);
         return FALSE;
     }
 
-    if (write(sfd, (genericptr_t)&gamestats, sizeof gamestats) != sizeof gamestats) {
+    if (write(sfd, (genericptr_t)&gamestats, sizeof gamestats) != sizeof gamestats)
+    {
         raw_printf("\nError writing %s; recovery failed (save_game_stats).\n",
             SAVEF);
+        recover_failure_reason = "the game statistics could not be written";
+        debugprint("recover_savefile: write game stats failed (errno %d)",
+                   errno);
         (void)nhclose(gfd);
         (void)nhclose(sfd);
         (void)nhclose(lfd);
-        delete_savefile();
+        (void) unlink(fq_recovered);
         return FALSE;
     }
 
     /* copy current level */
-    if (!copy_bytes(lfd, sfd)) {
+    if (!copy_bytes(lfd, sfd))
+    {
+        recover_failure_reason = "the current level could not be copied";
+        debugprint("recover_savefile: copy level %d failed (errno %d)",
+                   savelev, errno);
         (void) nhclose(gfd);
         (void) nhclose(sfd);
         (void) nhclose(lfd);
-        delete_savefile();
+        (void) unlink(fq_recovered);
         return FALSE;
     }
     (void) nhclose(lfd);
     processed[savelev] = 1;
 
     /* copy game state */
-    if (!copy_bytes(gfd, sfd)) {
+    if (!copy_bytes(gfd, sfd))
+    {
+        recover_failure_reason = "the game state could not be copied";
+        debugprint("recover_savefile: copy game state failed (errno %d)",
+                   errno);
         (void) nhclose(gfd);
         (void) nhclose(sfd);
-        delete_savefile();
+        (void) unlink(fq_recovered);
         return FALSE;
     }
     (void) nhclose(gfd);
@@ -5604,19 +6420,60 @@ recover_savefile()
             if (lfd >= 0) {
                 /* any or all of these may not exist */
                 levc = (xchar) lev;
-                (void)write(sfd, (genericptr_t) &levc, sizeof(levc));
-                if (!copy_bytes(lfd, sfd)) {
+                IGNORE_RESULT write(sfd, (genericptr_t) &levc, sizeof(levc));
+                if (!copy_bytes(lfd, sfd))
+                {
+                    recover_failure_reason =
+                        "a dungeon level could not be copied";
+                    debugprint("recover_savefile: copy level %d failed"
+                               " (errno %d)", lev, errno);
                     (void) nhclose(lfd);
                     (void) nhclose(sfd);
-                    delete_savefile();
+                    (void) unlink(fq_recovered);
                     return FALSE;
                 }
                 (void) nhclose(lfd);
                 processed[lev] = 1;
+                n_other_levels++;
             }
         }
     }
     (void) nhclose(sfd);
+
+    /* The save this rebuild replaces is offered if the rebuild fails to load */
+    if (have_existing)
+    {
+        get_prerecovery_savefile_name(prebuf);
+        nh_uncompress(prebuf);
+        kept_prerecovery = replace_file(fq_existing, prebuf);
+        if (kept_prerecovery)
+        {
+            nh_compress(prebuf);
+            get_tracking_file_name(trkbuf);
+            get_prerecovery_tracking_file_name(pretrkbuf);
+            (void) unlink(pretrkbuf);
+            if (access(trkbuf, F_OK) == 0)
+                (void) replace_file(trkbuf, pretrkbuf);
+            issue_breadcrumb("recover_savefile: replaced save file kept");
+        }
+        else
+            debugprint("recover_savefile: keeping the replaced save failed (errno %d)", errno);
+    }
+
+    /* POSIX rename() replaces the target atomically; Windows refuses an existing one */
+    fq_save = fqname(SAVEF, SAVEPREFIX, 0);
+    if (rename(fq_recovered, fq_save) != 0)
+    {
+        (void) unlink(fq_save);
+        if (rename(fq_recovered, fq_save) != 0)
+        {
+            recover_failure_reason = "the recovered save file could not be moved into place";
+            debugprint("recover_savefile: rename failed (errno %d)", errno);
+            if (kept_prerecovery)
+                (void) restore_prerecovery_savefile(); /* a failed recovery leaves the save file as it was */
+            return FALSE;
+        }
+    }
 
 #ifdef HOLD_LOCKFILE_OPEN
     really_close();
@@ -5636,7 +6493,7 @@ recover_savefile()
         }
     }
 
-    const char* fq_save = fqname(SAVEF, SAVEPREFIX, 0);
+    fq_save = fqname(SAVEF, SAVEPREFIX, 0);
     track_new_save_file(fq_save, gamestats.time_stamp);
 
 #ifdef ANDROID
@@ -5647,12 +6504,17 @@ recover_savefile()
     nh_compress(fq_save);
 #endif
 
+    debugprint("recover_savefile: recovered, level=%d, other levels=%d, recoveries=%llu, "
+               "replaced save kept=%d, state bytes=%lld",
+               savelev, n_other_levels, (unsigned long long) gamestats.num_recoveries,
+               (int) kept_prerecovery, state_bytes);
+    issue_breadcrumb2("recover_savefile: recovered", savelev);
+
     return TRUE;
 }
 
 boolean
-copy_bytes(ifd, ofd)
-int ifd, ofd;
+copy_bytes(int ifd, int ofd)
 {
     char buf[BUFSIZ];
     int nfrom, nto;
@@ -5674,7 +6536,7 @@ int ifd, ofd;
 #ifdef SYSCF
 #ifdef SYSCF_FILE
 void
-assure_syscf_file()
+assure_syscf_file(void)
 {
     int fd;
 
@@ -5717,9 +6579,7 @@ assure_syscf_file()
  * like dungeon.c and questpgr.c, which generate a ridiculous amount of
  * output if DEBUG is defined and effectively block the use of a wildcard */
 boolean
-debugcore(filename, wildcards)
-const char *filename;
-boolean wildcards;
+debugcore(const char *filename, boolean wildcards)
 {
     const char *debugfiles, *p;
 
@@ -5793,14 +6653,17 @@ boolean wildcards;
 
 #define MAXPASSAGES SIZE(context.novel.pasg) /* 20 */
 
-STATIC_DCL int FDECL(choose_passage, (int, unsigned));
+static int choose_passage(int, unsigned);
 
+/*
+ * Parameters:
+ *   passagecnt: total of available passages
+ *   oid: book.o_id, used to determine whether re-reading same book
+ */
 /* choose a random passage that hasn't been chosen yet; once all have
    been chosen, reset the tracking to make all passages available again */
-STATIC_OVL int
-choose_passage(passagecnt, oid)
-int passagecnt; /* total of available passages */
-unsigned oid; /* book.o_id, used to determine whether re-reading same book */
+static int
+choose_passage(int passagecnt, unsigned oid)
 {
     int idx, res;
 
@@ -5838,13 +6701,13 @@ unsigned oid; /* book.o_id, used to determine whether re-reading same book */
     return res;
 }
 
+/*
+ * Parameters:
+ *   oid: book identifier
+ */
 /* Returns True if you were able to read something. */
 boolean
-read_tribute(tribsection, tribtitle, tribpassage, nowin_buf, bufsz, oid)
-const char *tribsection, *tribtitle;
-int tribpassage, bufsz;
-char *nowin_buf;
-unsigned oid; /* book identifier */
+read_tribute(const char *tribsection, const char *tribtitle, int tribpassage, char *nowin_buf, int bufsz, unsigned oid)
 {
     dlb *fp;
     char line[BUFSZ], lastline[BUFSZ];
@@ -6019,9 +6882,7 @@ cleanup:
 }
 
 boolean
-Death_quote(buf, bufsz)
-char *buf;
-int bufsz;
+Death_quote(char *buf, int bufsz)
 {
     unsigned death_oid = 1; /* chance of oid #1 being a novel is negligible */
 
@@ -6031,7 +6892,7 @@ int bufsz;
 /* ----------  END TRIBUTE ----------- */
 
 void
-list_files()
+list_files(void)
 {
 #if defined(UNIX) && (defined(QT_GRAPHICS) || defined(ANDROID) || defined(GNH_MOBILE))
     char fileslist[BUFSIZ * 5] = "";
@@ -6064,7 +6925,7 @@ list_files()
 }
 
 void
-reset_files(VOID_ARGS)
+reset_files(void)
 {
     nesting = 0;
     config_error_data = 0;
@@ -6088,15 +6949,14 @@ reset_files(VOID_ARGS)
   * lltype is included in LL entry for post-process filtering also
   */
 #if defined LIVELOGFILE
-STATIC_OVL void
-livelog_write_string(ll_type, buffer)
-unsigned int ll_type;
-const char* buffer;
+static void
+livelog_write_string(unsigned int ll_type, const char *buffer)
 {
 #define LLOG_SEP '\t' /* livelog field separator */
     FILE* livelogfile;
 
     if (!(ll_type & sysopt.livelog)) return;
+    if (ll_type == LL_AI) return;
     if ((ll_type == LL_CONDUCT) && (moves < sysopt.ll_conduct_turns)) return;
     if (lock_file(LIVELOGFILE, SCOREPREFIX, 10)) {
         if (!(livelogfile = fopen_datafile(LIVELOGFILE, "a", SCOREPREFIX))) {
@@ -6144,18 +7004,14 @@ const char* buffer;
 
 #else /* LIVELOGFILE */
 
-STATIC_OVL void
-livelog_write_string(log_type, buffer)
-unsigned int log_type UNUSED;
-const char* buffer UNUSED;
+static void
+livelog_write_string(unsigned int log_type UNUSED, const char *buffer UNUSED)
 {
 }
 #endif /* LIVELOGFILE */
 
 void
-gamelog_add(glflags, gltime, str)
-int64_t glflags, gltime;
-const char* str;
+gamelog_add(int64_t glflags, int64_t gltime, const char *str)
 {
     struct gamelog_line* tmp;
     struct gamelog_line* lst = gamelog;
@@ -6174,7 +7030,7 @@ const char* str;
 }
 
 void
-reset_gamelog(VOID_ARGS)
+reset_gamelog(void)
 {
     struct gamelog_line* next;
     while (gamelog)
@@ -6190,20 +7046,15 @@ reset_gamelog(VOID_ARGS)
     }
 }
 
-STATIC_OVL void
-livelog_post_to_forum(ll_type, str)
-unsigned int ll_type;
-const char* str;
+static void
+livelog_post_to_forum(unsigned int ll_type, const char *str)
 {
     struct u_realtime used_realtime = urealtime;
     livelog_post_to_forum_rt(ll_type, used_realtime, str);
 }
 
-STATIC_OVL void
-livelog_post_to_forum_rt(ll_type, used_realtime, str)
-unsigned int ll_type;
-struct u_realtime used_realtime;
-const char* str;
+static void
+livelog_post_to_forum_rt(unsigned int ll_type, struct u_realtime used_realtime, const char *str)
 {
     if (!str)
         return;
@@ -6242,8 +7093,7 @@ const char* str;
 
 /* #chronicle details */
 void
-show_gamelog(final)
-int final;
+show_gamelog(int final)
 {
     struct gamelog_line* llmsg;
     winid win;
@@ -6254,10 +7104,25 @@ int final;
     win = create_nhwindow(NHW_TEXT);
     Sprintf(buf, "%s events:", final ? "Major" : "Logged");
     putstr(win, ATR_TITLE, buf);
+    if (iflags.dumping_ai_snapshot)
+    {
+        putstr(win, ATR_NONE,
+               "Level numbers in this list are counted within their own"
+               " dungeon branch. Status, Background and the dungeon overview"
+               " use absolute depth (Dlvl), except that the overview numbers"
+               " the Quest and Fort Ludios from 1.");
+        putstr(win, ATR_NONE,
+               "Each prayer is listed as \"prayed to <god>\" at the turn it"
+               " was made; a game begun on an older version may have earlier"
+               " prayers that are not listed. How soon the hero can safely"
+               " pray again is not shown to the player and is not printed.");
+    }
     for (llmsg = gamelog; llmsg; llmsg = llmsg->next) {
         if (final && !majorevent(llmsg))
             continue;
         if (!final && !wizard && spoilerevent(llmsg))
+            continue;
+        if (aionlyevent(llmsg) && !iflags.dumping_ai_snapshot)
             continue;
 
         eventcnt++;
@@ -6266,6 +7131,8 @@ int final;
         if (final && !majorevent(llmsg))
             continue;
         if (!final && !wizard && spoilerevent(llmsg))
+            continue;
+        if (aionlyevent(llmsg) && !iflags.dumping_ai_snapshot)
             continue;
         if (!eventidx++)
             putstr(win, ATR_START_TABLE | ATR_TABLE_HEADER, " Turn  ");
@@ -6284,40 +7151,40 @@ int final;
 
 void
 livelog_printf
-VA_DECL2(unsigned int, ll_type, const char*, fmt)
+(unsigned int ll_type, const char *fmt, ...)
 {
     char ll_msgbuf[512];
-    VA_START(fmt);
-    VA_INIT(fmt, char*);
-    vsnprintf(ll_msgbuf, 512, fmt, VA_ARGS);
+    va_list the_args;
+    va_start(the_args, fmt);
+    vsnprintf(ll_msgbuf, 512, fmt, the_args);
     gamelog_add((int64_t)ll_type, moves, ll_msgbuf);
     livelog_write_string(ll_type, ll_msgbuf);
     livelog_post_to_forum(ll_type, ll_msgbuf);
-    VA_END();
+    va_end(the_args);
 }
 
 void
 post_to_forum_printf
-VA_DECL2(unsigned int, ll_type, const char*, fmt)
+(unsigned int ll_type, const char *fmt, ...)
 {
     char ll_msgbuf[512];
-    VA_START(fmt);
-    VA_INIT(fmt, char*);
-    vsnprintf(ll_msgbuf, 512, fmt, VA_ARGS);
+    va_list the_args;
+    va_start(the_args, fmt);
+    vsnprintf(ll_msgbuf, 512, fmt, the_args);
     livelog_post_to_forum(ll_type, ll_msgbuf);
-    VA_END();
+    va_end(the_args);
 }
 
 void
 post_to_forum_rt_printf
-VA_DECL3(unsigned int, ll_type, struct u_realtime, used_realtime, const char*, fmt)
+(unsigned int ll_type, struct u_realtime used_realtime, const char *fmt, ...)
 {
     char ll_msgbuf[512];
-    VA_START(fmt);
-    VA_INIT(fmt, char*);
-    vsnprintf(ll_msgbuf, 512, fmt, VA_ARGS);
+    va_list the_args;
+    va_start(the_args, fmt);
+    vsnprintf(ll_msgbuf, 512, fmt, the_args);
     livelog_post_to_forum_rt(ll_type, used_realtime, ll_msgbuf);
-    VA_END();
+    va_end(the_args);
 }
 
 #ifdef EXTRAINFO_FN
@@ -6326,9 +7193,7 @@ VA_DECL3(unsigned int, ll_type, struct u_realtime, used_realtime, const char*, f
  */
 
 char*
-extrainfo_fmtstr(fmt, buf)
-const char* fmt;
-char* buf;
+extrainfo_fmtstr(const char *fmt, char *buf)
 {
     const char* fp = fmt;
     char* bp = buf;
@@ -6415,7 +7280,7 @@ finish:
 
 
 void
-mk_dgl_extrainfo()
+mk_dgl_extrainfo(void)
 {
     FILE* extrai = (FILE*)0;
 #ifdef UNIX
@@ -6431,7 +7296,7 @@ mk_dgl_extrainfo()
     else {
         int sortval = 0;
         char tmpdng[16];
-        sortval += (u.uhave.amulet ? 1024 : 0);
+        sortval += (is_uhave_amulet() ? 1024 : 0);
         if (Is_knox(&u.uz)) {
             Sprintf(tmpdng, "%s", "Knx");
             sortval += 245;
@@ -6463,15 +7328,14 @@ mk_dgl_extrainfo()
 #ifdef UNIX
         chmod(new_fn, eimode);
 #endif
-        fprintf(extrai, "%i|%c %s", sortval, (u.uhave.amulet ? 'A' : ' '), tmpdng);
+        fprintf(extrai, "%i|%c %s", sortval, (is_uhave_amulet() ? 'A' : ' '), tmpdng);
         fclose(extrai);
     }
 }
 #endif /* EXTRAINFO_FN */
 
 void
-livelog_dump_url(llflags)
-unsigned int llflags;
+livelog_dump_url(unsigned int llflags)
 {
 #if defined (DUMPLOG)
     char buf[BUFSZ];
@@ -6504,8 +7368,7 @@ const char* wish_tracker_file =
 #endif /* WISH_TRACKER */
 
 void
-trackwish(wishstring)
-char* wishstring;
+trackwish(char *wishstring)
 {
     char bigbuf[512];
     FILE* fp;
@@ -6526,7 +7389,7 @@ char* wishstring;
 #ifdef WHEREIS_FILE
 /** Set the filename for the whereis file. */
 void
-set_whereisfile()
+set_whereisfile(void)
 {
     char* p = (char*)strstr(whereis_file, "%n");
 
@@ -6549,10 +7412,13 @@ set_whereisfile()
     }
 }
 
+/*
+ * Parameters:
+ *   playing: *< True if game is running.
+ */
 /** Write out information about current game to plname.whereis. */
 void
-write_whereis(playing)
-boolean playing; /**< True if game is running.  */
+write_whereis(boolean playing)
 {
     FILE* fp;
     char whereis_work[511];
@@ -6574,8 +7440,8 @@ boolean playing; /**< True if game is running.  */
         genders[Ufemale].filecode,
         aligns[u.ualign.type == A_NONE ? 3 : 1 - u.ualign.type].filecode,
         encodeconduct(),
-        u.uhave.amulet ? 1 : 0,
-        u.uevent.ascended ? 2 : *killer.name ? 1 : 0,
+        is_uhave_amulet() ? 1 : 0,
+        is_uevent_ascended() ? 2 : *killer.name ? 1 : 0,
         playing);
 
     fp = fopen_datafile(whereis_file, "w", LEVELPREFIX);
@@ -6595,28 +7461,26 @@ boolean playing; /**< True if game is running.  */
 
 /** Signal handler to update whereis information. */
 void
-signal_whereis(sig_unused)
-int sig_unused UNUSED;
+signal_whereis(int sig_unused UNUSED)
 {
     touch_whereis();
 }
 
 void
-touch_whereis()
+touch_whereis(void)
 {
     write_whereis(TRUE);
 }
 
 void
-delete_whereis()
+delete_whereis(void)
 {
     write_whereis(FALSE);
 }
 #endif /* WHEREIS_FILE */
 
-STATIC_OVL
-int copy_savefile(to, from)
-const char* to, *from;
+static
+int copy_savefile(const char *to, const char *from)
 {
     int fd_to, fd_from;
     char buf[4096];
@@ -6689,7 +7553,7 @@ out_error:
 }
 
 void
-make_dumplog_dir(VOID_ARGS)
+make_dumplog_dir(void)
 {
 #if (defined(DUMPLOG) || defined(DUMPHTML))
 #if defined(DUMPLOG_DIR)
@@ -6705,6 +7569,7 @@ make_dumplog_dir(VOID_ARGS)
 #endif
     }
 #endif
+
 #if defined(SNAPSHOT_DIR)
     /* Make SNAPSHOT_DIR if defined */
     struct stat st2 = { 0 };
@@ -6718,6 +7583,21 @@ make_dumplog_dir(VOID_ARGS)
 #endif
     }
 #endif
+
+#if defined(AI_DIR)
+    /* Make AI_DIR if defined */
+    struct stat st3 = { 0 };
+
+    if (stat(AI_DIR, &st3) == -1)
+    {
+#if WIN32
+        (void)mkdir(AI_DIR);
+#else
+        (void)mkdir(AI_DIR, 0700);
+#endif
+    }
+#endif
+
 #endif
 }
 

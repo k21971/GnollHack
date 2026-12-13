@@ -6,12 +6,12 @@
 
 #include "hack.h"
 
-STATIC_DCL boolean FDECL(landing_spot, (coord *, int, int));
-STATIC_DCL void FDECL(maybewakesteed, (struct monst *));
+static boolean landing_spot(coord *, int, int);
+static void maybewakesteed(struct monst *);
 
 /* caller has decided that hero can't reach something while mounted */
 void
-rider_cant_reach()
+rider_cant_reach(void)
 {
     play_sfx_sound(SFX_GENERAL_NOT_SKILLED_ENOUGH);
     You_ex(ATR_NONE, CLR_MSG_FAIL, "aren't skilled enough to reach from %s.", y_monnam(u.usteed));
@@ -21,8 +21,7 @@ rider_cant_reach()
 
 /* Can this monster wear a saddle? */
 boolean
-can_saddle(mtmp)
-struct monst *mtmp;
+can_saddle(struct monst *mtmp)
 {
     if (!mtmp)
         return FALSE;
@@ -31,8 +30,7 @@ struct monst *mtmp;
 }
 
 int
-use_saddle(otmp)
-struct obj *otmp;
+use_saddle(struct obj *otmp)
 {
     struct monst *mtmp;
     struct permonst *ptr;
@@ -42,8 +40,9 @@ struct obj *otmp;
     if (!u_handsy() && !is_telekinetic_operator(youmonst.data))
         return 0;
 
+    debugprint_pos();
     /* Select an animal */
-    if (u.uswallow || Underwater || !getdir((char *) 0)) {
+    if (u.uswallow || Underwater || !getdir((char *) 0, "Apply", getdir_objname(otmp))) {
         pline1(Never_mind);
         return 0;
     }
@@ -85,8 +84,8 @@ struct obj *otmp;
         exercise(A_WIS, FALSE);
         return 1;
     }
-    if (mtmp->isminion || mtmp->isshk || mtmp->ispriest || mtmp->isgd
-        || mtmp->iswiz) {
+    if (is_mon_isminion(mtmp) || is_mon_isshk(mtmp) || is_mon_ispriest(mtmp) || is_mon_isgd(mtmp)
+        || is_mon_iswiz(mtmp)) {
         play_sfx_sound(SFX_GENERAL_CANNOT);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "I think %s would mind.", mon_nam(mtmp));
         return 1;
@@ -114,7 +113,7 @@ struct obj *otmp;
              && !strncmp(s, "riding ", 7))
         /* ... or for "riding boots" */
         chance += 10;
-    if (otmp->cursed)
+    if (is_obj_cursed(otmp))
         chance -= 50;
 
     /* [intended] steed becomes alert if possible */
@@ -142,9 +141,7 @@ struct obj *otmp;
 }
 
 void
-put_saddle_on_mon(saddle, mtmp)
-struct obj *saddle;
-struct monst *mtmp;
+put_saddle_on_mon(struct obj *saddle, struct monst *mtmp)
 {
     if (!can_saddle(mtmp) || which_armor(mtmp, W_SADDLE))
         return;
@@ -160,8 +157,7 @@ struct monst *mtmp;
 
 /* Can we ride this monster?  Caller should also check can_saddle() */
 boolean
-can_ride(mtmp)
-struct monst *mtmp;
+can_ride(struct monst *mtmp)
 {
     return (is_tame(mtmp) && humanoid(youmonst.data)
             && !verysmall(youmonst.data) && !bigmonst(youmonst.data)
@@ -169,7 +165,7 @@ struct monst *mtmp;
 }
 
 int
-doride(VOID_ARGS)
+doride(void)
 {
     if (u.usteed) 
     {
@@ -177,7 +173,8 @@ doride(VOID_ARGS)
     } 
     else
     {
-        if (getdir((char*)0) && isok(u.ux + u.dx, u.uy + u.dy))
+        debugprint_pos();
+        if (getdir((char*)0, "Ride", (const char *) 0) && isok(u.ux + u.dx, u.uy + u.dy))
         {
             update_u_facing(TRUE);
             return (int)mount_steed(m_at(u.ux + u.dx, u.uy + u.dy));
@@ -191,7 +188,7 @@ doride(VOID_ARGS)
 }
 
 int
-doridenearby(VOID_ARGS)
+doridenearby(void)
 {
     if (u.usteed)
     {
@@ -235,10 +232,13 @@ doridenearby(VOID_ARGS)
     return 1;
 }
 
+/*
+ * Parameters:
+ *   mtmp: The animal
+ */
 /* Start riding, with the given monster */
 boolean
-mount_steed(mtmp)
-struct monst *mtmp; /* The animal */
+mount_steed(struct monst *mtmp)
 {
     struct obj *otmp;
     char buf[BUFSZ];
@@ -255,7 +255,7 @@ struct monst *mtmp; /* The animal */
     /* Can the player reach and see the monster? */
     boolean force = FALSE;      /* Quietly force this animal */
     boolean forceasked = FALSE;      /* Quietly force this animal */
-    boolean steedunseen = mtmp && ((Blind && !(Blind_telepat || Unblind_telepat || Detect_monsters)) || mtmp->mundetected
+    boolean steedunseen = mtmp && ((Blind && !(Blind_telepat || Unblind_telepat || Detect_monsters)) || is_undetected(mtmp)
         || M_AP_TYPE(mtmp) == M_AP_FURNITURE
         || M_AP_TYPE(mtmp) == M_AP_OBJECT);
 
@@ -318,7 +318,7 @@ struct monst *mtmp; /* The animal */
         return (FALSE);
     }
 
-    if (is_long_worm_with_tail(mtmp->data)
+    if (is_tailed_long_worm(mtmp->data)
         && (u.ux + u.dx != mtmp->mx || u.uy + u.dy != mtmp->my))
     {
         /* 3.6.2:  test_move(below) is used to check for trying to mount
@@ -371,13 +371,13 @@ struct monst *mtmp; /* The animal */
         killer.hint_idx = HINT_KILLED_TOUCHED_COCKATRICE;
         instapetrify(kbuf);
     }
-    if (!is_tame(mtmp) || mtmp->isminion)
+    if (!is_tame(mtmp) || is_mon_isminion(mtmp))
     {
         play_sfx_sound(SFX_MONSTER_DOES_NOT_ALLOW);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "I think %s would mind.", mon_nam(mtmp));
         return (FALSE);
     }
-    if (mtmp->mtrapped)
+    if (is_mon_mtrapped(mtmp))
     {
         struct trap *t = t_at(mtmp->mx, mtmp->my);
 
@@ -392,7 +392,7 @@ struct monst *mtmp; /* The animal */
     }
 
     /* Reduce tameness */
-    if (!force && mtmp->mtame > 0 && !mindless(mtmp->data) && !mtmp->isfaithful &&
+    if (!force && mtmp->mtame > 0 && !mindless(mtmp->data) && !is_mon_isfaithful(mtmp) &&
         P_SKILL_LEVEL(P_RIDING) < P_EXPERT &&
         !rn2(
             P_SKILL_LEVEL(P_RIDING) < P_BASIC ? 10 : 
@@ -406,8 +406,8 @@ struct monst *mtmp; /* The animal */
         newsym(mtmp->mx, mtmp->my);
         play_sfx_sound_at_location(SFX_STEED_REFUSES, mtmp->mx, mtmp->my);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s resists%s!", Monnam(mtmp),
-              mtmp->mleashed ? " and its leash comes off" : "");
-        if (mtmp->mleashed)
+              is_mon_mleashed(mtmp) ? " and its leash comes off" : "");
+        if (is_mon_mleashed(mtmp))
             m_unleash(mtmp, FALSE);
         return (FALSE);
     }
@@ -426,7 +426,7 @@ struct monst *mtmp; /* The animal */
     }
 
     /* Is the player impaired? */
-    if (!force && !(is_flying(mtmp) || is_levitating(mtmp)) && Levitation
+    if (!force && !(is_flying(mtmp) || is_levitating(mtmp)) && Levitating
         && !Lev_at_will)
     {
         play_sfx_sound(SFX_GENERAL_CANNOT_REACH);
@@ -442,7 +442,7 @@ struct monst *mtmp; /* The animal */
     }
 
     int chance = riding_skill_mount_bonus(P_SKILL_LEVEL(P_RIDING)) + mtmp->mtame * 5;
-    if (otmp->cursed)
+    if (is_obj_cursed(otmp))
         chance -= 25;
     if(Wounded_legs)
         chance -= 50;
@@ -455,7 +455,7 @@ struct monst *mtmp; /* The animal */
 
     if (!force && rn2(100) >= chance)
     {
-        if (Levitation) {
+        if (Levitating) {
             play_sfx_sound(SFX_MOUNT_FAIL_SLIP_AWAY);
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s slips away from you.", Monnam(mtmp));
             return FALSE;
@@ -511,7 +511,7 @@ struct monst *mtmp; /* The animal */
     maybewakesteed(mtmp);
     if (!force)
     {
-        if (Levitation && !(is_flying(mtmp) || is_levitating(mtmp)))
+        if (Levitating && !(is_flying(mtmp) || is_levitating(mtmp)))
             /* Must have Lev_at_will at this point */
             pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "%s magically floats up!", Monnam(mtmp));
         play_sfx_sound(SFX_MOUNT_SUCCESS);
@@ -538,7 +538,7 @@ struct monst *mtmp; /* The animal */
 
 /* You and your steed have moved */
 void
-exercise_steed()
+exercise_steed(void)
 {
     if (!u.usteed)
         return;
@@ -553,7 +553,7 @@ exercise_steed()
 
 /* The player kicks or whips the steed */
 void
-kick_steed()
+kick_steed(void)
 {
     char He[4];
     if (!u.usteed)
@@ -566,14 +566,14 @@ kick_steed()
          */
         Strcpy(He, mhe(u.usteed));
         *He = highc(*He);
-        if ((u.usteed->mcanmove || u.usteed->mfrozen) && !rn2(2)) {
-            if (u.usteed->mcanmove)
-                u.usteed->msleeping = 0;
+        if ((is_mon_mcanmove(u.usteed) || u.usteed->mfrozen) && !rn2(2)) {
+            if (is_mon_mcanmove(u.usteed))
+                set_mon_msleeping(u.usteed, 0);
             else if (u.usteed->mfrozen > 2)
                 u.usteed->mfrozen -= 2;
             else {
                 u.usteed->mfrozen = 0;
-                u.usteed->mcanmove = 1;
+                set_mon_mcanmove(u.usteed, 1);
             }
             if (!mon_can_move(u.usteed))
                 pline("%s stirs.", He);
@@ -589,7 +589,7 @@ kick_steed()
     /* Make the steed less tame and check if it resists */
     if (u.usteed->mtame && !mindless(u.usteed->data))
         u.usteed->mtame--;
-    if (!u.usteed->mtame && u.usteed->mleashed)
+    if (!u.usteed->mtame && is_mon_mleashed(u.usteed))
         m_unleash(u.usteed, TRUE);
     if (!u.usteed->mtame
         || (u.ulevel + u.usteed->mtame < rnd(MAXULEV / 2 + 5))) {
@@ -604,17 +604,18 @@ kick_steed()
 }
 
 /*
+ * Parameters:
+ *   spot: landing position (we fill it in)
+ */
+/*
  * Try to find a dismount point adjacent to the steed's location.
  * If all else fails, try enexto().  Use enexto() as a last resort because
  * enexto() chooses its point randomly, possibly even outside the
  * room's walls, which is not what we want.
  * Adapted from mail daemon code.
  */
-STATIC_OVL boolean
-landing_spot(spot, reason, forceit)
-coord *spot; /* landing position (we fill it in) */
-int reason;
-int forceit;
+static boolean
+landing_spot(coord *spot, int reason, int forceit)
 {
     int i = 0, x, y, distance, min_distance = -1;
     boolean found = FALSE;
@@ -654,10 +655,13 @@ int forceit;
     return found;
 }
 
+/*
+ * Parameters:
+ *   reason: Player was thrown off etc.
+ */
 /* Stop riding the current steed */
 void
-dismount_steed(reason)
-int reason; /* Player was thrown off etc. */
+dismount_steed(int reason)
 {
     struct monst *mtmp;
     struct obj *otmp;
@@ -704,11 +708,11 @@ int reason; /* Player was thrown off etc. */
         break;
     case DISMOUNT_BYCHOICE:
     default:
-        if (otmp && otmp->cursed) {
+        if (otmp && is_obj_cursed(otmp)) {
             play_sfx_sound(SFX_GENERAL_WELDED);
             You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "can't.  The saddle %s cursed.",
-                otmp->bknown ? "is" : "seems to be");
-            otmp->bknown = TRUE;
+                is_obj_bknown(otmp) ? "is" : "seems to be");
+            set_obj_bknown(otmp, TRUE);
             return;
         }
         if (!have_spot) {
@@ -876,20 +880,19 @@ int reason; /* Player was thrown off etc. */
 
 /* when attempting to saddle or mount a sleeping steed, try to wake it up
    (for the saddling case, it won't be u.usteed yet) */
-STATIC_OVL void
-maybewakesteed(steed)
-struct monst *steed;
+static void
+maybewakesteed(struct monst *steed)
 {
     int frozen = (int) steed->mfrozen;
     boolean wasimmobile = !mon_can_move(steed);
 
-    steed->msleeping = 0;
+    set_mon_msleeping(steed, 0);
     if (frozen) {
         frozen = (frozen + 1) / 2; /* half */
         /* might break out of timed sleep or paralysis */
         if (!rn2(frozen)) {
             steed->mfrozen = 0;
-            steed->mcanmove = 1;
+            set_mon_mcanmove(steed, 1);
             refresh_m_tile_gui_info(steed, TRUE);
         } else {
             /* didn't awake, but remaining duration is halved */
@@ -908,8 +911,7 @@ struct monst *steed;
 /* decide whether hero's steed is able to move;
    doesn't check for holding traps--those affect the hero directly */
 boolean
-stucksteed(checkfeeding)
-boolean checkfeeding;
+stucksteed(boolean checkfeeding)
 {
     struct monst *steed = u.usteed;
 
@@ -929,19 +931,22 @@ boolean checkfeeding;
 }
 
 void
-place_monster(mon, x, y)
-struct monst *mon;
-int x, y;
+place_monster(struct monst *mon, int x, int y)
 {
+    if (!mon)
+        return;
+
+    debugprint("place_monster: mnum=%d, x=%d, y=%d, mx=%d, my=%d, atmxmy=%d, tame=%d", mon->mnum, x, y, mon->mx, mon->my, isok(mon->mx, mon->my) ? level.monsters[mon->mx][mon->my] == mon : -1, is_tame(mon));
+    
     /* normal map bounds are <1..COLNO-1,0..ROWNO-1> but sometimes
        vault guards (either living or dead) are parked at <0,0> */
-    if (!isok(x, y) && (x != 0 || y != 0 || !mon->isgd)) {
+    if (!isok(x, y) && (x != 0 || y != 0 || !is_mon_isgd(mon))) {
         impossible("trying to place monster (mnum=%d) at <%d,%d>", mon->mnum, x, y);
         x = y = 0;
     }
     if (mon == u.usteed
         /* special case is for convoluted vault guard handling */
-        || (DEADMONSTER(mon) && !(mon->isgd && x == 0 && y == 0))) {
+        || (DEADMONSTER(mon) && !(is_mon_isgd(mon) && x == 0 && y == 0))) {
         impossible("placing %s onto map (mnum=%d)?",
                    (mon == u.usteed) ? "steed" : "defunct monster", mon->mnum);
         return;
@@ -949,10 +954,12 @@ int x, y;
     if (level.monsters[x][y])
     {
         s_level* slev = Is_special(&u.uz);
-        impossible("placing monster (mnum=%d%s) over another (mnum=%d%s) at <%d,%d> on level (%d,%d,%s) [mklev=%d,mx=%d,my=%d,ux=%d,uy=%d]?", 
-            mon->mnum, mon->isshk ? ", shopkeeper" : mon->isnpc ? ", npc" : mon->ispriest ? ", priest" : mon->issmith ? ", smith" : "",
-            level.monsters[x][y]->mnum, level.monsters[x][y] == mon ? ", same" : "",
-            x, y, (int)u.uz.dnum, (int)u.uz.dlevel, slev ? slev->name : "normal", (int)in_mklev, mon->mx, mon->my, u.ux, u.uy);
+        impossible("placing monster (mnum=%d%s%s) over another (mnum=%d%s%s) at <%d,%d> on level (%d,%d,%s) [mklev=%d,mx=%d,my=%d,ux=%d,uy=%d,moves=%lld]?", 
+            mon->mnum, is_mon_isshk(mon) ? ", shopkeeper" : is_mon_isnpc(mon) ? ", npc" : is_mon_ispriest(mon) ? ", priest" : is_mon_issmith(mon) ? ", smith" : is_mon_isgd(mon) ? ", guard" : is_mon_isminion(mon) ? ", minion" : mon->wormno ? ", worm" : "",
+            is_tame(mon) ? ", tame" : ", nontame",
+            level.monsters[x][y]->mnum, level.monsters[x][y] == mon ? ", same" : mon->mnum == level.monsters[x][y]->mnum ? ", not same" : "",
+            is_tame(level.monsters[x][y]) ? ", tame" : ", nontame",
+            x, y, (int)u.uz.dnum, (int)u.uz.dlevel, slev ? slev->name : "normal", (int)in_mklev, mon->mx, mon->my, u.ux, u.uy, (long long)moves);
     }
     mon->mx = x, mon->my = y;
     level.monsters[x][y] = mon;

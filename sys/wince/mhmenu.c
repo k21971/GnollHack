@@ -24,11 +24,11 @@
 typedef struct mswin_menu_item {
     int glyph;
     ANY_P identifier;
-    CHAR_P accelerator;
-    CHAR_P group_accel;
+    char accelerator;
+    char group_accel;
     int attr;
     char str[NHMENU_STR_SIZE];
-    BOOLEAN_P presel;
+    boolean presel;
     int count;
     BOOL has_focus;
     BOOL has_tab;
@@ -225,6 +225,7 @@ mswin_menu_window_select_menu(HWND hWnd, int how, MENU_ITEM_P **_selected)
                         selected[sel_ind].item =
                             data->menu.items[i].identifier;
                         selected[sel_ind].count = data->menu.items[i].count;
+                        selected[sel_ind].itemflags = MENU_ITEMFLAGS_NONE;
                         sel_ind++;
                     }
                 }

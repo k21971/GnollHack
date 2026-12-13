@@ -7,7 +7,7 @@
 
 #include "hack.h"
 
-STATIC_VAR NEARDATA const char c_armor[] = "armor", c_suit[] = "suit",
+static NEARDATA const char c_armor[] = "armor", c_suit[] = "suit",
                            c_shirt[] = "shirt", c_robe[] = "robe",
                            c_bracers[] = "bracers", c_cloak[] = "cloak",
                            c_gloves[] = "gloves", c_boots[] = "boots",
@@ -15,85 +15,82 @@ STATIC_VAR NEARDATA const char c_armor[] = "armor", c_suit[] = "suit",
                            c_weapon[] = "weapon", c_sword[] = "sword", c_belt[] = "belt",
                            c_axe[] = "axe", c_that_[] = "that";
 
-STATIC_VAR NEARDATA const int64_t takeoff_order[] = {
+static NEARDATA const int64_t takeoff_order[] = {
     WORN_BLINDF,  W_WEP,      WORN_SHIELD, WORN_GLOVES, LEFT_RING,
     RIGHT_RING,   W_MISC,     W_MISC2,     W_MISC3,     W_MISC4,      W_MISC5,  
     WORN_BRACERS, WORN_CLOAK, WORN_HELMET, WORN_AMUL,   WORN_ROBE,   WORN_ARMOR,
     WORN_SHIRT,   WORN_BOOTS, W_SWAPWEP,   W_SWAPWEP2,   W_QUIVER,    0L
 };
 
-STATIC_VAR NEARDATA const int64_t wear_order[] = {
+static NEARDATA const int64_t wear_order[] = {
     WORN_SHIRT,   WORN_ARMOR,  WORN_ROBE,    WORN_SHIELD,  WORN_CLOAK,
     WORN_HELMET,  WORN_BOOTS,  WORN_GLOVES,  WORN_BRACERS, LEFT_RING,
     RIGHT_RING,   W_MISC,      W_MISC2,      W_MISC3,      W_MISC4,      W_MISC5,
     WORN_AMUL,    WORN_BLINDF, W_WEP,        W_SWAPWEP,    W_SWAPWEP2,   W_QUIVER,    0L
 };
 
-STATIC_DCL void FDECL(on_msg, (struct obj *));
-STATIC_DCL void FDECL(toggle_stealth, (struct obj *, int, int64_t, BOOLEAN_P));
-STATIC_DCL void FDECL(toggle_displacement, (struct obj *, int, int64_t, BOOLEAN_P));
-STATIC_PTR int NDECL(Armor_on);
-/* int NDECL(Boots_on); -- moved to extern.h */
-STATIC_PTR int NDECL(Cloak_on);
-STATIC_PTR int NDECL(Helmet_on);
-STATIC_PTR int NDECL(Gloves_on);
-STATIC_DCL void FDECL(wielding_corpse, (struct obj *, BOOLEAN_P, BOOLEAN_P, BOOLEAN_P));
-STATIC_PTR int NDECL(Shield_on);
-STATIC_PTR int NDECL(Shirt_on);
-STATIC_PTR int NDECL(Robe_on);
-STATIC_PTR int NDECL(Bracers_on);
-STATIC_PTR int FDECL(MiscellaneousItem_on, (struct obj*, int64_t));
-STATIC_DCL void NDECL(Amulet_on);
-STATIC_DCL void FDECL(Ring_off_or_gone, (struct obj *, BOOLEAN_P));
-STATIC_PTR int FDECL(select_off, (struct obj *));
-STATIC_PTR int FDECL(select_on, (struct obj*));
-STATIC_DCL struct obj *NDECL(do_takeoff);
-STATIC_PTR int NDECL(take_off);
-STATIC_DCL int FDECL(menu_remarm, (int));
-STATIC_DCL int FDECL(menu_wearmany, (int));
-STATIC_DCL void FDECL(count_worn_stuff, (struct obj **, BOOLEAN_P));
-STATIC_PTR int FDECL(accessory_or_armor_on, (struct obj *, BOOLEAN_P, int64_t, int*));
-STATIC_DCL void FDECL(already_wearing, (const char *));
-STATIC_DCL void FDECL(item_change_sex_and_useup, (struct obj*));
-STATIC_DCL int FDECL(already_wearing_with_exchange_prompt, (const char*, struct obj*, struct obj*));
-STATIC_DCL int FDECL(exchange_worn_item, (struct obj*, struct obj*, int64_t, int*));
-STATIC_DCL int FDECL(take_off_covering_and_wear, (struct obj*, int64_t, int*));
-STATIC_DCL int FDECL(add_wear_oid, (struct obj*, int64_t));
-STATIC_DCL void NDECL(activate_take_off);
-STATIC_DCL void NDECL(activate_wear);
-STATIC_DCL void FDECL(print_covering_items, (struct obj*, char*));
-STATIC_DCL boolean FDECL(is_armor_covered, (struct obj*));
-STATIC_DCL boolean NDECL(wear_precheck);
-STATIC_DCL int FDECL(wear_oid_bit_to_index, (int64_t));
+static void on_msg(struct obj *);
+static void toggle_stealth(struct obj *, int, int64_t, boolean);
+static void toggle_displacement(struct obj *, int, int64_t, boolean);
+static int Armor_on(void);
+/* int Boots_on(void); -- moved to extern.h */
+static int Cloak_on(void);
+static int Helmet_on(void);
+static int Gloves_on(void);
+static void wielding_corpse(struct obj *, boolean, boolean, boolean);
+static int Shield_on(void);
+static int Shirt_on(void);
+static int Robe_on(void);
+static int Bracers_on(void);
+static int MiscellaneousItem_on(struct obj*, int64_t);
+static void Amulet_on(void);
+static void Ring_off_or_gone(struct obj *, boolean);
+static int select_off(struct obj *);
+static int select_on(struct obj*);
+static struct obj *do_takeoff(void);
+static int take_off(void);
+static int menu_remarm(int);
+static int menu_wearmany(int);
+static void count_worn_stuff(struct obj **, boolean);
+static int accessory_or_armor_on(struct obj *, boolean, int64_t, int*);
+static void already_wearing(const char *);
+static void item_change_sex_and_useup(struct obj*);
+static int already_wearing_with_exchange_prompt(const char*, struct obj*, struct obj*);
+static int exchange_worn_item(struct obj*, struct obj*, int64_t, int*);
+static int take_off_covering_and_wear(struct obj*, int64_t, int*);
+static int add_wear_oid(struct obj*, int64_t);
+static void activate_take_off(void);
+static void activate_wear(void);
+static void print_covering_items(struct obj*, char*);
+static boolean is_armor_covered(struct obj*);
+static boolean wear_precheck(void);
+static int wear_oid_bit_to_index(int64_t);
+static void display_wear_interrupted_text(const char *);
 
 void
-off_msg(otmp)
-struct obj* otmp;
+off_msg(struct obj *otmp)
 {
     off_msg_with_flags(otmp, 0U);
 }
 
 void
-off_msg_with_flags(otmp, donameflags)
-struct obj *otmp;
-unsigned donameflags;
+off_msg_with_flags(struct obj *otmp, unsigned donameflags)
 {
     if (flags.verbose && otmp)
     {
         play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_TAKE_OFF);
-        You("were wearing %s.", doname_with_flags(otmp, donameflags, (char**)0, (char**)0));
+        You("were wearing %s.", doname_with_flags(otmp, donameflags, (char **)0, (char **)0));
     }
 }
 
 /* for items that involve no delay */
-STATIC_OVL void
-on_msg(otmp)
-struct obj *otmp;
+static void
+on_msg(struct obj *otmp)
 {
     if (flags.verbose && otmp) {
         char how[BUFSZ];
         /* call xname() before obj_is_pname(); formatting obj's name
-           might set obj->dknown and that affects the pname test */
+           might set is_obj_dknown(obj) and that affects the pname test */
         const char *otmp_name = xname(otmp);
 
         how[0] = '\0';
@@ -106,19 +103,16 @@ struct obj *otmp;
     }
 }
 
-STATIC_OVL boolean
-is_armor_covered(obj)
-struct obj* obj;
+static boolean
+is_armor_covered(struct obj *obj)
 {
     return ((obj == uarmo) && uarmc)
             || ((obj == uarm) && (uarmc || uarmo))
             || ((obj == uarmu) && (uarmc || uarmo || uarm));
 }
 
-STATIC_DCL void
-print_covering_items(obj, printbuf)
-struct obj* obj;
-char* printbuf;
+static void
+print_covering_items(struct obj *obj, char *printbuf)
 {
     if (!printbuf)
         return;
@@ -177,17 +171,17 @@ char* printbuf;
 
 /* starting equipment gets auto-worn at beginning of new game,
    and we don't want stealth or displacement feedback then */
-STATIC_VAR boolean initial_don = FALSE; /* manipulated in set_wear() */
+static boolean initial_don = FALSE; /* manipulated in set_wear() */
 
+/*
+ * Parameters:
+ *   oldprop: prop[].extrinsic, with obj->owornmask stripped by caller
+ */
 /* putting on or taking off an item which confers stealth;
    give feedback and discover it iff stealth state is changing */
-STATIC_OVL
+static
 void
-toggle_stealth(obj, otyp, oldprop, on)
-struct obj *obj;
-int otyp;
-int64_t oldprop; /* prop[].extrinsic, with obj->owornmask stripped by caller */
-boolean on;
+toggle_stealth(struct obj *obj, int otyp, int64_t oldprop, boolean on)
 {
     if (on ? initial_don : context.takeoff.cancelled_don)
         return;
@@ -209,7 +203,7 @@ boolean on;
         {
             if (obj ? !is_boots(obj) : otyp > 0 ? is_otyp_boots(otyp) : TRUE)
                 You("move very quietly.");
-            else if (Levitation || Flying)
+            else if (Levitating || Flying)
                 You("float imperceptibly.");
             else
                 You("walk very quietly.");
@@ -219,16 +213,16 @@ boolean on;
     }
 }
 
+/*
+ * Parameters:
+ *   oldprop: prop[].extrinsic, with obj->owornmask stripped by caller
+ */
 /* putting on or taking off an item which confers displacement;
    give feedback and discover it iff displacement state is changing *and*
    hero is able to see self (or sense monsters) */
-STATIC_OVL
+static
 void
-toggle_displacement(obj, otyp, oldprop, on)
-struct obj *obj;
-int otyp;
-int64_t oldprop; /* prop[].extrinsic, with obj->owornmask stripped by caller */
-boolean on;
+toggle_displacement(struct obj *obj, int otyp, int64_t oldprop, boolean on)
 {
     if (on ? initial_don : context.takeoff.cancelled_don)
         return;
@@ -265,7 +259,7 @@ boolean on;
  */
 
 int
-Boots_on(VOID_ARGS)
+Boots_on(void)
 {
     if (!uarmf)
         return 0;
@@ -290,12 +284,12 @@ Boots_on(VOID_ARGS)
         toggle_stealth(uarmf, uarmf->otyp, oldprop, TRUE);
         break;
     }
-    uarmf->known = 1; /* boots' +/- evident because of status line AC */
+    set_obj_known(uarmf, 1); /* boots' +/- evident because of status line AC */
     return 0;
 }
 
 int
-Boots_off(VOID_ARGS)
+Boots_off(void)
 {
     if (!uarmf)
         return 0;
@@ -303,14 +297,14 @@ Boots_off(VOID_ARGS)
     struct obj *otmp = uarmf;
     int otyp = otmp->otyp;
     int64_t oldprop = u.uprops[objects[otyp].oc_oprop].extrinsic & ~WORN_BOOTS;
-    boolean on_purpose = !context.mon_moving && otmp && !otmp->in_use;
+    boolean on_purpose = !context.mon_moving && otmp && !is_obj_in_use(otmp);
     boolean had_stone_res = Stone_resistance;
 
     if (flags.verbose && otmp)
         play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_TAKE_OFF);
 
     context.takeoff.mask &= ~W_ARMF;
-    /* For levitation, float_down() returns if Levitation, so we
+    /* For levitation, float_down() returns if Levitating, so we
      * must do a setworn() _before_ the levitation case.
      */
     int trackidx = add_to_obj_tracking(otmp);
@@ -321,7 +315,7 @@ Boots_off(VOID_ARGS)
     case WATER_WALKING_BOOTS:
         /* check for lava since fireproofed boots make it viable */
         if ((is_pool(u.ux, u.uy) || is_lava(u.ux, u.uy))
-            && !Levitation && !Flying && !is_clinger(youmonst.data)
+            && !Levitating && !Flying && !is_clinger(youmonst.data)
             && !context.takeoff.cancelled_don
             /* avoid recursive call to lava_effects() */
             && !iflags.in_lava_effects) {
@@ -340,8 +334,8 @@ Boots_off(VOID_ARGS)
     return 0;
 }
 
-STATIC_PTR int
-Cloak_on(VOID_ARGS)
+static int
+Cloak_on(void)
 {
     if (!uarmc)
         return 0;
@@ -365,17 +359,17 @@ Cloak_on(VOID_ARGS)
         pline("%s very tightly.", Tobjnam(uarmc, "fit"));
         break;
     }
-    uarmc->known = 1; /* cloak's +/- evident because of status line AC */
+    set_obj_known(uarmc, 1); /* cloak's +/- evident because of status line AC */
     return 0;
 }
 
 int
-Cloak_off(VOID_ARGS)
+Cloak_off(void)
 {
     struct obj *otmp = uarmc;
     int otyp = otmp->otyp;
     int64_t oldprop = u.uprops[objects[otyp].oc_oprop].extrinsic & ~WORN_CLOAK;
-    boolean on_purpose = !context.mon_moving && otmp && !otmp->in_use;
+    boolean on_purpose = !context.mon_moving && otmp && !is_obj_in_use(otmp);
     boolean had_stone_res = Stone_resistance;
 
     if (flags.verbose && otmp)
@@ -401,9 +395,9 @@ Cloak_off(VOID_ARGS)
     return 0;
 }
 
-STATIC_PTR
+static
 int
-Helmet_on(VOID_ARGS)
+Helmet_on(void)
 {
     if (flags.verbose && uarmh)
         play_simple_object_sound(uarmh, OBJECT_SOUND_TYPE_WEAR);
@@ -428,7 +422,7 @@ Helmet_on(VOID_ARGS)
         for (int i = 0; i <= 1; i++)
         {
             struct obj* wep = (i == 0 ? uwep : uarms);
-            if (wep && (artifact_light(wep) || has_obj_mythic_magical_light(wep) || (obj_shines_magical_light(wep) && !inappropriate_monster_character_type(&youmonst, wep))) && !wep->lamplit)
+            if (wep && (artifact_light(wep) || has_obj_mythic_magical_light(wep) || (obj_shines_magical_light(wep) && !inappropriate_monster_character_type(&youmonst, wep))) && !is_obj_lamplit(wep))
             {
                 begin_burn(wep, FALSE);
                 if (!Blind)
@@ -439,7 +433,7 @@ Helmet_on(VOID_ARGS)
         break;
     case DUNCE_CAP:
         /*
-        if (uarmh && !uarmh->cursed) {
+        if (uarmh && !is_obj_cursed(uarmh)) {
             if (Blind)
                 pline("%s for a moment.", Tobjnam(uarmh, "vibrate"));
             else
@@ -460,17 +454,17 @@ Helmet_on(VOID_ARGS)
         }
         break;
     }
-    uarmh->known = 1; /* helmet's +/- evident because of status line AC */
+    set_obj_known(uarmh, 1); /* helmet's +/- evident because of status line AC */
     return 0;
 }
 
 int
-Helmet_off(VOID_ARGS)
+Helmet_off(void)
 {
     if (!uarmh)
         return 0;
 
-    boolean on_purpose = !context.mon_moving && uarmh && !uarmh->in_use;
+    boolean on_purpose = !context.mon_moving && uarmh && !is_obj_in_use(uarmh);
     boolean had_stone_res = Stone_resistance;
     if (flags.verbose && uarmh)
         play_simple_object_sound(uarmh, OBJECT_SOUND_TYPE_TAKE_OFF);
@@ -493,9 +487,9 @@ Helmet_off(VOID_ARGS)
     return 0;
 }
 
-STATIC_PTR
+static
 int
-Gloves_on(VOID_ARGS)
+Gloves_on(void)
 {
     if (!uarmg)
         return 0;
@@ -503,14 +497,16 @@ Gloves_on(VOID_ARGS)
     if (flags.verbose && uarmg)
         play_simple_object_sound(uarmg, OBJECT_SOUND_TYPE_WEAR);
 
-    uarmg->known = 1; /* gloves' +/- evident because of status line AC */
+    set_obj_known(uarmg, 1); /* gloves' +/- evident because of status line AC */
     return 0;
 }
 
-STATIC_OVL void
-wielding_corpse(obj, voluntary, lostgloves, loststoneresistance)
-struct obj *obj;
-boolean voluntary, lostgloves, loststoneresistance; /* taking gloves off on purpose? */
+/*
+ * Parameters:
+ *   voluntary, lostgloves, loststoneresistance: taking gloves off on purpose?
+ */
+static void
+wielding_corpse(struct obj *obj, boolean voluntary, boolean lostgloves, boolean loststoneresistance)
 {
     char kbuf[BUFSZ];
 
@@ -546,9 +542,9 @@ boolean voluntary, lostgloves, loststoneresistance; /* taking gloves off on purp
 }
 
 int
-Gloves_off(VOID_ARGS)
+Gloves_off(void)
 {
-    boolean on_purpose = !context.mon_moving && uarmg && !uarmg->in_use;
+    boolean on_purpose = !context.mon_moving && uarmg && !is_obj_in_use(uarmg);
     boolean had_stone_res = Stone_resistance;
     if (flags.verbose && uarmg)
         play_simple_object_sound(uarmg, OBJECT_SOUND_TYPE_TAKE_OFF);
@@ -564,8 +560,8 @@ Gloves_off(VOID_ARGS)
     return 0;
 }
 
-STATIC_PTR int
-Shield_on(VOID_ARGS)
+static int
+Shield_on(void)
 {
     if (!uarms)
         return 0;
@@ -573,7 +569,7 @@ Shield_on(VOID_ARGS)
     if (flags.verbose && uarms)
         play_simple_object_sound(uarms, OBJECT_SOUND_TYPE_WEAR);
 
-    uarms->known = 1; /* shield's +/- evident because of status line AC */
+    set_obj_known(uarms, 1); /* shield's +/- evident because of status line AC */
 
     status_reassess();
 
@@ -581,7 +577,7 @@ Shield_on(VOID_ARGS)
 }
 
 int
-Shield_off(VOID_ARGS)
+Shield_off(void)
 {
     if (flags.verbose && uarms)
         play_simple_object_sound(uarms, OBJECT_SOUND_TYPE_TAKE_OFF);
@@ -595,8 +591,8 @@ Shield_off(VOID_ARGS)
     return 0;
 }
 
-STATIC_PTR int
-Shirt_on(VOID_ARGS)
+static int
+Shirt_on(void)
 {
     if (!uarmu)
         return 0;
@@ -604,14 +600,14 @@ Shirt_on(VOID_ARGS)
     if (flags.verbose && uarmu)
         play_simple_object_sound(uarmu, OBJECT_SOUND_TYPE_WEAR);
 
-    uarmu->known = 1; /* shirt's +/- evident because of status line AC */
+    set_obj_known(uarmu, 1); /* shirt's +/- evident because of status line AC */
     return 0;
 }
 
 int
-Shirt_off(VOID_ARGS)
+Shirt_off(void)
 {
-    boolean on_purpose = !context.mon_moving && uarmu && !uarmu->in_use;
+    boolean on_purpose = !context.mon_moving && uarmu && !is_obj_in_use(uarmu);
     boolean had_stone_res = Stone_resistance;
     if (flags.verbose && uarmu)
         play_simple_object_sound(uarmu, OBJECT_SOUND_TYPE_TAKE_OFF);
@@ -626,8 +622,8 @@ Shirt_off(VOID_ARGS)
     return 0;
 }
 
-STATIC_PTR int
-Robe_on(VOID_ARGS)
+static int
+Robe_on(void)
 {
     if (!uarmo)
         return 0;
@@ -635,14 +631,14 @@ Robe_on(VOID_ARGS)
     if (flags.verbose && uarmo)
         play_simple_object_sound(uarmo, OBJECT_SOUND_TYPE_WEAR);
 
-    uarmo->known = 1; /* shirt's +/- evident because of status line AC */
+    set_obj_known(uarmo, 1); /* shirt's +/- evident because of status line AC */
     return 0;
 }
 
 int
-Robe_off(VOID_ARGS)
+Robe_off(void)
 {
-    boolean on_purpose = !context.mon_moving && uarmo && !uarmo->in_use;
+    boolean on_purpose = !context.mon_moving && uarmo && !is_obj_in_use(uarmo);
     boolean had_stone_res = Stone_resistance;
     if (flags.verbose && uarmo)
         play_simple_object_sound(uarmo, OBJECT_SOUND_TYPE_TAKE_OFF);
@@ -656,8 +652,8 @@ Robe_off(VOID_ARGS)
     return 0;
 }
 
-STATIC_PTR int
-Bracers_on(VOID_ARGS)
+static int
+Bracers_on(void)
 {
     if (!uarmb)
         return 0;
@@ -665,14 +661,14 @@ Bracers_on(VOID_ARGS)
     if (flags.verbose && uarmb)
         play_simple_object_sound(uarmb, OBJECT_SOUND_TYPE_WEAR);
 
-    uarmb->known = 1;
+    set_obj_known(uarmb, 1);
     return 0;
 }
 
 int
-Bracers_off(VOID_ARGS)
+Bracers_off(void)
 {
-    boolean on_purpose = !context.mon_moving && uarmb && !uarmb->in_use;
+    boolean on_purpose = !context.mon_moving && uarmb && !is_obj_in_use(uarmb);
     boolean had_stone_res = Stone_resistance;
     if (flags.verbose && uarmb)
         play_simple_object_sound(uarmb, OBJECT_SOUND_TYPE_TAKE_OFF);
@@ -686,10 +682,8 @@ Bracers_off(VOID_ARGS)
     return 0;
 }
 
-STATIC_PTR int
-MiscellaneousItem_on(ud, wearslotmask)
-struct obj* ud;
-int64_t wearslotmask;
+static int
+MiscellaneousItem_on(struct obj *ud, int64_t wearslotmask)
 {
     /* Wear slot mask added to find out the situation before wearing */
     if (!ud)
@@ -724,13 +718,12 @@ int64_t wearslotmask;
 }
 
 int
-MiscellaneousItem_off(ud)
-struct obj* ud;
+MiscellaneousItem_off(struct obj *ud)
 {
     if (!ud)
         return 0;
 
-    boolean on_purpose = !context.mon_moving && ud && !ud->in_use;
+    boolean on_purpose = !context.mon_moving && ud && !is_obj_in_use(ud);
     boolean had_stone_res = Stone_resistance;
     if (flags.verbose && ud)
         play_simple_object_sound(ud, OBJECT_SOUND_TYPE_TAKE_OFF);
@@ -752,9 +745,9 @@ struct obj* ud;
     return 0;
 }
 
-STATIC_PTR
+static
 int
-Armor_on(VOID_ARGS)
+Armor_on(void)
 {
     if (!uarm)
         return 0;
@@ -766,14 +759,14 @@ Armor_on(VOID_ARGS)
      * suits are set up as intrinsics (actually 'extrinsics') by setworn()
      * which is called by armor_or_accessory_on() before Armor_on().
      */
-    uarm->known = 1; /* suit's +/- evident because of status line AC */
+    set_obj_known(uarm, 1); /* suit's +/- evident because of status line AC */
     return 0;
 }
 
 int
-Armor_off(VOID_ARGS)
+Armor_off(void)
 {
-    boolean on_purpose = !context.mon_moving && uarm && !uarm->in_use;
+    boolean on_purpose = !context.mon_moving && uarm && !is_obj_in_use(uarm);
     boolean had_stone_res = Stone_resistance;
     if (flags.verbose && uarm)
         play_simple_object_sound(uarm, OBJECT_SOUND_TYPE_TAKE_OFF);
@@ -793,7 +786,7 @@ Armor_off(VOID_ARGS)
  * repeating.]
  */
 int
-Armor_gone()
+Armor_gone(void)
 {
     context.takeoff.mask &= ~W_ARM;
     (void)setnotworn(uarm);
@@ -801,8 +794,8 @@ Armor_gone()
     return 0;
 }
 
-STATIC_OVL void
-Amulet_on()
+static void
+Amulet_on(void)
 {
     if (!uamul)
         return;
@@ -844,12 +837,12 @@ Amulet_on()
 }
 
 void
-Amulet_off()
+Amulet_off(void)
 {
     if (!uamul)
         return;
 
-    boolean on_purpose = !context.mon_moving && uamul && !uamul->in_use;
+    boolean on_purpose = !context.mon_moving && uamul && !is_obj_in_use(uamul);
     boolean had_stone_res = Stone_resistance;
     if (flags.verbose && uamul)
         play_simple_object_sound(uamul, OBJECT_SOUND_TYPE_TAKE_OFF);
@@ -875,10 +868,9 @@ Amulet_off()
     return;
 }
 
-STATIC_OVL
+static
 void
-item_change_sex_and_useup(uitem)
-struct obj* uitem;
+item_change_sex_and_useup(struct obj *uitem)
 {
     if (!uitem)
         return;
@@ -908,7 +900,7 @@ struct obj* uitem;
     }
     play_sfx_sound(SFX_ITEM_CRUMBLES_TO_DUST);
     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s disintegrates!", The(cxname(uitem)));
-    if (orig_sex == poly_gender() && uitem->dknown
+    if (orig_sex == poly_gender() && is_obj_dknown(uitem)
         && !objects[uitem->otyp].oc_name_known
         && !objects[uitem->otyp].oc_uname)
         docall(uitem, dcbuf);
@@ -918,10 +910,7 @@ struct obj* uitem;
 }
 
 void
-mon_item_change_sex_and_useup(mon, uitem, creation)
-struct monst* mon;
-struct obj* uitem;
-boolean creation; 
+mon_item_change_sex_and_useup(struct monst *mon, struct obj *uitem, boolean creation)
 {
     if (!mon || !uitem)
         return;
@@ -937,18 +926,18 @@ boolean creation;
     if (mon->mprops[UNCHANGING])
         return;
 
-    unsigned orig_sex = mon->female;
+    unsigned orig_sex = is_mon_female(mon);
     if (!(is_male(mon->data) || is_female(mon->data) || is_neuter(mon->data)))
-        mon->female = !mon->female;
+        set_mon_female(mon, !is_mon_female(mon));
 
     if (!creation && canseemon(mon))
     {
         /* Don't use same message as polymorph */
-        if (orig_sex != mon->female) {
+        if (orig_sex != is_mon_female(mon)) {
             makeknown(uitem->otyp);
             play_sfx_sound_at_location(SFX_SEX_CHANGE, mon->mx, mon->my);
             Sprintf(dcbuf, "%s is suddenly very %s!", Monnam(mon),
-                mon->female ? "feminine" : "masculine");
+                is_mon_female(mon) ? "feminine" : "masculine");
             pline_ex1(ATR_NONE, CLR_MSG_ATTENTION, dcbuf);
         }
         else
@@ -961,7 +950,7 @@ boolean creation;
         }
         play_sfx_sound_at_location(SFX_ITEM_CRUMBLES_TO_DUST, mon->mx, mon->my);
         pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s disintegrates!", The(cxname(uitem)));
-        if (orig_sex == mon->female && uitem->dknown
+        if (orig_sex == is_mon_female(mon) && is_obj_dknown(uitem)
             && !objects[uitem->otyp].oc_name_known
             && !objects[uitem->otyp].oc_uname)
             docall(uitem, dcbuf);
@@ -974,9 +963,7 @@ boolean creation;
 
 /* handle ring discovery; comparable to learnwand() */
 void
-learnring(ring, observed)
-struct obj *ring;
-boolean observed;
+learnring(struct obj *ring, boolean observed)
 {
     int ringtype = ring->otyp;
 
@@ -987,8 +974,8 @@ boolean observed;
            mark this ring as having been seen (no need for makeknown);
            otherwise if we have seen this ring, discover its type */
         if (objects[ringtype].oc_name_known)
-            ring->dknown = 1;
-        else if (ring->dknown)
+            set_obj_dknown(ring, 1);
+        else if (is_obj_dknown(ring))
             makeknown(ringtype);
 #if 0 /* see learnwand() */
         else
@@ -997,9 +984,9 @@ boolean observed;
 
         /* make enchantment of charged ring known (might be +0) and update
        perm invent window if we've seen this ring and know its type */
-        if (ring->dknown && objects[ringtype].oc_name_known) {
+        if (is_obj_dknown(ring) && objects[ringtype].oc_name_known) {
             if (objects[ringtype].oc_enchantable)
-                ring->known = 1;
+                set_obj_known(ring, 1);
             update_inventory();
         }
 
@@ -1008,8 +995,7 @@ boolean observed;
 }
 
 void
-Ring_on(obj)
-register struct obj *obj;
+Ring_on(struct obj *obj)
 {
     if (!obj)
         return;
@@ -1050,10 +1036,8 @@ register struct obj *obj;
     return;
 }
 
-STATIC_OVL void
-Ring_off_or_gone(obj, gone)
-register struct obj *obj;
-boolean gone;
+static void
+Ring_off_or_gone(struct obj *obj, boolean gone)
 {
     if (!obj)
         return;
@@ -1086,22 +1070,19 @@ boolean gone;
 }
 
 void
-Ring_off(obj)
-struct obj *obj;
+Ring_off(struct obj *obj)
 {
     Ring_off_or_gone(obj, FALSE);
 }
 
 void
-Ring_gone(obj)
-struct obj *obj;
+Ring_gone(struct obj *obj)
 {
     Ring_off_or_gone(obj, TRUE);
 }
 
 void
-Blindf_on(otmp)
-struct obj *otmp;
+Blindf_on(struct obj *otmp)
 {
     /* blindfold might be wielded; release it for wearing */
     boolean ogone = FALSE;
@@ -1115,8 +1096,7 @@ struct obj *otmp;
 }
 
 void
-Blindf_off(otmp)
-struct obj *otmp;
+Blindf_off(struct obj *otmp)
 {
     boolean was_blind = Blind;
 
@@ -1137,11 +1117,14 @@ struct obj *otmp;
     }
 }
 
+/*
+ * Parameters:
+ *   obj: if null, do all worn items; otherwise just obj itself
+ */
 /* called in moveloop()'s prologue to set side-effects of worn start-up items;
    also used by poly_obj() when a worn item gets transformed */
 void
-set_wear(obj)
-struct obj *obj; /* if null, do all worn items; otherwise just obj itself */
+set_wear(struct obj *obj)
 {
     initial_don = !obj;
 
@@ -1189,8 +1172,7 @@ struct obj *obj; /* if null, do all worn items; otherwise just obj itself */
 /* check whether the target object is currently being put on (or taken off--
    also checks for doffing--[why?]) */
 boolean
-donning(otmp)
-struct obj *otmp;
+donning(struct obj *otmp)
 {
     boolean result = FALSE;
 
@@ -1223,8 +1205,7 @@ struct obj *otmp;
    so that stop_donning() and steal() can vary messages and doname()
    can vary "(being worn)" suffix */
 boolean
-doffing(otmp)
-struct obj *otmp;
+doffing(struct obj *otmp)
 {
     int64_t what = context.takeoff.what;
     boolean result = FALSE;
@@ -1284,9 +1265,7 @@ struct obj *otmp;
 /* despite their names, cancel_don() and cancel_doff() both apply to both
    donning and doffing... */
 void
-cancel_doff(obj, slotmask)
-struct obj *obj;
-int64_t slotmask;
+cancel_doff(struct obj *obj, int64_t slotmask)
 {
     /* Called by setworn() for old item in specified slot or by setnotworn()
      * for specified item.  We don't want to call cancel_don() if we got
@@ -1305,7 +1284,7 @@ int64_t slotmask;
 /* despite their names, cancel_don() and cancel_doff() both apply to both
    donning and doffing... */
 void
-cancel_don()
+cancel_don(void)
 {
     /* the piece of armor we were donning/doffing has vanished, so stop
      * wasting time on it (and don't dereference it when donning would
@@ -1314,7 +1293,7 @@ cancel_don()
     context.takeoff.cancelled_don =
         (afternmv == Boots_on || afternmv == Helmet_on
          || afternmv == Gloves_on || afternmv == Armor_on);
-    afternmv = (int NDECL((*))) 0;
+    afternmv = (int (*)(void)) 0;
     nomovemsg = (char *) 0;
     nomovemsg_attr = ATR_NONE;
     nomovemsg_color = NO_COLOR;
@@ -1325,10 +1304,13 @@ cancel_don()
     context.wear.what = 0L;
 }
 
+/*
+ * Parameters:
+ *   stolenobj: no message if stolenobj is already being doffing
+ */
 /* called by steal() during theft from hero; interrupt donning/doffing */
 int
-stop_donning(stolenobj)
-struct obj *stolenobj; /* no message if stolenobj is already being doffing */
+stop_donning(struct obj *stolenobj)
 {
     char buf[BUFSZ];
     struct obj *otmp;
@@ -1348,7 +1330,7 @@ struct obj *stolenobj; /* no message if stolenobj is already being doffing */
     cancel_don();
     /* don't want <armor>_on() or <armor>_off() being called
        by unmul() since the on or off action isn't completing */
-    afternmv = (int NDECL((*))) 0;
+    afternmv = (int (*)(void)) 0;
     if (putting_on || otmp != stolenobj) {
         Sprintf(buf, "You stop %s %s.",
                 putting_on ? "putting on" : "taking off",
@@ -1358,6 +1340,8 @@ struct obj *stolenobj; /* no message if stolenobj is already being doffing */
         result = -multi; /* remember this before calling unmul() */
     }
     unmul_ex(ATR_NONE, CLR_MSG_WARNING, buf);
+    if (buf[0])
+        display_wear_interrupted_text(putting_on ? "wearing" : "disrobing");
     /* while putting on, item becomes worn immediately but side-effects are
        deferred until the delay expires; when interrupted, make it unworn
        (while taking off, item stays worn until the delay expires; when
@@ -1368,21 +1352,58 @@ struct obj *stolenobj; /* no message if stolenobj is already being doffing */
     return result;
 }
 
+static int64_t last_shown_move = 0;
+
+/* at most one per turn, since steal() calls both stop_donning() and stop_occupation() */
+static void
+display_wear_interrupted_text(const char *verb)
+{
+    char txtbuf[BUFSZ];
+
+    if (!verb || !*verb || last_shown_move == moves)
+        return;
+
+    last_shown_move = moves;
+    play_sfx_sound(SFX_WARNING);
+    if (!(windowprocs.wincap2 & WC2_SCREEN_TEXT))
+        return;
+
+    Sprintf(txtbuf, "%s interrupted", verb);
+    (void) upstart(txtbuf);
+    /* 2UL shows it as a condition text */
+    display_screen_text(txtbuf, (const char *) 0, (const char *) 0, SCREEN_TEXT_ACTION_INTERRUPTED, ATR_NONE,
+                        NO_COLOR, 2UL);
+}
+
+/* called by stop_occupation() before the occupation is cleared */
+void
+take_off_occupation_interrupted(void)
+{
+    if (occupation != take_off)
+        return;
+
+    display_wear_interrupted_text(!strcmp(context.takeoff.disrobing, "adjusting your equipment")
+                                      ? "equipping"
+                                      : context.takeoff.disrobing);
+}
+
 /* both 'clothes' and 'accessories' now include both armor and accessories;
    TOOL_CLASS is for eyewear, FOOD_CLASS is for MEAT_RING */
-STATIC_VAR NEARDATA const char clothes[] = {
+static NEARDATA const char clothes[] = {
     ARMOR_CLASS, RING_CLASS, AMULET_CLASS, MISCELLANEOUS_CLASS, TOOL_CLASS, FOOD_CLASS, 0
 };
-STATIC_VAR NEARDATA const char accessories[] = {
+static NEARDATA const char accessories[] = {
     RING_CLASS, AMULET_CLASS, MISCELLANEOUS_CLASS, TOOL_CLASS, FOOD_CLASS, ARMOR_CLASS, 0
 };
-STATIC_VAR NEARDATA int Narmorpieces, Naccessories;
+static NEARDATA int Narmorpieces, Naccessories;
 
+/*
+ * Parameters:
+ *   which: caller wants this when count is 1
+ */
 /* assign values to Narmorpieces and Naccessories */
-STATIC_OVL void
-count_worn_stuff(which, accessorizing)
-struct obj **which; /* caller wants this when count is 1 */
-boolean accessorizing;
+static void
+count_worn_stuff(struct obj **which, boolean accessorizing)
 {
     struct obj *otmp;
 
@@ -1427,8 +1448,7 @@ boolean accessorizing;
 /* take off one piece or armor or one accessory;
    shared by dotakeoff('T') and doremring('R') */
 int
-armor_or_accessory_off(obj)
-struct obj *obj;
+armor_or_accessory_off(struct obj *obj)
 {
     if (!(obj->owornmask & (W_ARMOR | W_ACCESSORY))) {
         play_sfx_sound(SFX_GENERAL_CANNOT);
@@ -1506,8 +1526,7 @@ struct obj *obj;
 }
 
 void
-check_wielded_cockatrice(on_purpose, lostgloves, loststoneresistance)
-boolean on_purpose, lostgloves, loststoneresistance;
+check_wielded_cockatrice(boolean on_purpose, boolean lostgloves, boolean loststoneresistance)
 {
     if (!uarmg && !Stone_resistance)
     {
@@ -1545,7 +1564,7 @@ boolean on_purpose, lostgloves, loststoneresistance;
 
 /* the 'T' command */
 int
-dotakeoff()
+dotakeoff(void)
 {
     struct obj *otmp = (struct obj *) 0;
 
@@ -1606,7 +1625,7 @@ dotakeoff()
 
 /* the 'R' command */
 int
-doremring()
+doremring(void)
 {
     struct obj *otmp = 0;
 
@@ -1625,16 +1644,14 @@ doremring()
 
 /* Check if something worn is cursed _and_ unremovable. */
 int
-cursed(otmp, verbose)
-register struct obj *otmp;
-boolean verbose;
+cursed(struct obj *otmp, boolean verbose)
 {
     if (!otmp) {
         impossible("cursed without otmp");
         return 0;
     }
     /* Curses, like chickens, come home to roost. */
-    if ((otmp == uwep) ? welded(otmp, &youmonst) : (int) otmp->cursed && !cursed_items_are_positive(youmonst.data))
+    if ((otmp == uwep) ? welded(otmp, &youmonst) : (int) is_obj_cursed(otmp) && !cursed_items_are_positive(youmonst.data))
     {
         boolean use_plural = (is_boots(otmp) || is_gloves(otmp) || is_bracers(otmp)
                                || otmp->quan > 1L);
@@ -1644,9 +1661,9 @@ boolean verbose;
             You_ex(ATR_NONE, CLR_MSG_WARNING, "can't remove %s.  %s cursed.", thecxname(otmp), use_plural ? "They are" : "It is");
         else
             You_ex(ATR_NONE, CLR_MSG_WARNING, "can't.  %s cursed.", use_plural ? "They are" : "It is");
-        if (!otmp->bknown)
+        if (!is_obj_bknown(otmp))
         {
-            otmp->bknown = TRUE;
+            set_obj_bknown(otmp, TRUE);
             update_inventory();
         }
         return 1;
@@ -1655,10 +1672,9 @@ boolean verbose;
 }
 
 int
-armoroff(otmp)
-register struct obj *otmp;
+armoroff(struct obj *otmp)
 {
-    register int delay = -objects[otmp->otyp].oc_delay;
+    int delay = -objects[otmp->otyp].oc_delay;
 
     if (cursed(otmp, TRUE))
         return 0;
@@ -1753,17 +1769,14 @@ register struct obj *otmp;
     return 1;
 }
 
-STATIC_OVL void
-already_wearing(cc)
-const char *cc;
+static void
+already_wearing(const char *cc)
 {
     (void)already_wearing_with_exchange_prompt(cc, (struct obj*)0, (struct obj*)0);
 }
 
-STATIC_OVL int
-already_wearing_with_exchange_prompt(cc, obj, curobj)
-const char* cc;
-struct obj* obj, *curobj;
+static int
+already_wearing_with_exchange_prompt(const char *cc, struct obj *obj, struct obj *curobj)
 {
     if (flags.exchange_prompt && obj && curobj && curobj->owornmask && !(obj->owornmask & W_ARMOR))
     {
@@ -1792,8 +1805,8 @@ struct obj* obj, *curobj;
     return 0;
 }
 
-STATIC_OVL void
-activate_take_off(VOID_ARGS)
+static void
+activate_take_off(void)
 {
     if (context.takeoff.mask)
     {
@@ -1810,8 +1823,8 @@ activate_take_off(VOID_ARGS)
     }
 }
 
-STATIC_OVL void
-activate_wear(VOID_ARGS)
+static void
+activate_wear(void)
 {
     if (context.wear.mask)
     {
@@ -1829,11 +1842,8 @@ activate_wear(VOID_ARGS)
 }
 
 
-STATIC_OVL int
-exchange_worn_item(obj, curobj, mask, result_style_ptr)
-struct obj* obj, *curobj;
-int64_t mask;
-int* result_style_ptr;
+static int
+exchange_worn_item(struct obj *obj, struct obj *curobj, int64_t mask, int *result_style_ptr)
 {
     if (!obj)
         return 0;
@@ -1972,20 +1982,15 @@ int* result_style_ptr;
     return 0;
 }
 
-STATIC_OVL int
-take_off_covering_and_wear(obj, mask, result_style_ptr)
-struct obj* obj;
-int64_t mask;
-int* result_style_ptr;
+static int
+take_off_covering_and_wear(struct obj *obj, int64_t mask, int *result_style_ptr)
 {
     return exchange_worn_item(obj, (struct obj*)0, mask, result_style_ptr);
 }
 
-STATIC_OVL
+static
 int
-add_wear_oid(obj, bit)
-struct obj* obj;
-int64_t bit;
+add_wear_oid(struct obj *obj, int64_t bit)
 {
     int idx = wear_oid_bit_to_index(bit);
     if (idx < 0)
@@ -1995,9 +2000,8 @@ int64_t bit;
     return 1;
 }
 
-STATIC_OVL
-int wear_oid_bit_to_index(bit)
-int64_t bit;
+static
+int wear_oid_bit_to_index(int64_t bit)
 {
     int idx = -1, i;
     for (i = 0; i < WEAR_OID_BITS; i++)
@@ -2017,12 +2021,7 @@ int64_t bit;
  * output: mask (otmp's armor type)
  */
 int
-canwearobj(otmp, mask, noisy, constructing_letters, result_style_ptr)
-struct obj *otmp;
-int64_t *mask;
-boolean noisy;
-boolean constructing_letters;
-int* result_style_ptr;
+canwearobj(struct obj *otmp, int64_t *mask, boolean noisy, boolean constructing_letters, int *result_style_ptr)
 {
     int err = 0;
     const char *which;
@@ -2458,12 +2457,8 @@ int* result_style_ptr;
     return !err;
 }
 
-STATIC_OVL int
-accessory_or_armor_on(obj, in_takeoff_wear, set_mask, result_style_ptr)
-struct obj *obj;
-boolean in_takeoff_wear;
-int64_t set_mask;
-int* result_style_ptr;
+static int
+accessory_or_armor_on(struct obj *obj, boolean in_takeoff_wear, int64_t set_mask, int *result_style_ptr)
 {
     int64_t mask = 0L;
     boolean armor, ring, eyewear;
@@ -2520,7 +2515,7 @@ int* result_style_ptr;
                       humanoid(youmonst.data) ? "ring-" : "",
                       makeplural(body_part(FINGER)));
 
-                if (flags.exchange_prompt && !(!cursed_items_are_positive_mon(&youmonst) && uleft->cursed && uleft->bknown && uright->cursed && uright->bknown))
+                if (flags.exchange_prompt && !(!cursed_items_are_positive_mon(&youmonst) && is_obj_cursed(uleft) && is_obj_bknown(uleft) && is_obj_cursed(uright) && is_obj_bknown(uright)))
                 {
                     struct obj* remove_obj = 0;
                     char tbuf[BUFSZ] = "";
@@ -2592,12 +2587,12 @@ int* result_style_ptr;
                     } while (!mask);
                 }
             }
-            if (uarmg && uarmg->cursed) 
+            if (uarmg && is_obj_cursed(uarmg)) 
             {
-                res = !uarmg->bknown;
-                if (!uarmg->bknown)
+                res = !is_obj_bknown(uarmg);
+                if (!is_obj_bknown(uarmg))
                 {
-                    uarmg->bknown = TRUE;
+                    set_obj_bknown(uarmg, TRUE);
                     update_inventory();
                 }
                 play_sfx_sound(SFX_GENERAL_CANNOT);
@@ -2607,7 +2602,7 @@ int* result_style_ptr;
 
             if (uwep) 
             {
-                res = !uwep->bknown; /* check this before calling welded() */
+                res = !is_obj_bknown(uwep); /* check this before calling welded() */
                 if ((mask == RIGHT_RING || bimanual(uwep)) && welded(uwep, &youmonst)) 
                 {
                     const char *hand = body_part(HAND);
@@ -2725,14 +2720,14 @@ int* result_style_ptr;
         if (!ogone)
         {
             /*
- * Setting obj->known=1 is done because setworn() causes hero's AC
+ * Setting set_obj_known(obj, 1 is done because setworn() causes hero's AC)
  * to change so armor's +/- value is evident via the status line.
  * We used to set it here because of that, but then it would stick
  * if a nymph stole the armor before it was fully worn.  Delay it
  * until the aftermv action.  The player may still know this armor's
  * +/- amount if donning gets interrupted, but the hero won't.
  *
-obj->known = 1;
+set_obj_known(obj, 1);
  */
             setworn(obj, mask);
             /* if there's no delay, we'll execute 'aftermv' immediately */
@@ -2844,8 +2839,8 @@ obj->known = 1;
     return 1 + added_time;
 }
 
-STATIC_OVL
-boolean wear_precheck(VOID_ARGS)
+static
+boolean wear_precheck(void)
 {
     /* cantweararm() checks for suits of armor, not what we want here;
        verysmall() or nohands() checks for shields, gloves, etc... */
@@ -2868,7 +2863,7 @@ boolean wear_precheck(VOID_ARGS)
 
 /* the 'W' command */
 int
-dowear()
+dowear(void)
 {
     if (!wear_precheck())
         return 0;
@@ -2878,7 +2873,7 @@ dowear()
 
 /* the 'P' command */
 int
-doputon()
+doputon(void)
 {
     struct obj *otmp;
 
@@ -2900,7 +2895,7 @@ doputon()
 
 /* calculate current magic cancellation */
 void
-find_mc()
+find_mc(void)
 {
     u.umc = magic_negation(&youmonst);
     context.botl = 1;
@@ -2909,7 +2904,7 @@ find_mc()
 
 /* calculate current armor class */
 void
-find_ac()
+find_ac(void)
 {
     int uac = 0; /* base armor class for current form */
     int uac_natural_base = mons[u.umonnum].ac; /* base armor class for current form */
@@ -3013,7 +3008,7 @@ find_ac()
 }
 
 int
-get_role_AC_bonus(VOID_ARGS)
+get_role_AC_bonus(void)
 {
     if (Role_if(PM_MONK) && !Upolyd && !uarm && (!uarms || is_launcher(uarms)) && (!uwep || is_launcher(uwep)))
         return u.ulevel / 4;
@@ -3022,7 +3017,7 @@ get_role_AC_bonus(VOID_ARGS)
 }
 
 int
-get_role_MC_bonus(VOID_ARGS)
+get_role_MC_bonus(void)
 {
     if (Role_if(PM_MONK) && !Upolyd && !uarm && (!uarms || is_launcher(uarms)) && (!uwep || is_launcher(uwep)))
         return u.ulevel / 12;
@@ -3031,16 +3026,16 @@ get_role_MC_bonus(VOID_ARGS)
 }
 
 void
-glibr()
+glibr(void)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     int xfl = 0;
     boolean leftfall, rightfall, wastwoweap = FALSE;
     const char *otherwep = 0, *thiswep, *which, *hand;
 
-    leftfall = (uleft && !uleft->cursed
+    leftfall = (uleft && !is_obj_cursed(uleft)
                 && (!uwep || !welded(uwep, &youmonst) || !bimanual(uwep)));
-    rightfall = (uright && !uright->cursed && (!welded(uwep, &youmonst)));
+    rightfall = (uright && !is_obj_cursed(uright) && (!welded(uwep, &youmonst)));
     if (!uarmg && (leftfall || rightfall) && !nolimbs(youmonst.data)) {
         /* changed so cursed rings don't fall off, GAN 10/30/86 */
         Your("%s off your %s.",
@@ -3124,10 +3119,9 @@ glibr()
 }
 
 struct obj *
-some_armor(victim)
-struct monst *victim;
+some_armor(struct monst *victim)
 {
-    register struct obj *otmph, *otmp;
+    struct obj *otmph, *otmp;
 
     otmph = (victim == &youmonst) ? uarmc : which_armor(victim, W_ARMC);
     if (!otmph)
@@ -3157,9 +3151,7 @@ struct monst *victim;
 
 /* used for praying to check and fix levitation trouble */
 struct obj *
-stuck_ring(ring, otyp)
-struct obj *ring;
-int otyp;
+stuck_ring(struct obj *ring, int otyp)
 {
     if (ring != uleft && ring != uright) {
         impossible("stuck_ring: neither left nor right?");
@@ -3170,13 +3162,13 @@ int otyp;
         /* reasons ring can't be removed match those checked by select_off();
            limbless case has extra checks because ordinarily it's temporary */
         if (nolimbs(youmonst.data) && uamul
-            && uamul->otyp == AMULET_OF_UNCHANGING && uamul->cursed)
+            && uamul->otyp == AMULET_OF_UNCHANGING && is_obj_cursed(uamul))
             return uamul;
         if (welded(uwep, &youmonst) && (ring == uright || bimanual(uwep)))
             return uwep;
-        if (uarmg && uarmg->cursed)
+        if (uarmg && is_obj_cursed(uarmg))
             return uarmg;
-        if (ring->cursed)
+        if (is_obj_cursed(ring))
             return ring;
     }
     /* either no ring or not right type or nothing prevents its removal */
@@ -3185,23 +3177,29 @@ int otyp;
 
 /* also for praying; find worn item that confers "Unchanging" attribute */
 struct obj *
-unchanger()
+unchanger(void)
 {
     if (uamul && uamul->otyp == AMULET_OF_UNCHANGING)
         return uamul;
     return 0;
 }
 
-STATIC_PTR
+static
 int
-select_off(otmp)
-register struct obj *otmp;
+select_off(struct obj *otmp)
 {
     struct obj *why;
     char buf[BUFSZ];
 
     if (!otmp)
         return 0;
+
+    if (otmp == uskin) {
+        play_sfx_sound(SFX_GENERAL_CANNOT);
+        You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "take %s off; it's merged with your skin.", yname(uskin));
+        return 0;
+    }
+
     *buf = '\0'; /* lint suppression */
 
     /* special ring checks */
@@ -3215,16 +3213,16 @@ register struct obj *otmp;
         if (welded(uwep, &youmonst) && (otmp == uright || bimanual(uwep))) {
             Sprintf(buf, "free a weapon %s", body_part(HAND));
             why = uwep;
-        } else if (uarmg && uarmg->cursed) {
+        } else if (uarmg && is_obj_cursed(uarmg)) {
             Sprintf(buf, "take off your %s", c_gloves);
             why = uarmg;
         }
         if (why) {
             play_sfx_sound(SFX_GENERAL_CANNOT);
             You_ex(ATR_NONE, CLR_MSG_WARNING, "cannot %s to remove the ring.", buf);
-            if (!why->bknown)
+            if (!is_obj_bknown(why))
             {
-                why->bknown = TRUE;
+                set_obj_bknown(why, TRUE);
                 update_inventory();
             }
             return 0;
@@ -3236,9 +3234,9 @@ register struct obj *otmp;
             play_sfx_sound(SFX_GENERAL_CANNOT);
             You_ex(ATR_NONE, CLR_MSG_WARNING, "are unable to take off your %s while wielding that %s.",
                 c_gloves, is_sword(uwep) ? c_sword : c_weapon);
-            if (!uwep->bknown)
+            if (!is_obj_bknown(uwep))
             {
-                uwep->bknown = TRUE;
+                set_obj_bknown(uwep, TRUE);
                 update_inventory();
             }
             return 0;
@@ -3266,13 +3264,13 @@ register struct obj *otmp;
     /* special suit and shirt checks */
     if (otmp == uarm || otmp == uarmo || otmp == uarmu) {
         why = 0; /* the item which prevents disrobing */
-        if (uarmc && uarmc->cursed) {
+        if (uarmc && is_obj_cursed(uarmc)) {
             Sprintf(buf, "remove your %s", cloak_simple_name(uarmc));
             why = uarmc;
-        } else if ((otmp == uarm || otmp == uarmu) && uarmo && uarmo->cursed) {
+        } else if ((otmp == uarm || otmp == uarmu) && uarmo && is_obj_cursed(uarmo)) {
             Sprintf(buf, "remove your %s", robe_simple_name(uarmo));
             why = uarmo;
-        } else if (otmp == uarmu && uarm && uarm->cursed) {
+        } else if (otmp == uarmu && uarm && is_obj_cursed(uarm)) {
             Sprintf(buf, "remove your %s", c_suit);
             why = uarm;
         } else if (welded(uwep, &youmonst) && bimanual(uwep)) {
@@ -3285,9 +3283,9 @@ register struct obj *otmp;
         if (why) {
             play_sfx_sound(SFX_GENERAL_CANNOT);
             You_ex(ATR_NONE, CLR_MSG_WARNING, "cannot %s to take off %s.", buf, the(xname(otmp)));
-            if (!why->bknown)
+            if (!is_obj_bknown(why))
             {
-                why->bknown = TRUE;
+                set_obj_bknown(why, TRUE);
                 update_inventory();
             }
             return 0;
@@ -3352,10 +3350,9 @@ register struct obj *otmp;
     return 1;
 }
 
-STATIC_PTR
+static
 int
-select_on(otmp)
-register struct obj* otmp;
+select_on(struct obj *otmp)
 {
     if (!otmp)
         return 0;
@@ -3537,8 +3534,8 @@ register struct obj* otmp;
     return 0;
 }
 
-STATIC_OVL struct obj *
-do_takeoff()
+static struct obj *
+do_takeoff(void)
 {
     struct obj *otmp = (struct obj *) 0;
     struct takeoff_info *doff = &context.takeoff;
@@ -3664,12 +3661,12 @@ do_takeoff()
 }
 
 /* occupation callback for 'A' */
-STATIC_PTR
+static
 int
-take_off(VOID_ARGS)
+take_off(void)
 {
-    register int i;
-    register struct obj *otmp;
+    int i;
+    struct obj *otmp;
     struct takeoff_info *doff = &context.takeoff;
     struct wear_info* don = &context.wear;
 
@@ -3971,7 +3968,7 @@ take_off(VOID_ARGS)
 
 /* clear saved context to avoid inappropriate resumption of interrupted 'A' */
 void
-reset_remarm()
+reset_remarm(void)
 {
     context.takeoff.what = context.takeoff.mask = context.wear.what = context.wear.mask = 0L;
     context.takeoff.command = 0;
@@ -3983,7 +3980,7 @@ reset_remarm()
 
 /* the M('t') command -- remove multiple worn items */
 int
-doddoremarm()
+doddoremarm(void)
 {
     int result = 0;
     if (context.takeoff.command != TAKEOFF_WEAR_CMD_TAKEOFF)
@@ -4013,9 +4010,8 @@ doddoremarm()
     return 0;
 }
 
-STATIC_OVL int
-menu_remarm(retry)
-int retry;
+static int
+menu_remarm(int retry)
 {
     int n, i = 0;
     menu_item *pick_list;
@@ -4065,9 +4061,8 @@ int retry;
     return 0;
 }
 
-STATIC_OVL int
-menu_wearmany(retry)
-int retry;
+static int
+menu_wearmany(int retry)
 {
     int n, i = 0;
     menu_item* pick_list;
@@ -4122,7 +4117,7 @@ int retry;
 
 /* the M('w') command -- wear multiple items */
 int
-ddowear()
+ddowear(void)
 {
     if (!wear_precheck())
         return 0;
@@ -4152,17 +4147,22 @@ ddowear()
 }
 
 
+static boolean destroy_arm_helper(struct obj **otmp_ptr, struct obj *o, struct obj *atmp) {
+    struct obj *otmp = o;
+    *otmp_ptr = otmp;
+    if (otmp != 0 && (!atmp || atmp == otmp) && (!obj_resists(otmp, 0, 90))) {
+        set_obj_in_use(otmp, TRUE);
+        return TRUE;
+    }
+    return FALSE;
+}
+
 /* hit by destroy armor scroll/black dragon breath/monster spell */
 int
-destroy_arm(atmp)
-register struct obj *atmp;
+destroy_arm(struct obj *atmp)
 {
-    register struct obj *otmp;
-#define DESTROY_ARM(o)                            \
-    ((otmp = (o)) != 0 && (!atmp || atmp == otmp) \
-             && (!obj_resists(otmp, 0, 90))       \
-         ? (otmp->in_use = TRUE) != 0             \
-         : FALSE)
+    struct obj *otmp;
+#define DESTROY_ARM(o) destroy_arm_helper(&otmp, (o), atmp)
 
     debugprint("destroy_arm");
 
@@ -4171,7 +4171,7 @@ register struct obj *atmp;
             cancel_don();
         play_sfx_sound(SFX_ITEM_CRUMBLES_TO_DUST);
         Your_ex(ATR_NONE, CLR_MSG_WARNING, "%s crumbles and turns to dust!", cloak_simple_name(uarmc));
-        otmp->in_use = 1;
+        set_obj_in_use(otmp, 1);
         otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Prevent lava_effects etc. from destroying the item when they are taken off */
         int trackidx = add_to_obj_tracking(otmp);
         (void) Cloak_off();
@@ -4186,7 +4186,7 @@ register struct obj *atmp;
             cancel_don();
         play_sfx_sound(SFX_ITEM_CRUMBLES_TO_DUST);
         Your_ex(ATR_NONE, CLR_MSG_WARNING, "%s crumbles and turns to dust!", robe_simple_name(uarmc));
-        otmp->in_use = 1;
+        set_obj_in_use(otmp, 1);
         otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Prevent lava_effects etc. from destroying the item when they are taken off */
         int trackidx = add_to_obj_tracking(otmp);
         (void)Robe_off();
@@ -4202,7 +4202,7 @@ register struct obj *atmp;
         play_sfx_sound(SFX_ITEM_CRUMBLES_TO_DUST);
         Your_ex(ATR_NONE, CLR_MSG_WARNING, "armor turns to dust and falls to the %s!", surface(u.ux, u.uy));
         boolean had_stone_res = Stone_resistance;
-        otmp->in_use = 1;
+        set_obj_in_use(otmp, 1);
         otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Prevent lava_effects etc. from destroying the item when they are taken off */
         int trackidx = add_to_obj_tracking(otmp);
         (void) Armor_gone();
@@ -4219,7 +4219,7 @@ register struct obj *atmp;
             cancel_don();
         play_sfx_sound(SFX_ITEM_CRUMBLES_TO_DUST);
         Your_ex(ATR_NONE, CLR_MSG_WARNING, "shirt crumbles into tiny threads and falls apart!");
-        otmp->in_use = 1;
+        set_obj_in_use(otmp, 1);
         otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Prevent lava_effects etc. from destroying the item when they are taken off */
         int trackidx = add_to_obj_tracking(otmp);
         (void) Shirt_off();
@@ -4234,7 +4234,7 @@ register struct obj *atmp;
             cancel_don();
         play_sfx_sound(SFX_ITEM_CRUMBLES_TO_DUST);
         Your_ex(ATR_NONE, CLR_MSG_WARNING, "%s turns to dust and is blown away!", helm_simple_name(uarmh));
-        otmp->in_use = 1;
+        set_obj_in_use(otmp, 1);
         otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Prevent lava_effects etc. from destroying the item when they are taken off */
         int trackidx = add_to_obj_tracking(otmp);
         (void) Helmet_off();
@@ -4249,7 +4249,7 @@ register struct obj *atmp;
             cancel_don();
         play_sfx_sound(SFX_ITEM_VANISHES);
         Your_ex(ATR_NONE, CLR_MSG_WARNING, "bracers vanish!");
-        otmp->in_use = 1;
+        set_obj_in_use(otmp, 1);
         otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Prevent lava_effects etc. from destroying the item when they are taken off */
         int trackidx = add_to_obj_tracking(otmp);
         (void)Bracers_off();
@@ -4264,7 +4264,7 @@ register struct obj *atmp;
             cancel_don();
         play_sfx_sound(SFX_ITEM_VANISHES);
         Your_ex(ATR_NONE, CLR_MSG_WARNING, "gloves vanish!");
-        otmp->in_use = 1;
+        set_obj_in_use(otmp, 1);
         otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Prevent lava_effects etc. from destroying the item when they are taken off */
         int trackidx = add_to_obj_tracking(otmp);
         (void) Gloves_off();
@@ -4280,7 +4280,7 @@ register struct obj *atmp;
             cancel_don();
         play_sfx_sound(SFX_ITEM_CRUMBLES_TO_DUST);
         Your_ex(ATR_NONE, CLR_MSG_WARNING, "boots disintegrate!");
-        otmp->in_use = 1;
+        set_obj_in_use(otmp, 1);
         otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Prevent lava_effects etc. from destroying the item when they are taken off */
         int trackidx = add_to_obj_tracking(otmp);
         (void) Boots_off();
@@ -4296,7 +4296,7 @@ register struct obj *atmp;
             cancel_don();
         play_sfx_sound(SFX_ITEM_CRUMBLES_TO_DUST);
         Your_ex(ATR_NONE, CLR_MSG_WARNING, "shield crumbles away!");
-        otmp->in_use = 1;
+        set_obj_in_use(otmp, 1);
         otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Prevent lava_effects etc. from destroying the item when they are taken off */
         int trackidx = add_to_obj_tracking(otmp);
         (void) Shield_off();
@@ -4315,10 +4315,9 @@ register struct obj *atmp;
     return 1;
 }
 
+#if 0
 void
-adj_abon(otmp, delta)
-register struct obj *otmp;
-register schar delta;
+adj_abon(struct obj *otmp, schar delta)
 {
     /* OBSOLETE, DO NOT CALL*/
     if (uarmg && uarmg == otmp && otmp->otyp == GAUNTLETS_OF_DEXTERITY) {
@@ -4347,22 +4346,24 @@ register schar delta;
     updatemaxen();
 
 }
+#endif
 
+/*
+ * Parameters:
+ *   verb: "dip" or "grease", or null to avoid messages
+ *   only_if_known_cursed: ignore covering unless known to be cursed
+ */
 /* decide whether a worn item is covered up by some other worn item,
    used for dipping into liquid and applying grease;
    some criteria are different than select_off()'s */
 boolean
-inaccessible_equipment(obj, verb, only_if_known_cursed, constructing_letters_for_takeoff)
-struct obj *obj;
-const char *verb; /* "dip" or "grease", or null to avoid messages */
-boolean only_if_known_cursed; /* ignore covering unless known to be cursed */
-boolean constructing_letters_for_takeoff;
+inaccessible_equipment(struct obj *obj, const char *verb, boolean only_if_known_cursed, boolean constructing_letters_for_takeoff)
 {
     static NEARDATA const char need_to_take_off_outer_armor[] =
         "need to take off %s to %s %s.";
     char buf[BUFSZ];
     boolean anycovering = !only_if_known_cursed; /* more comprehensible... */
-#define BLOCKSACCESS(x) (anycovering || ((x)->cursed && (x)->bknown))
+#define BLOCKSACCESS(x) (anycovering || (is_obj_cursed((x)) && is_obj_bknown((x))))
 
     if (!obj || !obj->owornmask || constructing_letters_for_takeoff)
         return FALSE; /* not inaccessible */
@@ -4446,10 +4447,11 @@ boolean constructing_letters_for_takeoff;
 }
 
 void
-reset_dowear(VOID_ARGS)
+reset_dowear(void)
 {
     Narmorpieces = 0;
     Naccessories = 0;
+    last_shown_move = 0;
 }
 
 /*do_wear.c*/

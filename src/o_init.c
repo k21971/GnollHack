@@ -25,8 +25,8 @@ const struct material_definition material_definitions[MAX_MATERIAL_TYPES] = {
 {"liquid",      "liquid",      "liquid",      PHASE_LIQUID,   HIT_SURFACE_LIQUID,     FLOOR_SURFACE_LIQUID,   FALSE, FALSE, FALSE, FALSE,   TRUE,  FALSE, TRUE,  FALSE, FALSE,   FALSE, FALSE, FALSE, TRUE,    FALSE, TRUE,  FALSE, FALSE,       "liquid",        "watery",             NO_COLOR,    {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, 1.0, 1.0, 1.0, 0.0, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, 0, 0, 0, 0, 0, 0, NO_POWER, NO_POWER, 1, 1, 0, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL },
 {"oil",         "oil",         "oily",        PHASE_LIQUID,   HIT_SURFACE_LIQUID,     FLOOR_SURFACE_LIQUID,   TRUE,  FALSE, FALSE, FALSE,   TRUE,  FALSE, TRUE,  FALSE, FALSE,   FALSE, TRUE,  FALSE, TRUE,    FALSE, TRUE,  FALSE, TRUE,        "wax",           "waxy",               NO_COLOR,    {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, 1.0, 1.0, 1.0, 0.0, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, 0, 0, 0, 0, 0, 0, NO_POWER, NO_POWER, 1, 1, 0, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL },
 {"wax",         "wax",         "waxy",        PHASE_SOLID,    HIT_SURFACE_ORGANIC,    FLOOR_SURFACE_CARPET,   FALSE, FALSE, FALSE, FALSE,   TRUE,  FALSE, TRUE,  FALSE, FALSE,   FALSE, TRUE,  FALSE, TRUE,    FALSE, TRUE,  FALSE, FALSE,       "food",          "oily",               NO_COLOR,    {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, 1.0, 1.0, 1.0, 0.0, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, 0, 0, 0, 0, 0, 0, NO_POWER, NO_POWER, 1, 1, 0, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL },
-{"vegetable",   "vegetable",   "veggy",       PHASE_SOLID,    HIT_SURFACE_ORGANIC,    FLOOR_SURFACE_GRASS,    TRUE,  FALSE, FALSE, TRUE,    FALSE, FALSE, TRUE,  FALSE, FALSE,   FALSE, TRUE,  TRUE,  TRUE,    FALSE, TRUE,  FALSE, FALSE,       "meat",          (char*)0,             NO_COLOR,    {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, 1.0, 1.0, 1.0, 0.0, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, 0, 0, 0, 0, 0, 0, NO_POWER, NO_POWER, 1, 1, 0, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL },
-{"flesh",       "flesh",       "fleshy",      PHASE_SOLID,    HIT_SURFACE_FLESH,      FLOOR_SURFACE_CARPET,   TRUE,  FALSE, FALSE, TRUE,    FALSE, FALSE, TRUE,  FALSE, FALSE,   FALSE, TRUE,  TRUE,  TRUE,    FALSE, TRUE,  FALSE, FALSE,       "food",          (char*)0,             NO_COLOR,    {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, 1.0, 1.0, 1.0, 0.0, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, 0, 0, 0, 0, 0, 0, NO_POWER, NO_POWER, 1, 1, 0, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL },
+{"vegetable",   "vegetable",   "veggy",       PHASE_SOLID,    HIT_SURFACE_ORGANIC,    FLOOR_SURFACE_GRASS,    TRUE,  FALSE, FALSE, TRUE,    FALSE, FALSE, TRUE,  FALSE, FALSE,   FALSE, TRUE,  TRUE,  TRUE,    FALSE, TRUE,  FALSE, FALSE,       "food",          (char*)0,             NO_COLOR,    {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, 1.0, 1.0, 1.0, 0.0, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, 0, 0, 0, 0, 0, 0, NO_POWER, NO_POWER, 1, 1, 0, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL },
+{"flesh",       "flesh",       "fleshy",      PHASE_SOLID,    HIT_SURFACE_FLESH,      FLOOR_SURFACE_CARPET,   TRUE,  FALSE, FALSE, TRUE,    FALSE, FALSE, TRUE,  FALSE, FALSE,   FALSE, TRUE,  TRUE,  TRUE,    FALSE, TRUE,  FALSE, FALSE,       "meat",          (char*)0,             NO_COLOR,    {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, 1.0, 1.0, 1.0, 0.0, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, 0, 0, 0, 0, 0, 0, NO_POWER, NO_POWER, 1, 1, 0, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL },
 {"organic",     "organic",     "organic",     PHASE_SOLID,    HIT_SURFACE_ORGANIC,    FLOOR_SURFACE_CARPET,   TRUE,  FALSE, FALSE, TRUE,    FALSE, FALSE, TRUE,  FALSE, FALSE,   FALSE, TRUE,  FALSE, TRUE,    FALSE, TRUE,  FALSE, FALSE,       "food",          (char*)0,             NO_COLOR,    {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, 1.0, 1.0, 1.0, 0.0, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, 0, 0, 0, 0, 0, 0, NO_POWER, NO_POWER, 1, 1, 0, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL },
 {"paper",       "paper",       "paper",       PHASE_SOLID,    HIT_SURFACE_LEATHER,    FLOOR_SURFACE_CARPET,   TRUE,  FALSE, FALSE, TRUE,    FALSE, FALSE, TRUE,  FALSE, FALSE,   FALSE, TRUE,  FALSE, TRUE,    FALSE, TRUE,  TRUE,  FALSE,       "paper",         (char*)0,             CLR_WHITE,   {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, 1.0, 1.0, 1.0, 0.0, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, 0, 0, 0, 0, 0, 0, NO_POWER, NO_POWER, 1, 1, 0, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL },
 {"cloth",       "cloth",       "cloth",       PHASE_SOLID,    HIT_SURFACE_LEATHER,    FLOOR_SURFACE_CARPET,   TRUE,  FALSE, FALSE, TRUE,    FALSE, FALSE, TRUE,  FALSE, FALSE,   FALSE, TRUE,  FALSE, TRUE,    FALSE, TRUE,  TRUE,  FALSE,       "cloth",         (char*)0,             NO_COLOR,    {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0, 0, 0}, 1.0, 1.0, 1.0, 0.0, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, { NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER, NO_POWER }, 0, 0, 0, 0, 0, 0, NO_POWER, NO_POWER, 1, 1, 0, 0UL, 0UL, 0UL, 0UL, 0UL, 0UL },
@@ -317,6 +317,20 @@ NEARDATA const struct mythic_definition mythic_prefix_qualities[MAX_MYTHIC_PREFI
         MYTHIC_FLAG_NO_CELESTIAL_WEAPONS | MYTHIC_FLAG_NO_THROWN_OR_AMMO | MYTHIC_FLAG_RACIAL_PREFIX,
         MYTHIC_FLAG2_NONE
     },
+    {
+        "knight's", "knight's ", "Confers chess knight jumping (boots only)",
+        20, MYTHIC_STANDARD_PRICE_MULTIPLIER, MYTHIC_STANDARD_PRICE_ADDITION,
+        MYTHIC_PREFIX_POWER_KNIGHT_JUMPING,
+        MYTHIC_FLAG_DIRECTLY_WISHABLE | MYTHIC_FLAG_BOOTS_REQUIRED,
+        MYTHIC_FLAG2_NONE
+    },
+    {
+        "bishop's", "bishop's ", "Confers see blessedness (helmet only)",
+        8, MYTHIC_STANDARD_PRICE_MULTIPLIER, MYTHIC_STANDARD_PRICE_ADDITION,
+        MYTHIC_PREFIX_POWER_SEE_BLESSEDNESS,
+        MYTHIC_FLAG_DIRECTLY_WISHABLE | MYTHIC_FLAG_HELMET_REQUIRED,
+        MYTHIC_FLAG2_NONE
+    },
 };
 
 #define MYTHIC_VAMPIRIC_DESC "Heals " MYTHIC_DESC_XSTR(MYTHIC_LIFE_DRAINING_DICE) "d" MYTHIC_DESC_XSTR(MYTHIC_LIFE_DRAINING_DIESIZE) " hit points plus enchantment bonus on hit"
@@ -349,6 +363,8 @@ NEARDATA const struct mythic_power_definition mythic_prefix_powers[MAX_MYTHIC_PR
     { "Spell casting", MYTHIC_SPELL_CASTING_DESC, MYTHIC_POWER_TYPE_GENERAL, 0L, 0.0, 0, 0UL, MYTHIC_POWER_FLAG_NONE },
     { "Great accuracy", MYTHIC_GREAT_ACCURACY_DESC, MYTHIC_POWER_TYPE_GENERAL, 0L, 0.0, 0, 0UL, MYTHIC_POWER_FLAG_WEAPON_ONLY },
     { "Great damage", MYTHIC_GREAT_DAMAGE_DESC, MYTHIC_POWER_TYPE_GENERAL, 0L, 0.0, 0, 0UL, MYTHIC_POWER_FLAG_WEAPON_ONLY },
+    { "Knight jumping", "Chess knight jumping", MYTHIC_POWER_TYPE_CONFERS_PROPERTY, KNIGHT_JUMPING, 0.0, 0, 0UL, MYTHIC_POWER_FLAG_ARMOR_ONLY },
+    { "See blessedness", "Enables seeing blessedness of items", MYTHIC_POWER_TYPE_CONFERS_PROPERTY, SEE_BLESSEDNESS, 0.0, 0, 0UL, MYTHIC_POWER_FLAG_HELMET_ONLY },
 };
 
 NEARDATA const struct mythic_definition mythic_suffix_qualities[MAX_MYTHIC_SUFFIXES] =
@@ -550,6 +566,13 @@ NEARDATA const struct mythic_definition mythic_suffix_qualities[MAX_MYTHIC_SUFFI
         MYTHIC_FLAG_DIRECTLY_WISHABLE | MYTHIC_FLAG_BOOTS_REQUIRED,
         MYTHIC_FLAG2_NONE
     },
+    {
+        "caution", " of caution", "Confers warning (helmets only)",
+        20, MYTHIC_STANDARD_PRICE_MULTIPLIER, MYTHIC_STANDARD_PRICE_ADDITION,
+        MYTHIC_SUFFIX_POWER_WARNING,
+        MYTHIC_FLAG_DIRECTLY_WISHABLE | MYTHIC_FLAG_HELMET_REQUIRED,
+        MYTHIC_FLAG2_NONE
+    },
 };
 
 #define SHARPNESS_DESC "Has " MYTHIC_DESC_XSTR(SHARPNESS_PERCENTAGE_CHANCE) "% chance of dealing damage equal to " MYTHIC_DESC_XSTR(SHARPNESS_MAX_HP_PERCENTAGE_DAMAGE) "% of max HP"
@@ -587,19 +610,20 @@ NEARDATA const struct mythic_power_definition mythic_suffix_powers[MAX_MYTHIC_SU
     { "See invisible", "See invisible", MYTHIC_POWER_TYPE_CONFERS_PROPERTY, SEE_INVISIBLE, 0.0, 0, 0UL, MYTHIC_POWER_FLAG_NO_THROWN_OR_AMMO },
     { "Returns to hand", "Returns to hand after throwing", MYTHIC_POWER_TYPE_GENERAL, 0L, 0.0, 0, 0UL, MYTHIC_POWER_FLAG_THROWN_WEAPONS_ONLY },
     { "Stealth", "Stealth", MYTHIC_POWER_TYPE_CONFERS_PROPERTY, STEALTH, 0.0, 0, 0UL, MYTHIC_POWER_FLAG_NO_THROWN_OR_AMMO },
+    { "Warning", "Warning", MYTHIC_POWER_TYPE_CONFERS_PROPERTY, WARNING, 0.0, 0, 0UL, MYTHIC_POWER_FLAG_NO_THROWN_OR_AMMO },
 };
 
-//STATIC_DCL void FDECL(setgemprobs, (d_level *));
-STATIC_DCL void FDECL(shuffle, (int, int, BOOLEAN_P));
-STATIC_DCL void NDECL(shuffle_all);
-STATIC_DCL boolean FDECL(interesting_to_discover, (int));
-STATIC_DCL char *FDECL(oclass_to_name, (CHAR_P, char *));
+//static void setgemprobs(d_level *);
+static void shuffle(int, int, boolean);
+static void shuffle_all(void);
+static boolean interesting_to_discover(int);
+static char *oclass_to_name(char, char *);
 
-STATIC_VAR NEARDATA short disco[NUM_OBJECTS] = DUMMY;
+static NEARDATA short disco[NUM_OBJECTS] = DUMMY;
 
 
 #ifdef USE_TILES
-STATIC_DCL void NDECL(shuffle_tiles);
+static void shuffle_tiles(void);
 
 /* Shuffle tile assignments to match descriptions, so a red potion isn't
  * displayed with a blue tile and so on.
@@ -610,8 +634,8 @@ STATIC_DCL void NDECL(shuffle_tiles);
  * is restored.  So might as well do that the first time instead of writing
  * another routine.
  */
-STATIC_OVL void
-shuffle_tiles()
+static void
+shuffle_tiles(void)
 {
     int i;
     int tmp_tilemap[NUM_OBJECTS];
@@ -651,9 +675,8 @@ shuffle_tiles()
 #endif /* USE_TILES */
 
 #if 0
-STATIC_OVL void
-setgemprobs(dlev)
-d_level *dlev;
+static void
+setgemprobs(d_level *dlev)
 {
     int j, first, lev;
 
@@ -679,10 +702,8 @@ d_level *dlev;
 #endif
 
 /* shuffle descriptions on objects o_low to o_high */
-STATIC_OVL void
-shuffle(o_low, o_high, domaterial)
-int o_low, o_high;
-boolean domaterial;
+static void
+shuffle(int o_low, int o_high, boolean domaterial)
 {
     int i, j, num_to_shuffle;
     uchar ucsw;
@@ -722,10 +743,10 @@ boolean domaterial;
 }
 
 void
-init_objects()
+init_objects(void)
 {
-    register int i, first, last, sum;
-    register char oclass;
+    int i, first, last, sum;
+    char oclass;
 #ifdef TEXTCOLOR
 #define COPY_OBJ_DESCR(o_dst, o_src) \
     o_dst.oc_descr_idx = o_src.oc_descr_idx, o_dst.oc_color = o_src.oc_color
@@ -796,7 +817,7 @@ init_objects()
             goto check;
         }
         if (sum != 1000)
-            error("init-prob error for class %d (%d%%)", oclass, sum);
+            fatal_error("init-prob error for class %d (%d%%)", oclass, sum);
         first = last;
     }
     /* shuffle descriptions */
@@ -808,11 +829,14 @@ init_objects()
 
 }
 
+/*
+ * Parameters:
+ *   otyp: input: representative item
+ *   lo_p, hi_p: output: range that item belongs among
+ */
 /* retrieve the range of objects that otyp shares descriptions with */
 void
-obj_shuffle_range(otyp, lo_p, hi_p)
-int otyp;         /* input: representative item */
-int *lo_p, *hi_p; /* output: range that item belongs among */
+obj_shuffle_range(int otyp, int *lo_p, int *hi_p)
 {
     int i, ocls = objects[otyp].oc_class;
 
@@ -925,8 +949,8 @@ int *lo_p, *hi_p; /* output: range that item belongs among */
 }
 
 /* randomize object descriptions */
-STATIC_OVL void
-shuffle_all()
+static void
+shuffle_all(void)
 {
     /* entire classes; obj_shuffle_range() handles their exceptions */
     static const char shuffle_classes[] = {
@@ -965,10 +989,10 @@ shuffle_all()
 
 /* find the object index for snow boots; used [once] by slippery ice code */
 int
-find_skates()
+find_skates(void)
 {
-    register int i;
-    register const char *s;
+    int i;
+    const char *s;
 
     for (i = SPEED_BOOTS; i <= LEVITATION_BOOTS; i++)
         if ((s = OBJ_DESCR(objects[i])) != 0 && !strcmp(s, "snow boots"))
@@ -980,16 +1004,15 @@ find_skates()
 
 /* level dependent initialization */
 void
-oinit()
+oinit(void)
 {
     //setgemprobs(&u.uz);
 }
 
 void
-savenames(fd, mode)
-int fd, mode;
+savenames(int fd, int mode)
 {
-    register int i;
+    int i;
     size_t len;
 
     if (perform_bwrite(mode)) {
@@ -1018,9 +1041,9 @@ int fd, mode;
 }
 
 void
-reset_names(VOID_ARGS)
+reset_names(void)
 {
-    register int i;
+    int i;
 
     memset((genericptr_t)bases, 0, sizeof bases);
     memset((genericptr_t)disco, 0, sizeof disco);
@@ -1042,10 +1065,9 @@ reset_names(VOID_ARGS)
 
 
 void
-restnames(fd)
-register int fd;
+restnames(int fd)
 {
-    register int i;
+    int i;
     size_t len;
     //debugprint("restnames");
 
@@ -1066,13 +1088,10 @@ register int fd;
 }
 
 void
-discover_object(oindx, mark_as_known, credit_hero)
-register int oindx;
-boolean mark_as_known;
-boolean credit_hero;
+discover_object(int oindx, boolean mark_as_known, boolean credit_hero)
 {
     if (!objects[oindx].oc_name_known) {
-        register int dindx, acls = objects[oindx].oc_class;
+        int dindx, acls = objects[oindx].oc_class;
 
         /* Loop thru disco[] 'til we find the target (which may have been
            uname'd) or the next open slot; one or the other will be found
@@ -1099,13 +1118,12 @@ boolean credit_hero;
 
 /* if a class name has been cleared, we may need to purge it from disco[] */
 void
-undiscover_object(oindx)
-register int oindx;
+undiscover_object(int oindx)
 {
     if (!objects[oindx].oc_name_known) // Checks that this object's oc_name_known has been already been set to false by the calling function
     {
-        register int dindx, acls = objects[oindx].oc_class;
-        register boolean found = FALSE;
+        int dindx, acls = objects[oindx].oc_class;
+        boolean found = FALSE;
 
         /* find the object; shift those behind it forward one slot */
         for (dindx = bases[acls]; dindx < NUM_OBJECTS && disco[dindx] != 0
@@ -1128,9 +1146,8 @@ register int oindx;
     }
 }
 
-STATIC_OVL boolean
-interesting_to_discover(i)
-register int i;
+static boolean
+interesting_to_discover(int i)
 {
     /* Pre-discovered objects are now printed with a '*' */
     return (boolean) (objects[i].oc_uname != (char *) 0
@@ -1139,34 +1156,80 @@ register int i;
 }
 
 /* items that should stand out once they're known */
-STATIC_VAR const short uniq_objs[] = {
+static const short uniq_objs[] = {
     AMULET_OF_YENDOR, SPE_BOOK_OF_THE_DEAD, CANDELABRUM_OF_INVOCATION,
     BELL_OF_OPENING,
 };
 
-/* the '\' command - show discovered object types */
-int
-dodiscovered() /* free after Robert Viduya */
+/* Shared body of the '\' command and of the dumped discoveries section.
+ *
+ * 'dumping' selects dump file formatting over an interactive menu: heading
+ * style, no spacer, no display_nhwindow(), and no pline() (which is
+ * redirected into the dump while it is open).
+ *
+ * 'format_for_ai' adds the parts that only make sense to a machine reader,
+ * that is the Overseer AI snapshot.  A human reading a dumplog already knows
+ * how to read obj_typename() output and does not need it spelled out.  It is
+ * only meaningful together with 'dumping'.
+ *
+ * Returns the number of discoveries listed.
+ */
+static int
+list_discoveries(boolean dumping, boolean format_for_ai)
 {
-    register int i, dis;
+    int i, dis;
     int ct = 0;
     char *s, oclass, prev_class, classes[MAX_OBJECT_CLASSES], buf[OBUFSZ];
     winid tmpwin;
 
+    /* AI formatting has no meaning outside a dump file */
+    if (!dumping)
+        format_for_ai = FALSE;
+
     tmpwin = create_nhwindow(NHW_MENU);
-    putstr(tmpwin, ATR_TITLE, "Discoveries");
-    putstr(tmpwin, ATR_HALF_SIZE, " ");
+    if (dumping)
+    {
+        /* Dump headings follow the "Inventory:" style of dump_everything() */
+        putstr(tmpwin, ATR_HEADING, "Discoveries:");
+    }
+    else
+    {
+        putstr(tmpwin, ATR_TITLE, "Discoveries");
+        putstr(tmpwin, ATR_HALF_SIZE, " ");
+    }
+
+    if (format_for_ai)
+    {
+        /* Spell out obj_typename()'s output so that the reader can map an
+           appearance to a true name in either direction */
+        putstr(tmpwin, ATR_NONE,
+               "  This section lists the object types and artifacts the hero"
+               " knows of or the player has named. A line here does not mean"
+               " the hero has, or has seen, such an object now; the Inventory"
+               " section lists what the hero carries.");
+        putstr(tmpwin, ATR_NONE,
+               "  Format: \"true name (appearance)\";"
+               " \"called X\" is a nickname the player gave a type that is"
+               " not identified: a guess, not an identification;");
+        putstr(tmpwin, ATR_NONE,
+               "  a leading * marks a type known from the start of the"
+               " game.");
+    }
 
     /* gather "unique objects" into a pseudo-class; note that they'll
        also be displayed individually within their regular class */
     for (i = dis = 0; i < SIZE(uniq_objs); i++)
-        if (objects[uniq_objs[i]].oc_name_known) {
+    {
+        if (objects[uniq_objs[i]].oc_name_known)
+        {
             if (!dis++)
-                putstr(tmpwin, iflags.menu_headings | ATR_HEADING, "Unique items");
+                putstr(tmpwin, iflags.menu_headings | ATR_HEADING,
+                       "Unique items");
             Sprintf(buf, "  %s", OBJ_NAME(objects[uniq_objs[i]]));
             putstr(tmpwin, 0, buf);
             ++ct;
         }
+    }
     /* display any known artifacts as another pseudo-class */
     ct += disp_artifact_discoveries(tmpwin);
 
@@ -1175,14 +1238,18 @@ dodiscovered() /* free after Robert Viduya */
     if (!index(classes, VENOM_CLASS))
         (void) strkitten(classes, VENOM_CLASS); /* append char to string */
 
-    for (s = classes; *s; s++) {
+    for (s = classes; *s; s++)
+    {
         oclass = *s;
         prev_class = oclass + 1; /* forced different from oclass */
         for (i = bases[(int) oclass];
-             i < NUM_OBJECTS && objects[i].oc_class == oclass; i++) {
-            if ((dis = disco[i]) != 0 && interesting_to_discover(dis)) {
+             i < NUM_OBJECTS && objects[i].oc_class == oclass; i++)
+        {
+            if ((dis = disco[i]) != 0 && interesting_to_discover(dis))
+            {
                 ct++;
-                if (oclass != prev_class) {
+                if (oclass != prev_class)
+                {
                     putstr(tmpwin, iflags.menu_headings | ATR_HEADING,
                            let_to_name(oclass, FALSE, FALSE));
                     prev_class = oclass;
@@ -1190,24 +1257,50 @@ dodiscovered() /* free after Robert Viduya */
                 Sprintf(buf, "%s %s",
                         (objects[dis].oc_pre_discovered ? "*" : " "),
                         obj_typename(dis));
-                putstr(tmpwin, objects[dis].oc_pre_discovered ? ATR_INDENT_AT_ASTR : ATR_INDENT_AT_SPACE, buf);
+                putstr(tmpwin, objects[dis].oc_pre_discovered
+                                   ? ATR_INDENT_AT_ASTR
+                                   : ATR_INDENT_AT_SPACE, buf);
             }
         }
     }
-    if (ct == 0) {
-        You("haven't discovered anything yet...");
-    } else
+    if (ct == 0)
+    {
+        /* pline() is redirected while dumping, so the message would leak
+           into the dump file and be lost from the message window */
+        if (dumping)
+            putstr(tmpwin, ATR_NONE, "  (No object types discovered yet.)");
+        else
+            You("haven't discovered anything yet...");
+    }
+    else if (!dumping)
         display_nhwindow(tmpwin, TRUE);
     destroy_nhwindow(tmpwin);
+
+    return ct;
+}
+
+/* the '\' command - show discovered object types */
+int
+dodiscovered(void) /* free after Robert Viduya */
+{
+    (void) list_discoveries(FALSE, FALSE);
 
     return 0;
 }
 
+#if defined (DUMPLOG) || defined (DUMPHTML)
+/* dumplog / AI snapshot section listing discovered object types;
+   format_for_ai adds the machine-reader notes to the Overseer snapshot */
+void
+dump_discoveries(boolean format_for_ai)
+{
+    (void) list_discoveries(TRUE, format_for_ai);
+}
+#endif
+
 /* lower case let_to_name() output, which differs from def_oc_syms[].name */
-STATIC_OVL char *
-oclass_to_name(oclass, buf)
-char oclass;
-char *buf;
+static char *
+oclass_to_name(char oclass, char *buf)
 {
     char *s;
 
@@ -1219,9 +1312,9 @@ char *buf;
 
 /* the '`' command - show discovered object types for one class */
 int
-doclassdisco()
+doclassdisco(void)
 {
-    STATIC_VAR NEARDATA const char
+    static NEARDATA const char
         prompt[] = "View discoveries for which sort of objects?",
         havent_discovered_any[] = "haven't discovered any %s yet.",
         unique_items[] = "unique items",
@@ -1388,9 +1481,9 @@ doclassdisco()
 
 /* put up nameable subset of discoveries list as a menu */
 void
-rename_disco()
+rename_disco(void)
 {
-    register int i, dis;
+    int i, dis;
     int ct = 0, mn = 0, sl;
     char *s, oclass, prev_class;
     winid tmpwin;
@@ -1453,8 +1546,8 @@ rename_disco()
             odummy.otyp = dis;
             odummy.oclass = objects[dis].oc_class;
             odummy.quan = 1L;
-            odummy.known = !objects[dis].oc_uses_known;
-            odummy.dknown = 1;
+            set_obj_known(&(odummy), !objects[dis].oc_uses_known);
+            set_obj_dknown(&(odummy), 1);
             docall(&odummy, (char*)0);
         }
     }
@@ -1463,8 +1556,7 @@ rename_disco()
 }
 
 void
-exceptionality_checks(otmp)
-struct obj* otmp;
+exceptionality_checks(struct obj *otmp)
 {
     if (!otmp)
         return;
@@ -1480,11 +1572,12 @@ struct obj* otmp;
         otmp->exceptionality = EXCEPTIONALITY_ELITE;
 }
 
+/*
+ * Parameters:
+ *   is_wish: 1 = mythic wishing, 2 = legendary wishing
+ */
 void
-randomize_mythic_quality(obj, is_wish, prefix_ptr, suffix_ptr)
-struct obj* obj;
-uchar is_wish; /* 1 = mythic wishing, 2 = legendary wishing */
-uchar *prefix_ptr, *suffix_ptr;
+randomize_mythic_quality(struct obj *obj, uchar is_wish, uchar *prefix_ptr, uchar *suffix_ptr)
 {
     if (!obj || !prefix_ptr || !suffix_ptr)
         return;
@@ -1601,12 +1694,13 @@ uchar *prefix_ptr, *suffix_ptr;
     }
 }
 
+/*
+ * Parameters:
+ *   affix_type: 0 = prefix, 1 = suffix
+ *   is_wish: 1 = mythic wishing, 2 = legendary wishing
+ */
 boolean
-is_mythic_affix_ok(affix_type, affix_idx, obj, is_wish)
-uchar affix_type; /* 0 = prefix, 1 = suffix  */
-uchar affix_idx;
-struct obj* obj;
-uchar is_wish; /* 1 = mythic wishing, 2 = legendary wishing */
+is_mythic_affix_ok(uchar affix_type, uchar affix_idx, struct obj *obj, uchar is_wish)
 {
     const struct mythic_definition* mythic_definitions = (affix_type == 0 ? mythic_prefix_qualities : mythic_suffix_qualities);
 
@@ -1686,10 +1780,7 @@ uchar is_wish; /* 1 = mythic wishing, 2 = legendary wishing */
 }
 
 double
-get_mythic_dmg_multiplier(otmp, mon, mattacker)
-struct obj* otmp;
-struct monst* mon;
-struct monst* mattacker UNUSED;
+get_mythic_dmg_multiplier(struct obj *otmp, struct monst *mon, struct monst *mattacker UNUSED)
 {
     if (!otmp || !mon || (otmp->mythic_prefix == 0 && otmp->mythic_suffix == 0))
         return 1.0;
@@ -1735,8 +1826,7 @@ struct monst* mattacker UNUSED;
 }
 
 int 
-get_object_base_ac(obj)
-struct obj* obj;
+get_object_base_ac(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -1751,8 +1841,7 @@ struct obj* obj;
 }
 
 int
-get_object_base_mc(obj)
-struct obj* obj;
+get_object_base_mc(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -1767,8 +1856,7 @@ struct obj* obj;
 }
 
 int
-get_obj_exceptionality_ac_bonus(obj)
-struct obj* obj;
+get_obj_exceptionality_ac_bonus(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -1787,8 +1875,7 @@ struct obj* obj;
 }
 
 int
-get_obj_material_and_exceptionality_ac_bonus(obj)
-struct obj* obj;
+get_obj_material_and_exceptionality_ac_bonus(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -1803,8 +1890,7 @@ struct obj* obj;
 
 
 int
-get_obj_exceptionality_mc_bonus(obj)
-struct obj* obj;
+get_obj_exceptionality_mc_bonus(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -1813,8 +1899,7 @@ struct obj* obj;
 }
 
 int
-get_obj_material_and_exceptionality_mc_bonus(obj)
-struct obj* obj;
+get_obj_material_and_exceptionality_mc_bonus(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -1828,8 +1913,7 @@ struct obj* obj;
 }
 
 uint64_t
-get_obj_oc_flags(obj)
-struct obj* obj;
+get_obj_oc_flags(struct obj *obj)
 {
     if (!obj)
         return 0UL;
@@ -1843,8 +1927,7 @@ struct obj* obj;
 }
 
 uint64_t
-get_obj_oc_flags2(obj)
-struct obj* obj;
+get_obj_oc_flags2(struct obj *obj)
 {
     if (!obj)
         return 0UL;
@@ -1858,8 +1941,7 @@ struct obj* obj;
 }
 
 uint64_t
-get_obj_oc_flags3(obj)
-struct obj* obj;
+get_obj_oc_flags3(struct obj *obj)
 {
     if (!obj)
         return 0UL;
@@ -1873,8 +1955,7 @@ struct obj* obj;
 }
 
 uint64_t
-get_obj_oc_flags4(obj)
-struct obj* obj;
+get_obj_oc_flags4(struct obj *obj)
 {
     if (!obj)
         return 0UL;
@@ -1888,8 +1969,7 @@ struct obj* obj;
 }
 
 uint64_t
-get_obj_oc_flags5(obj)
-struct obj* obj;
+get_obj_oc_flags5(struct obj *obj)
 {
     if (!obj)
         return 0UL;
@@ -1903,8 +1983,7 @@ struct obj* obj;
 }
 
 uint64_t
-get_obj_oc_flags6(obj)
-struct obj* obj;
+get_obj_oc_flags6(struct obj *obj)
 {
     if (!obj)
         return 0UL;
@@ -1918,9 +1997,7 @@ struct obj* obj;
 }
 
 boolean
-can_wear_miscellaneous(ptr, otyp)
-struct permonst* ptr;
-int otyp;
+can_wear_miscellaneous(struct permonst *ptr, int otyp)
 {
     if (!ptr || otyp <= STRANGE_OBJECT || otyp >= NUM_OBJECTS || objects[otyp].oc_class != MISCELLANEOUS_CLASS)
         return FALSE;
@@ -1957,10 +2034,10 @@ int otyp;
 }
 
 
-STATIC_VAR boolean object_init_values_saved = FALSE;
+static boolean object_init_values_saved = FALSE;
 
 void
-save_initial_objects_values(VOID_ARGS)
+save_initial_objects_values(void)
 {
     if (!object_init_values_saved)
     {

@@ -45,10 +45,13 @@
 #define LSF_NEEDS_FIXUP 0x2 /* need oid fixup */
 #define LSF_DARKNESS_SOURCE 0x4 /* emits darkness rather than light */
 
-STATIC_VAR light_source *light_base = 0;
+static light_source *light_base = 0;
 
-STATIC_DCL void FDECL(write_ls, (int, light_source *));
-STATIC_DCL int FDECL(maybe_write_ls, (int, int, BOOLEAN_P));
+/* light_source_identity_check() reports at most once per game; cleared in reset_light_sources() */
+static boolean reported_light_source_mismatch = FALSE;
+
+static void write_ls(int, light_source *);
+static int maybe_write_ls(int, int, boolean);
 
 /* imported from vision.c, for small circles */
 extern char circle_data[];
@@ -56,10 +59,7 @@ extern char circle_start[];
 
 /* Create a new light source.  */
 void
-new_light_source(x, y, range, type, id, sidedness)
-xchar x, y;
-int range, type, sidedness;
-anything *id;
+new_light_source(xchar x, xchar y, int range, int type, anything *id, int sidedness)
 {
     light_source *ls;
     int absrange = abs(range);
@@ -95,9 +95,7 @@ anything *id;
  * to an object at a time.
  */
 void
-del_light_source(type, id)
-int type;
-anything *id;
+del_light_source(int type, anything *id)
 {
     light_source *curr, *prev;
     anything tmp_id;
@@ -162,8 +160,7 @@ anything *id;
 
 /* Mark locations that are temporarily lit via mobile light sources. */
 void
-do_light_sources(cs_rows)
-char **cs_rows;
+do_light_sources(char **cs_rows)
 {
     int x, y, min_x, max_x, max_y, offset;
     char *limits;
@@ -257,8 +254,7 @@ char **cs_rows;
 
 
 struct monst*
-find_mid_ew(nid) //everywhere
-unsigned nid;
+find_mid_ew(unsigned nid) //everywhere
 {
     struct monst* mtmp;
 
@@ -284,9 +280,7 @@ unsigned nid;
 
 
 struct monst *
-find_mid(nid, fmflags)
-unsigned nid;
-unsigned fmflags;
+find_mid(unsigned nid, unsigned fmflags)
 {
     struct monst *mtmp;
 
@@ -309,8 +303,7 @@ unsigned fmflags;
 
 /* Save all light sources of the given range. */
 void
-save_light_sources(fd, mode, range)
-int fd, mode, range;
+save_light_sources(int fd, int mode, int range)
 {
     int count, actual, is_global;
     light_source **prev, *curr;
@@ -361,7 +354,7 @@ int fd, mode, range;
 }
 
 void
-reset_light_sources(VOID_ARGS)
+reset_light_sources(void)
 {
     light_source* curr, *next_source;
 
@@ -372,6 +365,7 @@ reset_light_sources(VOID_ARGS)
     }
 
     light_base = 0;
+    reported_light_source_mismatch = FALSE;
 }
 
 /*
@@ -379,8 +373,7 @@ reset_light_sources(VOID_ARGS)
  * pointers.
  */
 void
-restore_light_sources(fd)
-int fd;
+restore_light_sources(int fd)
 {
     int count;
     light_source *ls;
@@ -399,11 +392,7 @@ int fd;
 
 /* to support '#stats' wizard-mode command */
 void
-light_stats(hdrfmt, hdrbuf, count, size)
-const char *hdrfmt;
-char *hdrbuf;
-int64_t* count;
-size_t *size;
+light_stats(const char *hdrfmt, char *hdrbuf, int64_t *count, size_t *size)
 {
     light_source *ls;
 
@@ -415,55 +404,101 @@ size_t *size;
     }
 }
 
-/* Relink all lights that are so marked. */
+/*
+ * Relink all lights that are so marked.
+ *
+ * A light source whose object or monster cannot be found refers to
+ * something that is not in the save file at all, so there is nothing to
+ * relink it to.  Such a source is dropped with an impossible() rather
+ * than kept with a NULL pointer, which would crash later when the list
+ * is traversed (e.g. in vision_recalc or maybe_write_ls).
+ */
 void
-relink_light_sources(ghostly)
-boolean ghostly;
+relink_light_sources(boolean ghostly)
 {
-    char which;
     unsigned nid;
-    light_source *ls;
+    light_source *ls, *prev, *next_ls;
+    boolean drop_it;
 
-    for (ls = light_base; ls; ls = ls->next)
+    for (prev = 0, ls = light_base; ls; ls = next_ls)
     {
+        next_ls = ls->next; /* in case ls is removed */
+        drop_it = FALSE;
+
         if (ls->flags & LSF_NEEDS_FIXUP)
         {
-            if (ls->type == LS_OBJECT || ls->type == LS_MONSTER || ls->type == LS_LOCATION)
+            if (ls->type == LS_OBJECT || ls->type == LS_MONSTER)
             {
-                if (ghostly && ls->type != LS_LOCATION)
+                nid = 0;
+                if (ghostly)
                 {
                     if (!lookup_id_mapping(ls->id.a_uint, &nid))
-                        impossible("relink_light_sources: no id mapping");
+                    {
+                        impossible("relink_light_sources: no id mapping for %c_id %u (ghostly=%d)",
+                            ls->type == LS_OBJECT ? 'o' : 'm', ls->id.a_uint, (int) ghostly);
+                        drop_it = TRUE;
+                    }
                 }
                 else
                     nid = ls->id.a_uint;
 
-                if (ls->type == LS_OBJECT)
+                if (!drop_it)
                 {
-                    which = 'o';
-                    ls->id.a_obj = find_oid(nid);
-                } 
-                else if (ls->type == LS_MONSTER)
-                {
-                    which = 'm';
-                    ls->id.a_monst = find_mid(nid, FM_EVERYWHERE);
-                }
-                else if (ls->type == LS_LOCATION)
-                {
-                    which = 'l';
-                    ls->id = zeroany;
-                    ls->id.a_coord.x = ls->x;
-                    ls->id.a_coord.y = ls->y;
-                }
+                    if (ls->type == LS_OBJECT)
+                    {
+                        ls->id.a_obj = find_oid(nid);
+                        if (!ls->id.a_obj)
+                        {
+                            impossible("relink_light_sources: cant find o_id %u (ghostly=%d)", nid, (int) ghostly);
+                            drop_it = TRUE;
+                        }
+                    }
+                    else
+                    {
+                        ls->id.a_monst = find_mid(nid, FM_EVERYWHERE);
+                        if (!ls->id.a_monst)
+                        {
+                            impossible("relink_light_sources: cant find m_id %u (ghostly=%d)", nid, (int) ghostly);
+                            drop_it = TRUE;
+                        }
+                    }
 
-                if (!ls->id.a_monst)
-                    impossible("relink_light_sources: cant find %c_id %d", which, nid);
+                    if (!drop_it)
+                        ls->flags &= ~LSF_NEEDS_FIXUP;
+                }
+            }
+            else if (ls->type == LS_LOCATION)
+            {
+                /* locations use coordinates, no lookup needed */
+                ls->id = zeroany;
+                ls->id.a_coord.x = ls->x;
+                ls->id.a_coord.y = ls->y;
+                ls->flags &= ~LSF_NEEDS_FIXUP;
             }
             else
-                impossible("relink_light_sources: bad type (%d)", ls->type);
-
-            ls->flags &= ~LSF_NEEDS_FIXUP;
+            {
+                if (restoring)
+                {
+                    set_panic_handling(3, TRUE);
+                    panic("relink_light_sources: bad type (%d, ghostly=%d)", ls->type, (int) ghostly);
+                    return;
+                }
+                impossible("relink_light_sources: bad type (%d, ghostly=%d)", ls->type, (int) ghostly);
+                drop_it = TRUE;
+            }
         }
+
+        if (drop_it)
+        {
+            if (prev)
+                prev->next = ls->next;
+            else
+                light_base = ls->next;
+            free((genericptr_t) ls);
+            /* prev stays the same */
+        }
+        else
+            prev = ls;
     }
 }
 
@@ -472,10 +507,8 @@ boolean ghostly;
  * sources that would be written.  If write_it is true, actually write
  * the light source out.
  */
-STATIC_OVL int
-maybe_write_ls(fd, range, write_it)
-int fd, range;
-boolean write_it;
+static int
+maybe_write_ls(int fd, int range, boolean write_it)
 {
     int count = 0, is_global;
     light_source *ls;
@@ -488,13 +521,19 @@ boolean write_it;
             continue;
         }
 
+        /* TRUE if the attached object or monster could not be found again by
+           relink_light_sources() after a restore, in which case writing this
+           light source would only produce an unrelinkable orphan */
+        boolean is_attach_invalid = FALSE;
         switch (ls->type)
         {
         case LS_OBJECT:
-            is_global = !obj_is_local(ls->id.a_obj);
+            is_attach_invalid = obj_attach_invalid(ls->id.a_obj, "maybe_write_ls", !write_it);
+            is_global = !is_attach_invalid && !obj_is_local(ls->id.a_obj);
             break;
         case LS_MONSTER:
-            is_global = !mon_is_local_mx(ls->id.a_monst);
+            is_attach_invalid = mon_attach_invalid(ls->id.a_monst, "maybe_write_ls", !write_it);
+            is_global = !is_attach_invalid && !mon_is_local_mx(ls->id.a_monst);
             break;
         case LS_LOCATION:
             is_global = 0; /* always local */
@@ -504,7 +543,10 @@ boolean write_it;
             impossible("maybe_write_ls: bad type (%d) [range=%d]", ls->type, range);
             break;
         }
-        
+
+        if (is_attach_invalid)
+            continue;
+
         /* if global and not doing local, or vice versa, count it */
         if (is_global ^ (range == RANGE_LEVEL)) 
         {
@@ -518,7 +560,7 @@ boolean write_it;
 }
 
 void
-light_sources_sanity_check()
+light_sources_sanity_check(void)
 {
     light_source *ls;
     struct monst *mtmp;
@@ -573,14 +615,58 @@ light_sources_sanity_check()
     }
 }
 
+/*
+ * Report object light sources whose object's o_id leads find_oid() to a
+ * different object, or to none: write_ls() would save such a light source
+ * under an id that relinks it to the wrong object.  Part of
+ * object_identity_check(); reports at most once per game.
+ */
+void
+light_source_identity_check(const char *caller)
+{
+    light_source *ls;
+    struct obj *obj, *found;
+    int mismatches = 0;
+
+    if (reported_light_source_mismatch)
+        return;
+
+    for (ls = light_base; ls; ls = ls->next)
+    {
+        if (ls->type != LS_OBJECT || (ls->flags & LSF_NEEDS_FIXUP) || !ls->id.a_obj)
+            continue;
+
+        obj = ls->id.a_obj;
+        /* a deallocated object is obj_attach_invalid()'s to report at save time */
+        if ((obj->item_flags & ITEM_FLAGS_DEBUG_DEALLOCATED) != 0)
+            continue;
+
+        found = find_oid(obj->o_id);
+        if (found == obj)
+            continue;
+
+        if (mismatches < 3)
+        {
+            debugprint_obj_identity("light source attached", obj);
+            debugprint_obj_identity("light source found", found);
+        }
+        mismatches++;
+    }
+
+    if (mismatches > 0)
+    {
+        debugprint("%s: %d light source mismatches", caller, mismatches);
+        reported_light_source_mismatch = TRUE;
+        silent_impossible("Light source object does not resolve to its object");
+    }
+}
+
 /* Write a light source structure to disk. */
-STATIC_OVL void
-write_ls(fd, ls)
-int fd;
-light_source *ls;
+static void
+write_ls(int fd, light_source *ls)
 {
     anything arg_save;
-    struct obj *otmp;
+    struct obj *otmp, *found;
     struct monst *mtmp;
 
     if (ls->type == LS_OBJECT || ls->type == LS_MONSTER || ls->type == LS_LOCATION)
@@ -598,9 +684,14 @@ light_source *ls;
                 otmp = ls->id.a_obj;
                 ls->id = zeroany;
                 ls->id.a_uint = otmp->o_id;
-                if (find_oid((unsigned) ls->id.a_uint) != otmp)
+                found = find_oid((unsigned) ls->id.a_uint);
+                if (found != otmp)
+                {
+                    debugprint_obj_identity("write_ls attached", otmp);
+                    debugprint_obj_identity("write_ls found", found);
                     impossible("write_ls: can't find obj #%u!",
                                ls->id.a_uint);
+                }
             } 
             else if(ls->type == LS_MONSTER)
             { /* ls->type == LS_MONSTER */
@@ -630,7 +721,7 @@ light_source *ls;
 
 /* return true if there exist any light sources */
 boolean
-any_light_source()
+any_light_source(void)
 {
     return (boolean) (light_base != (light_source *) 0);
 }
@@ -640,8 +731,7 @@ any_light_source()
  * only for burning light sources.
  */
 void
-snuff_light_source(x, y)
-int x, y;
+snuff_light_source(int x, int y)
 {
     light_source* ls;
     struct obj* obj;
@@ -675,10 +765,10 @@ int x, y;
         }
         else if (ls->type == LS_LOCATION && ls->x == x && ls->y == y)
         {
-            if (levl[x][y].lamplit)
+            if (is_levl_lamplit(&levl[x][y]))
             {
                 debugprint("snuff_light_source2");
-                levl[x][y].lamplit = 0;
+                set_levl_lamplit(&levl[x][y], 0);
                 del_light_source(LS_LOCATION, xy_to_any(x, y));
                 newsym(x, y);
                 return;
@@ -688,8 +778,7 @@ int x, y;
 
 /* Return TRUE if object sheds any light at all. */
 boolean
-obj_sheds_light(obj)
-struct obj *obj;
+obj_sheds_light(struct obj *obj)
 {
     /* so far, only burning objects shed light */
     /* objects in memory do not shed light */
@@ -698,10 +787,9 @@ struct obj *obj;
 
 /* Return TRUE if sheds light AND will be snuffed by end_burn(). */
 boolean
-obj_is_burning(obj)
-struct obj *obj;
+obj_is_burning(struct obj *obj)
 {
-    return (boolean) (obj->lamplit && (is_obj_ignitable(obj)
+    return (boolean) (is_obj_lamplit(obj) && (is_obj_ignitable(obj)
                                     || artifact_light(obj)
                                     || obj_shines_magical_light(obj)
                                     || has_obj_mythic_magical_light(obj)
@@ -710,8 +798,7 @@ struct obj *obj;
 
 /* copy the light source(s) attached to src, and attach it/them to dest */
 void
-obj_split_light_source(src, dest)
-struct obj *src, *dest;
+obj_split_light_source(struct obj *src, struct obj *dest)
 {
     light_source *ls, *new_ls;
 
@@ -733,15 +820,14 @@ struct obj *src, *dest;
             new_ls->id.a_obj = dest;
             new_ls->next = light_base;
             light_base = new_ls;
-            dest->lamplit = 1; /* now an active light source */
+            set_obj_lamplit(dest, 1); /* now an active light source */
         }
 }
 
 /* light source `src' has been folded into light source `dest';
    used for merging lit candles and adding candle(s) to lit candelabrum */
 void
-obj_merge_light_sources(src, dest)
-struct obj *src, *dest;
+obj_merge_light_sources(struct obj *src, struct obj *dest)
 {
     light_source *ls;
 
@@ -760,9 +846,7 @@ struct obj *src, *dest;
 
 /* light source `obj' is being made brighter or dimmer */
 void
-obj_adjust_light_radius(obj, new_radius)
-struct obj *obj;
-int new_radius;
+obj_adjust_light_radius(struct obj *obj, int new_radius)
 {
     light_source *ls;
 
@@ -779,8 +863,7 @@ int new_radius;
 /* Candlelight is proportional to the number of candles;
    minimum range is 2 rather than 1 for playability. */
 int
-candle_light_range(obj)
-struct obj *obj;
+candle_light_range(struct obj *obj)
 {
     int radius;
 
@@ -828,26 +911,24 @@ struct obj *obj;
 
 /* light emitting artifact's range depends upon its curse/bless state */
 int
-artifact_light_range(obj)
-struct obj* obj;
+artifact_light_range(struct obj *obj)
 {
-    return (obj->blessed ? 3 : !obj->cursed ? 2 : 1);
+    return (is_obj_blessed(obj) ? 3 : !is_obj_cursed(obj) ? 2 : 1);
 }
 
 /* light emitting artifact's range depends upon its curse/bless state */
 int
-current_arti_light_radius(obj)
-struct obj *obj;
+current_arti_light_radius(struct obj *obj)
 {
     /*
      * Used by begin_burn() when setting up a new light source
-     * (obj->lamplit will already be set by this point) and
+     * (is_obj_lamplit(obj) will already be set by this point) and
      * also by bless()/unbless()/uncurse()/curse() to decide
      * whether to call obj_adjust_light_radius().
      */
 
     /* sanity check [simplifies usage by bless()/curse()/&c] */
-    if (!obj->lamplit || !(artifact_light(obj) || obj_shines_magical_light(obj) || has_obj_mythic_magical_light(obj)))
+    if (!is_obj_lamplit(obj) || !(artifact_light(obj) || obj_shines_magical_light(obj) || has_obj_mythic_magical_light(obj)))
         return 0;
 
     /* cursed radius of 1 is not noticeable for an item that's
@@ -858,8 +939,7 @@ struct obj *obj;
 
 
 int64_t
-obj_light_maximum_burn_time(obj)
-struct obj* obj;
+obj_light_maximum_burn_time(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -888,8 +968,7 @@ struct obj* obj;
 
 
 int
-obj_light_radius(obj)
-struct obj* obj;
+obj_light_radius(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -909,8 +988,7 @@ struct obj* obj;
 }
 
 int64_t
-burn_time_left_from_timer(obj)
-struct obj* obj;
+burn_time_left_from_timer(struct obj *obj)
 {
     if (!obj)
         return 0L;
@@ -926,8 +1004,7 @@ struct obj* obj;
 }
 
 int64_t
-obj_light_burn_time_left(obj)
-struct obj* obj;
+obj_light_burn_time_left(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -940,7 +1017,7 @@ struct obj* obj;
         burntimeleft = -1;
     else if (artifact_light(obj) || (obj_shines_magical_light(obj) || has_obj_mythic_magical_light(obj)))
         burntimeleft = -1;
-    else if (!obj->lamplit)
+    else if (!is_obj_lamplit(obj))
         burntimeleft = obj->age;
     else
         burntimeleft = burn_time_left_from_timer(obj);
@@ -952,8 +1029,7 @@ struct obj* obj;
 
 /* adverb describing lit artifact's light; depends on curse/bless state */
 const char *
-arti_light_description(obj)
-struct obj *obj;
+arti_light_description(struct obj *obj)
 {
     switch (current_arti_light_radius(obj)) {
     case 3:
@@ -969,7 +1045,7 @@ struct obj *obj;
 }
 
 int
-wiz_light_sources()
+wiz_light_sources(void)
 {
     winid win;
     char buf[BUFSZ];

@@ -2,16 +2,17 @@
   "profiles": {
     "Windows Unpackaged": {
       "commandName": "Project",
-      "nativeDebugging": true,
-      "environmentVariables": {
-        "GNHWindowsPackageType": "MSIX"
-      }
+      "nativeDebugging": true
     },
     "Windows Packaged": {
       "commandName": "MsixPackage",
+      "nativeDebugging": true
+    },
+    "Windows Unpackaged Sentry Dev": {
+      "commandName": "Project",
       "nativeDebugging": true,
       "environmentVariables": {
-        "GNHWindowsPackageType": "None"
+        "SENTRY_ENVIRONMENT": "development"
       }
     }
   }

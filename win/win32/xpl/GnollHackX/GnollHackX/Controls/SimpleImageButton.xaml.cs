@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -15,7 +15,6 @@ using Xamarin.Forms.Xaml;
 namespace GnollHackX.Controls
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
     public partial class SimpleImageButton : ContentView, IThreadSafeView
     {
         public static readonly BindableProperty ImgSourcePathProperty = BindableProperty.Create(nameof(ImgSourcePath), typeof(string), typeof(SimpleImageButton), string.Empty);
@@ -73,6 +72,28 @@ namespace GnollHackX.Controls
                     }
                 }
             };
+#elif GNH_AVALONIA
+            ViewButton.HandlerChanged += (s, e) =>
+            {
+                var platformView = ViewButton.Handler?.PlatformView as Avalonia.Input.InputElement;
+                if (platformView != null)
+                {
+                    platformView.PointerEntered += PlatformView_PointerEntered;
+                    platformView.PointerExited += PlatformView_PointerExited;
+                }
+            };
+            ViewButton.HandlerChanging += (s, e) =>
+            {
+                if (e.OldHandler != null && e.NewHandler == null)
+                {
+                    var platformView = e.OldHandler?.PlatformView as Avalonia.Input.InputElement;
+                    if (platformView != null)
+                    {
+                        platformView.PointerEntered -= PlatformView_PointerEntered;
+                        platformView.PointerExited -= PlatformView_PointerExited;
+                    }
+                }
+            };
 #endif
         }
 
@@ -115,19 +136,29 @@ namespace GnollHackX.Controls
         private void PlatformView_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
             e.Handled = true;
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                ViewImage.IsHighlighted = true;
-            });
+            /* WinUI raises pointer events on the UI thread */
+            ViewImage.IsHighlighted = true;
         }
 
         private void PlatformView_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
             e.Handled = true;
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                ViewImage.IsHighlighted = false;
-            });
+            /* WinUI raises pointer events on the UI thread */
+            ViewImage.IsHighlighted = false;
+        }
+#elif GNH_AVALONIA
+        private void PlatformView_PointerEntered(object sender, Avalonia.Input.PointerEventArgs e)
+        {
+            e.Handled = true;
+            /* Avalonia raises pointer events on the UI thread */
+            ViewImage.IsHighlighted = true;
+        }
+
+        private void PlatformView_PointerExited(object sender, Avalonia.Input.PointerEventArgs e)
+        {
+            e.Handled = true;
+            /* Avalonia raises pointer events on the UI thread */
+            ViewImage.IsHighlighted = false;
         }
 #endif
 
@@ -197,6 +228,5 @@ namespace GnollHackX.Controls
             ThreadSafeWidth = Width;
             ThreadSafeHeight = Height;
         }
-
     }
 }

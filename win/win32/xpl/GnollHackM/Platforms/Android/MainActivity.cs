@@ -1,4 +1,4 @@
-﻿using Android.App;
+using Android.App;
 using Android.Content.PM;
 using Android.Content.Res;
 using Android.OS;
@@ -21,14 +21,78 @@ public class MainActivity : MauiAppCompatActivity
         CurrentMainActivity = this;
         Platform.Init(this, savedInstanceState);
         IsHardKeyboardConnected = Resources?.Configuration?.HardKeyboardHidden == HardKeyboardHidden.No ? true : false;
-        GHApp.InitializeGC();
-        Window?.AddFlags(WindowManagerFlags.Fullscreen);
+        AppUtils.InitializeGC();
+
+        bool edge2edge = GHApp.Edge2Edge; // Microsoft.Maui.Storage.Preferences.Get("Edge2Edge", false);
+        if (edge2edge && Window != null)
+        {
+            // WORKAROUND(WA-MAUI-0012): WindowInsets padding is applied despite SafeAreaEdges None on Android 15
+            // ANDROID 15 / .NET MAUI BUG WORKAROUND:
+            // MAUI forcefully applies WindowInsets padding to the root view on Android 15+, ignoring SafeAreaEdges="None".
+            // We intercept the insets at the DecorView level to force 0 padding.
+            AndroidX.Core.View.ViewCompat.SetOnApplyWindowInsetsListener(Window.DecorView, new BypassInsetsListener());
+            Window.DecorView.RequestApplyInsets();
+        }
+        else
+        {
+            // Reapply legacy fullscreen flag if edge-to-edge is not requested,
+            // restoring the original behavior where the notch area is letterboxed.
+            Window?.AddFlags(WindowManagerFlags.Fullscreen);
+        }
+
         if (DefaultShowNavigationBar) 
             ShowOsNavigationBar();
         else
             HideOsNavigationBar();
 
         CreateSaveGameNotificationChannel();
+
+#if SENTRY
+        // WORKAROUND(WA-SENTRY-0010): Sentry's Android ANR events omit the ApplicationExitInfo description
+        AndroidExitInfoReporter.StartReporting(this);
+        AndroidAnrCalibration.MaybeSchedule(Intent);
+#endif
+        try
+        {
+            Android.Views.View decorView = Window?.DecorView;
+            if (decorView != null)
+                decorView.ViewTreeObserver?.AddOnPreDrawListener(new FirstDrawListener(decorView));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine("FirstDrawListener: " + ex.Message);
+        }
+        GHStartupTimeline.Current.Mark(GHStartupMilestone.Activity);
+    }
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus)
+            GHStartupTimeline.Current.Mark(GHStartupMilestone.Focused);
+    }
+
+    // WORKAROUND(WA-MAUI-0016): Framework teardown raises ObjectDisposedException on Android
+    protected override void OnDestroy()
+    {
+        try
+        {
+            base.OnDestroy();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(ex.Message);
+            ObjectDisposedException frameworkDisposal = FrameworkObjectDisposedFilter.FindFrameworkTeardownDisposal(ex);
+            if (frameworkDisposal != null)
+            {
+                SentrySdk.CaptureMessage(FrameworkObjectDisposedFilter.Describe(frameworkDisposal) + " (MainActivity.OnDestroy)",
+                    scope => scope.SetExtra("ObjectDisposedException", frameworkDisposal.ToString()), SentryLevel.Warning);
+            }
+            else
+            {
+                SentrySdk.CaptureException(ex);
+            }
+        }
     }
 
     private void CreateSaveGameNotificationChannel()
@@ -64,7 +128,38 @@ public class MainActivity : MauiAppCompatActivity
             return true;
     }
 
-    //private static readonly object _activityLock = new object();
+    public override bool DispatchKeyEvent(KeyEvent e)
+    {
+        if (GHAndroidGamepad.DispatchKeyEvent(e))
+            return true;
+        return base.DispatchKeyEvent(e);
+    }
+
+    public override bool DispatchGenericMotionEvent(MotionEvent ev)
+    {
+        if (GHAndroidGamepad.DispatchGenericMotionEvent(ev))
+            return true;
+        return base.DispatchGenericMotionEvent(ev);
+    }
+
+    public override bool DispatchTouchEvent(MotionEvent ev)
+    {
+        GHAndroidGamepad.NoteTouch(ev);
+        return base.DispatchTouchEvent(ev);
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        GHAndroidGamepad.SetActive(true);
+    }
+
+    protected override void OnPause()
+    {
+        base.OnPause();
+        GHAndroidGamepad.SetActive(false);
+    }
+
     private static int _isHardKeyboardConnected = 0;
     public static bool IsHardKeyboardConnected
     {
@@ -137,6 +232,46 @@ public class MainActivity : MauiAppCompatActivity
                 activity.Window.DecorView.SystemUiVisibility = (StatusBarVisibility)systemUiVisibility;
             }
 #pragma warning restore CS0618 // Type or member is obsolete
+        }
+    }
+
+    // WORKAROUND(WA-MAUI-0012): WindowInsets padding is applied despite SafeAreaEdges None on Android 15
+    private class BypassInsetsListener : Java.Lang.Object, AndroidX.Core.View.IOnApplyWindowInsetsListener
+    {
+        public AndroidX.Core.View.WindowInsetsCompat OnApplyWindowInsets(Android.Views.View v, AndroidX.Core.View.WindowInsetsCompat insets)
+        {
+            // Force padding to 0 to completely ignore safe areas and draw under the notch
+            v.SetPadding(0, 0, 0, 0);
+            
+            // Return consumed insets so MAUI's internal handlers don't add padding back
+            return AndroidX.Core.View.WindowInsetsCompat.Consumed ?? insets;
+        }
+    }
+
+    /* Marks the activity window's first draw pass, then removes itself */
+    private sealed class FirstDrawListener : Java.Lang.Object, ViewTreeObserver.IOnPreDrawListener
+    {
+        private readonly Android.Views.View _view;
+
+        public FirstDrawListener(Android.Views.View view)
+        {
+            _view = view;
+        }
+
+        public bool OnPreDraw()
+        {
+            GHStartupTimeline.Current.Mark(GHStartupMilestone.FirstDraw);
+            try
+            {
+                ViewTreeObserver observer = _view.ViewTreeObserver;
+                if (observer != null && observer.IsAlive)
+                    observer.RemoveOnPreDrawListener(this);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("FirstDrawListener: " + ex.Message);
+            }
+            return true;
         }
     }
 }

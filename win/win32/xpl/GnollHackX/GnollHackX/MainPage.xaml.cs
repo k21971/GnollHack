@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -52,7 +52,7 @@ using GnollHackX.Controls;
 namespace GnollHackX
 #endif
 {
-    public partial class MainPage : ContentPage, IKeyPressHandlingPage, ISpecialKeyPressHandlingPage
+    public partial class MainPage : CustomContentPage, IKeyPressHandlingPage, ISpecialKeyPressHandlingPage, IGHGamepadHandlingPage
     {
         //private readonly object _generalTimerLock = new object();
         private int _generaTimerIsOn = 0;
@@ -71,10 +71,17 @@ namespace GnollHackX
         IDispatcherTimer _generalTimer;
 #endif
 
+        private const string ClassicModeDescription = "Death is permanent.";
+        private const string CasualModeDescription = "Non-scoring mode with persistent saves.";
+        private const string WizardModeDescription = "Debug mode with immortality and special commands.";
+        /* Play Game's width less the padding of modeDescriptionBackground */
+        private const double ModeDescriptionMaxTextWidth = 284.0;
+
         public MainPage()
         {
             GHApp.MaybeWriteGHLog("MainPage constructor: " + GHApp.MainPageConstructorRunNumber, true, GHConstants.SentryGnollHackGeneralCategoryName);
             InitializeComponent();
+            InitializeGamepadNavigation();
             GHApp.CurrentMainPage = this;
             GamePage gamePage = GHApp.CurrentGamePage;
             if (gamePage != null) /* Might be non-null and stale after a restart */
@@ -82,12 +89,13 @@ namespace GnollHackX
                 gamePage.StopCanvasAnimations();
                 gamePage.StopTimers();
                 gamePage.ShutDownCanvasViews();
-                GHApp.DisconnectIViewHandlers(gamePage);
+                AppUtils.DisconnectIViewHandlers(gamePage);
+                gamePage.Cleanup();
                 GHApp.CurrentGamePage = null;
             }
             GHApp.IncrementMainConstructorRunNumber();
-            On<iOS>().SetUseSafeArea(true);
-            UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
+            //carouselView.FPSDebug = true;
+            //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
             //TierTitleLabel.TextColor = GHColors.TitleGoldColor;
             //TierSubNameLabel.TextColor = GHColors.LightYellow;
             if (GHApp.CurrentGHGame != null)
@@ -127,6 +135,39 @@ namespace GnollHackX
                     pv.IsTabStop = false;
                 }
             };
+            UIUtils.SetStyledToolTip(classicModeLabel, ClassicModeDescription);
+            UIUtils.SetStyledToolTip(casualModeLabel, CasualModeDescription);
+            UIUtils.SetStyledToolTip(wizardModeLabel, WizardModeDescription,
+                new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 173, 216, 230)));
+#elif GNH_AVALONIA
+            classicModeSwitch.HandlerChanged += (s, e) =>
+            {
+                var pv = classicModeSwitch.Handler?.PlatformView as Avalonia.Input.InputElement;
+                if (pv != null)
+                {
+                    pv.IsTabStop = false;
+                }
+            };
+            casualModeSwitch.HandlerChanged += (s, e) =>
+            {
+                var pv = casualModeSwitch.Handler?.PlatformView as Avalonia.Input.InputElement;
+                if (pv != null)
+                {
+                    pv.IsTabStop = false;
+                }
+            };
+            wizardModeSwitch.HandlerChanged += (s, e) =>
+            {
+                var pv = wizardModeSwitch.Handler?.PlatformView as Avalonia.Input.InputElement;
+                if (pv != null)
+                {
+                    pv.IsTabStop = false;
+                }
+            };
+            UIUtils.SetStyledToolTip(classicModeLabel, ClassicModeDescription);
+            UIUtils.SetStyledToolTip(casualModeLabel, CasualModeDescription);
+            UIUtils.SetStyledToolTip(wizardModeLabel, WizardModeDescription,
+                new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromArgb(255, 173, 216, 230)));
 #endif
             Shell.SetNavBarIsVisible(this, false);
             _generalTimer = Microsoft.Maui.Controls.Application.Current.Dispatcher.CreateTimer();
@@ -220,7 +261,7 @@ namespace GnollHackX
                     }
                     catch (Exception ex)
                     {
-                        Debug.WriteLine(ex);
+                        GHApp.ReportCaughtException(ex);
                     }
                 });
             }
@@ -247,15 +288,17 @@ namespace GnollHackX
                 {
                     workingOnTasks = true;
                     bool dopostbones = GHApp.PostingBonesFiles && GHApp.AllowBones;
-                    bool dopostreplays = GHApp.AutoUploadReplays;
+                    bool dopostreplays = GHApp.AutoUploadReplaysEffective;
                     string directory = Path.Combine(GHApp.GHPath, GHConstants.ForumPostQueueDirectory);
                     string directory2 = Path.Combine(GHApp.GHPath, GHConstants.XlogPostQueueDirectory);
                     string directory3 = Path.Combine(GHApp.GHPath, GHConstants.BonesPostQueueDirectory);
                     string directory4 = Path.Combine(GHApp.GHPath, GHConstants.ReplayPostQueueDirectory);
+                    string directory5 = Path.Combine(GHApp.GHPath, GHConstants.GeneralTaskQueueDirectory);
                     bool has_files = Directory.Exists(directory) && Directory.GetFiles(directory)?.Length > 0;
                     bool has_files2 = Directory.Exists(directory2) && Directory.GetFiles(directory2)?.Length > 0;
                     bool has_files3 = Directory.Exists(directory3) && Directory.GetFiles(directory3)?.Length > 0;
                     bool has_files4 = Directory.Exists(directory4) && Directory.GetFiles(directory4)?.Length > 0;
+                    bool has_files5 = Directory.Exists(directory5) && Directory.EnumerateFiles(directory5, GHConstants.BonesDeleteFileNamePrefix + "*").Any();
                     bool missingcredentials = string.IsNullOrEmpty(GHApp.XlogUserName);
                     bool incorrectcredentials = GHApp.XlogCredentialsIncorrect;
                     bool missingorincorrectcredentials = missingcredentials || incorrectcredentials;
@@ -270,6 +313,7 @@ namespace GnollHackX
                         && (!has_files2 || !GHApp.PostingXlogEntries || missingorincorrectcredentials)
                         && (!has_files3 || !dopostbones || GHApp.GameStarted || missingorincorrectcredentials)
                         && (!has_files4 || !dopostreplays || incorrectcredentials)
+                        && (!has_files5 || GHApp.GameStarted)
                         )
                     {
                         StopGeneralTimer = true;
@@ -283,6 +327,7 @@ namespace GnollHackX
                             has_files2 = Directory.Exists(directory2) && Directory.GetFiles(directory2)?.Length > 0;
                             has_files3 = Directory.Exists(directory3) && Directory.GetFiles(directory3)?.Length > 0;
                             has_files4 = Directory.Exists(directory4) && Directory.GetFiles(directory4)?.Length > 0;
+                            has_files5 = Directory.Exists(directory5) && Directory.EnumerateFiles(directory5, GHConstants.BonesDeleteFileNamePrefix + "*").Any();
                         }
 
                         if (hasinternet && !GHApp.XlogUserNameVerified && (GHApp.PostingXlogEntries || dopostbones || dopostreplays) && !missingorincorrectcredentials)
@@ -318,6 +363,11 @@ namespace GnollHackX
                             PendingGeneralTimerTasks = CalculatePendingGeneralTimerTasks();
                             UpdateGeneralTimerTasksLabel(false);
                         }
+
+                        if (has_files5 && !GHApp.GameStarted)
+                        {
+                            ProcessBonesDeletions(directory5, GHConstants.BonesDeleteFileNamePrefix);
+                        }
                     }
                     GeneralTimerWorkOnTasks = false;
                 }
@@ -334,7 +384,7 @@ namespace GnollHackX
         {
             bool hasinternet = GHApp.HasInternetAccess;
             bool dopostbones = GHApp.PostingBonesFiles && GHApp.AllowBones;
-            bool dopostreplays = GHApp.AutoUploadReplays;
+            bool dopostreplays = GHApp.AutoUploadReplaysEffective;
             string directory = Path.Combine(GHApp.GHPath, GHConstants.ForumPostQueueDirectory);
             string directory2 = Path.Combine(GHApp.GHPath, GHConstants.XlogPostQueueDirectory);
             string directory3 = Path.Combine(GHApp.GHPath, GHConstants.BonesPostQueueDirectory);
@@ -346,6 +396,9 @@ namespace GnollHackX
             bool missingcredentials = string.IsNullOrEmpty(GHApp.XlogUserName);
             bool incorrectcredentials = GHApp.XlogCredentialsIncorrect;
             bool missingorincorrectcredentials = missingcredentials || incorrectcredentials;
+
+            // Note: We purposefully exclude the general task queue (e.g. bones deletions) from the UI task counts 
+            // so that app exit is never blocked if a bones file is persistently locked or deletion fails.
 
             int tasks1 = _postingQueue.Count;
             //int tasks2 = hasinternet && !GHApp.XlogUserNameVerified && (GHApp.PostingXlogEntries || dopostbones || dopostreplays) && !missingorincorrectcredentials ? 1 : 0;
@@ -364,7 +417,7 @@ namespace GnollHackX
                 string[] filepaths = Directory.GetFiles(dir);
                 if (filepaths != null)
                 {
-                    bool firstReplay = true;
+                    bool stopReplays = false; /* Set by a rate limit or a credential refusal; the rest wait for the next tick */
                     GHApp.MaybeWriteGHLog("ProcessSavedPosts in " + dir + ": " + filepaths.Length);
                     foreach (string str in filepaths)
                     {
@@ -402,6 +455,19 @@ namespace GnollHackX
                                     UpdateGeneralTimerTasksLabel(false);
                                 }
 
+                                if (post != null && post_type == 3 && stopReplays)
+                                    post = null;
+
+                                if (post != null && post_type == 0 && post.is_game_status
+                                    && GHCloudRules.IsStaleQueuedGamePost(fileinfo.LastWriteTimeUtc, DateTime.UtcNow))
+                                {
+                                    GHApp.MaybeWriteGHLog("Stale game progress post discarded from the queue: " + filepath);
+                                    File.Delete(filepath);
+                                    PendingGeneralTimerTasks--;
+                                    UpdateGeneralTimerTasksLabel(false);
+                                    post = null;
+                                }
+
                                 if (post != null)
                                 {
                                     string typestr = "";
@@ -413,10 +479,9 @@ namespace GnollHackX
                                             case 3:
                                                 {
                                                     typestr = "Replay";
-                                                    if (firstReplay)
-                                                        await GHApp.CheckCreateReplayContainer(GHApp.GetAzureBlobStorageReplayContainerName());
-                                                    firstReplay = false;
                                                     res = await GHApp.SendReplayFile(post.status_string, post.status_type, post.status_datatype, true);
+                                                    if (!res.IsSuccess && res.HasHttpStatusCode && ((int)res.StatusCode == 429 || (int)res.StatusCode == 403))
+                                                        stopReplays = true;
                                                 }
                                                 break;
                                             case 2:
@@ -520,7 +585,7 @@ namespace GnollHackX
                         }
                         catch (Exception ex)
                         {
-                            Debug.WriteLine(ex);
+                            GHApp.ReportCaughtException(ex);
                         }
                     });
                 }
@@ -653,7 +718,7 @@ namespace GnollHackX
 
                 string tempdirpath = Path.Combine(GHApp.GHPath, GHConstants.UploadDirectory);
                 if (!Directory.Exists(tempdirpath))
-                    GHApp.CheckCreateDirectory(tempdirpath);
+                    AppUtils.CheckCreateDirectory(tempdirpath);
                 int number = 0;
                 string temp_string;
                 do
@@ -696,7 +761,14 @@ namespace GnollHackX
 
         private async void StartLocalGameButton_Clicked(object sender, EventArgs e)
         {
-            await StartLocalGame();
+            try
+            {
+                await StartLocalGame();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         public async Task StartLocalGame()
@@ -704,7 +776,17 @@ namespace GnollHackX
             try
             {
                 StartLocalGrid.IsEnabled = false;
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
+
+                if (!await GHApp.WaitForGameEngineThreadToEndAsync(GHConstants.GameStartEngineWaitTimeoutMs))
+                {
+                    GHApp.ReportRefusedGameStart("StartLocalGame");
+                    DisplayAlertGrid("Game Still Running",
+                        "Your previous game is still running in the background, so a new game cannot start. Please wait a moment and try again. If this keeps happening, close GnollHack and start it again.",
+                        "OK", GHColors.Orange);
+                    StartLocalGrid.IsEnabled = true;
+                    return;
+                }
 
                 if (GHApp.TournamentMode)
                 {
@@ -747,6 +829,23 @@ namespace GnollHackX
                     }
                 }
 
+                if (GHApp.IsSaveFileTrackingNeeded && GHApp.SaveFileTracking && !GHApp.HasXlogCredentials
+                    && !wizardModeSwitch.IsToggled && !casualModeSwitch.IsToggled)
+                {
+                    bool hasNoUserName = string.IsNullOrWhiteSpace(GHApp.XlogUserName);
+                    bool hasNoPassword = string.IsNullOrWhiteSpace(GHApp.XlogPassword);
+                    string missing = hasNoUserName && hasNoPassword ? "user name and password are" : hasNoUserName ? "user name is" : "password is";
+                    _popupStyle = popup_style.GeneralDialog;
+                    PopupCheckBoxLayout.IsVisible = false;
+                    PopupTitleLabel.TextColor = GHColors.Orange;
+                    PopupTitleLabel.Text = "Save File Tracking Credentials Missing";
+                    PopupLabel.Text = "Your GnollHack account " + missing + " missing but save file tracking is on. Please go to Settings and either switch save file tracking off or add user name and password under Server Posting section before starting the game.";
+                    PopupGrid.IsVisible = true;
+                    StartLocalGrid.IsEnabled = true;
+                    GHApp.AddSentryBreadcrumb("Popup: " + PopupTitleLabel.Text, GHConstants.SentryGnollHackGeneralCategoryName);
+                    return;
+                }
+
                 StartLocalGameButton.TextColor = GHColors.Gray;
                 //carouselView.Stop();
                 carouselView.ShutDown();
@@ -765,8 +864,17 @@ namespace GnollHackX
                     gamePage.EnableWizardMode = wizardModeSwitch.IsToggled;
                     gamePage.EnableCasualMode = casualModeSwitch.IsToggled;
                     gamePage.EnableModernMode = !classicModeSwitch.IsToggled;
-                    await GHApp.PushModalPageAsync(gamePage);
-                    await gamePage.StartNewGame();
+                    if (await GHApp.TryPushModalPageAsync(gamePage))
+                    {
+                        HideCarouselIfCovered();
+                        await gamePage.StartNewGame();
+                    }
+                    else
+                    {
+                        ActivateLocalGameButton();
+                        carouselView.Play();
+                        DisplayAlertGrid("Error", "Error occurred when starting the game: the game screen could not be opened.", "OK", GHColors.Red);
+                    }
                 }
             }
             catch (Exception ex)
@@ -798,6 +906,7 @@ namespace GnollHackX
             OptionsButton.IsVisible = GHApp.DeveloperMode;
 
             UpdateMobileVersionLabel();
+            UpdateModeDescription();
         }
 
         private async Task<bool> BackButtonPressed(object sender, EventArgs e)
@@ -843,13 +952,71 @@ namespace GnollHackX
 
         private async void ContentPage_Appearing(object sender, EventArgs e)
         {
+            try
+            {
+                await ContentPage_AppearingAsync(sender, e);
+            }
+            catch (Exception ex)
+            {
+                // WORKAROUND(WA-MAUI-0035): An animation on a destroyed window throws ObjectDisposedException
+                if (GHCaughtExceptionPolicy.IsWindowTeardown(ex, IsWindowDestroyed))
+                {
+                    GHApp.MaybeWriteGHLog("MainPage.ContentPage_Appearing: stopped (window destroyed " + IsWindowDestroyed + "): "
+                                          + ex.GetType().Name + ": " + ex.Message, true, GHConstants.SentryGnollHackGeneralCategoryName);
+                    return;
+                }
+                GHApp.ReportCaughtException(ex);
+                throw;
+            }
+        }
+
+        private async Task ContentPage_AppearingAsync(object sender, EventArgs e)
+        {
+            TrackWindowLifetime();
             GHApp.BackButtonPressed += BackButtonPressed;
+            _gamepadNavigator.Attach();
             UpdateLayout();
             GHGame curGame = GHApp.CurrentGHGame;
             if (_firsttime && (curGame != null || GHApp.MainPageConstructorRunNumber > 1)) // Restart
             {
+                GHApp.MaybeWriteGHLog("MainPage restart: game " + (curGame != null)
+                                      + ", engine thread active " + GHApp.IsGameEngineThreadActive
+                                      + ", page destroyed with game on " + GHApp.GamePageDestroyedWithGameOn
+                                      + ", allow existing game " + AllowStartExistingGame,
+                                      true, GHConstants.SentryGnollHackGeneralCategoryName);
                 _firsttime = false;
-                GHApp.SetWindowFocus();
+                await _startUpBitmapsTask;
+
+                bool shownWait = false;
+                Task processStartUpTask = _processStartUpTask;
+                if (processStartUpTask == null || !processStartUpTask.IsCompleted)
+                {
+                    shownWait = !WaitLayout.IsVisible;
+                    if (shownWait)
+                        WaitLayout.IsVisible = true;
+                    GHApp.MaybeWriteGHLog("MainPage restart: waiting for startup tasks", true, GHConstants.SentryGnollHackGeneralCategoryName);
+                }
+                bool processStartUpFailed = false;
+                try
+                {
+                    await GetOrStartProcessStartUp();
+                }
+                catch (Exception ex)
+                {
+                    GHApp.ReportCaughtException(ex);
+                    processStartUpFailed = true;
+                }
+                if (shownWait)
+                    WaitLayout.IsVisible = false;
+                if (IsPresentationStopped)
+                    return;
+                if (processStartUpFailed)
+                {
+                    DisplayAlertGrid("Startup Incomplete", "GnollHack could not finish starting. Please press OK to exit the app and then restart GnollHack.", "OK", GHColors.Orange, AppCloseStyle.ExitApp);
+                    return;
+                }
+
+                AppUtils.SetWindowFocus();
                 GnollHackLabel.Text = "GnollHack";
                 FinishedLogoFadeIn = true;
                 StartLogoImage.Opacity = 0.0; /* To make sure */
@@ -905,16 +1072,24 @@ namespace GnollHackX
                 }
                 else
                 {
+                    /* The Android activity was recreated with the process still alive, so
+                       StartUpTasks does not run on this path. Silent mode must therefore be
+                       re-read and re-applied here, before the intro music starts. */
+                    GHApp.SilentMode = Preferences.Get("SilentMode", false);
                     GHApp.FmodService?.StopAllUISounds();
                     PlayMainScreenVideoAndMusic();
+                    if (!_startUpNoticesShown)
+                        await ShowPendingStartUpNoticesAsync();
                 }
             }
             else if (_firsttime)
             {
                 _firsttime = false;
+                GHStartupTimeline.Current.Mark(GHStartupMilestone.MainPage);
                 GHApp.DebugWriteProfilingStopwatchTimeAndRestart("MainPage First Time");
                 GHApp.InitializeConnectivity();
-                GHApp.SetWindowFocus();
+                GHApp.InitializeBattery();
+                AppUtils.SetWindowFocus();
 
                 if (GHApp.IsAndroid && !GHApp.UsePlatformRenderLoop && GHApp.PlatformService != null)
                 {
@@ -955,52 +1130,34 @@ namespace GnollHackX
                 }
 
                 await StartFadeLogoIn();
-                await StartUpTasks();
+                await GetOrStartProcessStartUp();
+                GHStartupTimeline.Current.Mark(GHStartupMilestone.StartUpTasks);
                 await StartFadeIn();
+                if (IsPresentationStopped)
+                {
+                    GHApp.MaybeWriteGHLog("MainPage: Startup presentation stopped: window destroyed " + IsWindowDestroyed + ", app closing " +
+                                          GHApp.IsAppClosing, true, GHConstants.SentryGnollHackGeneralCategoryName);
+                    return;
+                }
+                GHStartupTimeline.Current.Mark(GHStartupMilestone.MainMenu);
+                GHApp.MaybeWriteGHLog("Startup timing: " + GHStartupTimeline.Current.FormatTimings(), true, GHConstants.SentryGnollHackGeneralCategoryName);
                 StartLogoImage.IsVisible = false;
                 FmodLogoImage.IsVisible = false;
 
-                bool previousInformationShown = false;
-                if (GHApp.InformAboutGameTermination && (GHApp.DebugLogMessages || GHApp.GameSaveStatus == 0))
+                bool previousInformationShown = await ShowPendingStartUpNoticesAsync();
+                if (IsPresentationStopped)
+                    return;
+#if GNH_AVALONIA && LINUX
+                GnollHackM.GHAvaloniaDesktopEntry.RefreshIfMoved();
+                if (!previousInformationShown && GnollHackM.GHAvaloniaDesktopEntry.ShouldOffer())
                 {
-                    GHApp.InformAboutGameTermination = false;
-                    DisplayAlertGrid("Unexpected Game Termination", "GnollHack was unexpectedly terminated when running on background. This may have been instructed by the operating system or the user." + (GHApp.GameSaveStatus == 0 ? " Your game may be recoverable from the crash." : " Your game was saved before the termination."), "OK", GHColors.Orange);
+                    Preferences.Set(GnollHackM.GHAvaloniaDesktopEntry.AskedPreferenceKey, true);
+                    DisplayEventGrid("Application Menu",
+                        "Add GnollHack to your application menu? The menu entry will start this AppImage file. You can add or remove the entry later in Settings.",
+                        "Add", "Not Now", 2);
                     previousInformationShown = true;
                 }
-                if (GHApp.InformAboutIncompatibleSavedGames)
-                {
-                    GHApp.InformAboutIncompatibleSavedGames = false;
-                    DisplayAlertGrid("Incompatible Saved Games", "GnollHack has been updated to a newer version, for which your existing saved games are incompatible.", "OK", GHColors.Orange); // To downgrade back to the earlier version, back up first your save files using About -> Export Saved Games and then follow the instructions at About -> Downgrade.
-                    previousInformationShown = true;
-                }
-                if (GHApp.InformAboutSlowSounds)
-                {
-                    DisplayAlertGrid("Slow Sounds", "GnollHack is running on Android in Debug Mode using the APK format, which causes sounds to play slow. Please switch Streaming Banks to Memory on in Settings.", "OK", GHColors.Orange);
-                    previousInformationShown = true;
-                }
-                if (GHApp.InformAboutGPU)
-                {
-                    if (GHApp.IsSteam)
-                    {
-                        DisplayAlertGrid("Multiple GPUs", "GnollHack is currently not using a high-performance GPU, which may impact performance. Please switch to a high performance graphics preference in Windows Settings App at System > Display > Graphics > Add Desktop App > the .exe file under C:\\Program Files (x86)\\Steam\\steamapps\\common\\GnollHack.", "OK", GHColors.Orange);
-                    }
-                    else
-                    {
-                        DisplayAlertGrid("Multiple GPUs", "GnollHack is currently not using a high-performance GPU, which may impact performance. Please switch to a high performance graphics preference in Windows Settings App at System > Display > Graphics > Add App > Microsoft Store App > Options.", "OK", GHColors.Orange);
-                    }
-                    GHApp.HasInformedAboutGPU = true;
-                    previousInformationShown = true;
-                }
-                if (GHApp.InformAboutRecordingSetOff)
-                {
-                    DisplayAlertGrid("Recording Switched Off", string.Format("You are are running low on free disk space ({0:0.00} GB). Game recording has been switched off in Settings." + (GHApp.InformAboutFreeDiskSpace ? " Please consider freeing disk space on your device." : ""), (double)GHConstants.LowFreeDiskSpaceThresholdInBytes / (1024 * 1024 * 1024)), "OK", GHColors.Orange);
-                    previousInformationShown = true;
-                }
-                else if (GHApp.InformAboutFreeDiskSpace)
-                {
-                    DisplayAlertGrid("Very Low Free Disk Space", string.Format("You are are running very low on free disk space ({0:0.00} GB). Please consider freeing disk space on your device.", (double)GHConstants.VeryLowFreeDiskSpaceThresholdInBytes / (1024 * 1024 * 1024)), "OK", GHColors.Orange);
-                    previousInformationShown = true;
-                }
+#endif
                 if (!previousInformationShown && GHConstants.EventAskForStarGazers && GHApp.HasInternetAccess)
                 {
                     bool showStarGazers = false;
@@ -1052,6 +1209,9 @@ namespace GnollHackX
                     }
                 }
 
+                if (IsPresentationStopped)
+                    return;
+
                 //if (!previousInformationShown)
                 {
                     if (DisplayAchievementsGained())
@@ -1088,24 +1248,169 @@ namespace GnollHackX
                     PlayMainScreenVideoAndMusic();
             }
 
+            if (IsPresentationStopped)
+                return;
             UpperButtonGrid.IsEnabled = true;
             LogoGrid.IsEnabled = true;
 
             await StartGeneralTimerAsync();
         }
 
+        /* Shows the one-time startup notices on this page unless the startup presentation has stopped;
+           true when a notice was shown */
+        private async Task<bool> ShowPendingStartUpNoticesAsync()
+        {
+            if (IsPresentationStopped)
+                return false;
+
+            LowMemoryExitNoticeKind lowMemoryExit = LowMemoryExitNoticeKind.None;
+            try
+            {
+                lowMemoryExit = await Task.Run(() => GHApp.CheckPreviousLowMemoryExit());
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+            if (IsPresentationStopped)
+                return false;
+
+            bool previousInformationShown = false;
+            if (GHApp.InformAboutSaveGameBreakingVersion)
+            {
+                GHApp.InformAboutSaveGameBreakingVersion = false;
+
+                string endText = "";
+                bool isfromgoogleplay = true;
+                if (GHApp.IsAndroid && isfromgoogleplay)
+                    endText = "We recommend that you turn off Auto-Update from Google Play Store for GnollHack and manually apply updates when you have no saved games.";
+                else if (GHApp.IsiOS)
+                    endText = "We recommend that you disable automatic updates by toggling off App Updates under App Store section in the Settings app, and manually apply updates when you have no saved games.";
+                else if (GHApp.IsWindows)
+                {
+                    if (GHApp.IsPackaged)
+                        endText = "We recommend that you disable automatic updates by toggling off App Updates under Profile > Settings in the Microsoft Store app, and manually apply updates when you have no saved games.";
+                    else
+                    {
+                        if (GHApp.IsSteam)
+                        {
+                            endText = "You can revert to an old version of the game by going to the Betas tab under GnollHack Properties and activating a compatible version therein.";
+                        }
+                        else
+                        {
+                            endText = "We recommend that you do not use an automatic update of GnollHack, and manually apply updates only when you have no saved games.";
+                        }
+                    }
+                }
+                else if (GHApp.IsLinux || GHApp.IsMacOS)
+                {
+                    if (GHApp.IsSteam)
+                        endText = "You can revert to an old version of the game by going to the Betas tab under GnollHack Properties and activating a compatible version therein.";
+                    else if (GHApp.IsAppImage)
+                        endText = "We recommend that you turn off automatic updates for GnollHack in your AppImage updater, such as Gear Lever or AppImageUpdate, and manually apply updates when you have no saved games.";
+                    else
+                        endText = "We recommend that you do not use an automatic update of GnollHack, and manually apply updates only when you have no saved games.";
+                }
+                else
+                    endText = "We recommend that you disable automatic updates in your device settings and manually apply updates when you have no saved games.";
+
+                bool isImminent = GHApp.IsSaveGameBreakingChangeUpcoming;
+                DisplayAlertGrid(isImminent ? "Upcoming Save Incompatibility" : "Save Incompatibility Warning",
+                    (isImminent ? "GnollHack is soon to be updated to a newer version " + GHApp.UpcomingSaveGameBreakingVersionText + ", for which your existing saved games are incompatible." 
+                                : "A new version of GnollHack, version " + GHApp.UpcomingSaveGameBreakingVersionText + " or later, may be available for update but it is incompatible with your existing saved games.") 
+                    + (string.IsNullOrEmpty(endText) ? "" : " " + endText)
+                    , "OK", GHColors.Orange);
+
+                Preferences.Set("Version" + GHApp.UpcomingSaveGameBreakingVersionShortText + "WarningShown", true);
+                Preferences.Set("ShowUpcomingVersion" + GHApp.UpcomingSaveGameBreakingVersionShortText + "AutoUpdateAlert", true);
+                previousInformationShown = true;
+            }
+            if (GHApp.InformAboutGameTermination && (GHApp.DebugLogMessages || GHApp.GameSaveStatus == 0))
+            {
+                GHApp.InformAboutGameTermination = false;
+                DisplayAlertGrid("Unexpected Game Termination", "GnollHack was unexpectedly terminated when running on background. " + (lowMemoryExit == LowMemoryExitNoticeKind.InBackground ? GHLowMemoryExitNotice.BackgroundTerminationText : "This may have been instructed by the operating system or the user.") + (GHApp.GameSaveStatus == 0 ? " Your game may be recoverable from the crash." : " Your game was saved before the termination."), "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+            string lowMemoryMessage = GHLowMemoryExitNotice.Message(lowMemoryExit);
+            if (lowMemoryMessage != null)
+            {
+                DisplayAlertGrid(GHLowMemoryExitNotice.Title, lowMemoryMessage, "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+            if (DisplaySaveFailedOnBackgroundInfo())
+                previousInformationShown = true;
+            if (GHApp.InformAboutIncompatibleSavedGames)
+            {
+                GHApp.InformAboutIncompatibleSavedGames = false;
+                try
+                {
+                    Preferences.Set("IncompatibleSavedGamesNoticePending", false);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex);
+                }
+                DisplayAlertGrid("Incompatible Saved Games", "GnollHack has been updated to a newer version, for which your existing saved games are incompatible.", "OK", GHColors.Orange); // To downgrade back to the earlier version, back up first your save files using About -> Export Saved Games and then follow the instructions at About -> Downgrade.
+                previousInformationShown = true;
+            }
+            if (GHApp.InformAboutSlowSounds)
+            {
+                DisplayAlertGrid("Slow Sounds", "GnollHack is running on Android in Debug Mode using the APK format, which causes sounds to play slow. Please switch Streaming Banks to Memory on in Settings.", "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+#if WINDOWS || WINDOWS_AVALONIA
+            if (GHApp.GpuPreferenceRestartNeeded)
+            {
+                DisplayAlertGrid("High-Performance GPU", "GnollHack has requested Windows to run it on your high-performance GPU. Please restart GnollHack for the setting to take effect.", "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+            else
+#endif
+            if (GHApp.InformAboutGPU)
+            {
+                if (GHApp.IsWindowsAvalonia)
+                {
+                    DisplayAlertGrid("Multiple GPUs", "GnollHack is currently not using a high-performance GPU, which may impact performance. Please switch to a high performance graphics preference in Windows Settings App at System > Display > Graphics > Add Desktop App > " + Path.Combine(AppContext.BaseDirectory, "GnollHackM.exe") + ".", "OK", GHColors.Orange);
+                }
+                else if (GHApp.IsSteam)
+                {
+                    DisplayAlertGrid("Multiple GPUs", "GnollHack is currently not using a high-performance GPU, which may impact performance. Please switch to a high performance graphics preference in Windows Settings App at System > Display > Graphics > Add Desktop App > the .exe file under C:\\Program Files (x86)\\Steam\\steamapps\\common\\GnollHack.", "OK", GHColors.Orange);
+                }
+                else
+                {
+                    DisplayAlertGrid("Multiple GPUs", "GnollHack is currently not using a high-performance GPU, which may impact performance. Please switch to a high performance graphics preference in Windows Settings App at System > Display > Graphics > Add App > Microsoft Store App > Options.", "OK", GHColors.Orange);
+                }
+                GHApp.HasInformedAboutGPU = true;
+                previousInformationShown = true;
+            }
+            if (GHApp.InformAboutRecordingSetOff)
+            {
+                DisplayAlertGrid("Recording Switched Off", string.Format("You are are running low on free disk space ({0:0.00} GB). Game recording has been switched off in Settings." + (GHApp.InformAboutFreeDiskSpace ? " Please consider freeing disk space on your device." : ""), (double)GHConstants.LowFreeDiskSpaceThresholdInBytes / (1024 * 1024 * 1024)), "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+            else if (GHApp.InformAboutFreeDiskSpace)
+            {
+                DisplayAlertGrid("Very Low Free Disk Space", string.Format("You are are running very low on free disk space ({0:0.00} GB). Please consider freeing disk space on your device.", (double)GHConstants.VeryLowFreeDiskSpaceThresholdInBytes / (1024 * 1024 * 1024)), "OK", GHColors.Orange);
+                previousInformationShown = true;
+            }
+            _startUpNoticesShown = true;
+            return previousInformationShown;
+        }
+
         public async Task InitializeServices()
         {
             try
             {
+                GHApp.ReportPreferencesStartupProblems();
                 bool resetFiles = Preferences.Get("ResetAtStart", true);
                 if (resetFiles)
                 {
-                    GHApp.GnollHackService.ClearFiles();
+                    /* Regenerable files only: empty preferences do not mean an empty data folder */
+                    AppUtils.ClearCoreFiles();
                     Preferences.Set("ResetAtStart", false);
                     Preferences.Set("ResetExternalFiles", true);
                 }
-                GHApp.ResetAcquiredFiles();
+                AppUtils.ResetAcquiredFiles();
             }
             catch (Exception ex)
             {
@@ -1114,7 +1419,8 @@ namespace GnollHackX
 
             await TryInitializeGnollHack();
             await TryInitializeSecrets();
-            TryInitializeFMOD();
+            if (!GHApp.IsAppClosing)
+                TryInitializeFMOD();
         }
 
         public void TryReadSettings()
@@ -1158,9 +1464,14 @@ namespace GnollHackX
             try
             {
                 GHApp.FmodService.InitializeFmod();
+                GHApp.ApplyCurrentMuteState(); /* A fresh FMOD system starts unmuted */
             }
             catch (Exception ex)
             {
+#if GNH_MAUI && (WINDOWS || WINDOWS_AVALONIA)
+                if (ex is DllNotFoundException || ex is BadImageFormatException)
+                    NativeLibraryPreflightWindows.ReportNonFatalLoadFailure(ex, "fmod.dll", "fmodstudio.dll");
+#endif
                 DisplayAlertGrid("FMOD Initialization Failed", "Initializing FMOD failed: " + ex.Message, "OK", GHColors.Red);
             }
         }
@@ -1169,7 +1480,7 @@ namespace GnollHackX
         {
             try
             {
-                GHApp.GnollHackService.ClearCoreFiles();
+                AppUtils.ClearCoreFiles();
             }
             catch (Exception ex)
             {
@@ -1177,21 +1488,127 @@ namespace GnollHackX
             }
         }
 
+        private void ProcessBonesDeletions(string dir, string fileprefix)
+        {
+            if (dir != null && Directory.Exists(dir))
+            {
+                string[] filepaths = Directory.GetFiles(dir);
+                if (filepaths != null)
+                {
+                    GHApp.MaybeWriteGHLog("ProcessBonesDeletions in " + dir + ": " + filepaths.Length);
+                    foreach (string filepath in filepaths)
+                    {
+                        if (filepath != null)
+                        {
+                            FileInfo fileinfo = new FileInfo(filepath);
+                            if (fileinfo != null && fileinfo.Exists && (fileprefix == null || fileprefix == "" || fileinfo.Name.StartsWith(fileprefix)))
+                            {
+                                GHBonesDeletion bd = null;
+                                try
+                                {
+                                    string json = "";
+                                    using (Stream stream = File.OpenRead(filepath))
+                                    {
+                                        if (stream != null)
+                                        {
+                                            using (StreamReader sr = new StreamReader(stream))
+                                            {
+                                                json = sr.ReadToEnd();
+                                            }
+                                            bd = JsonConvert.DeserializeObject<GHBonesDeletion>(json);
+                                        }
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    GHApp.MaybeWriteGHLog("Exception occurred while reading bones deletion reminder " + filepath + ": " + ex.Message);
+                                    try
+                                    {
+                                        File.Delete(filepath); // Delete corrupted reminder file
+                                    }
+                                    catch (Exception deleteEx)
+                                    {
+                                        GHApp.MaybeWriteGHLog("Deleting corrupted reminder file failed: " + deleteEx.Message);
+                                    }
+                                    bd = null;
+                                }
+
+                                if (bd != null && !string.IsNullOrWhiteSpace(bd.BonesFileName))
+                                {
+                                    string full_filepath = Path.Combine(GHApp.GHPath, bd.BonesFileName);
+                                    bool success = false;
+                                    try
+                                    {
+                                        if (File.Exists(full_filepath))
+                                        {
+                                            File.Delete(full_filepath);
+                                            GHApp.MaybeWriteGHLog("Successfully deleted bones file from reminder: " + full_filepath);
+                                        }
+                                        else
+                                        {
+                                            // Targeted bones file does not exist, so reminder is obsolete
+                                            GHApp.MaybeWriteGHLog("Bones file in reminder does not exist: " + full_filepath);
+                                        }
+                                        success = true;
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        GHApp.MaybeWriteGHLog("Deleting bones file " + full_filepath + " from reminder failed: " + ex.Message);
+                                    }
+
+                                    if (success)
+                                    {
+                                        try
+                                        {
+                                            File.Delete(filepath); // Delete the reminder file
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                            GHApp.MaybeWriteGHLog("Deleting bones deletion reminder file failed: " + ex.Message);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         private async Task StartUpTasks()
         {
+            /* About a hundred PNG decodes, run alongside the rest of the start-up; only pages opened after
+               startup read these images. Started first so that a MainPage built after an activity restart
+               always waits for this decode. */
+            _startUpBitmapsTask = Task.Run(() =>
+            {
+                GHApp.InitAdditionalCachedBitmaps();
+                GHApp.InitSymbolBitmaps();
+                GHApp.InitGameBitmaps();
+            });
+
+            // WORKAROUND(WA-MAUI-0033): An awaited MAUI animation resumes inside the animation frame callback
+            /* StartFadeLogoIn completes inside the logo fade's last animation frame */
+            await Task.Yield();
             GHApp.InitFileDescriptors();
+            GHApp.MigrateMapRefreshRatePreference();
 
             TryReadSettings();
             await InitializeServices();
 
+            AppUtils.ClearAiFiles();
+            CleanTransferDirectories();
+            TryDeleteFrameLog();
+            TryDeleteMessageExports();
+            TryDeleteOverseerDebugLogs();
+
             GHApp.InitAdditionalTypefaces();
-            GHApp.InitAdditionalCachedBitmaps();
-            GHApp.InitSymbolBitmaps();
-            GHApp.InitGameBitmaps();
+            await _startUpBitmapsTask;
 #if GNH_MAUI && ENABLE_RUNTIME_EFFECTS
             GHApp.InitRuntimeEffects();
 #endif
 
+            // WORKAROUND(WA-MAUI-0022): First use of a custom font sometimes fails on Windows
             /* Loading MAUI fonts is needed on Windows to avoid COM re-entrancy issues */
 #if WINDOWS
             await GHApp.InitBaseFontsViaGrid(RootGrid);
@@ -1213,6 +1630,9 @@ namespace GnollHackX
             string skiasharpverstr = "?";
             string frameworkverstr = "?";
             string frameworkUIverstr = "?";
+            string frameworkUIfullverstr = "";
+            string avaloniaverstr = "";
+            string avaloniamauiverstr = "";
             string runtimeverstr = "?";
             ulong vernum = 0UL;
             ulong vercompat = 0UL;
@@ -1246,6 +1666,7 @@ namespace GnollHackX
                     {
                         pverstr = pverstr.Substring(0, plusIdx);
                     }
+                    frameworkUIfullverstr = pverstr;
                     int minusIdx = pverstr.IndexOf("-");
                     if (minusIdx > 0)
                     {
@@ -1272,7 +1693,7 @@ namespace GnollHackX
                     string fullverid = attr[0].InformationalVersion;
                     if (!string.IsNullOrWhiteSpace(fullverid))
                     {
-                        skiasharpverstr = GHApp.ParseSkiaSharpVersionString(fullverid);
+                        skiasharpverstr = AppUtils.ParseSkiaSharpVersionString(fullverid);
                     }
                 }
                 GHApp.ListGPUs();
@@ -1281,6 +1702,17 @@ namespace GnollHackX
             {
                 Debug.WriteLine(ex.Message);
             }
+#if GNH_AVALONIA
+            try
+            {
+                avaloniaverstr = GetInformationalVersionWithoutMetadata(typeof(Avalonia.AvaloniaObject).Assembly);
+                avaloniamauiverstr = GetInformationalVersionWithoutMetadata(Assembly.Load(new AssemblyName("Avalonia.Controls.Maui")));
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+#endif
             GHApp.GHVersionString = verstr;
             GHApp.GHVersionNumber = vernum;
             GHApp.GHVersionCompatibility = vercompat;
@@ -1291,7 +1723,21 @@ namespace GnollHackX
             GHApp.SkiaSharpVersionString = skiasharpverstr;
             GHApp.FrameworkVersionString = frameworkverstr;
             GHApp.UIFrameworkVersionString = frameworkUIverstr;
+            GHApp.UIFrameworkFullVersionString = frameworkUIfullverstr;
+            GHApp.AvaloniaVersionString = avaloniaverstr;
+            GHApp.AvaloniaMauiVersionString = avaloniamauiverstr;
             GHApp.RuntimeVersionString = runtimeverstr;
+
+            if (GHApp.GHVersionNumber != 0UL && GHApp.GHReplayCompatibility > GHApp.GHVersionNumber)
+            {
+                string msg = "GHConstants.ReplayVersionCompatibility " + GHApp.GHReplayCompatibility.ToString("X8")
+                    + " is newer than the engine version " + GHApp.GHVersionNumber.ToString("X8") + ".";
+                Debug.WriteLine(msg);
+                GHApp.MaybeWriteGHLog(msg);
+#if DEBUG
+                Debug.Fail(msg);
+#endif
+            }
 
             //VersionLabel.Text = verid;
             GnollHackLabel.Text = "GnollHack";
@@ -1319,26 +1765,22 @@ namespace GnollHackX
                 Debug.WriteLine(ex.Message); 
             }
 
-            try
-            {
-                /* Clean the archive temp directory */
-                string archive_path = Path.Combine(GHApp.GHPath, GHConstants.ArchiveDirectory);
-                if (Directory.Exists(archive_path))
-                    Directory.Delete(archive_path, true);
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex.Message);
-            }
+            CleanDirectories();
 
             GHApp.PlatformService.OnDemandPackStatusNotification += OnDemandPackEventHandler;
             StartFetchOnDemandFiles();
 
+            if (GHApp.IsAppClosing)
+                return;
             await GHApp.SetSoundBanksUpForLoading();
             if (GHApp.LoadBanks)
             {
-                GHApp.FmodService.LoadBanks(sound_bank_loading_type.Master);
-                GHApp.FmodService.LoadBanks(sound_bank_loading_type.Preliminary);
+                /* loadBankFile blocks until the Studio update thread has run the load */
+                await Task.Run(() =>
+                {
+                    GHApp.FmodService.LoadBanks(sound_bank_loading_type.Master);
+                    GHApp.FmodService.LoadBanks(sound_bank_loading_type.Preliminary);
+                });
             }
 
             float generalVolume, musicVolume, ambientVolume, dialogueVolume, effectsVolume, uiVolume;
@@ -1348,6 +1790,12 @@ namespace GnollHackX
             dialogueVolume = Preferences.Get("DialogueVolume", GHConstants.DefaultDialogueVolume);
             effectsVolume = Preferences.Get("EffectsVolume", GHConstants.DefaultEffectsVolume);
             uiVolume = Preferences.Get("UIVolume", GHConstants.DefaultUIVolume);
+
+            /* Apply the user's silent mode setting BEFORE any sound is started, and
+               outside the try block below, so that an exception thrown by any of the
+               FMOD calls can never leave the app running unmuted. */
+            GHApp.SilentMode = Preferences.Get("SilentMode", false);
+
             try
             {
                 /* Adjust first UI volumes */
@@ -1364,16 +1812,80 @@ namespace GnollHackX
                     GHApp.FmodService?.AdjustGameVolumes(generalVolume, musicVolume, ambientVolume, dialogueVolume, effectsVolume, uiVolume);
                 }
                 if (GHApp.LoadBanks)
-                    GHApp.FmodService?.PlayUIMusic(GHConstants.IntroGHSound, GHConstants.IntroEventPath, GHConstants.IntroBankId, GHConstants.IntroMusicVolume, 1.0f);
-
-                /* Check silent mode; this also mutes everything if need be */
-                GHApp.SilentMode = Preferences.Get("SilentMode", false);
+                {
+                    MainScreenMusicAttempted = true;
+                    AppUtils.PlayMainScreenMusic();
+                }
             }
             catch (Exception ex)
             {
                 Debug.WriteLine(ex.Message);
             }
+
+            string directory5 = Path.Combine(GHApp.GHPath, GHConstants.GeneralTaskQueueDirectory);
+            if (Directory.Exists(directory5))
+            {
+                ProcessBonesDeletions(directory5, GHConstants.BonesDeleteFileNamePrefix);
+            }
+
             GHApp.DebugCheckCurrentFileDescriptor("StartUpTasksFinish");
+        }
+
+#if GNH_AVALONIA
+        /* The informational version without its "+<commit>" build metadata, or "?" */
+        private static string GetInformationalVersionWithoutMetadata(Assembly assembly)
+        {
+            string version = assembly?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (string.IsNullOrWhiteSpace(version))
+                return "?";
+            int plusIdx = version.IndexOf('+');
+            return plusIdx > 0 ? version.Substring(0, plusIdx) : version;
+        }
+#endif
+
+        private void CleanDirectories()
+        {
+            try
+            {
+                /* Clean the archive temp directory */
+                string archive_path = Path.Combine(GHApp.GHPath, GHConstants.ArchiveDirectory);
+                if (Directory.Exists(archive_path))
+                    Directory.Delete(archive_path, true);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+
+//#if IOS
+//            try
+//            {
+//                /* Clean any leftover share-cache files from a previous session.
+//                 * ShareFile() copies files to CacheDirectory on iOS to work
+//                 * around an NSItemProvider sandbox crash, and those copies
+//                 * cannot be deleted immediately because the share sheet may
+//                 * still be using them when the await returns. */
+//                string cacheDir = FileSystem.CacheDirectory;
+//                if (Directory.Exists(cacheDir))
+//                {
+//                    foreach (string file in Directory.GetFiles(cacheDir))
+//                    {
+//                        try
+//                        {
+//                            File.Delete(file);
+//                        }
+//                        catch (Exception ex2)
+//                        {
+//                            Debug.WriteLine($"Failed to delete cached share file '{file}': {ex2.Message}");
+//                        }
+//                    }
+//                }
+//            }
+//            catch (Exception ex)
+//            {
+//                Debug.WriteLine(ex.Message);
+//            }
+//#endif
         }
 
         private void OnDemandPackEventHandler(object sender, AssetPackStatusEventArgs e)
@@ -1425,31 +1937,103 @@ namespace GnollHackX
         {
             carouselView.IsVisible = true;
             carouselView.Play();
-
-            try
-            {
-                GHApp.FmodService?.PlayUIMusic(GHConstants.IntroGHSound, GHConstants.IntroEventPath, GHConstants.IntroBankId, GHConstants.IntroMusicVolume, 1.0f);
-                GHApp.MainScreenMusicStarted = true;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine("Playing music failed: " + ex.Message);
-            }
+            AppUtils.PlayMainScreenMusic();
         }
 
         //private readonly object _startUpLock = new object();
         private int _finishedLogoFadeIn = 0;
+        /* The first MainPage's startup image decode; a MainPage built after an activity restart waits for it */
+        private static Task _startUpBitmapsTask = Task.CompletedTask;
         private bool FinishedLogoFadeIn { get { return Interlocked.CompareExchange(ref _finishedLogoFadeIn, 0, 0) != 0; } set { Interlocked.Exchange(ref _finishedLogoFadeIn, value ? 1 : 0); } }
+        /* Set when StartUpTasks has loaded the banks and tried the main screen music */
+        private int _mainScreenMusicAttempted = 0;
+        private bool MainScreenMusicAttempted { get { return Interlocked.CompareExchange(ref _mainScreenMusicAttempted, 0, 0) != 0; } set { Interlocked.Exchange(ref _mainScreenMusicAttempted, value ? 1 : 0); } }
 #if GNH_MAUI
         IDispatcherTimer _startUpTimer;
 #endif
 
+        /* StartUpTasks of the process, started by the first MainPage to need it; it outlives that page's window */
+        private static Task _processStartUpTask;
+        /* Set when a MainPage has shown the one-time startup notices */
+        private static bool _startUpNoticesShown = false;
+
+        private readonly CancellationTokenSource _windowLifetime = new CancellationTokenSource();
+#if GNH_MAUI
+        private Microsoft.Maui.Controls.Window _lifetimeWindow;
+#endif
+        /* True once the window showing this page has been destroyed; a new window gets a new MainPage */
+        private bool IsWindowDestroyed { get { return _windowLifetime.IsCancellationRequested; } }
+        /* True when the startup presentation must stop: the window is gone, or the app is closing, which on
+           desktop is routed to CloseApp without destroying the window first */
+        private bool IsPresentationStopped { get { return IsWindowDestroyed || GHApp.IsAppClosing; } }
+
+        private Task GetOrStartProcessStartUp()
+        {
+            if (_processStartUpTask == null)
+                _processStartUpTask = StartUpTasks();
+            return _processStartUpTask;
+        }
+
+        private void TrackWindowLifetime()
+        {
+#if GNH_MAUI
+            if (_lifetimeWindow != null)
+                return;
+            Microsoft.Maui.Controls.Window window = Window;
+            if (window == null)
+            {
+                GHApp.MaybeWriteGHLog("MainPage: No window to track at Appearing", true, GHConstants.SentryGnollHackGeneralCategoryName);
+                return;
+            }
+            _lifetimeWindow = window;
+            _lifetimeWindow.Destroying += LifetimeWindow_Destroying;
+#endif
+        }
+
+#if GNH_MAUI
+        private void LifetimeWindow_Destroying(object sender, EventArgs e)
+        {
+            _lifetimeWindow.Destroying -= LifetimeWindow_Destroying;
+            GHApp.MaybeWriteGHLog("MainPage: Window destroyed", true, GHConstants.SentryGnollHackGeneralCategoryName);
+            /* Destroying is raised before the handler is disconnected and the window scope disposed, so the abort
+               registrations of running fades still find their services */
+            try
+            {
+                _windowLifetime.Cancel();
+            }
+            catch (AggregateException ex)
+            {
+                Debug.WriteLine(ex);
+            }
+            _startUpTimer?.Stop();
+        }
+#endif
+
+        /* Fades view unless the startup presentation has stopped; false when it had, before or during the fade */
+#if GNH_MAUI
+        private async Task<bool> FadeWhilePresentingAsync(Microsoft.Maui.Controls.VisualElement view, double opacity)
+#else
+        private async Task<bool> FadeWhilePresentingAsync(Xamarin.Forms.VisualElement view, double opacity)
+#endif
+        {
+            if (IsPresentationStopped)
+                return false;
+#if GNH_MAUI
+            await view.FadeToAsync(opacity, 250, null, _windowLifetime.Token);
+#else
+            await view.FadeTo(opacity, 250);
+#endif
+            return !IsPresentationStopped;
+        }
+
         private async Task StartFadeLogoIn()
         {
-            await StartLogoImage.FadeTo(1, 250);
-            StartLogoImage.Opacity = 1.0; /* To make sure */
-            await FmodLogoImage.FadeTo(1, 250);
-            FmodLogoImage.Opacity = 1.0; /* To make sure */
+            if (await FadeWhilePresentingAsync(StartLogoImage, 1))
+            {
+                StartLogoImage.Opacity = 1.0; /* To make sure */
+                if (await FadeWhilePresentingAsync(FmodLogoImage, 1))
+                    FmodLogoImage.Opacity = 1.0; /* To make sure */
+            }
             FinishedLogoFadeIn = true;
 
             //List<Task> tasklist = new List<Task> { t1, t2 };
@@ -1490,28 +2074,34 @@ namespace GnollHackX
 
         private async Task StartFadeIn()
         {
-            await StartLogoImage.FadeTo(0, 250);
+            if (!await FadeWhilePresentingAsync(StartLogoImage, 0))
+                return;
             StartLogoImage.Opacity = 0.0; /* To make sure */
-            await FmodLogoImage.FadeTo(0, 250);
+            if (!await FadeWhilePresentingAsync(FmodLogoImage, 0))
+                return;
             FmodLogoImage.Opacity = 0.0; /* To make sure */
             //Task[] tasklist1 = new Task[2] { t1, t2 };
             //Task.WaitAll(tasklist1);
 
             carouselView.IsVisible = true;
             carouselView.InvalidateSurface();
-            await carouselView.FadeTo(1, 250);
+            if (!await FadeWhilePresentingAsync(carouselView, 1))
+                return;
             carouselView.Opacity = 1.0; /* To make sure */
             carouselView.Play();
 
             UpperButtonGrid.IsVisible = true;
 
-            await UpperButtonGrid.FadeTo(1, 250);
+            if (!await FadeWhilePresentingAsync(UpperButtonGrid, 1))
+                return;
             UpperButtonGrid.Opacity = 1.0;  /* To make sure */
             StartButtonLayout.IsVisible = true;
-            await StartButtonLayout.FadeTo(1, 250);
+            if (!await FadeWhilePresentingAsync(StartButtonLayout, 1))
+                return;
             StartButtonLayout.Opacity = 1.0;  /* To make sure */
             LogoGrid.IsVisible = true;
-            await LogoGrid.FadeTo(1, 250);
+            if (!await FadeWhilePresentingAsync(LogoGrid, 1))
+                return;
             LogoGrid.Opacity = 1.0;  /* To make sure */
 
             //List<Task> tasklist2 = new List<Task> { t3, t4, t5 };
@@ -1520,8 +2110,16 @@ namespace GnollHackX
 
         private async void ExitAppButton_Clicked(object sender, EventArgs e)
         {
-            GHApp.AddSentryBreadcrumb("Exit button clicked.", GHConstants.SentryGnollHackGeneralCategoryName);
-            await ExitApp();
+            try
+            {
+                GHApp.AddSentryBreadcrumb("Exit button clicked.", GHConstants.SentryGnollHackGeneralCategoryName);
+                await ExitApp();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                throw;
+            }
         }
 
         private async Task ExitApp(bool allowAlerts = true)
@@ -1530,38 +2128,69 @@ namespace GnollHackX
             UpperButtonGrid.IsEnabled = false;
             ExitButton.IsEnabled = false;
             ExitButton.TextColor = GHColors.Red;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             bool hideautoupdatealert = Preferences.Get("HideAutoUpdateAlert", false);
+            bool showautoupdatealertupcoming = GHApp.IsSaveGameBreakingNotificationOn ? Preferences.Get("ShowUpcomingVersion" + GHApp.UpcomingSaveGameBreakingVersionShortText + "AutoUpdateAlert", false) : false;
             bool isfromgoogleplay = true;
-            if (allowAlerts && !hideautoupdatealert && !GHApp.IsNoStore)
+            if (allowAlerts && (!hideautoupdatealert || showautoupdatealertupcoming) && !GHApp.IsNoStore)
             {
                 _popupStyle = popup_style.DisableAutoUpdate;
                 PopupCheckBoxLayout.IsVisible = true;
                 PopupTitleLabel.TextColor = GHColors.Red;
                 PopupTitleLabel.Text = "Auto-Update Warning";
+                bool isImminient = showautoupdatealertupcoming ? GHApp.IsSaveGameBreakingChangeUpcoming : false;
+                string startText = showautoupdatealertupcoming 
+                    ? (isImminient ? "Updating GnollHack to the upcoming version " + GHApp.UpcomingSaveGameBreakingVersionText + " will"
+                                   : "Updating GnollHack to version " + GHApp.UpcomingSaveGameBreakingVersionText + " or later will") 
+                    : "Updating GnollHack may";
                 if (GHApp.IsAndroid && isfromgoogleplay)
-                    PopupLabel.Text = "Updating GnollHack may cause your saved games to become invalid. We recommend that you turn off Auto-Update from Google Play Store for GnollHack and manually apply updates when you have no saved games.";
+                    PopupLabel.Text = startText + " cause your saved games to become invalid. We recommend that you turn off Auto-Update from Google Play Store for GnollHack and manually apply updates when you have no saved games.";
                 else if (GHApp.IsiOS)
-                    PopupLabel.Text = "Updating GnollHack may cause your saved games to become invalid. We recommend that you disable automatic updates by toggling off App Updates under App Store section in the Settings app, and manually apply updates when you have no saved games.";
+                    PopupLabel.Text = startText + " cause your saved games to become invalid. We recommend that you disable automatic updates by toggling off App Updates under App Store section in the Settings app, and manually apply updates when you have no saved games.";
                 else if (GHApp.IsWindows)
                 {
                     if (GHApp.IsPackaged)
-                        PopupLabel.Text = "Updating GnollHack may cause your saved games to become invalid. We recommend that you disable automatic updates by toggling off App Updates under Profile > Settings in the Microsoft Store app, and manually apply updates when you have no saved games.";
+                        PopupLabel.Text = startText + " cause your saved games to become invalid. We recommend that you disable automatic updates by toggling off App Updates under Profile > Settings in the Microsoft Store app, and manually apply updates when you have no saved games.";
                     else
                     {
                         if (GHApp.IsSteam)
                         {
-                            PopupLabel.Text = "Some updates of GnollHack may be incompatible with your saved games. In such a case, you can revert to an old version of the game by going to the Betas tab under GnollHack Properties and activating a compatible version therein.";
+                            if (showautoupdatealertupcoming)
+                                PopupLabel.Text = (isImminient ? "The upcoming GnollHack version " + GHApp.UpcomingSaveGameBreakingVersionText + " will be incompatible with your saved games." 
+                                    : "A newer version of GnollHack, version " + GHApp.UpcomingSaveGameBreakingVersionText + " or later, is incompatible with your saved games.") 
+                                    + " You can revert to an old version of the game by going to the Betas tab under GnollHack Properties and activating a compatible version therein.";
+                            else
+                                PopupLabel.Text = "Some updates of GnollHack may be incompatible with your saved games. In such a case, you can revert to an old version of the game by going to the Betas tab under GnollHack Properties and activating a compatible version therein.";
                         }
                         else
                         {
-                            PopupLabel.Text = "Updating GnollHack may cause your saved games to become invalid. We recommend that you do not use an automatic update of GnollHack, and manually apply updates only when you have no saved games.";
+                            PopupLabel.Text = startText + " cause your saved games to become invalid. We recommend that you do not use an automatic update of GnollHack, and manually apply updates only when you have no saved games.";
                         }
                     }
                 }
+                else if (GHApp.IsLinux || GHApp.IsMacOS)
+                {
+                    if (GHApp.IsSteam)
+                    {
+                        if (showautoupdatealertupcoming)
+                            PopupLabel.Text = (isImminient ? "The upcoming GnollHack version " + GHApp.UpcomingSaveGameBreakingVersionText + " will be incompatible with your saved games."
+                                : "A newer version of GnollHack, version " + GHApp.UpcomingSaveGameBreakingVersionText + " or later, is incompatible with your saved games.")
+                                + " You can revert to an old version of the game by going to the Betas tab under GnollHack Properties and activating a compatible version therein.";
+                        else
+                            PopupLabel.Text = "Some updates of GnollHack may be incompatible with your saved games. In such a case, you can revert to an old version of the game by going to the Betas tab under GnollHack Properties and activating a compatible version therein.";
+                    }
+                    else if (GHApp.IsAppImage)
+                    {
+                        PopupLabel.Text = startText + " cause your saved games to become invalid. We recommend that you turn off automatic updates for GnollHack in your AppImage updater, such as Gear Lever or AppImageUpdate, and manually apply updates only when you have no saved games.";
+                    }
+                    else
+                    {
+                        PopupLabel.Text = startText + " cause your saved games to become invalid. We recommend that you do not use an automatic update of GnollHack, and manually apply updates only when you have no saved games.";
+                    }
+                }
                 else
-                    PopupLabel.Text = "Updating GnollHack may cause your saved games to become invalid. We recommend that you disable automatic updates in your device settings and manually apply updates when you have no saved games.";
+                    PopupLabel.Text = startText + " cause your saved games to become invalid. We recommend that you disable automatic updates in your device settings and manually apply updates when you have no saved games.";
                 PopupGrid.IsVisible = true;
             }
             else
@@ -1638,6 +2267,12 @@ namespace GnollHackX
 
             try
             {
+                Task processStartUpTask = _processStartUpTask;
+                if (processStartUpTask != null && !processStartUpTask.IsCompleted)
+                {
+                    GHApp.AddSentryBreadcrumb("CloseApp: waiting for startup tasks", GHConstants.SentryGnollHackGeneralCategoryName);
+                    await Task.WhenAny(processStartUpTask, Task.Delay(GHConstants.CloseAppStartUpWaitMilliseconds));
+                }
                 GHApp.AddSentryBreadcrumb("CloseApp", GHConstants.SentryGnollHackGeneralCategoryName);
                 DoStopGeneralTimer();
                 GHApp.StopPlatformRenderLoop();
@@ -1654,8 +2289,9 @@ namespace GnollHackX
                 await Task.Delay(100);
                 GHApp.FmodService?.ShutdownFmod();
                 await Task.Delay(60);
-                await GHApp.FinishApp();
                 GHApp.BeforeExitApp();
+                await GHApp.FinishApp();
+                await GHApp.EndSentrySessionAndFlushAsync();
                 GHApp.PlatformService?.CloseApplication();
                 GHApp.AddSentryBreadcrumb("Post CloseApplication", GHConstants.SentryGnollHackGeneralCategoryName);
             }
@@ -1701,18 +2337,27 @@ namespace GnollHackX
 
         private async void ResetButton_Clicked(object sender, EventArgs e)
         {
-            await OpenResetPage();
+            try
+            {
+                await OpenResetPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                UpperButtonGrid.IsEnabled = true;
+            }
         }
 
         private async Task OpenResetPage()
         {
             UpperButtonGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             carouselView.Stop();
             StopGeneralTimer = true;
             var resetPage = new ResetPage(this);
             //await GHApp.PushModalPageAsync(resetPage);
             await GHApp.PushModalPageAsync(resetPage);
+            HideCarouselIfCovered();
             StopGeneralTimer = false;
             await StartGeneralTimerAsync();
             UpperButtonGrid.IsEnabled = true;
@@ -1720,29 +2365,46 @@ namespace GnollHackX
 
         private async void SettingsButton_Clicked(object sender, EventArgs e)
         {
-            await OpenSettingsPage();
+            try
+            {
+                await OpenSettingsPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                UpperButtonGrid.IsEnabled = true;
+            }
         }
 
         public async Task OpenSettingsPage()
         {
             UpperButtonGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             carouselView.Stop();
             var settingsPage = new SettingsPage(null, this);
             await GHApp.PushModalPageAsync(settingsPage);
             //await GHApp.PushModalPageAsync(settingsPage);
+            HideCarouselIfCovered();
             UpperButtonGrid.IsEnabled = true;
         }
 
         private async void OptionsButton_Clicked(object sender, EventArgs e)
         {
-            await OpenOptionsPage();
+            try
+            {
+                await OpenOptionsPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                UpperButtonGrid.IsEnabled = true;
+            }
         }
 
         public async Task OpenOptionsPage()
         {
             UpperButtonGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             string fulltargetpath = Path.Combine(GHApp.GHPath, "defaults.gnh");
             var editorPage = new EditorPage(this, fulltargetpath, "Default Options File");
             try
@@ -1750,6 +2412,7 @@ namespace GnollHackX
                 editorPage.ReadFile();
                 carouselView.Stop();
                 await GHApp.PushModalPageAsync(editorPage);
+                HideCarouselIfCovered();
             }
             catch (Exception ex)
             {
@@ -1761,18 +2424,43 @@ namespace GnollHackX
 
         private async void CreditsButton_Clicked(object sender, EventArgs e)
         {
-            await OpenAboutPage();
+            try
+            {
+                await OpenAboutPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                UpperButtonGrid.IsEnabled = true;
+            }
+        }
+
+        /* The About page from the macOS application menu: only when the main menu shows with nothing over it */
+        public async Task TryOpenAboutPageFromMenu()
+        {
+            try
+            {
+                if (GHApp.CurrentGamePage != null || GHApp.PageFromTopOfModalNavigationStack() != null || !UpperButtonGrid.IsEnabled)
+                    return;
+                await OpenAboutPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                UpperButtonGrid.IsEnabled = true;
+            }
         }
 
         private async Task OpenAboutPage()
         {
             UpperButtonGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             carouselView.Stop();
             StopGeneralTimer = true;
             var aboutPage = new AboutPage(this);
             //await GHApp.PushModalPageAsync(aboutPage);
             await GHApp.PushModalPageAsync(aboutPage);
+            HideCarouselIfCovered();
             StopGeneralTimer = false;
             await StartGeneralTimerAsync();
             UpperButtonGrid.IsEnabled = true;
@@ -1781,6 +2469,7 @@ namespace GnollHackX
         private void ContentPage_Disappearing(object sender, EventArgs e)
         {
             GHApp.BackButtonPressed -= BackButtonPressed;
+            _gamepadNavigator.Detach();
             carouselView.Stop();
         }
 
@@ -1815,33 +2504,72 @@ namespace GnollHackX
 
         private async void VaultButton_Clicked(object sender, EventArgs e)
         {
-            await OpenVaultPage();
+            try
+            {
+                await OpenVaultPage();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                UpperButtonGrid.IsEnabled = true;
+            }
         }
 
         private async Task OpenVaultPage()
         {
             UpperButtonGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             carouselView.Stop();
             var vaultPage = new VaultPage(this);
             await GHApp.PushModalPageAsync(vaultPage);
+            HideCarouselIfCovered();
             UpperButtonGrid.IsEnabled = true;
         }
 
+        /* Called after a push. A collapsed carousel allocates no canvas bitmap when the window is resized; the
+           check keeps it visible when the push failed and nothing covers the main menu. */
+        public void HideCarouselIfCovered()
+        {
+            if (GHApp.PageFromTopOfModalNavigationStack() != null)
+                carouselView.IsVisible = false;
+        }
+
+        /* Called before the page over the main menu is popped, so the carousel draws while still covered */
         public void StartCarouselViewAndEnableButtons()
         {
+            carouselView.IsVisible = true;
             carouselView.Play();
             UpperButtonGrid.IsEnabled = true;
         }
 
         public void PlayCarouselView()
         {
+            carouselView.IsVisible = true;
             carouselView.Play();
+        }
+
+        /* Leaves an already open popup alone */
+        public bool ShowResourceWarningPopup()
+        {
+            if (PopupGrid.IsVisible)
+                return false;
+            _popupStyle = popup_style.GeneralDialog;
+            PopupCheckBoxLayout.IsVisible = false;
+            PopupTitleLabel.TextColor = GHColors.Orange;
+            PopupTitleLabel.Text = "Resources Running Low";
+            PopupLabel.Text = "GnollHack is using an unusually large amount of system resources. Please restart GnollHack.";
+            PopupGrid.IsVisible = true;
+            GHApp.AddSentryBreadcrumb("Popup: " + PopupTitleLabel.Text, GHConstants.SentryGnollHackGeneralCategoryName);
+            return true;
         }
 
         private void UpdateMobileVersionLabel()
         {
+#if GNH_AVALONIA
+            MobileVersionLabel.Text = GHApp.PlatformDisplayName;
+#else
             MobileVersionLabel.Text = GHApp.RuntimePlatform + " Version";
+#endif
         }
 
         private void ClassicModeSwitch_Toggled(object sender, ToggledEventArgs e)
@@ -1868,14 +2596,23 @@ namespace GnollHackX
         private popup_style _popupStyle = popup_style.GeneralDialog;
         private async void PopupOkButton_Clicked(object sender, EventArgs e)
         {
-            await ClosePopup();
+            try
+            {
+                await ClosePopup();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                PopupOkButton.IsEnabled = true;
+                PopupOkButton2.IsEnabled = true;
+            }
         }
 
         private async Task ClosePopup()
         {
             PopupOkButton.IsEnabled = false;
             PopupOkButton2.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             PopupGrid.IsVisible = false;
             PopupOkButton.IsVisible = true;
             PopupButtonGrid.IsVisible = false;
@@ -1884,6 +2621,8 @@ namespace GnollHackX
                 if (PopupNoAgainCheckBox.IsChecked)
                 {
                     Preferences.Set("HideAutoUpdateAlert", true);
+                    if (GHApp.IsSaveGameBreakingNotificationOn)
+                        Preferences.Set("ShowUpcomingVersion" + GHApp.UpcomingSaveGameBreakingVersionShortText + "AutoUpdateAlert", false);
                     await Task.Delay(50);
                 }
 
@@ -1945,9 +2684,12 @@ namespace GnollHackX
 
         public void Resume()
         {
-            if (GHApp.CurrentGamePage == null)
+            /* Plays only while MainPage itself is showing */
+            if (GHApp.CurrentGamePage == null && GHApp.PageFromTopOfModalNavigationStack() == null)
             {
                 carouselView.Play();
+                if (MainScreenMusicAttempted && !GHApp.GameStarted && !GHApp.MainScreenMusicStarted)
+                    AppUtils.PlayMainScreenMusic();
             }
             StopGeneralTimer = false;
             StartGeneralTimer();
@@ -1967,7 +2709,17 @@ namespace GnollHackX
 
         private async void PendingTasksOkButton_Clicked(object sender, EventArgs e)
         {
-            await PendingTasksOk();
+            try
+            {
+                await PendingTasksOk();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                PendingTasksGrid.IsVisible = false;
+                ExitButton.IsEnabled = true;
+                UpperButtonGrid.IsEnabled = true;
+            }
         }
 
         private async Task PendingTasksOk()
@@ -1987,11 +2739,6 @@ namespace GnollHackX
             ExitButton.TextColor = GHColors.White;
             ExitButton.IsEnabled = true;
             UpperButtonGrid.IsEnabled = true;
-        }
-
-        public void InvalidateCarousel()
-        {
-            carouselView.InvalidateSurface();
         }
 
         private void TournamentTapGestureRecognizer_Tapped(object sender, EventArgs e)
@@ -2014,18 +2761,38 @@ namespace GnollHackX
 
         private async void PopupViewButton_Clicked(object sender, EventArgs e)
         {
-            if (!string.IsNullOrWhiteSpace(_popupViewUrl) && Uri.IsWellFormedUriString(_popupViewUrl, UriKind.Absolute))
-                await GHApp.OpenBrowser(this, _popupViewTitle, new Uri(_popupViewUrl));
-            else
-                DisplayAlertGrid("Malformed URL", "The URL was malformed: " + _popupViewUrl, "OK", GHColors.Orange);
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(_popupViewUrl) && Uri.IsWellFormedUriString(_popupViewUrl, UriKind.Absolute))
+                    await GHApp.OpenBrowser(this, _popupViewTitle, new Uri(_popupViewUrl));
+                else
+                    DisplayAlertGrid("Malformed URL", "The URL was malformed: " + _popupViewUrl, "OK", GHColors.Orange);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         private async void AlertOkButton_Clicked(object sender, EventArgs e)
         {
+            try
+            {
+                await AlertOkButton_ClickedAsync(sender, e);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                throw;
+            }
+        }
+
+        private async Task AlertOkButton_ClickedAsync(object sender, EventArgs e)
+        {
             AlertOkButton.IsEnabled = false;
             AlertOkButton2.IsEnabled = false;
             AlertExitButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             AlertGrid.IsVisible = false;
             switch (_alertGridCloseAppStyle)
             {
@@ -2060,11 +2827,19 @@ namespace GnollHackX
 
         private async void AlertExitButton_Clicked(object sender, EventArgs e)
         {
-            AlertOkButton.IsEnabled = false;
-            AlertOkButton2.IsEnabled = false;
-            AlertExitButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
-            await ShowWaitAndCloseApp();
+            try
+            {
+                AlertOkButton.IsEnabled = false;
+                AlertOkButton2.IsEnabled = false;
+                AlertExitButton.IsEnabled = false;
+                AppUtils.PlayButtonClickedSound();
+                await ShowWaitAndCloseApp();
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                throw;
+            }
         }
 
         private async Task ShowWaitAndCloseApp()
@@ -2119,6 +2894,12 @@ namespace GnollHackX
             });
         }
 
+        /* One-button message box from AppUtils.DisplayMessageBox; returns before it is dismissed */
+        public void DisplayMessageBoxAlert(string title, string message, string buttonText)
+        {
+            DisplayAlertGrid(title, message, buttonText, GHColors.Orange);
+        }
+
         private void DisplayNewAlert()
         {
             if (_alertQueue.Count > 0)
@@ -2140,7 +2921,7 @@ namespace GnollHackX
                         AlertOkButton2.IsEnabled = true;
                         AlertExitButton.IsEnabled = true;
                         AlertGrid.IsVisible = true;
-                        GHApp.AddSentryBreadcrumb("DisplayAlert: " + alert.Message, GHConstants.SentryGnollHackGeneralCategoryName);
+                        GHApp.AddSentryBreadcrumb("DisplayAlertAsync: " + alert.Message, GHConstants.SentryGnollHackGeneralCategoryName);
                     }
                 }
                 catch (Exception ex)
@@ -2153,69 +2934,79 @@ namespace GnollHackX
         //private async Task DisplayAlertOrGrid(string title, string message, string buttonText, Color titleColor)
         //{
         //    if (AlertGrid.IsVisible)
-        //        await GHApp.DisplayMessageBox(this, title, message, buttonText);
+        //        await AppUtils.DisplayMessageBox(this, title, message, buttonText);
         //    else
         //        DisplayAlertGrid(title, message, buttonText, titleColor);
         //}
 
         public bool HandleSpecialKeyPress(GHSpecialKey key, bool isCtrl, bool isMeta, bool isShift)
         {
+            if (GHApp.PushingModalPage || GHApp.IsSystemBrowserOpen) /* Ignore key presses when opening a page or using a system browser */
+                return true;
+
             bool handled = false;
             try
             {
-                MainThread.BeginInvokeOnMainThread(async () =>
+                /* handled is read as soon as this method returns, so the key is resolved
+                   synchronously here; the dispatched lambda yields at its first await */
+                Func<Task> pending = null;
+                if (key == GHSpecialKey.Escape || key == GHSpecialKey.Enter || key == GHSpecialKey.Space)
                 {
-                    try
+                    if (PendingTasksGrid.IsVisible && key == GHSpecialKey.Escape && PendingTasksCancelButton.IsVisible && PendingTasksCancelButton.IsEnabled)
                     {
-                        if (key == GHSpecialKey.Escape || key == GHSpecialKey.Enter || key == GHSpecialKey.Space)
+                        PendingTasksCancelButton_Clicked(this, EventArgs.Empty);
+                        handled = true;
+                    }
+                    else if (PendingTasksGrid.IsVisible && (key == GHSpecialKey.Enter || key == GHSpecialKey.Space) && PendingTasksOkButton.IsVisible && PendingTasksOkButton.IsEnabled)
+                    {
+                        pending = PendingTasksOk;
+                        handled = true;
+                    }
+                    else if (AchievementGrid.IsVisible && AchievementOkButton.IsEnabled)
+                    {
+                        AchievementOkButton_Clicked(this, EventArgs.Empty);
+                        handled = true;
+                    }
+                    else if (TierGrid.IsVisible && TierOkButton.IsEnabled)
+                    {
+                        TierOkButton_Clicked(this, EventArgs.Empty);
+                        handled = true;
+                    }
+                    else if (EventGrid.IsVisible && EventButtonGrid.IsEnabled && key == GHSpecialKey.Escape)
+                    {
+                        EventCancelButton_Clicked(this, EventArgs.Empty);
+                        handled = true;
+                    }
+                    else if (EventGrid.IsVisible && EventButtonGrid.IsEnabled && (key == GHSpecialKey.Enter || key == GHSpecialKey.Space))
+                    {
+                        EventOkButton_Clicked(this, EventArgs.Empty);
+                        handled = true;
+                    }
+                    else if (AlertGrid.IsVisible && AlertOkButton.IsEnabled)
+                    {
+                        AlertOkButton_Clicked(this, EventArgs.Empty);
+                        handled = true;
+                    }
+                    else if (PopupGrid.IsVisible && ((PopupOkButton.IsVisible && PopupOkButton.IsEnabled) || (PopupButtonGrid.IsVisible && PopupOkButton2.IsVisible && PopupOkButton2.IsEnabled)))
+                    {
+                        pending = ClosePopup;
+                        handled = true;
+                    }
+                }
+                if (pending != null)
+                {
+                    MainThread.BeginInvokeOnMainThread(async () =>
+                    {
+                        try
                         {
-                            if (PendingTasksGrid.IsVisible && key == GHSpecialKey.Escape && PendingTasksCancelButton.IsVisible && PendingTasksCancelButton.IsEnabled)
-                            {
-                                PendingTasksCancelButton_Clicked(this, EventArgs.Empty);
-                                handled = true;
-                            }
-                            else if (PendingTasksGrid.IsVisible && (key == GHSpecialKey.Enter || key == GHSpecialKey.Space) && PendingTasksOkButton.IsVisible && PendingTasksOkButton.IsEnabled)
-                            {
-                                await PendingTasksOk();
-                                handled = true;
-                            }
-                            else if (AchievementGrid.IsVisible && AchievementOkButton.IsEnabled)
-                            {
-                                AchievementOkButton_Clicked(this, EventArgs.Empty);
-                                handled = true;
-                            }
-                            else if (TierGrid.IsVisible && TierOkButton.IsEnabled)
-                            {
-                                TierOkButton_Clicked(this, EventArgs.Empty);
-                                handled = true;
-                            }
-                            else if (EventGrid.IsVisible && EventButtonGrid.IsEnabled && key == GHSpecialKey.Escape)
-                            {
-                                EventCancelButton_Clicked(this, EventArgs.Empty);
-                                handled = true;
-                            }
-                            else if (EventGrid.IsVisible && EventButtonGrid.IsEnabled && (key == GHSpecialKey.Enter || key == GHSpecialKey.Space))
-                            {
-                                EventOkButton_Clicked(this, EventArgs.Empty);
-                                handled = true;
-                            }
-                            else if (AlertGrid.IsVisible && AlertOkButton.IsEnabled)
-                            {
-                                AlertOkButton_Clicked(this, EventArgs.Empty);
-                                handled = true;
-                            }
-                            else if (PopupGrid.IsVisible && ((PopupOkButton.IsVisible && PopupOkButton.IsEnabled) || (PopupButtonGrid.IsVisible && PopupOkButton2.IsVisible && PopupOkButton2.IsEnabled)))
-                            {
-                                await ClosePopup();
-                                handled = true;
-                            }
+                            await pending();
                         }
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine(ex);
-                    }
-                });
+                        catch (Exception ex)
+                        {
+                            GHApp.ReportCaughtException(ex);
+                        }
+                    });
+                }
             }
             catch (Exception ex)
             {
@@ -2226,7 +3017,7 @@ namespace GnollHackX
 
         public bool HandleKeyPress(int key, bool isCtrl, bool isMeta)
         {
-            if (GHApp.PushingModalPage) /* Ignore key presses when opening a page */
+            if (GHApp.PushingModalPage || GHApp.IsSystemBrowserOpen) /* Ignore key presses when opening a page or using a browser */
                 return true;
 
             bool handled = false;
@@ -2235,73 +3026,80 @@ namespace GnollHackX
 
             try
             {
-                MainThread.BeginInvokeOnMainThread(async () =>
+                /* handled is read as soon as this method returns, so the key is resolved
+                   synchronously here; the dispatched lambda yields at its first await */
+                Func<Task> pending = null;
+                switch (key)
                 {
-                    try
+                    case (int)'p':
+                        if (StartLocalGameButton.IsEnabled && StartLocalGrid.IsEnabled && StartLocalGameButton.IsVisible && StartLocalGrid.IsVisible && UpperButtonGrid.IsVisible)
+                            pending = StartLocalGame;
+                        handled = true;
+                        break;
+                    case (int)'s':
+                        if (SettingsButton.IsEnabled && SettingsButton.IsVisible && UpperButtonGrid.IsVisible)
+                            pending = OpenSettingsPage;
+                        handled = true;
+                        break;
+                    case (int)'o':
+                        if (OptionsButton.IsEnabled && OptionsButton.IsVisible && UpperButtonGrid.IsVisible)
+                            pending = OpenOptionsPage;
+                        handled = true;
+                        break;
+                    case (int)'r':
+                        if (ResetButton.IsEnabled && ResetButton.IsVisible && UpperButtonGrid.IsVisible)
+                            pending = OpenResetPage;
+                        handled = true;
+                        break;
+                    case (int)'a':
+                        if (AboutButton.IsEnabled && AboutButton.IsVisible && UpperButtonGrid.IsVisible)
+                            pending = OpenAboutPage;
+                        handled = true;
+                        break;
+                    case (int)'v':
+                        if (VaultButton.IsEnabled && VaultButton.IsVisible && UpperButtonGrid.IsVisible)
+                            pending = OpenVaultPage;
+                        handled = true;
+                        break;
+                    case (int)'w': //Wizard mode
+                        if (wizardModeSwitch.IsEnabled && wizardModeGrid.IsVisible && StartButtonLayout.IsVisible)
+                            wizardModeSwitch.IsToggled = !wizardModeSwitch.IsToggled;
+                        handled = true;
+                        break;
+                    case (int)'c': //Classic mode
+                        if (classicModeSwitch.IsEnabled && classicModeGrid.IsVisible && StartButtonLayout.IsVisible)
+                            classicModeSwitch.IsToggled = !classicModeSwitch.IsToggled;
+                        handled = true;
+                        break;
+                    case (int)'C': //Casual mode
+                        if (casualModeSwitch.IsEnabled && casualModeGrid.IsVisible && StartButtonLayout.IsVisible)
+                            casualModeSwitch.IsToggled = !casualModeSwitch.IsToggled;
+                        handled = true;
+                        break;
+                    case (int)'e':
+                    case (int)'x':
+                    case (int)'q':
+                        if (ExitButton.IsEnabled && ExitButton.IsVisible && StartButtonLayout.IsVisible)
+                            pending = () => ExitApp();
+                        handled = true;
+                        break;
+                    default:
+                        break;
+                }
+                if (pending != null)
+                {
+                    MainThread.BeginInvokeOnMainThread(async () =>
                     {
-                        switch (key)
+                        try
                         {
-                            case (int)'p':
-                                if (StartLocalGameButton.IsEnabled && StartLocalGrid.IsEnabled && StartLocalGameButton.IsVisible && StartLocalGrid.IsVisible && UpperButtonGrid.IsVisible)
-                                    await StartLocalGame();
-                                handled = true;
-                                break;
-                            case (int)'s':
-                                if (SettingsButton.IsEnabled && SettingsButton.IsVisible && UpperButtonGrid.IsVisible)
-                                    await OpenSettingsPage();
-                                handled = true;
-                                break;
-                            case (int)'o':
-                                if (OptionsButton.IsEnabled && OptionsButton.IsVisible && UpperButtonGrid.IsVisible)
-                                    await OpenOptionsPage();
-                                handled = true;
-                                break;
-                            case (int)'r':
-                                if (ResetButton.IsEnabled && ResetButton.IsVisible && UpperButtonGrid.IsVisible)
-                                    await OpenResetPage();
-                                handled = true;
-                                break;
-                            case (int)'a':
-                                if (AboutButton.IsEnabled && AboutButton.IsVisible && UpperButtonGrid.IsVisible)
-                                    await OpenAboutPage();
-                                handled = true;
-                                break;
-                            case (int)'v':
-                                if (VaultButton.IsEnabled && VaultButton.IsVisible && UpperButtonGrid.IsVisible)
-                                    await OpenVaultPage();
-                                handled = true;
-                                break;
-                            case (int)'w': //Wizard mode
-                                if (wizardModeSwitch.IsEnabled && wizardModeGrid.IsVisible && StartButtonLayout.IsVisible)
-                                    wizardModeSwitch.IsToggled = !wizardModeSwitch.IsToggled;
-                                handled = true;
-                                break;
-                            case (int)'c': //Classic mode
-                                if (classicModeSwitch.IsEnabled && classicModeGrid.IsVisible && StartButtonLayout.IsVisible)
-                                    classicModeSwitch.IsToggled = !classicModeSwitch.IsToggled;
-                                handled = true;
-                                break;
-                            case (int)'C': //Casual mode
-                                if (casualModeSwitch.IsEnabled && casualModeGrid.IsVisible && StartButtonLayout.IsVisible)
-                                    casualModeSwitch.IsToggled = !casualModeSwitch.IsToggled;
-                                handled = true;
-                                break;
-                            case (int)'e':
-                            case (int)'x':
-                            case (int)'q':
-                                if (ExitButton.IsEnabled && ExitButton.IsVisible && StartButtonLayout.IsVisible)
-                                    await ExitApp();
-                                handled = true;
-                                break;
-                            default:
-                                break;
+                            await pending();
                         }
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.WriteLine(ex);
-                    }
-                });
+                        catch (Exception ex)
+                        {
+                            GHApp.ReportCaughtException(ex);
+                        }
+                    });
+                }
             }
             catch (Exception ex)
             {
@@ -2310,16 +3108,217 @@ namespace GnollHackX
             return handled;
         }
 
+        /* Gamepad focus: the upper buttons, the mode switches and Play Game, and each in-page popup's buttons while
+           it is shown, in the order the special-key handler checks them; B on a popup acts as Escape, on the main
+           layer nothing. A switch or check box shows its focus as a tint on the row holding it and its label. Right on
+           a mode switch or Play Game goes to Exit, Left on an upper button to Classic Mode, and X, Y, Menu and View
+           are shortcuts (HandleGamepadButton). modeDescriptionLabel says what the focused mode switch does. */
+        private readonly GHGamepadPageNavigator _gamepadNavigator = new GHGamepadPageNavigator();
+
+        private void InitializeGamepadNavigation()
+        {
+            _gamepadNavigator.IsBusy = () => WaitLayout.IsVisible;
+
+            GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
+            modeDescriptionBackground.BackgroundColor = UIUtils.GamepadDescriptionBackgroundColor;
+#if WINDOWS
+            // WORKAROUND(WA-MAUI-0032): Input-transparent layout loses its background when its handler is created
+            modeDescriptionBackground.HandlerChanged += (s, e) =>
+                modeDescriptionBackground.Handler?.UpdateValue(nameof(Microsoft.Maui.IView.Background));
+#endif
+            main.Focus.ShownFocusChanged = view =>
+            {
+                _gamepadShownFocus = view;
+                UpdateModeDescription();
+            };
+            /* Left on an upper button goes to Classic Mode, or Play Game while that is hidden */
+            GHGamepadFocusList.EntryOptions leftToModesOptions = new GHGamepadFocusList.EntryOptions();
+            leftToModesOptions.Adjust = dir =>
+            {
+                if (dir < 0 && !main.Focus.SetFocus(classicModeSwitch))
+                    main.Focus.SetFocus(StartLocalGameButton);
+            };
+            foreach (CustomImageButton upperButton in new CustomImageButton[] { ResetButton, VaultButton, OptionsButton, SettingsButton, AboutButton, ExitButton })
+                main.Add(upperButton, upperButton.PerformClick, null, null, leftToModesOptions);
+            /* Right on a mode switch or Play Game goes to Exit */
+            GHGamepadFocusList.EntryOptions rightToExitOptions = new GHGamepadFocusList.EntryOptions();
+            rightToExitOptions.Adjust = dir =>
+            {
+                if (dir > 0)
+                    main.Focus.SetFocus(ExitButton);
+            };
+            main.Add(classicModeSwitch, () => classicModeSwitch.IsToggled = !classicModeSwitch.IsToggled, null, classicModeGrid, rightToExitOptions);
+            main.Add(casualModeSwitch, () => casualModeSwitch.IsToggled = !casualModeSwitch.IsToggled, null, casualModeGrid, rightToExitOptions);
+            main.Add(wizardModeSwitch, () => wizardModeSwitch.IsToggled = !wizardModeSwitch.IsToggled, null, wizardModeGrid, rightToExitOptions);
+            main.Add(StartLocalGameButton, StartLocalGameButton.PerformClick, null, null, rightToExitOptions);
+            main.SetInitialFocus(StartLocalGameButton);
+
+            GHGamepadPageNavigator.Layer layer = _gamepadNavigator.AddOverlay(() => PendingTasksGrid.IsVisible);
+            layer.AddButton(PendingTasksOkButton);
+            layer.AddButton(PendingTasksCancelButton);
+            layer.HorizontalMoves = true;
+            layer.Back = GamepadPopupBack;
+
+            layer = _gamepadNavigator.AddOverlay(() => AchievementGrid.IsVisible);
+            layer.AddButton(AchievementOkButton);
+            layer.ScrollView = AchievementScrollView;
+            layer.ScrollsContent = true;
+            layer.Back = GamepadPopupBack;
+
+            layer = _gamepadNavigator.AddOverlay(() => TierGrid.IsVisible);
+            layer.AddButton(TierOkButton);
+            layer.Back = GamepadPopupBack;
+
+            layer = _gamepadNavigator.AddOverlay(() => EventGrid.IsVisible);
+            layer.AddButton(EventOkButton);
+            layer.AddButton(EventCancelButton);
+            layer.HorizontalMoves = true;
+            layer.Back = GamepadPopupBack;
+
+            layer = _gamepadNavigator.AddOverlay(() => AlertGrid.IsVisible);
+            layer.AddButton(AlertOkButton);
+            layer.AddButton(AlertOkButton2);
+            layer.AddButton(AlertExitButton);
+            layer.HorizontalMoves = true;
+            layer.Back = GamepadPopupBack;
+
+            layer = _gamepadNavigator.AddOverlay(() => PopupGrid.IsVisible);
+            layer.AddCheckBox(PopupNoAgainCheckBox, PopupCheckBoxLayout);
+            layer.AddButton(PopupOkButton);
+            layer.AddButton(PopupViewButton);
+            layer.AddButton(PopupOkButton2);
+            layer.SetInitialFocus(PopupOkButton, PopupOkButton2);
+            layer.HorizontalMoves = true;
+            layer.Back = GamepadPopupBack;
+
+            main.FocusInitial();
+        }
+
+        private View _gamepadShownFocus;
+
+        /* The text of the mode switch showing the gamepad focus; empty for anything else. The row is reserved
+           from when a controller can be used, so that the switches stay put as the text changes. */
+        private void UpdateModeDescription()
+        {
+            if (!modeDescriptionGrid.IsVisible && GHGamepadService.IsAvailable)
+                modeDescriptionGrid.IsVisible = true;
+
+            View view = _gamepadShownFocus;
+            string text = "";
+            if (view != null && GHGamepadPageNavigator.IsViewAvailable(view))
+            {
+                if (view == classicModeSwitch)
+                    text = ClassicModeDescription;
+                else if (view == casualModeSwitch)
+                    text = CasualModeDescription;
+                else if (view == wizardModeSwitch)
+                    text = WizardModeDescription;
+            }
+            modeDescriptionBackground.IsVisible = text.Length > 0;
+            if (text.Length == 0 || text == modeDescriptionLabel.Text)
+                return;
+            modeDescriptionLabel.TextColor = view == wizardModeSwitch ? GHColors.LightBlue : GHColors.White;
+            modeDescriptionLabel.Text = text;
+            modeDescriptionLabel.SizeToText(ModeDescriptionMaxTextWidth);
+        }
+
+        /* Escape through the special-key handler, which posts the asynchronous closes */
+        private bool GamepadPopupBack()
+        {
+            return HandleSpecialKeyPress(GHSpecialKey.Escape, false, false, false);
+        }
+
+        private bool _gamepadShortcutArmed;
+        private int _gamepadShortcutPressId;
+
+        /* X Play Game, Y About, Menu Settings, View Vault: the keyboard shortcuts' keys */
+        private static int GetGamepadShortcutKey(GHGamepadButton button)
+        {
+            switch (button)
+            {
+            case GHGamepadButton.X:
+                return 'p';
+            case GHGamepadButton.Y:
+                return 'a';
+            case GHGamepadButton.Menu:
+                return 's';
+            case GHGamepadButton.View:
+                return 'v';
+            default:
+                return 0;
+            }
+        }
+
+        private bool IsGamepadOverlayShown()
+        {
+            return WaitLayout.IsVisible || PendingTasksGrid.IsVisible || AchievementGrid.IsVisible || TierGrid.IsVisible
+                || EventGrid.IsVisible || AlertGrid.IsVisible || PopupGrid.IsVisible;
+        }
+
+        /* The shortcut buttons act on the main layer through HandleKeyPress, which checks that the button is
+           available, on a short press that did not only reveal the focus; everything else goes to the navigator */
+        public bool HandleGamepadButton(GHGamepadButtonEvent e)
+        {
+            int key = GetGamepadShortcutKey(e.Button);
+            if (key == 0 || IsGamepadOverlayShown())
+                return _gamepadNavigator.HandleButton(e);
+
+            if (e.Kind == GHGamepadButtonEventKind.Pressed)
+            {
+                _gamepadShortcutArmed = !e.RevealsUi;
+                _gamepadShortcutPressId = e.PressId;
+                if (e.RevealsUi)
+                    return _gamepadNavigator.HandleButton(e);
+            }
+            else if (e.Kind == GHGamepadButtonEventKind.Released)
+            {
+                if (e.IsCancelled && e.PressId == _gamepadShortcutPressId)
+                    _gamepadShortcutArmed = false;
+            }
+            else if (e.Kind == GHGamepadButtonEventKind.ShortPressed)
+            {
+                if (_gamepadShortcutArmed && e.PressId == _gamepadShortcutPressId)
+                {
+                    _gamepadShortcutArmed = false;
+                    HandleKeyPress(key, false, false);
+                }
+            }
+            return true;
+        }
+
+        public void UpdateGamepadSticks(GHGamepadSticks sticks, double dtSeconds)
+        {
+            _gamepadNavigator.UpdateSticks(sticks, dtSeconds);
+        }
+
         private async void EventOkButton_Clicked(object sender, EventArgs e)
         {
-            GHApp.PlayButtonClickedSound();
+            try
+            {
+                await EventOkButton_ClickedAsync(sender, e);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        private async Task EventOkButton_ClickedAsync(object sender, EventArgs e)
+        {
+            AppUtils.PlayButtonClickedSound();
             EventButtonGrid.IsEnabled = false;
             EventGrid.IsVisible = false;
             switch (_eventStyle)
             {
                 case 1:
-                    await GHApp.OpenBrowser(this, "Give Us a Star on GitHub", new Uri(GHConstants.GnollHackGitHubStarPage), true);
+                    await GHApp.OpenBrowser(this, "Give Us a Star on GitHub", new Uri(GHConstants.GnollHackGitHubStarPage), ForceBrowserOptions.SystemBrowser);
                     break;
+#if GNH_AVALONIA && LINUX
+                case 2:
+                    if (!GnollHackM.GHAvaloniaDesktopEntry.Install())
+                        DisplayAlertGrid("Application Menu", "GnollHack could not add the application menu entry. The game log has the details.", "OK", GHColors.Orange);
+                    break;
+#endif
                 default:
                     break;
             }
@@ -2327,7 +3326,7 @@ namespace GnollHackX
 
         private void EventCancelButton_Clicked(object sender, EventArgs e)
         {
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             EventButtonGrid.IsEnabled = false;
             EventGrid.IsVisible = false;
         }
@@ -2346,6 +3345,10 @@ namespace GnollHackX
                 case 1:
                     EventTitleLabel.TextColor = GHColors.TitleGoldColor;
                     EventOkButton.TextColor = GHColors.Yellow;
+                    break;
+                case 2:
+                    EventTitleLabel.TextColor = GHColors.TitleGoldColor;
+                    EventOkButton.TextColor = GHColors.White;
                     break;
                 default:
                     EventTitleLabel.TextColor = GHColors.White;
@@ -2386,6 +3389,25 @@ namespace GnollHackX
                 return (achA == null ? 0 : 1) - (achB == null ? 0 : 1);
 
             return string.Compare(achA.SortName, achB.SortName);
+        }
+
+        /* Returns true when the notice was shown, so callers can suppress other prompts */
+        public bool DisplaySaveFailedOnBackgroundInfo()
+        {
+            if (!GHApp.InformAboutSaveFailedOnBackground)
+                return false;
+
+            GHApp.InformAboutSaveFailedOnBackground = false;
+            try
+            {
+                Preferences.Set("SaveFailedOnBackground", false);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+            DisplayAlertGrid("Save Error", "A background save could not complete because a game data file was missing. It may have been removed by the operating system or by another program. Your most recent checkpoint or backup save should still be available.", "OK", GHColors.Orange);
+            return true;
         }
 
         public bool DisplayAchievementsGained()
@@ -2473,11 +3495,12 @@ namespace GnollHackX
 #if GNH_MAUI
                     rib.MaximumWidthRequest = 480;
                     rib.GridMargin = new Microsoft.Maui.Thickness(rib.ImgWidth / 15, 0);
+                    rib.MaximumHeightRequest = 80;
 #else
                     rib.WidthRequest = 480;
                     rib.GridMargin = new Thickness(rib.ImgWidth / 15, 0);
-#endif
                     rib.HeightRequest = 80;
+#endif
                     AchievementGainedLayout.Children.Add(rib);
                 }
                 AchievementGrid.IsVisible = true;
@@ -2490,7 +3513,7 @@ namespace GnollHackX
         private void AchievementOkButton_Clicked(object sender, EventArgs e)
         {
             AchievementOkButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             AchievementGrid.IsVisible = false;
             AchievementOkButton.IsEnabled = true;
             AchievementGainedLayout.Children.Clear();
@@ -2531,7 +3554,7 @@ namespace GnollHackX
         private void TierOkButton_Clicked(object sender, EventArgs e)
         {
             TierOkButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             TierGrid.IsVisible = false;
             TierOkButton.IsEnabled = true;
         }
@@ -2540,5 +3563,289 @@ namespace GnollHackX
         {
             TierOkButton_Clicked(sender, e);
         }
+
+        private class StartupSaveManifest
+        {
+            public long CreationDateUtc { get; set; }  // Unix timestamp (seconds since UTC epoch)
+        }
+
+        private void CleanTransferDirectories()
+        {
+            try
+            {
+                // 1) Clean transfer_temp folder completely, and also any numbered fallback dirs
+                //    (transfer_temp2..transfer_temp10) created when the primary dir was locked
+                string tempDir = Path.Combine(GHApp.GHPath, GHConstants.TransferTempDirectory);
+                for (int i = 0; i <= 10; i++)
+                {
+                    string candidate = i == 0 ? tempDir : tempDir + i.ToString();
+                    if (Directory.Exists(candidate))
+                    {
+                        try
+                        {
+                            Directory.Delete(candidate, true);
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine("CleanTransferDirectories: could not delete " + candidate + ": " + ex.Message);
+                        }
+                    }
+                }
+                Directory.CreateDirectory(tempDir);
+
+                // 2) Query available disk space once and prune both log directories with the same policy.
+                //    PlatformService is available here because InitializeServices() was called before us.
+                //    Returns -1 if the value cannot be determined; pruning then falls back to the normal
+                //    30-day policy without any count cap.
+                long freeBytes;
+                {
+                    ulong? freeBytesRaw = GHApp.PlatformService?.GetDeviceFreeDiskSpaceInBytes();
+                    freeBytes = freeBytesRaw.HasValue
+                        ? (freeBytesRaw.Value > (ulong)long.MaxValue ? long.MaxValue : (long)freeBytesRaw.Value)
+                        : -1L;
+                }
+                Debug.WriteLine("CleanTransferDirectories: free bytes = " + freeBytes);
+
+                string uploadDir = Path.Combine(GHApp.GHPath, GHConstants.TransferUploadDirectory);
+                PruneTransferSessionDirs(uploadDir, freeBytes);
+
+                string downloadDir = Path.Combine(GHApp.GHPath, GHConstants.TransferDownloadDirectory);
+                PruneTransferSessionDirs(downloadDir, freeBytes);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("CleanTransferDirectories exception: " + ex.Message);
+            }
+        }
+
+        private void TryDeleteFrameLog()
+        {
+            try
+            {
+                string filepath = Path.Combine(GHApp.GHPath, GHConstants.ArchiveDirectory, "framelog.csv");
+                if (File.Exists(filepath))
+                    File.Delete(filepath);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("TryDeleteFrameLog: " + ex.Message);
+            }
+        }
+
+        private void TryDeleteMessageExports()
+        {
+            try
+            {
+                string dirpath = Path.Combine(GHApp.GHPath, GHConstants.ArchiveDirectory);
+                if (!Directory.Exists(dirpath))
+                    return;
+
+                /* The file name carries the version number, so match the exports of earlier versions, too */
+                foreach (string filepath in Directory.GetFiles(dirpath, "messages-*.txt"))
+                {
+                    try
+                    {
+                        File.Delete(filepath);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine("TryDeleteMessageExports: " + ex.Message);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("TryDeleteMessageExports: " + ex.Message);
+            }
+        }
+
+        private void TryDeleteOverseerDebugLogs()
+        {
+            try
+            {
+                /* OverseerPage writes these to the cache directory under a file name chosen by the Overseer web app */
+                string dirpath = FileSystem.CacheDirectory;
+                if (string.IsNullOrEmpty(dirpath) || !Directory.Exists(dirpath))
+                    return;
+
+                foreach (string filepath in Directory.GetFiles(dirpath, "overseer-debug-log*.txt"))
+                {
+                    try
+                    {
+                        File.Delete(filepath);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine("TryDeleteOverseerDebugLogs: " + ex.Message);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("TryDeleteOverseerDebugLogs: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Reads the creation timestamp (Unix seconds UTC) of a transfer session directory.
+        /// Tries the manifest JSON first; falls back to the file-system creation time.
+        /// Returns 0 if neither source can be read.
+        /// </summary>
+        private static long GetSessionCreationUtc(string sessionDir)
+        {
+            try
+            {
+                foreach (string jsonFile in Directory.GetFiles(sessionDir, "*.json"))
+                {
+                    var manifest = JsonConvert.DeserializeObject<StartupSaveManifest>(
+                        File.ReadAllText(jsonFile));
+                    if (manifest != null && manifest.CreationDateUtc > 0)
+                        return manifest.CreationDateUtc;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("GetSessionCreationUtc manifest read failed: " + ex.Message);
+            }
+            try
+            {
+                return ((DateTimeOffset)Directory.GetCreationTimeUtc(sessionDir)).ToUnixTimeSeconds();
+            }
+            catch
+            {
+                return 0L;
+            }
+        }
+
+        /// <summary>
+        /// Prunes <c>files-*</c> session subdirectories inside <paramref name="parentDir"/>
+        /// according to the available free disk space:
+        /// <list type="bullet">
+        ///   <item><description>
+        ///     &lt;= 1 GB (critical) — delete all sessions.
+        ///   </description></item>
+        ///   <item><description>
+        ///     &lt;= 2 GB (high) — keep only the single newest session.
+        ///   </description></item>
+        ///   <item><description>
+        ///     &lt;= 5 GB (medium) — keep the newest session plus up to
+        ///     <see cref="GHConstants.TransferLogMaxKeepCount"/> - 1 others that are at most
+        ///     <see cref="GHConstants.TransferLogShortRetentionDays"/> days old.
+        ///   </description></item>
+        ///   <item><description>
+        ///     &lt;= 10 GB (low) — keep the newest session plus up to
+        ///     <see cref="GHConstants.TransferLogMaxKeepCount"/> - 1 others within the normal
+        ///     <see cref="GHConstants.TransferLogRetentionDays"/>-day window.
+        ///   </description></item>
+        ///   <item><description>
+        ///     &gt; 10 GB or unknown (&lt; 0) — keep all sessions within the normal
+        ///     <see cref="GHConstants.TransferLogRetentionDays"/>-day window (original behaviour).
+        ///   </description></item>
+        /// </list>
+        /// </summary>
+        private void PruneTransferSessionDirs(string parentDir, long freeBytes)
+        {
+            if (!Directory.Exists(parentDir)) return;
+
+            // Collect all files-* session directories with their timestamps
+            var sessions = new List<(string Path, long CreationUtc)>();
+            foreach (string sessionDir in Directory.GetDirectories(parentDir))
+            {
+                if (!Path.GetFileName(sessionDir).StartsWith("files-")) continue;
+                sessions.Add((sessionDir, GetSessionCreationUtc(sessionDir)));
+            }
+            if (sessions.Count == 0) return;
+
+            // Sort newest-first (unknown dates treated as oldest)
+            sessions.Sort((a, b) => b.CreationUtc.CompareTo(a.CreationUtc));
+
+            long nowUnix  = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            long normalSec = (long)GHConstants.TransferLogRetentionDays * 86400L;
+            long shortSec  = (long)GHConstants.TransferLogShortRetentionDays * 86400L;
+            int  maxKeep   = GHConstants.TransferLogMaxKeepCount;
+
+            var toKeep = new HashSet<string>(StringComparer.Ordinal);
+
+            if (freeBytes >= 0 && freeBytes <= GHConstants.TransferDiskPressureCriticalBytes)
+            {
+                // Critical (<= 1 GB): delete everything — toKeep stays empty
+            }
+            else if (freeBytes >= 0 && freeBytes <= GHConstants.TransferDiskPressureHighBytes)
+            {
+                // High (<= 2 GB): keep only the single newest session
+                toKeep.Add(sessions[0].Path);
+            }
+            else if (freeBytes >= 0 && freeBytes <= GHConstants.TransferDiskPressureMediumBytes)
+            {
+                // Medium (<= 5 GB): keep newest + up to (maxKeep - 1) others within 7 days
+                toKeep.Add(sessions[0].Path);
+                int extras = 0;
+                for (int i = 1; i < sessions.Count && extras < maxKeep - 1; i++)
+                {
+                    long age = sessions[i].CreationUtc > 0 ? nowUnix - sessions[i].CreationUtc : long.MaxValue;
+                    if (age <= shortSec)
+                    {
+                        toKeep.Add(sessions[i].Path);
+                        extras++;
+                    }
+                }
+            }
+            else if (freeBytes >= 0 && freeBytes <= GHConstants.TransferDiskPressureLowBytes)
+            {
+                // Low (<= 10 GB): keep newest + up to (maxKeep - 1) others within 30 days
+                toKeep.Add(sessions[0].Path);
+                int extras = 0;
+                for (int i = 1; i < sessions.Count && extras < maxKeep - 1; i++)
+                {
+                    long age = sessions[i].CreationUtc > 0 ? nowUnix - sessions[i].CreationUtc : long.MaxValue;
+                    if (age <= normalSec)
+                    {
+                        toKeep.Add(sessions[i].Path);
+                        extras++;
+                    }
+                }
+            }
+            else
+            {
+                // Normal (> 10 GB or free space unknown): keep all sessions within 30 days.
+                // Sessions whose date could not be determined are kept conservatively.
+                foreach (var (path, creation) in sessions)
+                {
+                    if (creation == 0 || nowUnix - creation <= normalSec)
+                        toKeep.Add(path);
+                }
+            }
+
+            // Delete whatever was not selected for retention
+            foreach (var (path, _) in sessions)
+            {
+                if (toKeep.Contains(path)) continue;
+                try
+                {
+                    Directory.Delete(path, true);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("PruneTransferSessionDirs: could not delete " + path + ": " + ex.Message);
+                }
+            }
+        }
+
+        class SecretsFileSizeComparer : IComparer<SecretsFile>
+        {
+            public SecretsFileSizeComparer()
+            {
+
+            }
+
+            public int Compare(SecretsFile x, SecretsFile y)
+            {
+                if(GHApp.IsDesktop)
+                    return (int)(y.length_desktop - x.length_desktop);
+                else
+                    return (int)(y.length_mobile - x.length_mobile);
+            }
+        }
     }
 }
+

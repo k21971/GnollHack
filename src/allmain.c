@@ -15,25 +15,24 @@
 #endif
 
 #ifdef POSITIONBAR
-STATIC_DCL void NDECL(do_positionbar);
+static void do_positionbar(void);
 #endif
-STATIC_DCL int FDECL(regenerate_hp_turns_to_full, (int, boolean*));
-STATIC_DCL void NDECL(regenerate_hp);
-STATIC_DCL int FDECL(regenerate_mana_turns_to_full, (boolean*));
-STATIC_DCL void NDECL(regenerate_mana);
-STATIC_DCL void FDECL(interrupt_multi, (const char *, int, int));
-STATIC_DCL void FDECL(debug_fields, (const char *));
-STATIC_DCL void NDECL(create_monster_or_encounter);
-STATIC_DCL int NDECL(select_rwraith);
-STATIC_DCL boolean NDECL(maybe_create_rwraith);
+static int regenerate_hp_turns_to_full(int, boolean *);
+static void regenerate_hp(void);
+static int regenerate_mana_turns_to_full(boolean *);
+static void regenerate_mana(void);
+static void interrupt_multi(const char *, int, int);
+static void debug_fields(const char *);
+static void create_monster_or_encounter(void);
+static int select_rwraith(void);
+static boolean maybe_create_rwraith(void);
 
 #ifdef EXTRAINFO_FN
 static int64_t prev_dgl_extrainfo = 0;
 #endif
 
 void
-moveloop(resuming)
-uchar resuming; /* 0 = new game, 1 = loaded a saved game, 2 = continued playing after saving (restart) */
+moveloop(uchar resuming)
 {
 #if defined(MICRO) || defined(WIN32)
     char ch;
@@ -50,6 +49,9 @@ uchar resuming; /* 0 = new game, 1 = loaded a saved game, 2 = continued playing 
     decl_init();
     monst_init();
     objects_init();
+
+    /* A new or restored game draws the display from scratch */
+    hallucination_drawn = Hallucination;
 
     /* Set sound volume */
     adjust_ghsound_general_volumes();
@@ -174,8 +176,8 @@ uchar resuming; /* 0 = new game, 1 = loaded a saved game, 2 = continued playing 
                         /* occasionally add another monster; since this takes
                            place after movement has been allotted, the new
                            monster effectively loses its first turn */
-                        if (!rn2(u.uevent.invoked && !In_endgame(&u.uz) ? 15 /* More monsters after invocation, since there is no mysterious force */
-                            : u.uevent.ukilled_wizard ? 25 /* If killed the wizard */
+                        if (!rn2(is_uevent_invoked() && !In_endgame(&u.uz) ? 15 /* More monsters after invocation, since there is no mysterious force */
+                            : is_uevent_ukilled_wizard() ? 25 /* If killed the wizard */
                             : Inhell ? 50
                             : 70))
                         {
@@ -346,11 +348,11 @@ uchar resuming; /* 0 = new game, 1 = loaded a saved game, 2 = continued playing 
                     }
                     //age_spells();
                     //exerchk();  /* exercise system has been deactivated -- JG */
-                    if (u.uhave.amulet)
+                    if (is_uhave_amulet())
                         amulet();
                     if (!rn2(40 + (int) (ACURR(A_DEX) * 3)))
                         u_wipe_engr(rnd(3));
-                    if (u.uevent.ukilled_wizard && !u.uinvulnerable && !context.time_stopped)
+                    if (is_uevent_ukilled_wizard() && !u.uinvulnerable && !context.time_stopped)
                     {
                         if (u.uintervene_timer)
                             u.uintervene_timer--;
@@ -400,7 +402,7 @@ uchar resuming; /* 0 = new game, 1 = loaded a saved game, 2 = continued playing 
 #endif
             if (context.bypasses)
                 clear_bypasses();
-            if ((u.uhave.amulet || Clairvoyant) && !In_endgame(&u.uz)
+            if ((is_uhave_amulet() || Clairvoyant) && !In_endgame(&u.uz)
                 && !Blocks_Clairvoyance && !(moves % 15) && !rn2(2))
                 do_vicinity_map((struct obj *) 0);
             if (u.utrap && u.utraptype == TT_LAVA)
@@ -462,6 +464,9 @@ uchar resuming; /* 0 = new game, 1 = loaded a saved game, 2 = continued playing 
             timebot();
             curs_on_u();
         }
+
+        /* status buttons can change without a status line update */
+        update_status_buttons(FALSE);
 
         context.move = 1;
 
@@ -584,8 +589,7 @@ uchar resuming; /* 0 = new game, 1 = loaded a saved game, 2 = continued playing 
 }
 
 void 
-reset_monster_origin_coordinates(mtmp)
-struct monst* mtmp;
+reset_monster_origin_coordinates(struct monst *mtmp)
 {
     if (!mtmp)
         return;
@@ -604,7 +608,7 @@ struct monst* mtmp;
 }
 
 void
-reset_all_monster_origin_coordinates(VOID_ARGS)
+reset_all_monster_origin_coordinates(void)
 {
     struct monst* mtmp;
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
@@ -614,8 +618,7 @@ reset_all_monster_origin_coordinates(VOID_ARGS)
 }
 
 void
-reset_object_origin_coordinates(obj)
-struct obj* obj;
+reset_object_origin_coordinates(struct obj *obj)
 {
     if (!obj)
         return;
@@ -627,7 +630,7 @@ struct obj* obj;
 }
 
 void
-reset_all_object_origin_coordinates(VOID_ARGS)
+reset_all_object_origin_coordinates(void)
 {
     struct obj* obj;
     for (obj = fobj; obj; obj = obj->nobj)
@@ -641,7 +644,7 @@ reset_all_object_origin_coordinates(VOID_ARGS)
 }
 
 void
-reduce_last_item_show_duration(VOID_ARGS)
+reduce_last_item_show_duration(void)
 {
     if (context.last_picked_obj_show_duration_left > 0)
     {
@@ -651,9 +654,8 @@ reduce_last_item_show_duration(VOID_ARGS)
     }
 }
 
-STATIC_OVL
-void
-create_monster_or_encounter(VOID_ARGS)
+static void
+create_monster_or_encounter(void)
 {
 
     /* Special wraith appearance for the Ruling Ring of Yendor */
@@ -678,9 +680,8 @@ create_monster_or_encounter(VOID_ARGS)
 }
 
 
-STATIC_OVL
-int
-select_rwraith()
+static int
+select_rwraith(void)
 {
     /* Special wraith appearance for the Ruling Ring of Yendor */
     int minlevel = 0, maxlevel = 1;
@@ -722,9 +723,8 @@ select_rwraith()
     return mdx;
 }
 
-STATIC_OVL
-boolean
-maybe_create_rwraith()
+static boolean
+maybe_create_rwraith(void)
 {
     struct monst* rwraith = (struct monst*)0;
     boolean rwraith_appeared = FALSE;
@@ -742,7 +742,7 @@ maybe_create_rwraith()
                 if (rwraith)
                 {
                     rwraith = christen_monst(rwraith, "Witch-King of Yendor");
-                    rwraith->u_know_mname = TRUE; /* He's famous -- JG */
+                    set_mon_u_know_mname(rwraith, TRUE); /* He's famous -- JG */
                     struct obj* crown = mongets(rwraith, ROYAL_CROWN);
                     if (crown)
                     {
@@ -765,17 +765,15 @@ maybe_create_rwraith()
     if (rwraith)
     {
         rwraith->mon_flags |= MON_FLAGS_RWRAITH;
-        rwraith->leaves_no_corpse = TRUE;
+        set_mon_leaves_no_corpse(rwraith, TRUE);
         rwraith_appeared = TRUE;
     }
 
     return rwraith_appeared;
 }
 
-STATIC_OVL int
-regenerate_hp_turns_to_full(relevant_hpmax, known_props)
-int relevant_hpmax;
-boolean* known_props;
+static int
+regenerate_hp_turns_to_full(int relevant_hpmax, boolean *known_props)
 {
     int roundstofull =
         ((!known_props || known_props[DIVINE_REGENERATION]) && Divine_regeneration) ? max(1, min(relevant_hpmax / 16, 10)) :
@@ -788,8 +786,7 @@ boolean* known_props;
 }
 
 double
-calculate_hp_regeneration(known_props)
-boolean* known_props;
+calculate_hp_regeneration(boolean *known_props)
 {
     if (!known_props)
         return 0.0;
@@ -848,8 +845,8 @@ boolean* known_props;
 
 
 /* maybe recover some lost health (or lose some when an eel out of water) */
-STATIC_OVL void
-regenerate_hp(VOID_ARGS)
+static void
+regenerate_hp(void)
 {
     /* regenerate hp */
     int relevant_hpmax = Upolyd ? u.mhmax : u.uhpmax;
@@ -1097,9 +1094,8 @@ regenerate_hp(VOID_ARGS)
 #endif
 }
 
-STATIC_OVL int
-regenerate_mana_turns_to_full(known_props)
-boolean* known_props;
+static int
+regenerate_mana_turns_to_full(boolean *known_props)
 {
     /* regenerate mana */
     int roundstofull =
@@ -1111,8 +1107,8 @@ boolean* known_props;
     return roundstofull;
 }
 
-STATIC_OVL void
-regenerate_mana(VOID_ARGS)
+static void
+regenerate_mana(void)
 {
     /* regenerate mana */
     int roundstofull = regenerate_mana_turns_to_full((boolean*)0);
@@ -1143,8 +1139,7 @@ regenerate_mana(VOID_ARGS)
 }
 
 double
-calculate_mana_regeneration(known_props)
-boolean* known_props;
+calculate_mana_regeneration(boolean *known_props)
 {
     int roundstofull = regenerate_mana_turns_to_full(known_props);
     return (double)u.uenmax / (double)roundstofull;
@@ -1152,11 +1147,12 @@ boolean* known_props;
 
 
 void
-stop_occupation()
+stop_occupation(void)
 {
     if (occupation) {
         if (!maybe_finished_meal(TRUE))
             You_ex(occattr, occclr, "stop %s.", occtxt);
+        take_off_occupation_interrupted();
         stop_occupation_ambient_sound(occsoundset, occtyp);
         play_occupation_immediate_sound(occsoundset, occtyp, OCCUPATION_SOUND_TYPE_INTERRUPTED);
         occupation = 0;
@@ -1173,7 +1169,7 @@ stop_occupation()
 }
 
 void
-display_gamewindows()
+display_gamewindows(void)
 {
     WIN_MESSAGE = create_nhwindow(NHW_MESSAGE);
     if (VIA_WINDOWPORT()) {
@@ -1185,7 +1181,7 @@ display_gamewindows()
     WIN_INVEN = create_nhwindow(NHW_MENU);
     /* in case of early quit where WIN_INVEN could be destroyed before
        ever having been used, use it here to pacify the Qt interface */
-    start_menu_ex(WIN_INVEN, GHMENU_STYLE_PERMANENT_INVENTORY);
+    start_menu_style(WIN_INVEN, GHMENU_STYLE_PERMANENT_INVENTORY);
     end_menu(WIN_INVEN, (char*)0);
 
     if (!(windowprocs.wincap2 & WC2_HEREWINDOW))
@@ -1220,8 +1216,7 @@ display_gamewindows()
 }
 
 const char*
-get_game_difficulty_text(dif_level)
-int dif_level;
+get_game_difficulty_text(int dif_level)
 {
     
     switch (dif_level)
@@ -1248,8 +1243,7 @@ int dif_level;
 }
 
 const char*
-get_game_difficulty_symbol(dif_level)
-int dif_level;
+get_game_difficulty_symbol(int dif_level)
 {
 
     switch (dif_level)
@@ -1276,15 +1270,13 @@ int dif_level;
 }
 
 const char*
-get_game_mode_text(display_nonscoring)
-boolean display_nonscoring;
+get_game_mode_text(boolean display_nonscoring)
 {
     return get_game_mode_text_core(wizard, discover, ModernMode, CasualMode, flags.non_scoring, TournamentMode, display_nonscoring);
 }
 
 const char*
-get_game_mode_text_core(iswizardmode, isexporemode, ismodernmode, iscasualmode, isnonscoring, istournamentmode, display_nonscoring)
-boolean display_nonscoring, iswizardmode, isexporemode, ismodernmode, iscasualmode, isnonscoring, istournamentmode;
+get_game_mode_text_core(boolean iswizardmode, boolean isexporemode, boolean ismodernmode, boolean iscasualmode, boolean isnonscoring, boolean istournamentmode, boolean display_nonscoring)
 {
     if (iswizardmode)
     {
@@ -1351,14 +1343,13 @@ boolean display_nonscoring, iswizardmode, isexporemode, ismodernmode, iscasualmo
 }
 
 const char*
-get_game_mode_description()
+get_game_mode_description(void)
 {
     return get_game_mode_description_core(wizard, discover, ModernMode, CasualMode);
 }
 
 const char*
-get_game_mode_description_core(iswizardmode, isexporemode, ismodernmode, iscasualmode)
-boolean iswizardmode, isexporemode, ismodernmode, iscasualmode;
+get_game_mode_description_core(boolean iswizardmode, boolean isexporemode, boolean ismodernmode, boolean iscasualmode)
 {
     if (iswizardmode)
         return "immortal mode with debug commands";
@@ -1380,7 +1371,7 @@ boolean iswizardmode, isexporemode, ismodernmode, iscasualmode;
 
 #define QUIT_DUMMY 100
 void 
-choose_game_difficulty(VOID_ARGS)
+choose_game_difficulty(void)
 {
     int mindifficulty = TournamentMode ? max(0, sysopt.min_difficulty) : sysopt.min_difficulty;
     int maxdifficulty = sysopt.max_difficulty;
@@ -1402,7 +1393,7 @@ choose_game_difficulty(VOID_ARGS)
     int n = 0;
 
     menuwin = create_nhwindow(NHW_MENU);
-    start_menu_ex(menuwin, GHMENU_STYLE_CHOOSE_DIFFICULTY);
+    start_menu_style(menuwin, GHMENU_STYLE_CHOOSE_DIFFICULTY);
     anything any = zeroany;
 
     int i;
@@ -1460,63 +1451,51 @@ choose_game_difficulty(VOID_ARGS)
 }
 #undef QUIT_DUMMY
 
-void
-set_mouse_buttons(VOID_ARGS)
+/* The command the right mouse button runs by role: CLICK_CAST, CLICK_POLE or CLICK_FIRE */
+int
+get_role_right_click_command(void)
 {
-    if (flags.right_click_command == DEFCLICK_ROLE)
+    switch (Role_switch)
     {
-        switch (Role_switch)
-        {
-        default:
-        case PM_ARCHAEOLOGIST:
-        case PM_BARBARIAN:
-        case PM_CAVEMAN:
-        case PM_RANGER:
-        case PM_ROGUE:
-        case PM_SAMURAI:
-        case PM_TOURIST:
-        case PM_VALKYRIE:
-            flags.right_click_command = CLICK_FIRE;
-            break;
-        case PM_KNIGHT:
-            flags.right_click_command = CLICK_POLE;
-            break;
-        case PM_MONK:
-        case PM_HEALER:
-        case PM_PRIEST:
-        case PM_WIZARD:
-            flags.right_click_command = CLICK_CAST;
-            break;
-        }
+    case PM_HEALER:
+    case PM_MONK:
+    case PM_PRIEST:
+    case PM_WIZARD:
+        return CLICK_CAST;
+    case PM_KNIGHT:
+        return CLICK_POLE;
+    default:
+        return CLICK_FIRE;
     }
-    if (flags.middle_click_command == DEFCLICK_ROLE)
+}
+
+/* The command the middle mouse button runs by role: CLICK_ZAP or CLICK_LOOK */
+int
+get_role_middle_click_command(void)
+{
+    switch (Role_switch)
     {
-        switch (Role_switch)
-        {
-        default:
-        case PM_ARCHAEOLOGIST:
-        case PM_BARBARIAN:
-        case PM_CAVEMAN:
-        case PM_KNIGHT:
-        case PM_RANGER:
-        case PM_ROGUE:
-        case PM_SAMURAI:
-        case PM_TOURIST:
-        case PM_VALKYRIE:
-            flags.middle_click_command = CLICK_LOOK;
-            break;
-        case PM_MONK:
-        case PM_HEALER:
-        case PM_PRIEST:
-        case PM_WIZARD:
-            flags.middle_click_command = CLICK_ZAP;
-            break;
-        }
+    case PM_HEALER:
+    case PM_MONK:
+    case PM_PRIEST:
+    case PM_WIZARD:
+        return CLICK_ZAP;
+    default:
+        return CLICK_LOOK;
     }
 }
 
 void
-newgame(VOID_ARGS)
+set_mouse_buttons(void)
+{
+    if (flags.right_click_command == DEFCLICK_ROLE)
+        flags.right_click_command = (uchar)get_role_right_click_command();
+    if (flags.middle_click_command == DEFCLICK_ROLE)
+        flags.middle_click_command = (uchar)get_role_middle_click_command();
+}
+
+void
+newgame(void)
 {
     int i;
 
@@ -1613,11 +1592,11 @@ newgame(VOID_ARGS)
 
     /* Delete existing save files and backup save files from previous characters of the same name, if any; this may happen if save file has been corrupted */
     set_savefile_name(TRUE);
-    (void)delete_savefile_if_exists();
-    (void)delete_tmp_backup_savefile();
-    (void)delete_backup_savefile();
-    (void)delete_error_savefile();
+    delete_character_savefiles();
     delete_excess_levelfiles();
+
+    /* Post crash context data to GUI */
+    post_crash_context();
 
     /* Change to the main music */
     update_game_music();
@@ -1641,7 +1620,7 @@ newgame(VOID_ARGS)
 }
 
 void
-show_gui_tips(VOID_ARGS)
+show_gui_tips(void)
 {
     struct special_view_info info = { 0 };
     info.viewtype = SPECIAL_VIEW_GUI_TIPS;
@@ -1650,8 +1629,7 @@ show_gui_tips(VOID_ARGS)
 
 /* show "welcome [back] to GnollHack" message at program startup */
 void
-welcome(new_game)
-boolean new_game; /* false => restoring an old game */
+welcome(boolean new_game)
 {
     char buf[BUFSZ];
     boolean currentgend = Ufemale;
@@ -1697,8 +1675,8 @@ boolean new_game; /* false => restoring an old game */
 }
 
 #ifdef POSITIONBAR
-STATIC_DCL void
-do_positionbar()
+static void
+do_positionbar(void)
 {
     static char pbar[COLNO];
     char *p;
@@ -1752,10 +1730,8 @@ do_positionbar()
 }
 #endif
 
-STATIC_DCL void
-interrupt_multi(msg, attr, color)
-const char *msg;
-int attr, color;
+static void
+interrupt_multi(const char *msg, int attr, int color)
 {
     if (multi > 0 && !context.travel && !context.run) 
     {
@@ -1787,7 +1763,7 @@ static const struct early_opt earlyopts[] = {
 };
 
 #ifdef WIN32
-extern int FDECL(windows_early_options, (const char *));
+extern int windows_early_options(const char *);
 #endif
 
 /*
@@ -1798,10 +1774,7 @@ extern int FDECL(windows_early_options, (const char *));
  */
 
 int
-argcheck(argc, argv, e_arg)
-int argc;
-char *argv[];
-enum earlyarg e_arg;
+argcheck(int argc, char *argv[], enum earlyarg e_arg)
 {
     int i, idx;
     boolean match = FALSE;
@@ -1887,8 +1860,7 @@ enum earlyarg e_arg;
  *                    can be debugged without buffering.
  */
 void
-debug_fields(opts)
-const char *opts;
+debug_fields(const char* opts)
 {
     char *op;
     boolean negated = FALSE;
@@ -1935,8 +1907,7 @@ const char *opts;
 
 
 int
-get_u_move_speed(return_expected_value)
-boolean return_expected_value;
+get_u_move_speed(boolean return_expected_value)
 {
     int wtcap = near_capacity();
     int moveamt = 0;
@@ -2037,7 +2008,7 @@ boolean return_expected_value;
 }
 
 void
-lock_thread_lock(VOID_ARGS)
+lock_thread_lock(void)
 {
 #if defined(UNIX) && defined(GNH_MOBILE)
     thread_lock_lock();
@@ -2047,7 +2018,7 @@ lock_thread_lock(VOID_ARGS)
 }
 
 void
-unlock_thread_lock(VOID_ARGS)
+unlock_thread_lock(void)
 {
 #if defined(UNIX) && defined(GNH_MOBILE)
     thread_lock_unlock();
@@ -2057,7 +2028,7 @@ unlock_thread_lock(VOID_ARGS)
 }
 
 void
-reset_allmain(VOID_ARGS)
+reset_allmain(void)
 {
 #ifdef EXTRAINFO_FN
     prev_dgl_extrainfo = 0;

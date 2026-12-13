@@ -9,18 +9,17 @@
 
 boolean notonhead = FALSE;
 
-STATIC_VAR NEARDATA int nothing, unkn;
-STATIC_VAR NEARDATA const char beverages[] = { POTION_CLASS, TOOL_CLASS, 0 };
+static NEARDATA int nothing, unkn;
+static NEARDATA const char beverages[] = { POTION_CLASS, TOOL_CLASS, 0 };
 
-STATIC_DCL int64_t FDECL(itimeout, (int64_t));
-STATIC_DCL void NDECL(ghost_from_bottle);
-STATIC_DCL short FDECL(mixtype, (struct obj *, struct obj *));
-STATIC_DCL short FDECL(mixtype_core, (struct obj*, struct obj*));
+static int64_t itimeout(int64_t);
+static void ghost_from_bottle(void);
+static short mixtype(struct obj *, struct obj *);
+static short mixtype_core(struct obj*, struct obj*);
 
 /* force `val' to be within valid range for intrinsic timeout value */
-STATIC_OVL int64_t
-itimeout(val)
-int64_t val;
+static int64_t
+itimeout(int64_t val)
 {
     if (val >= TIMEOUT)
         val = TIMEOUT;
@@ -32,17 +31,23 @@ int64_t val;
 
 /* increment `old' by `incr' and force result to be valid intrinsic timeout */
 int64_t
-itimeout_incr(old, incr)
-int64_t old;
-int incr;
+itimeout_incr(int64_t old, int incr)
 {
     return itimeout((old & TIMEOUT) + (int64_t) incr);
 }
 
+int64_t
+itimeout_incr_limited(int64_t old, int incr, int limit)
+{
+    if (limit <= 0)
+        return itimeout_incr(old, incr);
+    int64_t new_val = (old & TIMEOUT) + (int64_t)incr;
+    return itimeout(min(limit, new_val));
+}
+
 /* set the timeout field of intrinsic `which' */
 void
-set_itimeout(which, val)
-int64_t *which, val;
+set_itimeout(int64_t *which, int64_t val)
 {
     *which &= ~TIMEOUT;
     *which |= itimeout(val);
@@ -50,17 +55,19 @@ int64_t *which, val;
 
 /* increment the timeout field of intrinsic `which' */
 void
-incr_itimeout(which, incr)
-int64_t *which;
-int incr;
+incr_itimeout(int64_t *which, int incr)
 {
     set_itimeout(which, itimeout_incr(*which, incr));
 }
 
 void
-make_confused(xtime, talk)
-int64_t xtime;
-boolean talk;
+incr_itimeout_limited(int64_t* which, int incr, int limit)
+{
+    set_itimeout(which, itimeout_incr_limited(*which, incr, limit));
+}
+
+void
+make_confused(int64_t xtime, boolean talk)
 {
     int64_t old = HConfusion;
 
@@ -83,9 +90,7 @@ boolean talk;
 }
 
 void
-make_stunned(xtime, talk)
-int64_t xtime;
-boolean talk;
+make_stunned(int64_t xtime, boolean talk)
 {
     int64_t old = HStun;
 
@@ -122,15 +127,15 @@ boolean talk;
 }
 
 
+/*
+ * Parameters:
+ *   cause: sickness cause
+ */
 /* Sick is overloaded with both fatal illness and food poisoning (via
    u.usick_type bit mask), but delayed killer can only support one or
    the other at a time.  They should become separate intrinsics.... */
 void
-make_sick(xtime, cause, talk, killerhintidx)
-int64_t xtime;
-const char *cause; /* sickness cause */
-boolean talk;
-int killerhintidx;
+make_sick(int64_t xtime, const char *cause, boolean talk, int killerhintidx)
 {
     struct kinfo *kptr;
     int64_t old = Sick;
@@ -197,15 +202,15 @@ int killerhintidx;
 }
 
 
+/*
+ * Parameters:
+ *   cause: sickness cause
+ */
 /* Sick is overloaded with both fatal illness and food poisoning (via
    u.usick_type bit mask), but delayed killer can only support one or
    the other at a time.  They should become separate intrinsics.... */
 void
-make_food_poisoned(xtime, cause, talk, killerhintidx)
-int64_t xtime;
-const char* cause; /* sickness cause */
-boolean talk;
-int killerhintidx;
+make_food_poisoned(int64_t xtime, const char *cause, boolean talk, int killerhintidx)
 {
     struct kinfo* kptr;
     int64_t old = FoodPoisoned;
@@ -274,12 +279,12 @@ int killerhintidx;
 
 /* xtime = -1 makes it a permanent intrinsic */
 
+/*
+ * Parameters:
+ *   cause: sickness cause
+ */
 void
-make_mummy_rotted(xtime, cause, talk, killerhintidx)
-int64_t xtime;
-const char* cause; /* sickness cause */
-boolean talk;
-int killerhintidx;
+make_mummy_rotted(int64_t xtime, const char *cause, boolean talk, int killerhintidx)
 {
     struct kinfo* kptr;
     int64_t old = MummyRot;
@@ -353,12 +358,7 @@ int killerhintidx;
 }
 
 void
-make_slimed(xtime, msg, killedby, killername, killerhintidx)
-int64_t xtime;
-const char *msg;
-int killedby;
-const char* killername;
-int killerhintidx;
+make_slimed(int64_t xtime, const char *msg, int killedby, const char *killername, int killerhintidx)
 {
     int64_t old = Slimed;
     struct kinfo* kptr;
@@ -391,11 +391,7 @@ int killerhintidx;
 
 /* start or stop petrification */
 void
-make_stoned(xtime, msg, killedby, killername, killhintidx)
-int64_t xtime;
-const char *msg;
-int killedby, killhintidx;
-const char *killername;
+make_stoned(int64_t xtime, const char *msg, int killedby, const char *killername, int killhintidx)
 {
     int64_t old = Stoned;
     struct kinfo* kptr;
@@ -427,9 +423,7 @@ const char *killername;
 }
 
 void
-make_vomiting(xtime, talk)
-int64_t xtime;
-boolean talk;
+make_vomiting(int64_t xtime, boolean talk)
 {
     int64_t old = Vomiting;
 
@@ -444,13 +438,11 @@ boolean talk;
             You_feel_ex(ATR_NONE, !xtime ? CLR_MSG_POSITIVE : CLR_MSG_NEGATIVE, "much less nauseated now.");
 }
 
-STATIC_VAR const char vismsg[] = "vision seems to %s for a moment but is %s now.";
-STATIC_VAR const char eyemsg[] = "%s momentarily %s.";
+static const char vismsg[] = "vision seems to %s for a moment but is %s now.";
+static const char eyemsg[] = "%s momentarily %s.";
 
 void
-make_blinded(xtime, talk)
-int64_t xtime;
-boolean talk;
+make_blinded(int64_t xtime, boolean talk)
 {
     int64_t old = Blinded;
     boolean u_could_see, can_see_now;
@@ -527,7 +519,7 @@ boolean talk;
 /* blindness has just started or just ended--caller enforces that;
    called by Blindf_on(), Blindf_off(), and make_blinded() */
 void
-toggle_blindness()
+toggle_blindness(void)
 {
     /* Note this is a kludge that works only with wielded weapons; */
     /* blindness has just been toggled */
@@ -590,11 +582,44 @@ toggle_blindness()
     }
 }
 
+/* Redraws everything whose appearance depends on Hallucination */
+void
+redraw_hallucination_change(void)
+{
+    hallucination_drawn = Hallucination;
+
+    /* in case we're mimicking an orange (hallucinatory form
+       of mimicking gold) update the mimicking's-over message */
+    if (!Hallucination)
+        eatmupdate();
+
+    if (u.uswallow)
+    {
+        swallowed(0); /* redraw swallow display */
+    }
+    else
+    {
+        /* The see_* routines should be called *before* the pline. */
+        see_monsters();
+        see_objects();
+        see_traps();
+    }
+
+    /* for perm_inv and anything similar
+    (eg. Qt windowport's equipped items display) */
+    update_inventory();
+
+    context.botl = context.botlx = TRUE;
+    refresh_u_tile_gui_info(TRUE);
+}
+
+/*
+ * Parameters:
+ *   xtime: nonzero if this is an attempt to turn on hallucination
+ *   mask: nonzero if resistance status should change by mask
+ */
 boolean
-make_hallucinated(xtime, talk, mask)
-int64_t xtime; /* nonzero if this is an attempt to turn on hallucination */
-boolean talk;
-int64_t mask; /* nonzero if resistance status should change by mask */
+make_hallucinated(int64_t xtime, boolean talk, int64_t mask)
 {
     int64_t old = HHallucination;
     boolean changed = 0;
@@ -603,71 +628,59 @@ int64_t mask; /* nonzero if resistance status should change by mask */
     if (Unaware)
         talk = FALSE;
 
-    message = (!xtime) ? "Everything %s SO boring now."
-                       : "Oh wow!  Everything %s so cosmic!";
     verb = (!Blind) ? "looks" : "feels";
 
-    if (mask) {
-        if (HHallucination)
-            changed = TRUE;
-
+    if (mask)
+    {
         if (!xtime)
             EHalluc_resistance |= mask;
         else
             EHalluc_resistance &= ~mask;
-    } else {
-        if (!EHalluc_resistance && (!!HHallucination != !!xtime))
-            changed = TRUE;
+
+        changed = (hallucination_drawn != Hallucination);
+    }
+    else
+    {
         set_itimeout(&HHallucination, xtime);
+        changed = (hallucination_drawn != Hallucination);
 
         /* clearing temporary hallucination without toggling vision */
-        if (!changed && !HHallucination && old && talk) {
-            if (!haseyes(youmonst.data)) {
+        if (!changed && !HHallucination && old && talk)
+        {
+            if (!haseyes(youmonst.data))
+            {
                 strange_feeling((struct obj *) 0, (char *) 0, FALSE);
-            } else if (Blind) {
+            }
+            else if (Blind)
+            {
                 const char *eyes = body_part(EYE);
 
                 if (eyecount(youmonst.data) != 1)
                     eyes = makeplural(eyes);
                 Your_ex(ATR_NONE, CLR_MSG_ATTENTION, eyemsg, eyes, vtense(eyes, "itch"));
-            } else { /* Grayswandir */
+            }
+            else
+            { /* Grayswandir */
                 Your_ex(ATR_NONE, CLR_MSG_ATTENTION, vismsg, "flatten", "normal");
             }
         }
     }
 
-    if (changed) {
-        /* in case we're mimicking an orange (hallucinatory form
-           of mimicking gold) update the mimicking's-over message */
-        if (!Hallucination)
-            eatmupdate();
+    message = Hallucination ? "Oh wow!  Everything %s so cosmic!"
+                            : "Everything %s SO boring now.";
 
-        if (u.uswallow) {
-            swallowed(0); /* redraw swallow display */
-        } else {
-            /* The see_* routines should be called *before* the pline. */
-            see_monsters();
-            see_objects();
-            see_traps();
-        }
-
-        /* for perm_inv and anything similar
-        (eg. Qt windowport's equipped items display) */
-        update_inventory();
-
-        context.botl = context.botlx = TRUE;
-        refresh_u_tile_gui_info(TRUE);
+    if (changed)
+    {
+        redraw_hallucination_change();
         if (talk)
-            pline_ex(ATR_NONE, !xtime ? CLR_MSG_POSITIVE : CLR_MSG_HALLUCINATED, message, verb);
+            pline_ex(ATR_NONE, Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_POSITIVE, message, verb);
     }
 
     return changed;
 }
 
 void
-make_deaf(xtime, talk)
-int64_t xtime;
-boolean talk;
+make_deaf(int64_t xtime, boolean talk)
 {
     int64_t old = HDeaf;
 
@@ -688,17 +701,17 @@ boolean talk;
 }
 
 void
-self_invis_message()
+self_invis_message(void)
 {
     pline("%s %s.",
           Hallucination ? "Far out, man!  You"
                         : "Gee!  All of a sudden, you",
-          See_invisible ? "can see right through yourself"
+          Can_see_invisible ? "can see right through yourself"
                         : "can't see yourself");
 }
 
-STATIC_OVL void
-ghost_from_bottle()
+static void
+ghost_from_bottle(void)
 {
     struct monst *mtmp = makemon(&mons[PM_GHOST], u.ux, u.uy, MM_PLAY_SUMMON_ANIMATION | MM_SUMMON_IN_SMOKE_ANIMATION | MM_PLAY_SUMMON_SOUND | MM_ANIMATION_WAIT_UNTIL_END);
 
@@ -727,7 +740,7 @@ ghost_from_bottle()
 
 /* "Quaffing is like drinking, except you spill more." - Terry Pratchett */
 int
-dodrink()
+dodrink(void)
 {
     struct obj *otmp;
     const char *potion_descr;
@@ -791,7 +804,7 @@ dodrink()
         }
     }
 
-    if (maybe_polyd(is_gnoll(youmonst.data), Race_if(PM_GNOLL)) || Edibility_appraisal)
+    if (u_have_edibility_appraisal())
     {
         if (otmp->otyp == POT_SICKNESS || otmp->otyp == POT_POISON || otmp->otyp == POT_URINE)
         {
@@ -830,7 +843,7 @@ dodrink()
     }
     if (!gone)
     {
-        otmp->in_use = TRUE; /* you've opened the stopper */
+        set_obj_in_use(otmp, TRUE); /* you've opened the stopper */
 
         if (u_item_use_flags() & ACTION_ITEM_USE_FLAGS_POTION)
         {
@@ -839,7 +852,7 @@ dodrink()
             u_wait_until_action();
         }
 
-        if (otmp->unpaid && costly_spot(u.ux, u.uy))
+        if (is_obj_unpaid(otmp) && costly_spot(u.ux, u.uy))
         {
             debugprint_pos();
             char* o_shop = in_rooms(u.ux, u.uy, SHOPBASE);
@@ -898,15 +911,14 @@ check_add_to_bill_here:
 }
 
 int
-dopotion(otmp)
-struct obj *otmp;
+dopotion(struct obj *otmp)
 {
     int retval;
     struct monst* shkp = 0;
     boolean billable_potion = FALSE;
     boolean gone = FALSE;
 
-    if (otmp->unpaid && costly_spot(u.ux, u.uy))
+    if (is_obj_unpaid(otmp) && costly_spot(u.ux, u.uy))
     {
         debugprint_pos();
         char* o_shop = in_rooms(u.ux, u.uy, SHOPBASE);
@@ -920,7 +932,7 @@ struct obj *otmp;
 
     play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_QUAFF);
 
-    otmp->in_use = TRUE;
+    set_obj_in_use(otmp, TRUE);
     nothing = unkn = 0;
     int trackidx = add_to_obj_tracking(otmp);
     retval = peffects(otmp);
@@ -943,7 +955,7 @@ struct obj *otmp;
             Hallucination ? "normal" : "peculiar");
     }
 
-    if (otmp->dknown && !objects[otmp->otyp].oc_name_known)
+    if (is_obj_dknown(otmp) && !objects[otmp->otyp].oc_name_known)
     {
         if (!unkn) 
         {
@@ -965,8 +977,7 @@ check_billable_potion_here:
 }
 
 int
-peffects(otmp)
-struct obj *otmp;
+peffects(struct obj *otmp)
 {
     int i, ii, lim;
     
@@ -979,6 +990,11 @@ struct obj *otmp;
             otmp->oclass == POTION_CLASS ? (objects[otmp->otyp].oc_potion_normal_diesize == 0 ? 0 : d(max(0, objects[otmp->otyp].oc_potion_normal_dice + dicebuc * bcsign(otmp)), max(1, objects[otmp->otyp].oc_potion_normal_diesize))) + objects[otmp->otyp].oc_potion_normal_plus + bcsign(otmp) * objects[otmp->otyp].oc_potion_normal_buc_multiplier :
             d(objects[otmp->otyp].oc_spell_dur_dice, objects[otmp->otyp].oc_spell_dur_diesize) + objects[otmp->otyp].oc_spell_dur_plus
            );
+    int max_duration =
+        (int)max(0,
+            otmp->oclass == POTION_CLASS ? (objects[otmp->otyp].oc_potion_normal_diesize == 0 ? 0 : max(0, objects[otmp->otyp].oc_potion_normal_dice + dicebuc * bcsign(otmp)) * max(1, objects[otmp->otyp].oc_potion_normal_diesize)) + MAX_DURATION_CONSTANT_MULTIPLIER * max(0, objects[otmp->otyp].oc_potion_normal_plus + bcsign(otmp) * objects[otmp->otyp].oc_potion_normal_buc_multiplier) :
+            objects[otmp->otyp].oc_spell_dur_dice * objects[otmp->otyp].oc_spell_dur_diesize + MAX_DURATION_CONSTANT_MULTIPLIER * max(0, objects[otmp->otyp].oc_spell_dur_plus)
+        );
     int nutrdicebuc = (int)(otmp->oclass == POTION_CLASS ? objects[otmp->otyp].oc_potion_nutrition_dice_buc_multiplier : 0);
     int nutrition = (int)(
         otmp->oclass == POTION_CLASS ? d(max(0, objects[otmp->otyp].oc_potion_nutrition_dice + nutrdicebuc * bcsign(otmp)), max(1, objects[otmp->otyp].oc_potion_nutrition_diesize)) + objects[otmp->otyp].oc_potion_nutrition_plus + bcsign(otmp) * objects[otmp->otyp].oc_potion_nutrition_buc_multiplier :
@@ -992,6 +1008,7 @@ struct obj *otmp;
     {
         nutrition /= 2;
         duration /= 2;
+        max_duration /= 2;
         extra_data1 /= 2;
     }
 
@@ -1002,20 +1019,20 @@ struct obj *otmp;
     boolean cures_confusion = FALSE;
     if (objects[otmp->otyp].oc_flags5 & O5_EFFECT_FLAGS_ARE_HEALING)
     {
-        cures_sick = otmp->blessed ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_SICKNESS) :
-            otmp->cursed ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_SICKNESS) :
+        cures_sick = is_obj_blessed(otmp) ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_SICKNESS) :
+            is_obj_cursed(otmp) ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_SICKNESS) :
             !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_UNCURSED_CURE_SICKNESS);
-        cures_blind = otmp->blessed ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_BLINDNESS) :
-            otmp->cursed ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_BLINDNESS) :
+        cures_blind = is_obj_blessed(otmp) ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_BLINDNESS) :
+            is_obj_cursed(otmp) ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_BLINDNESS) :
             !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_UNCURSED_CURE_BLINDNESS);
-        cures_hallucination = otmp->blessed ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_HALLUCINATION) :
-            otmp->cursed ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_HALLUCINATION) :
+        cures_hallucination = is_obj_blessed(otmp) ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_HALLUCINATION) :
+            is_obj_cursed(otmp) ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_HALLUCINATION) :
             !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_UNCURSED_CURE_HALLUCINATION);
-        cures_stun = otmp->blessed ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_STUN) :
-            otmp->cursed ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_STUN) :
+        cures_stun = is_obj_blessed(otmp) ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_STUN) :
+            is_obj_cursed(otmp) ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_STUN) :
             !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_UNCURSED_CURE_STUN);
-        cures_confusion = otmp->blessed ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_CONFUSION) :
-            otmp->cursed ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_CONFUSION) :
+        cures_confusion = is_obj_blessed(otmp) ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_BLESSED_CURE_CONFUSION) :
+            is_obj_cursed(otmp) ? !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_CURSED_CURE_CONFUSION) :
             !!(objects[otmp->otyp].oc_potion_effect_flags & POTFLAGS_UNCURSED_CURE_CONFUSION);
     }
 
@@ -1023,7 +1040,7 @@ struct obj *otmp;
     case POT_RESTORE_ABILITY:
     case SPE_RESTORE_ABILITY:
         unkn++;
-        if (otmp->cursed) {
+        if (is_obj_cursed(otmp)) {
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Ulch!  This makes you feel mediocre!");
             break;
         } else {
@@ -1032,7 +1049,7 @@ struct obj *otmp;
             play_sfx_sound(SFX_RESTORE_ABILITY);
             special_effect_wait_until_action(0);
             pline_ex(ATR_NONE, CLR_MSG_POSITIVE, "Wow!  This makes you feel %s!",
-                  (otmp->blessed)
+                  (is_obj_blessed(otmp))
                       ? (unfixable_trouble_count(FALSE) ? "better" : "great")
                       : "good");
             i = rn2(A_MAX); /* start at a random point */
@@ -1044,7 +1061,7 @@ struct obj *otmp;
                     ABASE(i) = lim;
                     context.botl = 1;
                     /* only first found if not blessed */
-                    if (!otmp->blessed || isdiluted)
+                    if (!is_obj_blessed(otmp) || isdiluted)
                         break;
                 }
                 if (++i >= A_MAX)
@@ -1061,10 +1078,10 @@ struct obj *otmp;
                 if (u.ulevel < u.ulevelmax) {
                     do {
                         pluslvl(FALSE);
-                    } while (u.ulevel < u.ulevelmax && otmp->blessed);
+                    } while (u.ulevel < u.ulevelmax && is_obj_blessed(otmp));
                 }
                 if (u.ubasehpdrain < 0) {
-                    if (otmp->blessed)
+                    if (is_obj_blessed(otmp))
                         u.ubasehpdrain = 0;
                     else
                         u.ubasehpdrain += min(4, -u.ubasehpdrain);
@@ -1072,7 +1089,7 @@ struct obj *otmp;
                     context.botl = context.botlx = 1;
                 }
                 if (u.basemhdrain < 0) {
-                    if (otmp->blessed)
+                    if (is_obj_blessed(otmp))
                         u.basemhdrain = 0;
                     else
                         u.basemhdrain += min(4, -u.basemhdrain);
@@ -1080,7 +1097,7 @@ struct obj *otmp;
                     context.botl = context.botlx = 1;
                 }
                 if (u.ubaseendrain < 0) {
-                    if (otmp->blessed)
+                    if (is_obj_blessed(otmp))
                         u.ubaseendrain = 0;
                     else
                         u.ubaseendrain += min(4, -u.ubaseendrain);
@@ -1092,19 +1109,29 @@ struct obj *otmp;
         }
         break;
     case POT_HALLUCINATION:
-        if (Hallucination || Halluc_resistance)
+    {
+        boolean aware = (is_obj_blessed(otmp) && !rn2(otmp->odiluted ? 5 : 3)) || (!is_obj_cursed(otmp) && !rn2(otmp->odiluted ? 10 : 6));
+        if ((Hallucination && !aware) || Halluc_resistance || True_seeing)
             nothing++;
         else
             play_sfx_sound(SFX_ACQUIRE_HALLUCINATION);
 
         if (!Halluc_resistance)
         {
-            (void)make_hallucinated(itimeout_incr(HHallucination, duration),
-                TRUE, 0L);
+            (void)make_hallucinated(itimeout_incr_limited(HHallucination, duration, max_duration), TRUE, 0L);
+            if (aware) 
+            {
+                pline_ex1_popup(ATR_NONE, NO_COLOR, "You perceive yourself...", "Enlightenment", TRUE);
+                display_nhwindow(WIN_MESSAGE, FALSE);
+                enlightenment(MAGICENLIGHTENMENT, ENL_GAMEINPROGRESS);
+                Your("awareness re-normalizes.");
+                exercise(A_WIS, TRUE);
+            }
         }
         break;
+    }
     case POT_WATER:
-        if (!otmp->blessed && !otmp->cursed) {
+        if (!is_obj_blessed(otmp) && !is_obj_cursed(otmp)) {
             pline("This tastes like %s.", hliquid("water"));
             u.uhunger += nutrition;
             update_hunger_status(FALSE);
@@ -1114,7 +1141,7 @@ struct obj *otmp;
         if (is_undead(youmonst.data) || is_demon(youmonst.data)
             || u.ualign.type == A_CHAOTIC)
         {
-            if (otmp->blessed) {
+            if (is_obj_blessed(otmp)) {
                 pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "This burns like %s!", hliquid("acid"));
                 exercise(A_CON, FALSE);
                 if (u.ulycn >= LOW_PM) 
@@ -1128,7 +1155,7 @@ struct obj *otmp;
                 losehp(adjust_damage(duration, (struct monst*)0, &youmonst, AD_ACID, FALSE), "potion of holy water",
                        KILLED_BY_AN);
             } 
-            else if (otmp->cursed) 
+            else if (is_obj_cursed(otmp)) 
             {
                 You_feel("quite proud of yourself.");
                 healup(duration, 0, 0, 0, 0, 0, 0);
@@ -1139,7 +1166,7 @@ struct obj *otmp;
         }
         else 
         {
-            if (otmp->blessed) 
+            if (is_obj_blessed(otmp)) 
             {
                 play_sfx_sound(SFX_CURE_DISEASE);
                 You_feel_ex(ATR_NONE, CLR_MSG_POSITIVE, "full of awe.");
@@ -1172,11 +1199,11 @@ struct obj *otmp;
         pline("Ooph!  This tastes like %s%s!",
               otmp->odiluted ? "watered down " : "",
               Hallucination ? "dandelion wine" : "liquid fire");
-        if (!otmp->blessed)
+        if (!is_obj_blessed(otmp))
         {
             if(!Confusion)
                 play_sfx_sound(SFX_ACQUIRE_CONFUSION);
-            make_confused(itimeout_incr(HConfusion, duration), FALSE);
+            make_confused(itimeout_incr_limited(HConfusion, duration, max_duration), FALSE);
         }
         /* the whiskey makes us feel better */
         if (!otmp->odiluted)
@@ -1184,7 +1211,7 @@ struct obj *otmp;
         u.uhunger += nutrition; // 10 * (2 + bcsign(otmp));
         update_hunger_status(FALSE);
         exercise(A_WIS, FALSE);
-        if (otmp->cursed) 
+        if (is_obj_cursed(otmp)) 
         {
             You("pass out.");
             multi = -rnd(max(1, extra_data1));
@@ -1200,7 +1227,7 @@ struct obj *otmp;
             Hallucination ? "dwarven mushroom brew" : objects[POT_URINE].oc_name_known ? "pee" : "urine sample");
         break;
     case POT_ENLIGHTENMENT:
-        if (otmp->cursed)
+        if (is_obj_cursed(otmp))
         {
             unkn++;
             You("have an uneasy feeling...");
@@ -1208,13 +1235,13 @@ struct obj *otmp;
         }
         else 
         {
-            if (otmp->blessed && !isdiluted)
+            if (is_obj_blessed(otmp) && !isdiluted)
             {
                 play_sfx_sound(SFX_GAIN_ABILITY);
                 (void) adjattrib(A_INT, 1, FALSE);
                 (void) adjattrib(A_WIS, 1, FALSE);
             }
-            You_feel_ex(ATR_NONE, CLR_MSG_POSITIVE, "self-knowledgeable...");
+            pline_ex1_popup(ATR_NONE, CLR_MSG_POSITIVE, "You feel self-knowledgeable...", "Enlightenment", TRUE);
             display_nhwindow(WIN_MESSAGE, FALSE);
             enlightenment(MAGICENLIGHTENMENT, ENL_GAMEINPROGRESS);
             pline_The("feeling subsides.");
@@ -1241,12 +1268,14 @@ struct obj *otmp;
 
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         special_effect_wait_until_action(0);
-        incr_itimeout(&HInvis, duration);
+        /* the spell's part has its own timer, which the Effects command can end */
+        incr_itimeout_limited((otmp->otyp == SPE_INVISIBILITY) ? &HInvisibility_from_spell : &HInvisibility,
+            duration, max_duration);
         newsym(u.ux, u.uy); /* update position */
         refresh_u_tile_gui_info(TRUE);
         special_effect_wait_until_end(0);
 
-        if (otmp->cursed)
+        if (is_obj_cursed(otmp))
         {
             pline("For some reason, you feel your presence is known.");
             play_sfx_sound(SFX_AGGRAVATE_MONSTER);
@@ -1259,7 +1288,7 @@ struct obj *otmp;
         int msg = Invisib && !Blind;
 
         unkn++;
-        if (otmp->cursed)
+        if (is_obj_cursed(otmp))
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Yecch!  This tastes %s.",
                   Hallucination ? "overripe" : "rotten");
         else
@@ -1274,16 +1303,16 @@ struct obj *otmp;
             update_hunger_status(FALSE);
             break;
         }
-        if (!otmp->cursed) {
+        if (!is_obj_cursed(otmp)) {
             /* Tell them they can see again immediately, which
              * will help them identify the potion...
              */
             make_blinded(0L, TRUE);
         }
-        if (otmp->blessed && !isdiluted)
+        if (is_obj_blessed(otmp) && !isdiluted)
             HSee_invisible |= FROM_ACQUIRED;
         else
-            incr_itimeout(&HSee_invisible, duration);
+            incr_itimeout_limited(&HSee_invisible, duration, max_duration);
         refresh_u_tile_gui_info(FALSE);
         set_mimic_blocking(); /* do special mimic handling */
         see_monsters();       /* see invisible monsters */
@@ -1304,12 +1333,12 @@ struct obj *otmp;
         const char* drinktype = Hallucination ? halludrinktypes[rn2(6)] : "stout";
         const char* flavortype = Hallucination ? halluflavors[rn2(6)] : "a nasty metallic";
 
-        if (otmp->cursed)
+        if (is_obj_cursed(otmp))
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Yecch!  This tastes like %s%s, but it has %s flavor.", otmp->odiluted ? "particularly light " : "finely brewed ", drinktype, flavortype);
         else
             pline("This tastes like %s%s.", otmp->odiluted ? "particularly light " : "", drinktype);
 
-        if (otmp->cursed)
+        if (is_obj_cursed(otmp))
             pline("Nevertheless, you feel refreshed%s.", !otmp->odiluted ? " although somewhat confused" : "");
         else
             You_ex(ATR_NONE, CLR_MSG_POSITIVE, "feel refreshed.");
@@ -1321,21 +1350,21 @@ struct obj *otmp;
         {
             if(!Confusion)
                 play_sfx_sound(SFX_ACQUIRE_CONFUSION);
-            make_confused(itimeout_incr(HConfusion, duration), FALSE);
+            make_confused(itimeout_incr_limited(HConfusion, duration, max_duration), FALSE);
         }
         break;
     case POT_PARALYSIS:
         if (Free_action) {
             You_ex(ATR_NONE, CLR_MSG_ATTENTION, "stiffen momentarily.");
         } else {
-            if (Levitation || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz))
+            if (Levitating || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz))
                 You_ex(ATR_NONE, CLR_MSG_POSITIVE, "are motionlessly suspended.");
             else if (u.usteed)
                 You_ex(ATR_NONE, CLR_MSG_POSITIVE, "are frozen in place!");
             else
                 Your_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s are frozen to the %s!", makeplural(body_part(FOOT)),
                      surface(u.ux, u.uy));
-            incr_itimeout(&HParalyzed, duration);
+            incr_itimeout_limited(&HParalyzed, duration, max_duration);
             context.botl = context.botlx = 1;
             refresh_u_tile_gui_info(TRUE);
             standard_hint("Identify potions before drinking.", &u.uhint.drank_potion_of_paralysis_or_sleep);
@@ -1356,7 +1385,7 @@ struct obj *otmp;
     case POT_MONSTER_DETECTION:
     case SPE_DETECT_MONSTERS:
     case SPE_IMPROVED_MONSTER_DETECTION:
-        if (otmp->blessed || otmp->otyp == SPE_IMPROVED_MONSTER_DETECTION)
+        if (is_obj_blessed(otmp) || otmp->otyp == SPE_IMPROVED_MONSTER_DETECTION)
         {
             int x, y;
 
@@ -1364,11 +1393,11 @@ struct obj *otmp;
                 nothing++;
             unkn++;
             /* after a while, repeated uses become less effective */
-            if ((HDetect_monsters & TIMEOUT) >= 300L)
-                i = 1;
-            else
-                i = duration;
-            incr_itimeout(&HDetect_monsters, i);
+            //if ((HDetect_monsters & TIMEOUT) >= 300L)
+            //    i = 1;
+            //else
+            //    i = duration;
+            incr_itimeout_limited(&HDetect_monsters, duration, max_duration);
             refresh_u_tile_gui_info(TRUE);
             for (x = 1; x < COLNO; x++) {
                 for (y = 0; y < ROWNO; y++) 
@@ -1407,7 +1436,7 @@ struct obj *otmp;
         break;
     case POT_SICKNESS:
         pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Ulch!  This potion was contaminated!");
-        if (otmp->blessed || isdiluted)
+        if (is_obj_blessed(otmp) || isdiluted)
         {
             pline_ex(ATR_NONE, CLR_MSG_WARNING, "(But in fact it was mildly stale %s.)", fruitname(TRUE));
             if (!Role_if(PM_HEALER) && !Sick_resistance)
@@ -1456,7 +1485,7 @@ struct obj *otmp;
             {
                 int typ = rn2(A_MAX);
                 poisontell(typ, FALSE);
-                (void)adjattrib(typ, Poison_resistance ? -1 : (otmp->blessed ? -rnd(max(1,extra_data1)) : -d(2, max(1, extra_data1))), 1);
+                (void)adjattrib(typ, Poison_resistance ? -1 : (is_obj_blessed(otmp) ? -rnd(max(1,extra_data1)) : -d(2, max(1, extra_data1))), 1);
             }
             losehp(adjust_damage(duration, (struct monst*)0, &youmonst, AD_DRST, ADFLAGS_NONE), "drinking poison", KILLED_BY);
             exercise(A_CON, FALSE);
@@ -1484,10 +1513,10 @@ struct obj *otmp;
                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "Huh, What?  Where am I?");
         } else
             nothing++;
-        make_confused(itimeout_incr(HConfusion, duration), FALSE);
+        make_confused(itimeout_incr_limited(HConfusion, duration, max_duration), FALSE);
         break;
     case POT_GAIN_ABILITY:
-        if (otmp->cursed)
+        if (is_obj_cursed(otmp))
         {
             pline_ex(ATR_NONE, CLR_MSG_WARNING, "Ulch!  That potion tasted foul!");
             unkn++;
@@ -1500,7 +1529,7 @@ struct obj *otmp;
         {      /* If blessed, increase all; if not, try up to */
             int added_abilities = 0;
             int prev_ability = -1;
-            int abilities_to_increase = (otmp->blessed ? 2 : 1);
+            int abilities_to_increase = (is_obj_blessed(otmp) ? 2 : 1);
             i = -1;   /* increment to 0 */
             if (isdiluted && !rn2(2))
             {
@@ -1548,7 +1577,7 @@ struct obj *otmp;
     case POT_GREATER_SPEED:
     case POT_LIGHTNING_SPEED:
         /* skip when mounted; heal_legs() would heal steed's legs */
-        if (Wounded_legs && !otmp->cursed && !u.usteed) {
+        if (Wounded_legs && !is_obj_cursed(otmp) && !u.usteed) {
             heal_legs(0);
             unkn++;
             break;
@@ -1568,9 +1597,9 @@ struct obj *otmp;
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         play_sfx_sound(SFX_ACQUIRE_HASTE);
         special_effect_wait_until_action(0);
-        incr_itimeout(otmp->otyp == POT_LIGHTNING_SPEED && !isdiluted ? &HLightning_fast : 
+        incr_itimeout_limited(otmp->otyp == POT_LIGHTNING_SPEED && !isdiluted ? &HLightning_fast : 
             (otmp->otyp == POT_GREATER_SPEED && !isdiluted) || (otmp->otyp == POT_LIGHTNING_SPEED && isdiluted) ? &HSuper_fast : 
-            &HUltra_fast, duration);
+            &HUltra_fast, duration, max_duration);
         special_effect_wait_until_end(0);
         refresh_u_tile_gui_info(TRUE);
         break;
@@ -1587,7 +1616,7 @@ struct obj *otmp;
         exercise(A_WIS, TRUE);
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         special_effect_wait_until_action(0);
-        incr_itimeout(&HAntimagic, duration);
+        incr_itimeout_limited(&HAntimagic, duration, max_duration);
         special_effect_wait_until_end(0);
         refresh_u_tile_gui_info(TRUE);
         break;
@@ -1604,7 +1633,7 @@ struct obj *otmp;
         exercise(A_WIS, TRUE);
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         special_effect_wait_until_action(0);
-        incr_itimeout(&HTitan_strength, duration);
+        incr_itimeout_limited(&HTitan_strength, duration, max_duration);
         special_effect_wait_until_end(0);
         refresh_u_tile_gui_info(TRUE);
         break;
@@ -1621,7 +1650,7 @@ struct obj *otmp;
         exercise(A_WIS, TRUE);
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         special_effect_wait_until_action(0);
-        incr_itimeout(&HFire_immunity, duration);
+        incr_itimeout_limited(&HFire_immunity, duration, max_duration);
         special_effect_wait_until_end(0);
         refresh_u_tile_gui_info(TRUE);
         break;
@@ -1638,7 +1667,7 @@ struct obj *otmp;
         exercise(A_WIS, TRUE);
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         special_effect_wait_until_action(0);
-        incr_itimeout(&HCold_immunity, duration);
+        incr_itimeout_limited(&HCold_immunity, duration, max_duration);
         special_effect_wait_until_end(0);
         refresh_u_tile_gui_info(TRUE);
         break;
@@ -1655,7 +1684,7 @@ struct obj *otmp;
         exercise(A_WIS, TRUE);
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         special_effect_wait_until_action(0);
-        incr_itimeout(&HShock_immunity, duration);
+        incr_itimeout_limited(&HShock_immunity, duration, max_duration);
         special_effect_wait_until_end(0);
         refresh_u_tile_gui_info(TRUE);
         break;
@@ -1673,7 +1702,7 @@ struct obj *otmp;
             unkn++;
         }
         exercise(A_WIS, TRUE);
-        incr_itimeout(otmp->otyp == POT_HEROISM ? &HHeroism : &HSuper_heroism, duration);
+        incr_itimeout_limited(otmp->otyp == POT_HEROISM ? &HHeroism : &HSuper_heroism, duration, max_duration);
         special_effect_wait_until_end(0);
         refresh_u_tile_gui_info(TRUE);
         break;
@@ -1692,7 +1721,7 @@ struct obj *otmp;
         exercise(A_WIS, TRUE);
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         special_effect_wait_until_action(0);
-        incr_itimeout(otmp->otyp == POT_GREATER_REGENERATION ? &HDivine_regeneration : otmp->otyp == POT_REGENERATION ? &HRapidest_regeneration : &HRapider_regeneration, duration);
+        incr_itimeout_limited(otmp->otyp == POT_GREATER_REGENERATION ? &HDivine_regeneration : otmp->otyp == POT_REGENERATION ? &HRapidest_regeneration : &HRapider_regeneration, duration, max_duration);
         special_effect_wait_until_end(0);
         refresh_u_tile_gui_info(TRUE);
         break;
@@ -1703,8 +1732,8 @@ struct obj *otmp;
         exercise(A_WIS, TRUE);
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         special_effect_wait_until_action(0);
-        incr_itimeout(otmp->otyp == POT_GREATER_REJUVENATION ? &HRapidest_regeneration : otmp->otyp == POT_REJUVENATION ? &HRapider_regeneration : &HRapid_regeneration, duration);
-        incr_itimeout(otmp->otyp == POT_GREATER_REJUVENATION ? &HRapidest_energy_regeneration : otmp->otyp == POT_REJUVENATION ? &HRapider_energy_regeneration : &HRapid_energy_regeneration, duration);
+        incr_itimeout_limited(otmp->otyp == POT_GREATER_REJUVENATION ? &HRapidest_regeneration : otmp->otyp == POT_REJUVENATION ? &HRapider_regeneration : &HRapid_regeneration, duration, max_duration);
+        incr_itimeout_limited(otmp->otyp == POT_GREATER_REJUVENATION ? &HRapidest_energy_regeneration : otmp->otyp == POT_REJUVENATION ? &HRapider_energy_regeneration : &HRapid_energy_regeneration, duration, max_duration);
         special_effect_wait_until_end(0);
         refresh_u_tile_gui_info(TRUE);
         break;
@@ -1713,13 +1742,13 @@ struct obj *otmp;
             nothing++;
         else
             play_sfx_sound(SFX_ACQUIRE_BLINDNESS);
-        make_blinded(itimeout_incr(Blinded, duration), (boolean) !Blind);
+        make_blinded(itimeout_incr_limited(Blinded, duration, max_duration), (boolean) !Blind);
         break;
     case POT_GAIN_LEVEL:
-        if (otmp->cursed) {
+        if (is_obj_cursed(otmp)) {
             unkn++;
             /* they went up a level */
-            if (((ledger_no(&u.uz) == 1 && u.uhave.amulet) || Can_rise_up(u.ux, u.uy, &u.uz)) 
+            if (((ledger_no(&u.uz) == 1 && is_uhave_amulet()) || Can_rise_up(u.ux, u.uy, &u.uz)) 
                 && (!isdiluted || !rn2(2)))
             {
                 const char *riseup = "rise up, through the %s!";
@@ -1761,8 +1790,11 @@ struct obj *otmp;
             pluslvl(FALSE);
             /* blessed potions place you at a random spot in the
                middle of the new level instead of the low point */
-            if (otmp->blessed)
+            if (is_obj_blessed(otmp))
                 u.uexp = rndexp(TRUE);
+
+            /* polymorphed player may also grow into bigger monster form */
+            (void) u_grow_up((struct monst *) 0);
 
             special_effect_wait_until_end(0);
         }
@@ -1777,7 +1809,7 @@ struct obj *otmp;
         play_sfx_sound(SFX_HEALING);
         special_effect_wait_until_action(0);
         You_feel_ex(ATR_NONE, CLR_MSG_POSITIVE, "better.");
-        healup(duration, otmp->blessed ? extra_data1 : 0,
+        healup(duration, is_obj_blessed(otmp) ? extra_data1 : 0,
                cures_sick, cures_blind, cures_hallucination, cures_stun, cures_confusion);
         exercise(A_CON, TRUE);
         special_effect_wait_until_end(0);
@@ -1787,7 +1819,7 @@ struct obj *otmp;
         play_sfx_sound(SFX_HEALING);
         special_effect_wait_until_action(0);
         You_feel_ex(ATR_NONE, CLR_MSG_POSITIVE, "much better.");
-        healup(duration, otmp->blessed ? extra_data1 : 0,
+        healup(duration, is_obj_blessed(otmp) ? extra_data1 : 0,
             cures_sick, cures_blind, cures_hallucination, cures_stun, cures_confusion);
         exercise(A_CON, TRUE);
         exercise(A_STR, TRUE);
@@ -1798,7 +1830,7 @@ struct obj *otmp;
         play_sfx_sound(SFX_HEALING);
         special_effect_wait_until_action(0);
         You_feel_ex(ATR_NONE, CLR_MSG_POSITIVE, "much, much better.");
-        healup(duration, otmp->blessed ? extra_data1 : 0,
+        healup(duration, is_obj_blessed(otmp) ? extra_data1 : 0,
             cures_sick, cures_blind, cures_hallucination, cures_stun, cures_confusion);
         exercise(A_CON, TRUE);
         exercise(A_STR, TRUE);
@@ -1809,10 +1841,10 @@ struct obj *otmp;
         play_sfx_sound(SFX_FULL_HEALING);
         special_effect_wait_until_action(0);
         You_feel_ex(ATR_NONE, CLR_MSG_POSITIVE, "completely healed.");
-        healup(duration, otmp->blessed ? extra_data1 : 0,
+        healup(duration, is_obj_blessed(otmp) ? extra_data1 : 0,
             cures_sick, cures_blind, cures_hallucination, cures_stun, cures_confusion);
         /* Restore one lost level if blessed */
-        if (otmp->blessed && u.ulevel < u.ulevelmax) {
+        if (is_obj_blessed(otmp) && u.ulevel < u.ulevelmax) {
             /* when multiple levels have been lost, drinking
                multiple potions will only get half of them back */
             u.ulevelmax -= 1;
@@ -1831,7 +1863,7 @@ struct obj *otmp;
          * (which will take effect after escaping from the rock if it hasn't
          * expired by then).
          */
-        if (!Levitation && !Blocks_Levitation)
+        if (!Levitating && !Blocks_Levitation)
         {
             /* kludge to ensure proper operation of float_up() */
             set_itimeout(&HLevitation, 1L);
@@ -1843,7 +1875,7 @@ struct obj *otmp;
         } else /* already levitating, or can't levitate */
             nothing++;
 
-        if (otmp->cursed) 
+        if (is_obj_cursed(otmp)) 
         {
             /* 'already levitating' used to block the cursed effect(s)
                aside from ~I_SPECIAL; it was not clear whether that was
@@ -1872,18 +1904,18 @@ struct obj *otmp;
                        KILLED_BY);
                 nothing = 0; /* not nothing after all */
             }
-        } else if (otmp->blessed) 
+        } else if (is_obj_blessed(otmp)) 
         {
             /* at this point, timeout is already at least 1 */
-            incr_itimeout(&HLevitation, duration + extra_data1);
+            incr_itimeout_limited(&HLevitation, duration + extra_data1, max_duration + extra_data1);
             /* can descend at will (stop levitating via '>') provided timeout
                is the only factor (ie, not also wearing Lev ring or boots) */
             HLevitation |= I_SPECIAL;
         } 
         else /* timeout is already at least 1 */
-            incr_itimeout(&HLevitation, duration);
+            incr_itimeout_limited(&HLevitation, duration, max_duration);
 
-        if (Levitation && IS_SINK(levl[u.ux][u.uy].typ))
+        if (Levitating && IS_SINK(levl[u.ux][u.uy].typ))
             spoteffects(FALSE);
         /* levitating blocks flying */
         float_vs_flight();
@@ -1898,12 +1930,12 @@ struct obj *otmp;
         
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
 
-        if (otmp->cursed)
+        if (is_obj_cursed(otmp))
             You_feel_ex(ATR_NONE, CLR_MSG_WARNING, "lackluster.");
         else
             pline_ex(ATR_NONE, CLR_MSG_POSITIVE, "Magical energies course through your body.");
 
-        /* old: num = rnd(5) + 5 * otmp->blessed + 1;
+        /* old: num = rnd(5) + 5 * is_obj_blessed(otmp) + 1;
          *      blessed:  +7..11 max & current (+9 avg)
          *      uncursed: +2.. 6 max & current (+4 avg)
          *      cursed:   -2.. 6 max & current (-4 avg)
@@ -1914,14 +1946,14 @@ struct obj *otmp;
          */
         num = duration;
         numxtra = extra_data1;
-        if (otmp->cursed)
+        if (is_obj_cursed(otmp))
         {
             /* subtract instead of add when cursed */
             num = -num;
             u.ubaseendrain -= numxtra;
             play_sfx_sound(SFX_LOSE_ENERGY);
         }
-        else if(otmp->blessed)
+        else if(is_obj_blessed(otmp))
         {
             num = num * 2;
             if (u.ubaseendrain < 0)
@@ -1966,7 +1998,7 @@ struct obj *otmp;
     case POT_OIL: { /* P. Winner */
         boolean good_for_you = FALSE;
 
-        if (otmp->lamplit) 
+        if (is_obj_lamplit(otmp)) 
         {
             if (likes_fire(youmonst.data))
             {
@@ -1976,12 +2008,13 @@ struct obj *otmp;
             else
             {
                 You("burn your %s%s.", body_part(FACE), Fire_immunity ? ", but you just get a nice tan" : "");
+                burn_away_slime();
                 /* fire damage */
                 losehp(adjust_damage(duration, (struct monst*)0, &youmonst, AD_FIRE, ADFLAGS_NONE), "burning potion of oil",
                        KILLED_BY_AN);
             }
         } 
-        else if (otmp->cursed)
+        else if (is_obj_cursed(otmp))
             pline("This tastes like castor oil.");
         else
             pline("That was smooth!");
@@ -1995,8 +2028,8 @@ struct obj *otmp;
         } else {
             int dmg;
 
-            pline_ex(ATR_NONE, otmp->blessed ? CLR_MSG_WARNING : CLR_MSG_NEGATIVE, "This burns%s!",
-                  otmp->blessed ? " a little" : otmp->cursed ? " a lot"
+            pline_ex(ATR_NONE, is_obj_blessed(otmp) ? CLR_MSG_WARNING : CLR_MSG_NEGATIVE, "This burns%s!",
+                  is_obj_blessed(otmp) ? " a little" : is_obj_cursed(otmp) ? " a lot"
                                                              : " like acid");
             dmg = duration;
             losehp(adjust_damage(dmg, (struct monst*)0, &youmonst, AD_ACID, ADFLAGS_NONE), "potion of acid", KILLED_BY_AN);
@@ -2006,10 +2039,13 @@ struct obj *otmp;
             fix_petrification();
         unkn++; /* holy/unholy water can burn like acid too */
         break;
+    case SPE_POLYMORPH_SELF:
+    case SPE_SHAPE_CHANGE:
     case POT_POLYMORPH:
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         special_effect_wait_until_action(0);
-        You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "a little %s.", Hallucination ? "normal" : "strange");
+        if (otmp->otyp == POT_POLYMORPH)
+            You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "a little %s.", Hallucination ? "normal" : "strange");
         if (!Unchanging && !Polymorph_resistance)
         {
             if (isdiluted && !rn2(2))
@@ -2018,7 +2054,7 @@ struct obj *otmp;
             }
             else
             {
-                polyself(0);
+                polyself_ex(otmp->otyp == SPE_SHAPE_CHANGE ? 1 : otmp->otyp == SPE_POLYMORPH_SELF ? 5 : 0, duration);
             }
         }
         special_effect_wait_until_end(0);
@@ -2032,9 +2068,7 @@ struct obj *otmp;
 
 /* nhp = healed hit points, nxtra = increase to maximum, nhp and nxtra do not stack */
 void
-healup(nhp, nxtra, curesick, cureblind, curehallucination, curestun, cureconfusion)
-int nhp, nxtra;
-register boolean curesick, cureblind, curehallucination, curestun, cureconfusion;
+healup(int nhp, int nxtra, boolean curesick, boolean cureblind, boolean curehallucination, boolean curestun, boolean cureconfusion)
 {
     int cur_hp_before = (Upolyd ? u.mh : u.uhp);
     int max_hp_before = (Upolyd ? u.mhmax : u.uhpmax);
@@ -2126,10 +2160,7 @@ register boolean curesick, cureblind, curehallucination, curestun, cureconfusion
 }
 
 void
-strange_feeling(obj, txt, dopopup)
-struct obj *obj;
-const char *txt;
-boolean dopopup;
+strange_feeling(struct obj *obj, const char *txt, boolean dopopup)
 {
     char buf[BUFSZ] = "";
     if (flags.beginner || !txt)
@@ -2147,11 +2178,11 @@ boolean dopopup;
     if (obj->oclass != SCROLL_CLASS && obj->oclass != POTION_CLASS) /* Use up only potions and scrolls */
         return;
 
-    if (obj->dknown && !objects[obj->otyp].oc_name_known
+    if (is_obj_dknown(obj) && !objects[obj->otyp].oc_name_known
         && !objects[obj->otyp].oc_uname)
         docall(obj, buf);
 
-    if (obj->unpaid && costly_spot(u.ux, u.uy))
+    if (is_obj_unpaid(obj) && costly_spot(u.ux, u.uy))
     {
         debugprint_pos();
         char* o_shop = in_rooms(u.ux, u.uy, SHOPBASE);
@@ -2172,19 +2203,20 @@ const char *bottlenames[] = { "bottle", "phial", "flagon", "carafe",
                               "flask",  "jar",   "vial" };
 
 const char *
-bottlename()
+bottlename(void)
 {
     return bottlenames[rn2(SIZE(bottlenames))];
 }
 
+/*
+ * Parameters:
+ *   objphrase: "Your widget glows" or "Steed's saddle glows"
+ */
 /* handle item dipped into water potion or steed saddle splashed by same */
 boolean
-H2Opotion_dip(potion, targobj, useeit, objphrase)
-struct obj *potion, *targobj;
-boolean useeit;
-const char *objphrase; /* "Your widget glows" or "Steed's saddle glows" */
+H2Opotion_dip(struct obj *potion, struct obj *targobj, boolean useeit, const char *objphrase)
 {
-    void FDECL((*func), (OBJ_P)) = 0;
+    void (*func)(struct obj *) = 0;
     const char *glowcolortext = 0;
 #define COST_alter (-2)
 #define COST_none (-1)
@@ -2196,9 +2228,9 @@ const char *objphrase; /* "Your widget glows" or "Steed's saddle glows" */
     if (!potion || potion->otyp != POT_WATER)
         return FALSE;
 
-    if (potion->blessed) 
+    if (is_obj_blessed(potion)) 
     {
-        if (targobj->cursed) 
+        if (is_obj_cursed(targobj)) 
         {
             func = uncurse;
             textcolor = Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_POSITIVE;
@@ -2206,7 +2238,7 @@ const char *objphrase; /* "Your widget glows" or "Steed's saddle glows" */
             costchange = COST_UNCURS;
             sfxsound = SFX_UNCURSE_ITEM_SUCCESS;
         } 
-        else if (!targobj->blessed)
+        else if (!is_obj_blessed(targobj))
         {
             func = bless;
             textcolor = Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_POSITIVE;
@@ -2216,9 +2248,9 @@ const char *objphrase; /* "Your widget glows" or "Steed's saddle glows" */
             sfxsound = SFX_BLESS_ITEM_SUCCESS;
         }
     }
-    else if (potion->cursed) 
+    else if (is_obj_cursed(potion)) 
     {
-        if (targobj->blessed)
+        if (is_obj_blessed(targobj))
         {
             func = unbless;
             textcolor = Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_WARNING;
@@ -2226,7 +2258,7 @@ const char *objphrase; /* "Your widget glows" or "Steed's saddle glows" */
             costchange = COST_UNBLSS;
             sfxsound = SFX_UNBLESS_ITEM_SUCCESS;
         } 
-        else if (!targobj->cursed) 
+        else if (!is_obj_cursed(targobj)) 
         {
             func = curse;
             textcolor = Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_NEGATIVE;
@@ -2249,7 +2281,7 @@ const char *objphrase; /* "Your widget glows" or "Steed's saddle glows" */
     if (func) 
     {
         /* give feedback before altering the target object;
-           this used to set obj->bknown even when not seeing
+           this used to set is_obj_bknown(obj) even when not seeing
            the effect; now hero has to see the glow, and bknown
            is cleared instead of set if perception is distorted */
         if (useeit)
@@ -2266,12 +2298,12 @@ const char *objphrase; /* "Your widget glows" or "Steed's saddle glows" */
                 pline_multi_ex(ATR_NONE, textcolor, no_multiattrs, multicolor_buffer, "%s %s.", objphrase, hcolor_multi_buf1(glowcolortext));
 
             iflags.last_msg = PLNMSG_OBJ_GLOWS;
-            targobj->bknown = !Hallucination;
+            set_obj_bknown(targobj, !Hallucination);
         }
 
         /* potions of water are the only shop goods whose price depends
            on their curse/bless state */
-        if (targobj->unpaid && targobj->otyp == POT_WATER) 
+        if (is_obj_unpaid(targobj) && targobj->otyp == POT_WATER) 
         {
             if (costchange == COST_alter)
                 /* added blessing or cursing; update shop
@@ -2292,10 +2324,7 @@ const char *objphrase; /* "Your widget glows" or "Steed's saddle glows" */
 
 /* potion obj hits monster mon, which might be youmonst; obj always used up */
 void
-potionhit(mon, obj_ptr, how)
-struct monst *mon;
-struct obj **obj_ptr;
-int how;
+potionhit(struct monst *mon, struct obj **obj_ptr, int how)
 {
     if (!mon || !obj_ptr)
         return;
@@ -2342,8 +2371,8 @@ int how;
              && (saddle = which_armor(mon, W_SADDLE)))
             && (!rn2(10)
                 || (obj->otyp == POT_WATER
-                    && ((rnl(10) > 7 && obj->cursed)
-                        || (rnl(10) < 4 && obj->blessed) || !rn2(3)))))
+                    && ((rnl(10) > 7 && is_obj_cursed(obj))
+                        || (rnl(10) < 4 && is_obj_blessed(obj)) || !rn2(3)))))
             hit_saddle = TRUE;
         distance = distu(tx, ty);
         if (!cansee(tx, ty)) 
@@ -2358,15 +2387,13 @@ int how;
 
             if (hit_saddle && saddle) 
             {
-                Sprintf(buf, "%s saddle",
-                        s_suffix(x_monnam(mon, ARTICLE_THE, (char *) 0,
-                                          (SUPPRESS_IT | SUPPRESS_SADDLE),
-                                          FALSE)));
+                Strcpy(buf, name_possessive_ex(x_monnam(mon, ARTICLE_THE, (char *) 0,
+                                                     (SUPPRESS_IT | SUPPRESS_SADDLE),
+                                                     FALSE), "saddle", FALSE, "on"));
             } 
             else if (has_head(mon->data))
             {
-                Sprintf(buf, "%s %s", s_suffix(mnam),
-                        (notonhead ? "body" : "head"));
+                Strcpy(buf, name_possessive(mnam, (notonhead ? "body" : mbodypart(mon, HEAD))));
             } 
             else 
             {
@@ -2388,14 +2415,14 @@ int how;
         switch (obj->otyp) 
         {
         case POT_OIL:
-            if (obj->lamplit)
+            if (is_obj_lamplit(obj))
                 explode_oil(obj, u.ux, u.uy);
             break;
         case POT_POLYMORPH:
             Sprintf(dcbuf, "You feel a little %s.", Hallucination ? "normal" : "strange");
             pline_ex1(ATR_NONE, Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_MYSTICAL, dcbuf);
             if (!Unchanging && !Polymorph_resistance && !Antimagic_or_resistance)
-                polyself(0);
+                polyself_ex(0, duration);
             break;
         case POT_ACID:
             if (!Acid_immunity) 
@@ -2403,9 +2430,9 @@ int how;
                 int dmg;
 
                 Sprintf(dcbuf, "This burns%s!",
-                      obj->blessed ? " a little"
-                                   : obj->cursed ? " a lot" : "");
-                pline_ex1(ATR_NONE, obj->blessed ? CLR_MSG_WARNING : CLR_MSG_NEGATIVE, dcbuf);
+                      is_obj_blessed(obj) ? " a little"
+                                   : is_obj_cursed(obj) ? " a lot" : "");
+                pline_ex1(ATR_NONE, is_obj_blessed(obj) ? CLR_MSG_WARNING : CLR_MSG_NEGATIVE, dcbuf);
                 dmg = duration;
                 losehp(adjust_damage(dmg, (struct monst*)0, &youmonst, AD_ACID, FALSE), "potion of acid", KILLED_BY_AN);
             }
@@ -2414,18 +2441,19 @@ int how;
     } 
     else if (hit_saddle && saddle) 
     {
-        char *mnam, buf[BUFSZ], saddle_glows[BUFSZ];
+        char *mnam, saddle_glows[BUFSZ];
         boolean affected = FALSE;
         boolean useeit = !Blind && canseemon(mon) && cansee(tx, ty);
 
-        mnam = x_monnam(mon, ARTICLE_THE, (char *) 0,
-                        (SUPPRESS_IT | SUPPRESS_SADDLE), FALSE);
-        Sprintf(buf, "%s", upstart(s_suffix(mnam)));
+        mnam = upstart(x_monnam(mon, ARTICLE_THE, (char *) 0,
+                                (SUPPRESS_IT | SUPPRESS_SADDLE), FALSE));
 
         switch (obj->otyp) 
         {
         case POT_WATER:
-            Sprintf(saddle_glows, "%s %s", buf, aobjnam(saddle, "glow"));
+            Sprintf(saddle_glows, "%s %s",
+                name_possessive_ex(mnam, cxname(saddle), FALSE, "on"),
+                otense(saddle, "glow"));
             affected = H2Opotion_dip(obj, saddle, useeit, saddle_glows);
             break;
         case POT_POLYMORPH:
@@ -2434,7 +2462,9 @@ int how;
         }
         if (useeit && !affected)
         {
-            Sprintf(dcbuf, "%s %s wet.", buf, aobjnam(saddle, "get"));
+            Sprintf(dcbuf, "%s %s wet.",
+                name_possessive_ex(mnam, cxname(saddle), FALSE, "on"),
+                otense(saddle, "get"));
             pline_ex1(ATR_NONE, CLR_MSG_ATTENTION, dcbuf);
         }
     } 
@@ -2449,11 +2479,11 @@ int how;
             /*FALLTHRU*/
         case POT_GREATER_HEALING:
         case POT_EXTRA_HEALING:
-            if (!obj->cursed)
+            if (!is_obj_cursed(obj))
                 cureblind = TRUE;
             /*FALLTHRU*/
         case POT_HEALING:
-            if (obj->blessed)
+            if (is_obj_blessed(obj))
                 cureblind = TRUE;
             if (mon->data == &mons[PM_PESTILENCE])
                 goto do_illness;
@@ -2550,6 +2580,8 @@ do_illness: /* Pestilence's potion of healing effect */
             increase_mon_property_verbosely(mon, INVISIBILITY, duration);
             if (sawit && !canspotmon(mon) && cansee(mon->mx, mon->my))
                 map_invisible(mon->mx, mon->my);
+            newsym(mon->mx, mon->my);
+            flush_screen(1);
             break;
         }
         case POT_SLEEPING:
@@ -2601,7 +2633,7 @@ do_illness: /* Pestilence's potion of healing effect */
             if (is_undead(mon->data) || is_demon(mon->data)
                 || is_were(mon->data) || is_vampshifter(mon))
             {
-                if (obj->blessed) 
+                if (is_obj_blessed(obj)) 
                 {
                     Sprintf(dcbuf, "%s %s in pain!", Monnam(mon),
                           is_silent(mon->data) ? "writhes" : "shrieks");
@@ -2609,13 +2641,17 @@ do_illness: /* Pestilence's potion of healing effect */
                     if (!is_silent(mon->data))
                         wake_nearto(tx, ty, (int)mon->data->mlevel * 10);
                     deduct_monster_hp(mon, adjust_damage(duration, &youmonst, mon, AD_CLRC, ADFLAGS_NONE));
-                    /* should only be by you */
                     if (DEADMONSTER(mon))
-                        killed(mon);
+                    {
+                        if (your_fault)
+                            killed(mon);
+                        else
+                            monkilled(mon, "", AD_PHYS, 0);
+                    }
                     else if (is_were(mon->data) && !is_human(mon->data))
                         new_were(mon); /* revert to human */
                 } 
-                else if (obj->cursed)
+                else if (is_obj_cursed(obj))
                 {
                     angermon = FALSE;
                     if (canseemon(mon))
@@ -2642,13 +2678,17 @@ do_illness: /* Pestilence's potion of healing effect */
                     pline_ex1(ATR_NONE, CLR_MSG_ATTENTION, dcbuf);
                 }
                 deduct_monster_hp(mon, adjust_damage(duration / 2, &youmonst, mon, AD_PHYS, ADFLAGS_NONE));
-                /* should only be by you */
                 if (DEADMONSTER(mon))
-                    killed(mon);
+                {
+                    if (your_fault)
+                        killed(mon);
+                    else
+                        monkilled(mon, "", AD_PHYS, 0);
+                }
             }
             break;
         case POT_OIL:
-            if (obj->lamplit)
+            if (is_obj_lamplit(obj))
                 explode_oil(obj, tx, ty);
             break;
         case POT_ACID:
@@ -2658,7 +2698,7 @@ do_illness: /* Pestilence's potion of healing effect */
                 pline_ex1(ATR_NONE, CLR_MSG_ATTENTION, dcbuf);
                 if (!is_silent(mon->data))
                     wake_nearto(tx, ty, (int)mon->data->mlevel * 10);
-                deduct_monster_hp(mon, adjust_damage(d(obj->cursed ? 4 : 3, obj->blessed ? 6 : 8), &youmonst, mon, AD_ACID, ADFLAGS_NONE));
+                deduct_monster_hp(mon, adjust_damage(d(is_obj_cursed(obj) ? 4 : 3, is_obj_blessed(obj) ? 6 : 8), &youmonst, mon, AD_ACID, ADFLAGS_NONE));
                 if (DEADMONSTER(mon)) {
                     if (your_fault)
                         killed(mon);
@@ -2685,9 +2725,9 @@ do_illness: /* Pestilence's potion of healing effect */
                 wakeup(mon, TRUE);
             else
             {
-                if (mon->msleeping)
+                if (is_mon_msleeping(mon))
                 {
-                    mon->msleeping = 0;
+                    set_mon_msleeping(mon, 0);
                     refresh_m_tile_gui_info(mon, TRUE);
                 }
             }
@@ -2698,11 +2738,11 @@ do_illness: /* Pestilence's potion of healing effect */
     if ((distance == 0 || (distance < 3 && rn2(5)))
         && (!has_innate_breathless(youmonst.data) || haseyes(youmonst.data)))
         potionbreathe(obj, dcbuf);
-    else if (obj->dknown && !objects[obj->otyp].oc_name_known
+    else if (is_obj_dknown(obj) && !objects[obj->otyp].oc_name_known
              && !objects[obj->otyp].oc_uname && cansee(tx, ty))
         docall(obj, dcbuf);
 
-    if (*u.ushops && obj->unpaid) 
+    if (*u.ushops && is_obj_unpaid(obj)) 
     {
         debugprint_pos();
         struct monst *shkp = shop_keeper(*in_rooms(u.ux, u.uy, SHOPBASE));
@@ -2711,7 +2751,7 @@ do_illness: /* Pestilence's potion of healing effect */
            only the hero should ever have an unpaid item, and only
            when inside a tended shop */
         if (!shkp) /* if shkp was killed, unpaid ought to cleared already */
-            obj->unpaid = 0;
+            set_obj_unpaid(obj, 0);
         else if (context.mon_moving) /* obj thrown by monster */
             subfrombill(obj, shkp);
         else /* obj thrown by hero */
@@ -2725,9 +2765,7 @@ do_illness: /* Pestilence's potion of healing effect */
 
 /* vapors are inhaled or get in your eyes */
 void
-potionbreathe(obj, introline)
-struct obj *obj;
-const char* introline;
+potionbreathe(struct obj *obj, const char *introline)
 {
     if (!obj || obj->oclass != POTION_CLASS)
         return;
@@ -2752,13 +2790,13 @@ const char* introline;
         duration /= 2;
     }
 
-    obj->in_use = 1;
+    set_obj_in_use(obj, 1);
 
     switch (obj->otyp) 
     {
     case POT_RESTORE_ABILITY:
     case POT_GAIN_ABILITY:
-        if (obj->cursed) 
+        if (is_obj_cursed(obj)) 
         {
             if (!has_innate_breathless(youmonst.data))
             {
@@ -2777,7 +2815,7 @@ const char* introline;
         } 
         else 
         {
-            if (obj->blessed && !Fixed_abil)
+            if (is_obj_blessed(obj) && !Fixed_abil)
             {
                 boolean restored = FALSE;
                 int trycnt;
@@ -2816,7 +2854,7 @@ const char* introline;
             if (u.uhp < u.uhpmax)
                 u.uhp++, context.botl = context.botlx = 1;
         }
-        if (!obj->cursed)
+        if (!is_obj_cursed(obj))
             cureblind = TRUE;
         /*FALLTHRU*/
     case POT_HEALING:
@@ -2827,7 +2865,7 @@ const char* introline;
             if (u.uhp < u.uhpmax)
                 u.uhp++, context.botl = context.botlx = 1;
         }
-        if (obj->blessed)
+        if (is_obj_blessed(obj))
             cureblind = TRUE;
         if (cureblind) {
             make_blinded(0L, !u.ucreamed);
@@ -2904,7 +2942,7 @@ const char* introline;
         if (!Blind && !Invis) {
             kn++;
             Sprintf(dcbuf, "For an instant you %s!",
-                See_invisible ? "could see right through yourself"
+                Can_see_invisible ? "could see right through yourself"
                 : "couldn't see yourself");
             pline_ex1(ATR_NONE, CLR_MSG_ATTENTION, dcbuf);
         }
@@ -3059,9 +3097,9 @@ const char* introline;
         } else if (u.ulycn >= LOW_PM) {
             /* vapor from [un]holy water will trigger
                transformation but won't cure lycanthropy */
-            if (obj->blessed && youmonst.data == &mons[u.ulycn])
+            if (is_obj_blessed(obj) && youmonst.data == &mons[u.ulycn])
                 you_unwere(FALSE);
-            else if (obj->cursed && !Upolyd)
+            else if (is_obj_cursed(obj) && !Upolyd)
                 you_were();
         }
         break;
@@ -3093,7 +3131,7 @@ const char* introline;
     }
 
     /* note: no obfree() -- that's our caller's responsibility */
-    if (obj->dknown) {
+    if (is_obj_dknown(obj)) {
         if (kn)
             makeknown(obj->otyp);
         else if (!objects[obj->otyp].oc_name_known
@@ -3103,9 +3141,8 @@ const char* introline;
 }
 
 /* returns the potion type when o1 is dipped in o2 */
-STATIC_OVL short
-mixtype(o1, o2)
-struct obj* o1, * o2;
+static short
+mixtype(struct obj *o1, struct obj *o2)
 {
     short mixtyp = mixtype_core(o1, o2);
     /* try the other way around for potions */
@@ -3114,9 +3151,8 @@ struct obj* o1, * o2;
     return mixtyp;
 }
 
-STATIC_OVL short
-mixtype_core(o1, o2)
-struct obj *o1, *o2;
+static short
+mixtype_core(struct obj *o1, struct obj *o2)
 {
     switch (o1->otyp) {
     case POT_POISON:
@@ -3685,10 +3721,10 @@ struct obj *o1, *o2;
     return STRANGE_OBJECT;
 }
 
-STATIC_VAR const char Dip_[] = "Dip ";
+static const char Dip_[] = "Dip ";
 /* #dip command */
 int
-dodip()
+dodip(void)
 {
     struct obj *potion, *obj;
     struct obj *singlepotion;
@@ -3740,7 +3776,7 @@ dodip()
         /* "Dip <the object> into the sink?" */
         if (yn_query(qbuf) == 'y')
         {
-            if (Levitation && !Levitation_control)
+            if (Levitating && !Levitation_control)
             {
                 floating_above("sink");
             }
@@ -3754,8 +3790,8 @@ dodip()
                 }
                 debugprint("dodip8: %d", obj->otyp);
                 if (obj->otyp == POT_ACID)
-                    obj->in_use = 1;
-                if (water_damage(obj, 0, TRUE) != ER_DESTROYED && obj->in_use)
+                    set_obj_in_use(obj, 1);
+                if (water_damage(obj, 0, TRUE) != ER_DESTROYED && is_obj_in_use(obj))
                     useup(obj);
                 if (!rn2(20))
                 {
@@ -3776,7 +3812,7 @@ dodip()
         /* "Dip <the object> into the {pool, moat, &c}?" */
         if (yn_query(qbuf) == 'y')
         {
-            if (Levitation && !Levitation_control) 
+            if (Levitating && !Levitation_control) 
             {
                 floating_above(pooltype);
             }
@@ -3788,8 +3824,8 @@ dodip()
             {
                 debugprint("dodip11: %d", obj->otyp);
                 if (obj->otyp == POT_ACID)
-                    obj->in_use = 1;
-                if (water_damage(obj, 0, TRUE) != ER_DESTROYED && obj->in_use)
+                    set_obj_in_use(obj, 1);
+                if (water_damage(obj, 0, TRUE) != ER_DESTROYED && is_obj_in_use(obj))
                     useup(obj);
             }
             return 1;
@@ -3811,7 +3847,7 @@ dodip()
     boolean useupliquidonly = otyp_expends_charges_when_dipped_into(potion->otyp) && potion->charges > 0;
     boolean neutralizingliquid = !!(objects[potion->otyp].oc_flags5 & O5_MIXTURE_CLEARS);
     if (!useupliquidonly && !potion->oartifact && !is_obj_indestructible(potion))
-        potion->in_use = TRUE; /* assume it will be used up */
+        set_obj_in_use(potion, TRUE); /* assume it will be used up */
 
     if (potion->otyp == POT_WATER)
     {
@@ -3849,7 +3885,7 @@ dodip()
             if (!obj)
             {
                 makeknown(POT_POLYMORPH);
-                potion->in_use = FALSE; /* didn't go poof */
+                set_obj_in_use(potion, FALSE); /* didn't go poof */
                 return 1;
             } 
             else if (obj->otyp != save_otyp) 
@@ -3874,7 +3910,7 @@ dodip()
             if (!u.uconduct.polypiles++)
                 livelog_printf(LL_CONDUCT, "polymorphed %s first item", uhis());
 
-            potion->in_use = FALSE; /* didn't go poof, it's being polymorphed */
+            set_obj_in_use(potion, FALSE); /* didn't go poof, it's being polymorphed */
             potion = poly_obj(potion, STRANGE_OBJECT);
 
             /*
@@ -3896,7 +3932,7 @@ dodip()
             else
             {
                 pline("Nothing seems to happen.");
-                obj->in_use = TRUE; /* goes poof instead */
+                set_obj_in_use(obj, TRUE); /* goes poof instead */
                 if (!objects[obj->otyp].oc_name_known && !objects[obj->otyp].oc_uname)
                     docall(obj, (char*)0);
                 debugprint("dodip7b: %d", obj->otyp);
@@ -3909,7 +3945,7 @@ dodip()
             /* Should not go here */
             pline1(nothing_happens);
         }
-        potion->in_use = FALSE; /* didn't go poof */
+        set_obj_in_use(potion, FALSE); /* didn't go poof */
         return 1;
     }
     else if (otyp_expends_charges_when_dipped_into(potion->otyp) && potion->charges <= 0)
@@ -3917,16 +3953,16 @@ dodip()
         play_sfx_sound(SFX_GENERAL_CANNOT);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s empty. You cannot dip %s into %s.", Tobjnam(potion, "are"), acxname(obj), potion->quan > 1 ? "them" : "it");
         if (objects[obj->otyp].oc_uses_known)
-            obj->known = 1;
+            set_obj_known(obj, 1);
         if (obj->where == OBJ_INVENT)
             update_inventory();
-        potion->in_use = FALSE; /* didn't go poof */
+        set_obj_in_use(potion, FALSE); /* didn't go poof */
         return 1;
     }
     else if (obj->oclass == POTION_CLASS && potion->oclass != POTION_CLASS
         && !obj_currently_allows_object_to_be_dipped_into_it(potion))
     {
-        potion->in_use = FALSE; /* didn't go poof */
+        set_obj_in_use(potion, FALSE); /* didn't go poof */
 
         /* Dipping a potion into an empty Holy Grail, an empty jar, or into a lamp etc. */
         if (obj->otyp == POT_OIL && is_refillable_with_oil(potion))
@@ -3936,7 +3972,7 @@ dodip()
             obj = potion;
             potion = obj_temp;
         }
-        else if (Is_proper_container(potion) && !potion->olocked)
+        else if (Is_proper_container(potion) && !is_obj_olocked(potion))
         {
             if (!stash_obj_in_container(obj, potion)) /* Do not unsplit with -1 if BoH blew up; both obj and potion maybe gone */
             {
@@ -3962,7 +3998,7 @@ dodip()
         mixture = mixtype(obj, potion);
         if (mixture == obj->otyp) /* Can happen with a potion of extra healing and a jar of extra healing salve, for example */
         {
-            potion->in_use = FALSE; /* didn't go poof */
+            set_obj_in_use(potion, FALSE); /* didn't go poof */
             pline("Nothing seems to happen.");
             return 1;
         }
@@ -4003,7 +4039,7 @@ dodip()
 
             /* Mixing potions is dangerous...
                KMH, balance patch -- acid is particularly unstable */
-            if (obj->cursed || obj->otyp == POT_ACID || !rn2(10))
+            if (is_obj_cursed(obj) || obj->otyp == POT_ACID || !rn2(10))
             {
                 debugprint("dodip4: %d", potion->otyp);
                 if (useupliquidonly)
@@ -4012,17 +4048,17 @@ dodip()
                 if (!potion->oartifact && !is_obj_indestructible(potion))
                     useup(potion); /* now gone */
                 else
-                    potion->in_use = FALSE; /* didn't go poof */
+                    set_obj_in_use(potion, FALSE); /* didn't go poof */
 
                 char dcbuf2[IBUFSZ] = "";
                 char dcbuf3[IBUFSZ] = "";
                 /* it would be better to use up the whole stack in advance
                    of the message, but we can't because we need to keep it
-                   around for potionbreathe() [and we can't set obj->in_use
+                   around for potionbreathe() [and we can't set is_obj_in_use(obj)
                    to 'amt' because that's not implemented] */
 
                 play_sfx_sound(SFX_EXPLOSION_MAGICAL);
-                obj->in_use = 1;
+                set_obj_in_use(obj, 1);
                 Strcpy(dcbuf2, "BOOM!  They explode!");
                 pline_ex1(ATR_NONE, CLR_MSG_NEGATIVE, dcbuf2);
                 Sprintf(dcbuf3, "%s %s", dcbuf, dcbuf2);
@@ -4042,11 +4078,13 @@ dodip()
             if (!useupliquidonly && !potion->oartifact && !is_obj_indestructible(potion))
                 useup(potion); /* now gone */
             else
-                potion->in_use = FALSE;
+                set_obj_in_use(potion, FALSE);
 
-            obj->blessed = obj->cursed = obj->bknown = 0;
+            set_obj_blessed(obj, 0);
+            set_obj_cursed(obj, 0);
+            set_obj_bknown(obj, 0);
             if (Blind || Hallucination)
-                obj->dknown = 0;
+                set_obj_dknown(obj, 0);
 
             if (mixture != STRANGE_OBJECT)
             {
@@ -4118,7 +4156,7 @@ dodip()
         pline_multi_ex(ATR_NONE, CLR_MSG_ATTENTION, no_multiattrs, multicolor_buffer, "%s %s %s around the edges.", The(cxname(obj)),
               otense(obj, "turn"),
               hcolor_multi_buf2(potion->odiluted ? NH_ORANGE : NH_RED));
-        potion->in_use = FALSE; /* didn't go poof */
+        set_obj_in_use(potion, FALSE); /* didn't go poof */
         return 1;
     }
 
@@ -4131,7 +4169,7 @@ dodip()
 
     if (is_poisonable(obj)) 
     {
-        if ((potion->otyp == POT_POISON) && !obj->opoisoned)
+        if ((potion->otyp == POT_POISON) && !is_obj_opoisoned(obj))
         {
             char buf[BUFSZ];
 
@@ -4142,10 +4180,10 @@ dodip()
 
             play_sfx_sound(SFX_POISON_COATING);
             pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "%s forms a coating on %s.", buf, the(xname(obj)));
-            obj->opoisoned = TRUE;
+            set_obj_opoisoned(obj, TRUE);
             goto poof;
         } 
-        else if (obj->opoisoned && (potion->otyp == POT_HEALING
+        else if (is_obj_opoisoned(obj) && (potion->otyp == POT_HEALING
                                       || potion->otyp == POT_EXTRA_HEALING || potion->otyp == POT_GREATER_HEALING
                                       || potion->otyp == POT_FULL_HEALING  || 
                                       (potion->charges > 0 && (potion->otyp == JAR_OF_EXTRA_HEALING_SALVE
@@ -4155,12 +4193,12 @@ dodip()
         {
             play_sfx_sound(SFX_POISON_DISSOLVES);
             pline_ex(ATR_NONE, CLR_MSG_WARNING, "A coating wears off %s.", the(xname(obj)));
-            obj->opoisoned = 0;
+            set_obj_opoisoned(obj, 0);
             if (!useupliquidonly)
                 goto poof;
             else
             {
-                potion->in_use = FALSE; /* didn't go poof */
+                set_obj_in_use(potion, FALSE); /* didn't go poof */
                 potion->charges--;
                 update_inventory();
             }
@@ -4177,10 +4215,10 @@ dodip()
     {
         boolean wisx = FALSE;
 
-        if (potion->lamplit) { /* burning */
+        if (is_obj_lamplit(potion)) { /* burning */
             fire_damage(obj, TRUE, u.ux, u.uy);
         } 
-        else if (potion->cursed) 
+        else if (is_obj_cursed(potion)) 
         {
             play_sfx_sound(SFX_ACQUIRE_GLIB);
             pline_The_ex(ATR_NONE, CLR_MSG_NEGATIVE, "potion spills and covers your %s with oil.",
@@ -4200,7 +4238,7 @@ dodip()
         else if ((!is_rustprone(obj) && !is_corrodeable(obj))
                    || is_ammo(obj) || (!obj->oeroded && !obj->oeroded2))
         {
-            /* uses up potion, doesn't set obj->greased */
+            /* uses up potion, doesn't set is_obj_greased(obj) */
             pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "%s %s with an oily sheen.", Yname2(obj),
                   otense(obj, "gleam"));
         } 
@@ -4232,7 +4270,7 @@ dodip()
     }
     else if (potion->otyp == JAR_OF_BASILISK_BLOOD)
     {
-        potion->in_use = FALSE;
+        set_obj_in_use(potion, FALSE);
         if (potion->charges > 0)
         {
             potion->charges--;
@@ -4242,7 +4280,7 @@ dodip()
         }
     }
 
-    potion->in_use = FALSE; /* didn't go poof */
+    set_obj_in_use(potion, FALSE); /* didn't go poof */
     if ((obj->otyp == UNICORN_HORN || obj->otyp == AMETHYST)
         && (mixture = mixtype(obj, potion)) != STRANGE_OBJECT) {
         char oldbuf[BUFSZ], newbuf[BUFSZ];
@@ -4251,7 +4289,7 @@ dodip()
         boolean more_than_one = potion->quan > 1L;
 
         oldbuf[0] = '\0';
-        if (potion->dknown) {
+        if (is_obj_dknown(potion)) {
             old_dknown = TRUE;
             Sprintf(oldbuf, "%s ", hcolor(OBJ_DESCR(objects[potion->otyp])));
         }
@@ -4264,17 +4302,20 @@ dodip()
 
         costly_alteration(singlepotion, COST_NUTRLZ);
         singlepotion->otyp = mixture;
-        singlepotion->blessed = 0;
+        set_obj_blessed(singlepotion, 0);
         if (mixture == POT_WATER)
-            singlepotion->cursed = singlepotion->odiluted = 0;
+        {
+            set_obj_cursed(singlepotion, 0);
+            singlepotion->odiluted = 0;
+        }
         else
-            singlepotion->cursed = obj->cursed; /* odiluted left as-is */
-        singlepotion->bknown = FALSE;
+            set_obj_cursed(singlepotion, is_obj_cursed(obj)); /* odiluted left as-is */
+        set_obj_bknown(singlepotion, FALSE);
         if (Blind) {
-            singlepotion->dknown = FALSE;
+            set_obj_dknown(singlepotion, FALSE);
         } else {
-            singlepotion->dknown = !Hallucination;
-            if (mixture == POT_WATER && singlepotion->dknown)
+            set_obj_dknown(singlepotion, !Hallucination);
+            if (mixture == POT_WATER && is_obj_dknown(singlepotion))
                 Sprintf(newbuf, "clears");
             else
                 Sprintf(newbuf, "turns %s",
@@ -4285,7 +4326,7 @@ dodip()
                 && !objects[old_otyp].oc_name_known && old_dknown) {
                 struct obj fakeobj;
                 fakeobj = zeroobj;
-                fakeobj.dknown = 1;
+                set_obj_dknown(&(fakeobj), 1);
                 fakeobj.otyp = old_otyp;
                 fakeobj.oclass = POTION_CLASS;
                 docall(&fakeobj, (char*)0);
@@ -4316,19 +4357,18 @@ dodip()
 }
 
 int
-refill_obj_with_oil(obj, potion)
-struct obj* obj, * potion;
+refill_obj_with_oil(struct obj *obj, struct obj *potion)
 {
     if (!potion)
         return 0;
     if (!obj || !is_refillable_with_oil(obj))
     {
-        potion->in_use = FALSE;
+        set_obj_in_use(potion, FALSE);
         return 0;
     }
 
     /* Turn off engine before fueling, turn off fuel too :-)  */
-    if (obj->lamplit || potion->lamplit)
+    if (is_obj_lamplit(obj) || is_obj_lamplit(potion))
     {
         pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s fire!", Tobjnam(potion, "catch"));
         debugprint("refill_obj_with_oil: %d", potion->otyp);
@@ -4347,7 +4387,7 @@ struct obj* obj, * potion;
     {
         play_sfx_sound(SFX_GENERAL_CANNOT);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s %s full.", Yname2(obj), otense(obj, "are"));
-        potion->in_use = FALSE; /* didn't go poof */
+        set_obj_in_use(potion, FALSE); /* didn't go poof */
     }
     else
     {
@@ -4371,8 +4411,7 @@ struct obj* obj, * potion;
 
 /* *monp grants a wish and then leaves the game */
 void
-mongrantswish(monp)
-struct monst **monp;
+mongrantswish(struct monst **monp)
 {
     struct monst *mon = *monp;
     int mx = mon->mx, my = mon->my, glyph = glyph_at(mx, my);
@@ -4395,8 +4434,7 @@ struct monst **monp;
 }
 
 void
-djinni_from_bottle(obj)
-struct obj *obj;
+djinni_from_bottle(struct obj *obj)
 {
     if (!obj)
         return;
@@ -4418,9 +4456,9 @@ struct obj *obj;
     }
 
     chance = rn2(5);
-    if (obj->blessed)
+    if (is_obj_blessed(obj))
         chance = (chance == 4) ? rnd(4) : 0;
-    else if (obj->cursed)
+    else if (is_obj_cursed(obj))
         chance = (chance == 0) ? rn2(4) : 4;
     if (obj->speflags & SPEFLAGS_CERTAIN_WISH)
         chance = 0;
@@ -4440,13 +4478,13 @@ struct obj *obj;
         convert_magic_lamp_to_oil_lamp(obj);
         play_monster_special_dialogue_line(mtmp, DJINN_LINE_THANK_YOU_FOR_FREEING);
         verbalize_talk1("Thank you for freeing me!");
-        (void) tamedog(mtmp, (struct obj *) 0, TAMEDOG_FORCE_NON_UNIQUE, FALSE, 0, FALSE, FALSE);
+        (void) tamedog(mtmp, (struct obj *) 0, TAMEDOG_FORCE_NON_UNIQUE, FALSE, 0, FALSE, FALSE, "");
         break;
     case 2:
         convert_magic_lamp_to_oil_lamp(obj);
         play_monster_special_dialogue_line(mtmp, DJINN_LINE_YOU_FREED_ME);
         verbalize_talk1("You freed me!");
-        mtmp->mpeaceful = TRUE;
+        set_mon_mpeaceful(mtmp, TRUE);
         set_mhostility(mtmp);
         newsym(mtmp->mx, mtmp->my);
         break;
@@ -4454,11 +4492,11 @@ struct obj *obj;
         convert_magic_lamp_to_oil_lamp(obj);
         play_monster_special_dialogue_line(mtmp, DJINN_LINE_IT_IS_ABOUT_TIME);
         verbalize_talk1("It is about time!");
+        play_special_effect_at(SPECIAL_EFFECT_PUFF_OF_SMOKE, 0, mtmp->mx, mtmp->my, FALSE);
         play_sfx_sound_at_location(SFX_VANISHES_IN_PUFF_OF_SMOKE, mtmp->mx, mtmp->my);
-        play_sfx_sound(SFX_VANISHES_IN_PUFF_OF_SMOKE);
+        special_effect_wait_until_action(0);
         if (canspotmon(mtmp))
             pline("%s vanishes.", Monnam(mtmp));
-        special_effect_wait_until_action(0);
         mongone(mtmp);
         special_effect_wait_until_end(0);
         break;
@@ -4466,7 +4504,7 @@ struct obj *obj;
         convert_magic_lamp_to_oil_lamp(obj);
         play_monster_special_dialogue_line(mtmp, DJINN_LINE_YOU_DISTURBED);
         verbalize_angry1("You disturbed me, fool!");
-        mtmp->mpeaceful = FALSE;
+        set_mon_mpeaceful(mtmp, FALSE);
         set_mhostility(mtmp);
         newsym(mtmp->mx, mtmp->my);
         break;
@@ -4474,8 +4512,7 @@ struct obj *obj;
 }
 
 void
-convert_magic_lamp_to_oil_lamp(obj)
-struct obj* obj;
+convert_magic_lamp_to_oil_lamp(struct obj *obj)
 {
     if (!obj)
         return;
@@ -4491,26 +4528,29 @@ struct obj* obj;
         obj->special_quality = 0; /* for safety */
         obj->speflags &= ~SPEFLAGS_CERTAIN_WISH;
         obj->age = rn1(500, 1000);
-        if (obj->lamplit)
+        if (is_obj_lamplit(obj))
             begin_burn(obj, TRUE);
     }
 }
 
+/*
+ * Parameters:
+ *   mon: monster being split
+ *   mtmp: optional attacker whose heat triggered it
+ */
 /* clone a gremlin or mold (2nd arg non-null implies heat as the trigger);
    hit points are cut in half (odd HP stays with original) */
 struct monst *
-split_mon(mon, mtmp)
-struct monst *mon,  /* monster being split */
-             *mtmp; /* optional attacker whose heat triggered it */
+split_mon(struct monst *mon, struct monst *mtmp)
 {
     struct monst *mtmp2 = 0;
     char reason[BUFSZ];
 
     reason[0] = '\0';
     if (mtmp)
-        Sprintf(reason, " from %s heat",
-                (mtmp == &youmonst) ? the_your[1]
-                                    : (const char *) s_suffix(mon_nam(mtmp)));
+        Sprintf(reason, " from %s",
+                (mtmp == &youmonst) ? "your heat"
+                                    : mon_nam_possessive(mtmp, "heat"));
 
     if (mon)
     {
@@ -4550,7 +4590,7 @@ struct monst *mon,  /* monster being split */
 }
 
 void
-reset_potion(VOID_ARGS)
+reset_potion(void)
 {
     nothing = unkn = 0;
 }

@@ -32,7 +32,7 @@ typedef union any {
     unsigned long *a_ulptr;
     unsigned *a_uptr;
     const char *a_string;
-    int NDECL((*a_nfunc));
+    int (*a_nfunc)(void);
     uint64_t a_mask64; /* used by status highlighting */
     coord a_coord;
     struct nhregion *a_nhregion;
@@ -72,8 +72,13 @@ enum any_types {
 typedef struct mi {
     anything item; /* identifier */
     int64_t count;    /* count */
+    uint64_t itemflags; /* MENU_ITEMFLAGS_*; set by every window port's select_menu(), normalized by query_objlist() */
 } menu_item;
 #define MENU_ITEM_P struct mi
+
+#define MENU_ITEMFLAGS_NONE          0x00000000UL
+#define MENU_ITEMFLAGS_STASH         0x00000001UL /* auto-stash the item after picking it up or taking it out */
+#define MENU_ITEMFLAGS_STASH_TOGGLED 0x00000002UL /* from select_menu(): the row takes the opposite of the menu's stash default */
 
 /* select_menu() "how" argument types */
 /* [MINV_PICKMASK in monst.h assumes these have values of 0, 1, 2] */
@@ -134,6 +139,7 @@ typedef struct mi {
 #define ATR_INDENT_AT_SPACE     0x00004000 /* With automatic wrap, indents at the first space ( ) + spaces after it */
 #define ATR_INDENT_AT_BRACKET   0x00008000 /* With automatic wrap, indents at the first closing bracket (]) + spaces after it */
 #define ATR_INDENT_AT_PERIOD (ATR_INDENT_AT_DASH | ATR_INDENT_AT_COLON) /* With automatic wrap, indents at the first space (.) + spaces after it */
+#define ATR_INDENT_AT_PLUS (ATR_INDENT_AT_DASH | ATR_INDENT_AT_ASTR) /* With automatic wrap, indents at the first space (+) + spaces after it */
 #define ATR_INDENT_AT_DOUBLE_SPACE (ATR_INDENT_AT_DASH | ATR_INDENT_AT_SPACE) /* With automatic wrap, indents at the first double space (  ) + spaces after it */
 #define ATR_INDENT_AT_BRACKET_OR_DOUBLE_SPACE (ATR_INDENT_AT_BRACKET | ATR_INDENT_AT_DASH | ATR_INDENT_AT_SPACE) /* With automatic wrap, indents at the first double space (  ) + spaces after it */
 #define ATR_INDENT_MASK         (ATR_INDENT_AT_DASH | ATR_INDENT_AT_COLON | ATR_INDENT_AT_ASTR | ATR_INDENT_AT_SPACE | ATR_INDENT_AT_BRACKET)
@@ -170,6 +176,9 @@ typedef struct mi {
 #define CLICK_ZAP           8 /* Zap the selected wand */
 #define CLICK_POLE          9 /* Use a polearm */
 #define MAX_CLICK_TYPES     10
+
+/* nh_poskey() modifier that only getpos() acts on; not a mouse command choice */
+#define CLICK_MOVE_CURSOR   20 /* Move the getpos() cursor to the square without picking it */
 
 
 /* invalid winid */

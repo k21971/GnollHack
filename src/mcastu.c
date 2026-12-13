@@ -42,33 +42,31 @@ enum mcast_cleric_spells {
     MAX_CLERIC_SPELLS
 };
 
-STATIC_DCL void FDECL(cursetxt, (struct monst *, BOOLEAN_P));
-STATIC_DCL int FDECL(choose_magic_spell, (int));
-STATIC_DCL int FDECL(choose_clerical_spell, (int));
-STATIC_DCL double FDECL(m_cure_self, (struct monst *, double));
-STATIC_DCL void FDECL(cast_wizard_spell, (struct monst *, double, int));
-STATIC_DCL void FDECL(cast_cleric_spell, (struct monst *, double, int));
-STATIC_DCL boolean FDECL(is_undirected_spell, (unsigned int, int));
-STATIC_DCL boolean FDECL(is_ultimate_spell, (unsigned int, int));
-STATIC_DCL boolean FDECL(is_intermediate_spell, (unsigned int, int));
-STATIC_DCL boolean
-FDECL(spell_would_be_useless, (struct monst *, unsigned int, int));
+static void cursetxt(struct monst *, boolean);
+static int choose_magic_spell(int);
+static int choose_clerical_spell(int);
+static double m_cure_self(struct monst *, double);
+static void cast_wizard_spell(struct monst *, double, int);
+static void cast_cleric_spell(struct monst *, double, int);
+static boolean is_undirected_spell(unsigned int, int);
+static boolean is_ultimate_spell(unsigned int, int);
+static boolean is_intermediate_spell(unsigned int, int);
+static boolean
+spell_would_be_useless(struct monst *, unsigned int, int);
 
 extern const char *const flash_types[]; /* from zap.c */
 
 /* feedback when frustrated monster couldn't cast a spell */
-STATIC_OVL
+static
 void
-cursetxt(mtmp, undirected)
-struct monst *mtmp;
-boolean undirected;
+cursetxt(struct monst *mtmp, boolean undirected)
 {
     if (canseemon(mtmp) && couldsee(mtmp->mx, mtmp->my)) {
         const char *point_msg; /* spellcasting monsters are impolite */
 
         if (undirected)
             point_msg = "all around, then curses";
-        else if ((Invis && !has_see_invisible(mtmp)
+        else if ((Invis && !can_mon_see_invisible(mtmp)
                   && (mtmp->mux != u.ux || mtmp->muy != u.uy))
                  || is_obj_mappear(&youmonst, STRANGE_OBJECT)
                  || u.uundetected)
@@ -93,9 +91,8 @@ boolean undirected;
 
 /* convert a level based random selection into a specific mage spell;
    inappropriate choices will be screened out by spell_would_be_useless() */
-STATIC_OVL int
-choose_magic_spell(spellval)
-int spellval;
+static int
+choose_magic_spell(int spellval)
 {
     /* for 3.4.3 and earlier, val greater than 22 selected the default spell
      */
@@ -150,9 +147,8 @@ int spellval;
 }
 
 /* convert a level based random selection into a specific cleric spell */
-STATIC_OVL int
-choose_clerical_spell(spellnum)
-int spellnum;
+static int
+choose_clerical_spell(int spellnum)
 {
     /* for 3.4.3 and earlier, num greater than 13 selected the default spell
      */
@@ -206,11 +202,7 @@ int spellnum;
  * 0: unsuccessful spell
  */
 int
-castmu(mtmp, mattk, thinks_it_foundyou, foundyou)
-register struct monst *mtmp;
-register struct attack *mattk;
-boolean thinks_it_foundyou;
-boolean foundyou;
+castmu(struct monst *mtmp, struct attack *mattk, boolean thinks_it_foundyou, boolean foundyou)
 {
     double damage;
     int ret;
@@ -271,8 +263,8 @@ boolean foundyou;
     boolean is_ultimate = FALSE;
     boolean is_intermediate = FALSE;
     enum action_tile_types action = nodirspell ? ACTION_TILE_CAST_NODIR : ACTION_TILE_CAST_DIR;
-    boolean next2u = (distmin(u.ux, u.uy, mtmp->mx, mtmp->my) <= 1);
-    boolean show_action_tile = (next2u || !nodirspell);
+    //boolean next2u = (distmin(u.ux, u.uy, mtmp->mx, mtmp->my) <= 1);
+    boolean show_action_tile = canspotmon(mtmp) && couldsee(mtmp->mx, mtmp->my); // (next2u || !nodirspell);
 
     play_simple_monster_sound(mtmp, MONSTER_SOUND_TYPE_CAST);
     if(show_action_tile)
@@ -373,7 +365,7 @@ boolean foundyou;
               canspotmon(mtmp) ? Monnam(mtmp) : "Something",
               is_undirected_spell(mattk->adtyp, spellnum)
                   ? ""
-                  : (Invisib && !has_see_invisible(mtmp)
+                  : (Invisib && !can_mon_see_invisible(mtmp)
                      && (mtmp->mux != u.ux || mtmp->muy != u.uy))
                         ? " at a spot near you"
                         : (Displaced
@@ -475,10 +467,8 @@ boolean foundyou;
     return (ret);
 }
 
-STATIC_OVL double
-m_cure_self(mtmp, damage)
-struct monst *mtmp;
-double damage;
+static double
+m_cure_self(struct monst *mtmp, double damage)
 {
     if (mtmp->mhp < mtmp->mhpmax)
     {
@@ -502,12 +492,9 @@ double damage;
    If you modify either of these, be sure to change is_undirected_spell()
    and spell_would_be_useless().
  */
-STATIC_OVL
+static
 void
-cast_wizard_spell(mtmp, damage, spellnum)
-struct monst *mtmp;
-double damage;
-int spellnum;
+cast_wizard_spell(struct monst *mtmp, double damage, int spellnum)
 {
     //if (damage == 0 && !is_undirected_spell(AD_SPEL, spellnum)) {
     //    impossible("cast directed wizard spell (%d) with damage=0?", spellnum);
@@ -547,7 +534,7 @@ int spellnum;
         damage = 0;
         break;
     case MGC_CLONE_WIZ:
-        if (mtmp->iswiz && context.no_of_wizards == 1)
+        if (is_mon_iswiz(mtmp) && context.no_of_wizards == 1)
         {
             play_voice_wizard_of_yendor_simple_line(mtmp, WIZARD_OF_YENDOR_LINE_DOUBLE_TROUBLE);
             pline_ex(ATR_NONE, CLR_MSG_SPELL, "Double Trouble...");
@@ -560,14 +547,14 @@ int spellnum;
     {
         int count;
 
-        if (mtmp->iswiz)
+        if (is_mon_iswiz(mtmp))
             count = summon_nasties(mtmp); /* summon something nasty */
         else
             count = summon_level_appropriate_monsters(mtmp); /* summon something appropriate */
 
         if (count == 0)
             cursetxt(mtmp, TRUE);
-        else if (mtmp->iswiz)
+        else if (is_mon_iswiz(mtmp))
         {
             play_voice_wizard_of_yendor_simple_line(mtmp,
                 count > 1 ? WIZARD_OF_YENDOR_LINE_DESTROY_THE_THIEF_MY_PETS :
@@ -583,7 +570,7 @@ int spellnum;
 
             /* messages not quite right if plural monsters created but
                only a single monster is seen */
-            if (Invisib && !has_see_invisible(mtmp)
+            if (Invisib && !can_mon_see_invisible(mtmp)
                 && (mtmp->mux != u.ux || mtmp->muy != u.uy))
                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s around a spot near you!", mappear);
             else if (Displaced && (mtmp->mux != u.ux || mtmp->muy != u.uy))
@@ -602,7 +589,7 @@ int spellnum;
 
         if (count == 0)
             cursetxt(mtmp, TRUE);
-        else if (mtmp->iswiz)
+        else if (is_mon_iswiz(mtmp))
         {
             play_voice_wizard_of_yendor_simple_line(mtmp,
                 count > 1 ? WIZARD_OF_YENDOR_LINE_DESTROY_THE_THIEF_MY_PETS :
@@ -618,7 +605,7 @@ int spellnum;
 
             /* messages not quite right if plural monsters created but
                only a single monster is seen */
-            if (Invisib && !has_see_invisible(mtmp)
+            if (Invisib && !can_mon_see_invisible(mtmp)
                 && (mtmp->mux != u.ux || mtmp->muy != u.uy))
                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s around a spot near you!", mappear);
             else if (Displaced && (mtmp->mux != u.ux || mtmp->muy != u.uy))
@@ -682,7 +669,8 @@ int spellnum;
                 strloss = (strloss + 1) / 2;
             if (Invulnerable)
                 strloss = 0;
-            losestr(rnd(strloss));
+            if (strloss > 0)
+                losestr(strloss == 1 ? 1 : rnd(strloss));
             if (u.uhp < 1)
                 done_in_by(mtmp, DIED);
         }
@@ -693,10 +681,12 @@ int spellnum;
         {
             if (canseemon(mtmp))
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s suddenly %s!", Monnam(mtmp),
-                      !See_invisible ? "disappears" : "becomes transparent");
+                      !Can_see_invisible ? "disappears" : "becomes transparent");
             increase_mon_property(mtmp, INVISIBILITY, d(2, 10) + 80);
             if (cansee(mtmp->mx, mtmp->my) && !canspotmon(mtmp))
                 map_invisible(mtmp->mx, mtmp->my);
+            newsym(mtmp->mx, mtmp->my);
+            flush_screen(1);
             damage = 0;
         } else
             impossible("no reason for monster to cast disappear spell?");
@@ -777,12 +767,9 @@ int spellnum;
         mdamageu_with_hit_tile(mtmp, damage, TRUE, hit_tile);
 }
 
-STATIC_OVL
+static
 void
-cast_cleric_spell(mtmp, damage, spellnum)
-struct monst *mtmp;
-double damage;
-int spellnum;
+cast_cleric_spell(struct monst *mtmp, double damage, int spellnum)
 {
     if (!mtmp)
         return;
@@ -875,10 +862,11 @@ int spellnum;
     case CLC_INSECTS: 
     case CLC_SNAKES:
     {
+        debugprint_pos();
         /* Try for insects, and if there are none
            left, go for (sticks to) snakes.  -3. */
         char let = (spellnum == CLC_INSECTS ? S_ANT : S_SNAKE);
-        struct permonst *pm = mkclass(let, 0);
+        struct permonst *pm = mkclass(let);
         struct monst *mtmp2 = (struct monst *) 0;
         if (!pm)
             break;
@@ -901,14 +889,17 @@ int spellnum;
             if (!enexto(&bypos, mtmp->mux, mtmp->muy, mtmp->data))
                 break;
             
-            if ((pm = mkclass(let, 0)) != 0
+            debugprint_pos();
+            if ((pm = mkclass(let)) != 0
                 && (mtmp2 = makemon(pm, bypos.x, bypos.y, MM_ANGRY | MM_PLAY_SUMMON_ANIMATION | MM_SUMMON_MONSTER_ANIMATION | (context.makemon_spef_idx == 0 ? MM_PLAY_SUMMON_SOUND : 0UL))) != 0)
             {
                 context.makemon_spef_idx++;
                 success = TRUE;
-                mtmp2->msleeping = mtmp2->mpeaceful = mtmp2->mtame = 0;
+                mtmp2->mtame = 0;
+                set_mon_mpeaceful(mtmp2, 0);
+                set_mon_msleeping(mtmp2, 0);
                 if (!mtmp2->mtame)
-                    mtmp2->ispartymember = FALSE;
+                    set_mon_ispartymember(mtmp2, FALSE);
                 set_mhostility(mtmp2);
                 difficulty += mtmp2->data->difficulty;
                 summon_quan++;
@@ -955,7 +946,7 @@ int spellnum;
             fmt = "%s casts at a clump of sticks, but nothing happens.";
         else if (let == S_SNAKE)
             fmt = (summon_quan == 1 ? "%s transforms a stick of wood into a snake!" : "%s transforms a clump of sticks into snakes!");
-        else if (Invisib && !has_see_invisible(mtmp)
+        else if (Invisib && !can_mon_see_invisible(mtmp)
                  && (mtmp->mux != u.ux || mtmp->muy != u.uy))
             fmt = (summon_quan == 1 ? "%s summons an insect around a spot near you!" : "%s summons insects around a spot near you!");
         else if (Displaced && (mtmp->mux != u.ux || mtmp->muy != u.uy))
@@ -1068,11 +1059,9 @@ int spellnum;
         mdamageu_with_hit_tile(mtmp, damage, TRUE, hit_tile);
 }
 
-STATIC_DCL
+static
 boolean
-is_undirected_spell(adtyp, spellnum)
-unsigned int adtyp;
-int spellnum;
+is_undirected_spell(unsigned int adtyp, int spellnum)
 {
     if (adtyp == AD_SPEL) 
     {
@@ -1105,11 +1094,9 @@ int spellnum;
     return FALSE;
 }
 
-STATIC_DCL
+static
 boolean
-is_ultimate_spell(adtyp, spellnum)
-unsigned int adtyp;
-int spellnum;
+is_ultimate_spell(unsigned int adtyp, int spellnum)
 {
     if (adtyp == AD_SPEL)
     {
@@ -1137,11 +1124,9 @@ int spellnum;
     return FALSE;
 }
 
-STATIC_DCL
+static
 boolean
-is_intermediate_spell(adtyp, spellnum)
-unsigned int adtyp;
-int spellnum;
+is_intermediate_spell(unsigned int adtyp, int spellnum)
 {
     if (adtyp == AD_SPEL) 
     {
@@ -1168,12 +1153,9 @@ int spellnum;
 }
 
 /* Some spells are useless under some circumstances. */
-STATIC_DCL
+static
 boolean
-spell_would_be_useless(mtmp, adtyp, spellnum)
-struct monst *mtmp;
-unsigned int adtyp;
-int spellnum;
+spell_would_be_useless(struct monst *mtmp, unsigned int adtyp, int spellnum)
 {
     /* Some spells don't require the player to really be there and can be cast
      * by the monster when you're invisible, yet still shouldn't be cast when
@@ -1215,18 +1197,18 @@ int spellnum;
 
         /* don't summon monsters if it doesn't think you're around */
         if (!mcouldseeu && (spellnum == MGC_SUMMON_MONS || spellnum == MGC_SUMMON_NASTY
-                            || (!mtmp->iswiz && spellnum == MGC_CLONE_WIZ)))
+                            || (!is_mon_iswiz(mtmp) && spellnum == MGC_CLONE_WIZ)))
             return TRUE;
 
-        if ((!mtmp->iswiz || context.no_of_wizards > 1)
+        if ((!is_mon_iswiz(mtmp) || context.no_of_wizards > 1)
             && spellnum == MGC_CLONE_WIZ)
             return TRUE;
 
-        if ((!mtmp->iswiz || context.no_of_wizards > 1)
+        if ((!is_mon_iswiz(mtmp) || context.no_of_wizards > 1)
             && spellnum == MGC_CLONE_WIZ)
             return TRUE;
 
-        if ((Curse_resistance || Antimagic) && spellnum == MGC_CURSE_ITEMS)
+        if (Curse_resistance && spellnum == MGC_CURSE_ITEMS)
             return TRUE;
 
         if (Antimagic && (spellnum == MGC_WEAKEN_YOU || spellnum == MGC_STUN_YOU || spellnum == MGC_DESTRY_ARMR))
@@ -1262,9 +1244,9 @@ int spellnum;
         /* don't summon insects if it doesn't think you're around */
         if (!mcouldseeu && (spellnum == CLC_INSECTS || spellnum == CLC_SNAKES))
             return TRUE;
-        if (spellnum == CLC_INSECTS && mkclass(S_ANT, 0) == (struct permonst*)0)
+        if (spellnum == CLC_INSECTS && mkclass(S_ANT) == (struct permonst*)0)
             return TRUE;
-        if (spellnum == CLC_SNAKES && mkclass(S_SNAKE, 0) == (struct permonst*)0)
+        if (spellnum == CLC_SNAKES && mkclass(S_SNAKE) == (struct permonst*)0)
             return TRUE;
         /* blindness spell on blinded player */
         if (spellnum == CLC_BLIND_YOU && Blinded)
@@ -1285,9 +1267,7 @@ int spellnum;
 
 /* monster uses spell (ranged) */
 int
-buzzmu(mtmp, mattk)
-register struct monst *mtmp;
-register struct attack *mattk;
+buzzmu(struct monst *mtmp, struct attack *mattk)
 {
     //Sanity check
     if (!mtmp || !mattk)

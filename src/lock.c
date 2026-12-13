@@ -8,7 +8,7 @@
 #include "hack.h"
 
 /* at most one of `door' and `box' should be non-null at any given time */
-STATIC_VAR NEARDATA struct xlock_s {
+static NEARDATA struct xlock_s {
     struct rm *door;
     xchar x, y;
     struct obj *box;
@@ -19,16 +19,15 @@ STATIC_VAR NEARDATA struct xlock_s {
 } xlock;
 
 /* occupation callbacks */
-STATIC_PTR int NDECL(picklock);
-STATIC_PTR int NDECL(forcelock);
+static int picklock(void);
+static int forcelock(void);
 
-STATIC_DCL const char *NDECL(lock_action);
-STATIC_DCL boolean FDECL(obstructed, (int, int, BOOLEAN_P));
-STATIC_DCL void FDECL(chest_shatter_msg, (struct obj *, int, int));
+static const char *lock_action(void);
+static boolean obstructed(int, int, boolean);
+static void chest_shatter_msg(struct obj *, int, int);
 
 boolean
-picking_lock(x, y)
-int *x, *y;
+picking_lock(int *x, int *y)
 {
     if (occupation == picklock) {
         *x = u.ux + u.dx;
@@ -41,15 +40,14 @@ int *x, *y;
 }
 
 boolean
-picking_at(x, y)
-int x, y;
+picking_at(int x, int y)
 {
     return (boolean) (occupation == picklock && xlock.door == &levl[x][y]);
 }
 
 /* produce an occupation string appropriate for the current activity */
-STATIC_OVL const char *
-lock_action()
+static const char *
+lock_action(void)
 {
     /* "unlocking"+2 == "locking" */
     static const char *actions[] = {
@@ -62,7 +60,7 @@ lock_action()
     /* if the target is currently unlocked, we're trying to lock it now */
     if (xlock.door && !(xlock.door->doormask & D_LOCKED))
         return actions[0] + 2; /* "locking the door" */
-    else if (xlock.box && !xlock.box->olocked)
+    else if (xlock.box && !is_obj_olocked(xlock.box))
         return is_chest(xlock.box) ? actions[1] + 2 : actions[2] + 2;
     /* otherwise we're trying to unlock it */
     else if (xlock.picktyp == LOCK_PICK)
@@ -78,9 +76,12 @@ lock_action()
 }
 
 /* try to open/close a lock */
-STATIC_PTR int
-picklock(VOID_ARGS)
+static int
+picklock(void)
 {
+    if (!xlock.key)
+        return ((xlock.usedtime = 0));
+
     boolean key_found = FALSE;
     struct obj* otmp;
     for(otmp = invent; otmp; otmp = otmp->nobj)
@@ -171,7 +172,7 @@ picklock(VOID_ARGS)
     /* using the Master Key of Thievery finds traps if its bless/curse
        state is adequate (non-cursed for rogues, blessed for others;
        checked when setting up 'xlock') */
-    if ((!xlock.door ? (int) xlock.box->otrapped
+    if ((!xlock.door ? (int) is_obj_otrapped(xlock.box)
                      : (xlock.door->doormask & D_TRAPPED) != 0)
         && xlock.magic_key) {
         xlock.chance += 20; /* less effort needed next time */
@@ -188,9 +189,9 @@ picklock(VOID_ARGS)
                 what = "door";
                 alreadyunlocked = !(xlock.door->doormask & D_LOCKED);
             } else {
-                xlock.box->otrapped = 0;
+                set_obj_otrapped(xlock.box, 0);
                 what = is_chest(xlock.box) ? "chest" : "box";
-                alreadyunlocked = !xlock.box->olocked;
+                alreadyunlocked = !is_obj_olocked(xlock.box);
             }
             issue_achievement(GUI_ACHIEVEMENT_DISARMED_TRAP);
             You_ex(ATR_NONE, CLR_MSG_SUCCESS, "succeed in disarming the trap.  The %s is still %slocked.",
@@ -249,9 +250,9 @@ picklock(VOID_ARGS)
     } 
     else 
     {
-        play_simple_container_sound(xlock.box, xlock.box->olocked ? CONTAINER_SOUND_TYPE_UNLOCK : CONTAINER_SOUND_TYPE_LOCK);
+        play_simple_container_sound(xlock.box, is_obj_olocked(xlock.box) ? CONTAINER_SOUND_TYPE_UNLOCK : CONTAINER_SOUND_TYPE_LOCK);
         
-        if (xlock.box->olocked && (xlock.box->speflags & SPEFLAGS_USES_UP_KEY) && xlock.key && !is_obj_indestructible(xlock.key) && !xlock.key->oartifact)
+        if (is_obj_olocked(xlock.box) && (xlock.box->speflags & SPEFLAGS_USES_UP_KEY) && xlock.key && !is_obj_indestructible(xlock.key) && !xlock.key->oartifact)
         {
             play_sfx_sound(SFX_ITEM_VANISHES);
             if (xlock.key->quan > 1)
@@ -264,10 +265,10 @@ picklock(VOID_ARGS)
             xlock.key = 0;
         }
 
-        xlock.box->olocked = !xlock.box->olocked;
-        xlock.box->lknown = 1;
+        set_obj_olocked(xlock.box, !is_obj_olocked(xlock.box));
+        set_obj_lknown(xlock.box, 1);
         newsym(xlock.box->ox, xlock.box->oy);
-        if (xlock.box->otrapped)
+        if (is_obj_otrapped(xlock.box))
             (void) chest_trap(xlock.box, FINGER, FALSE);
     }
     exercise(A_DEX, TRUE);
@@ -275,8 +276,7 @@ picklock(VOID_ARGS)
 }
 
 boolean
-key_fits_the_box_lock(key, box)
-struct obj *key, *box;
+key_fits_the_box_lock(struct obj *key, struct obj *box)
 {
     if (!key || !box)
         return FALSE;
@@ -294,9 +294,7 @@ struct obj *key, *box;
 }
 
 boolean
-key_fits_the_door_lock(key, door)
-struct obj* key;
-struct rm* door;
+key_fits_the_door_lock(struct obj *key, struct rm *door)
 {
     if (!key || !door)
         return FALSE;
@@ -315,9 +313,7 @@ struct rm* door;
 
 
 void
-breakchestlock(box, destroyit)
-struct obj *box;
-boolean destroyit;
+breakchestlock(struct obj *box, boolean destroyit)
 {
     int x = box->ox, y = box->oy;
     if (!destroyit) 
@@ -327,9 +323,9 @@ boolean destroyit;
         box->cobj = 0;
         costly_alteration(box, COST_BRKLCK);
         box->cobj = hide_contents;
-        box->olocked = 0;
-        box->obroken = 1;
-        box->lknown = 1;
+        set_obj_olocked(box, 0);
+        set_obj_obroken(box, 1);
+        set_obj_lknown(box, 1);
         newsym(box->ox, box->oy);
     }
     else 
@@ -389,8 +385,8 @@ boolean destroyit;
 }
 
 /* try to force a locked chest */
-STATIC_PTR int
-forcelock(VOID_ARGS)
+static int
+forcelock(void)
 {
     if (!xlock.box)
         return 0;
@@ -416,7 +412,7 @@ forcelock(VOID_ARGS)
     if (xlock.picktyp) 
     { /* blade */
         if (rn2(1000 - (int) uwep->enchantment) > (992 - greatest_erosion(uwep) * 10)
-            && !uwep->cursed && !obj_resists(uwep, 0, 99))
+            && !is_obj_cursed(uwep) && !obj_resists(uwep, 0, 99))
         {
             /* for a +0 weapon, probability that it survives an unsuccessful
              * attempt to force the lock is (.992)^50 = .67
@@ -470,7 +466,7 @@ forcelock(VOID_ARGS)
 }
 
 void
-reset_pick(VOID_ARGS)
+reset_pick(void)
 {
     xlock.usedtime = xlock.chance = xlock.picktyp = 0;
     xlock.magic_key = FALSE;
@@ -478,10 +474,13 @@ reset_pick(VOID_ARGS)
     xlock.box = (struct obj *) 0;
 }
 
+/*
+ * Parameters:
+ *   container: passed from obfree()
+ */
 /* level change or object deletion; context may no longer be valid */
 void
-maybe_reset_pick(container)
-struct obj *container; /* passed from obfree() */
+maybe_reset_pick(struct obj *container)
 {
     /*
      * If a specific container, only clear context if it is for that
@@ -506,8 +505,7 @@ struct obj *container; /* passed from obfree() */
 
 /* player is applying a key, lock pick, or credit card */
 int
-pick_lock(pick)
-struct obj *pick;
+pick_lock(struct obj *pick)
 {
     int picktyp;
     coord cc;
@@ -568,7 +566,7 @@ struct obj *pick;
         return PICKLOCK_DID_NOTHING;
     }
 
-    if (!get_adjacent_loc((char *) 0, "Invalid location!", u.ux, u.uy, &cc))
+    if (!get_adjacent_loc((char *) 0, "Invalid location!", u.ux, u.uy, &cc, "Apply", getdir_objname(pick)))
         return PICKLOCK_DID_NOTHING;
 
     update_u_action(ACTION_TILE_DOOR_USE);
@@ -581,10 +579,7 @@ struct obj *pick;
 }
 
 int
-pick_lock_core(pick, x, y, is_auto)
-struct obj* pick;
-int x, y;
-boolean is_auto;
+pick_lock_core(struct obj *pick, int x, int y, boolean is_auto)
 {
     int picktyp, /*special_quality,*/ c, ch;
     coord cc;
@@ -619,7 +614,7 @@ boolean is_auto;
             {
                 play_sfx_sound(SFX_GENERAL_NOTHING_THERE);
                 There_ex(ATR_NONE, CLR_MSG_FAIL, "isn't any sort of lock up %s.",
-                    Levitation ? "here" : "there");
+                    Levitating ? "here" : "there");
             }
             return PICKLOCK_LEARNED_SOMETHING;
         }
@@ -658,9 +653,9 @@ boolean is_auto;
                     return PICKLOCK_LEARNED_SOMETHING;
                 }
                 it = 0;
-                if (otmp->obroken)
+                if (is_obj_obroken(otmp))
                     verb = "fix";
-                else if (!otmp->olocked)
+                else if (!is_obj_olocked(otmp))
                     verb = "lock", it = 1;
                 else if (picktyp != LOCK_PICK)
                     verb = "unlock", it = 1;
@@ -671,7 +666,7 @@ boolean is_auto;
                 Sprintf(qsfx, " here; %s %s%s?", verb, it ? "it" : "its lock", kbuf);
                 (void)safe_qbuf(qbuf, "There is ", qsfx, otmp, doname,
                     ansimpleoname, "a box");
-                otmp->lknown = 1;
+                set_obj_lknown(otmp, 1);
 
                 c = ynq(qbuf);
                 if (c == 'q')
@@ -679,12 +674,12 @@ boolean is_auto;
                 if (c == 'n')
                     continue;
 
-                if (otmp->obroken) 
+                if (is_obj_obroken(otmp)) 
                 {
                     You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "fix its broken lock with %s.", doname(pick));
                     return PICKLOCK_LEARNED_SOMETHING;
                 }
-                else if (picktyp == CREDIT_CARD && !otmp->olocked) 
+                else if (picktyp == CREDIT_CARD && !is_obj_olocked(otmp)) 
                 {
                     /* credit cards are only good for unlocking */
                     You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "do that with %s.",
@@ -710,7 +705,7 @@ boolean is_auto;
                     else
                         ch = 0;
                 }
-                if (otmp->cursed)
+                if (is_obj_cursed(otmp))
                     ch /= 2;
 
                 xlock.box = otmp;
@@ -744,7 +739,7 @@ boolean is_auto;
             && M_AP_TYPE(mtmp) != M_AP_OBJECT) 
         {
             if (picktyp == CREDIT_CARD
-                && (mtmp->isshk))
+                && (is_mon_isshk(mtmp)))
             {
                 play_voice_shopkeeper_simple_line(mtmp, SHOPKEEPER_LINE_NO_CHECKS_NO_CREDIT_NO_PROBLEM);
                 verbalize_talk1("No checks, no credit, no problem.");
@@ -844,7 +839,7 @@ boolean is_auto;
 
 #ifdef ANDROID
 boolean
-can_try_force()
+can_try_force(void)
 {
     if (u.uswallow) {
         return FALSE;
@@ -866,10 +861,10 @@ can_try_force()
 
 /* try to force a chest with your weapon */
 int
-doforce()
+doforce(void)
 {
-    register struct obj *otmp;
-    register int c, picktyp;
+    struct obj *otmp;
+    int c, picktyp;
     char qbuf[QBUFSZ];
 
     if (u.uswallow) {
@@ -905,20 +900,20 @@ doforce()
     xlock.box = (struct obj *) 0;
     for (otmp = level.objects[u.ux][u.uy]; otmp; otmp = otmp->nexthere)
         if (Is_box(otmp)) {
-            if (otmp->obroken || !otmp->olocked) {
+            if (is_obj_obroken(otmp) || !is_obj_olocked(otmp)) {
                 /* force doname() to omit known "broken" or "unlocked"
                    prefix so that the message isn't worded redundantly;
                    since we're about to set lknown, there's no need to
                    remember and then reset its current value */
-                otmp->lknown = 0;
+                set_obj_lknown(otmp, 0);
                 There("is %s here, but its lock is already %s.",
-                      doname(otmp), otmp->obroken ? "broken" : "unlocked");
-                otmp->lknown = 1;
+                      doname(otmp), is_obj_obroken(otmp) ? "broken" : "unlocked");
+                set_obj_lknown(otmp, 1);
                 continue;
             }
             (void) safe_qbuf(qbuf, "There is ", " here; force its lock?",
                              otmp, doname, ansimpleoname, "a box");
-            otmp->lknown = 1;
+            set_obj_lknown(otmp, 1);
 
             c = ynq(qbuf);
             if (c == 'q')
@@ -951,13 +946,12 @@ doforce()
 }
 
 boolean
-stumble_on_door_mimic(x, y)
-int x, y;
+stumble_on_door_mimic(int x, int y)
 {
     struct monst *mtmp;
 
-    if ((mtmp = m_at(x, y)) && is_door_mappear(mtmp)
-        && !Protection_from_shape_changers) {
+    if ((mtmp = m_at(x, y)) && is_door_mappear(mtmp) && !Can_detect_mimic(mtmp)) 
+    {
         stumble_onto_mimic(mtmp);
         return TRUE;
     }
@@ -966,7 +960,7 @@ int x, y;
 
 /* the 'O' command - try to open a door */
 int
-doopen()
+doopen(void)
 {
     return doopen_indir(0, 0) > 0;
 }
@@ -974,11 +968,10 @@ doopen()
 /* try to open a door in direction u.dx/u.dy */
 /* 0 = open fails, 1 = open succeeded, 2 = started picking the lock, 3 = start kicking and take turn, -1 = start kicking and do not take turn */
 int
-doopen_indir(x, y)
-int x, y;
+doopen_indir(int x, int y)
 {
     coord cc;
-    register struct rm *door;
+    struct rm *door;
     boolean portcullis;
     int res = 0;
 
@@ -997,7 +990,7 @@ int x, y;
     if (x > 0 && y > 0) {
         cc.x = x;
         cc.y = y;
-    } else if (!get_adjacent_loc((char *) 0, (char *) 0, u.ux, u.uy, &cc))
+    } else if (!get_adjacent_loc((char *) 0, (char *) 0, u.ux, u.uy, &cc, "Open", (const char *) 0))
         return 0;
 
     /* open at yourself/up/down */
@@ -1114,7 +1107,7 @@ int x, y;
 
             if(!unlocked && !u.usteed && (!(x == 0 && y == 0) || context.click_kick_query)) /* Either click or indirect via movement */
             {
-                if (!door->click_kick_ok)
+                if (!is_levl_click_kick_ok(door))
                 {
                     char ans = 'n';
                     char qbuf[BUFSZ * 2];
@@ -1124,7 +1117,7 @@ int x, y;
 
                     if (ans == 'y')
                     {
-                        door->click_kick_ok = 1;
+                        set_levl_click_kick_ok(door, 1);
                     }
                 }
                 else
@@ -1186,12 +1179,10 @@ int x, y;
     return 1;
 }
 
-STATIC_OVL boolean
-obstructed(x, y, quietly)
-register int x, y;
-boolean quietly;
+static boolean
+obstructed(int x, int y, boolean quietly)
 {
-    register struct monst *mtmp = m_at(x, y);
+    struct monst *mtmp = m_at(x, y);
 
     if (mtmp && M_AP_TYPE(mtmp) != M_AP_FURNITURE) {
         if (M_AP_TYPE(mtmp) == M_AP_OBJECT)
@@ -1200,9 +1191,8 @@ boolean quietly;
             if ((mtmp->mx != x) || (mtmp->my != y)) {
                 /* worm tail */
                 play_sfx_sound(SFX_SOMETHING_IN_WAY);
-                pline("%s%s blocks the way!",
-                      !canspotmon(mtmp) ? Something : s_suffix(Monnam(mtmp)),
-                      !canspotmon(mtmp) ? "" : " tail");
+                pline("%s blocks the way!",
+                      !canspotmon(mtmp) ? Something : Monnam_possessive(mtmp, "tail"));
             } else {
                 play_sfx_sound(SFX_SOMETHING_IN_WAY);
                 pline("%s blocks the way!",
@@ -1227,10 +1217,10 @@ boolean quietly;
 
 /* the 'C' command - try to close a door */
 int
-doclose()
+doclose(void)
 {
-    register int x, y;
-    register struct rm *door;
+    int x, y;
+    struct rm *door;
     boolean portcullis;
     int res = 0;
 
@@ -1246,7 +1236,8 @@ doclose()
         return 0;
     }
 
-    if (!getdir((char *) 0))
+    debugprint_pos();
+    if (!getdir((char *) 0, "Close", (const char *) 0))
         return 0;
 
     x = u.ux + u.dx;
@@ -1362,53 +1353,56 @@ doclose()
     return 1;
 }
 
+/*
+ * Parameters:
+ *   obj, otmp: obj *is* a box
+ */
 /* box obj was hit with spell or wand effect otmp;
    returns true if something happened */
 boolean
-boxlock(obj, otmp)
-struct obj *obj, *otmp; /* obj *is* a box */
+boxlock(struct obj *obj, struct obj *otmp)
 {
     boolean res = 0;
 
     switch (otmp->otyp) {
     case WAN_LOCKING:
     case SPE_WIZARD_LOCK:
-        if (!obj->olocked && (has_box_normal_lock(obj) || (obj->keyotyp == MAGIC_KEY && obj->special_quality == 0)))
+        if (!is_obj_olocked(obj) && (has_box_normal_lock(obj) || (obj->keyotyp == MAGIC_KEY && obj->special_quality == 0)))
         { /* lock it; fix if broken */
             play_sfx_sound_at_location(SFX_WIZARD_LOCK_KLUNK, obj->ox, obj->oy);
             pline("Klunk!");
-            obj->olocked = 1;
-            obj->obroken = 0;
+            set_obj_olocked(obj, 1);
+            set_obj_obroken(obj, 0);
             obj->keyotyp = MAGIC_KEY;
             obj->special_quality = 0;
             if (Role_if(PM_WIZARD))
-                obj->lknown = 1;
+                set_obj_lknown(obj, 1);
             else
-                obj->lknown = 0;
+                set_obj_lknown(obj, 0);
             res = 1;
         } /* else already closed and locked */
         newsym(obj->ox, obj->oy);
         break;
     case WAN_OPENING:
     case SPE_KNOCK:
-        if (obj->olocked) { /* unlock; couldn't be broken */
+        if (is_obj_olocked(obj)) { /* unlock; couldn't be broken */
             if (has_box_normal_lock(obj) || (obj->keyotyp == MAGIC_KEY && obj->special_quality == 0))
             {
                 play_sfx_sound_at_location(SFX_KNOCK_KLICK, obj->ox, obj->oy);
                 pline("Klick!");
-                obj->olocked = 0;
+                set_obj_olocked(obj, 0);
                 res = 1;
                 if (Role_if(PM_WIZARD))
-                    obj->lknown = 1;
+                    set_obj_lknown(obj, 1);
                 else
-                    obj->lknown = 0;
+                    set_obj_lknown(obj, 0);
             }
         } else /* silently fix if broken */
-            obj->obroken = 0;
+            set_obj_obroken(obj, 0);
         newsym(obj->ox, obj->oy);
         break;
     case WAN_POLYMORPH:
-    case SPE_POLYMORPH:
+    case SPE_POLYMORPH_OTHER:
         /* maybe start unlocking chest, get interrupted, then zap it;
            we must avoid any attempt to resume unlocking it */
         if (xlock.box == obj)
@@ -1421,18 +1415,16 @@ struct obj *obj, *otmp; /* obj *is* a box */
 /* Door/secret door was hit with spell or wand effect otmp;
    returns true if something happened */
 boolean
-doorlock(otmp, x, y)
-struct obj *otmp;
-int x, y;
+doorlock(struct obj *otmp, int x, int y)
 {
-    register struct rm *door = &levl[x][y];
+    struct rm *door = &levl[x][y];
     boolean res = TRUE;
     int loudness = 0;
     const char *msg = (const char *) 0;
     const char* doormsg = door->subtyp >= 0 && door->subtyp < MAX_DOOR_SUBTYPES ? door_subtype_definitions[door->subtyp].description : "door";
     const char *dustcloud = "A cloud of dust";
     const char *quickly_dissipates = "quickly dissipates";
-    boolean mysterywand = (otmp->oclass == WAND_CLASS && !otmp->dknown);
+    boolean mysterywand = (otmp->oclass == WAND_CLASS && !is_obj_dknown(otmp));
 
     if (door->typ == SDOOR) {
         switch (otmp->otyp) {
@@ -1664,10 +1656,8 @@ int x, y;
     return res;
 }
 
-STATIC_OVL void
-chest_shatter_msg(otmp, x, y)
-struct obj *otmp;
-int x, y;
+static void
+chest_shatter_msg(struct obj *otmp, int x, int y)
 {
     if (!otmp || !isok(x, y))
         return;

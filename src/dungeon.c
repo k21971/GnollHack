@@ -27,9 +27,9 @@ struct proto_dungeon {
     int n_brs;  /* number of tmpbranch entries */
 };
 
-STATIC_VAR int branch_id = 0;
+static int branch_id = 0;
 int n_dgns;     /* number of dungeons (also used in mklev.c and do.c) */
-STATIC_VAR branch *branches = (branch *) 0;        /* dungeon branch list */
+static branch *branches = (branch *) 0;        /* dungeon branch list */
 
 mapseen *mapseenchn = (struct mapseen *) 0; /*DUNGEON_OVERVIEW*/
 
@@ -41,47 +41,52 @@ struct lchoice {
     char menuletter;
 };
 
-STATIC_DCL void FDECL(Fread, (genericptr_t, long, long, dlb *));
-STATIC_DCL xchar FDECL(dname_to_dnum, (const char *));
-STATIC_DCL int FDECL(find_branch, (const char *, struct proto_dungeon *));
-STATIC_DCL xchar FDECL(parent_dnum, (const char *, struct proto_dungeon *));
-STATIC_DCL int FDECL(level_range, (XCHAR_P, int, int, int,
-                                   struct proto_dungeon *, int *));
-STATIC_DCL xchar FDECL(parent_dlevel, (const char *, struct proto_dungeon *));
-STATIC_DCL int FDECL(correct_branch_type, (struct tmpbranch *));
-STATIC_DCL branch *FDECL(add_branch, (int, int, struct proto_dungeon *));
-STATIC_DCL void FDECL(add_level, (s_level *));
-STATIC_DCL void FDECL(init_level, (int, int, struct proto_dungeon *));
-STATIC_DCL int FDECL(possible_places, (int, boolean *,
-                                       struct proto_dungeon *));
-STATIC_DCL xchar FDECL(pick_level, (boolean *, int));
-STATIC_DCL boolean FDECL(place_level, (int, struct proto_dungeon *));
-STATIC_DCL boolean FDECL(unplaced_floater, (struct dungeon *));
-STATIC_DCL boolean FDECL(unreachable_level, (d_level *, BOOLEAN_P));
-STATIC_DCL void FDECL(tport_menu, (winid, char *, struct lchoice *, d_level *,
-                                   BOOLEAN_P));
-STATIC_DCL const char *FDECL(br_string, (int));
-STATIC_DCL char FDECL(chr_u_on_lvl, (d_level *));
-STATIC_DCL void FDECL(print_branch, (winid, int, int, int, BOOLEAN_P,
-                                     struct lchoice *));
-STATIC_DCL mapseen *FDECL(load_mapseen, (int));
-STATIC_DCL void FDECL(save_mapseen, (int, mapseen *));
-STATIC_DCL mapseen *FDECL(find_mapseen_by_str, (const char *));
-STATIC_DCL void FDECL(print_mapseen, (winid, mapseen *, int, int, BOOLEAN_P));
-STATIC_DCL boolean FDECL(interest_mapseen, (mapseen *));
-STATIC_DCL void FDECL(traverse_mapseenchn, (BOOLEAN_P, winid,
-                                            int, int, int *));
-STATIC_DCL const char *FDECL(seen_string, (XCHAR_P, const char *));
-STATIC_DCL const char *FDECL(br_string2, (branch *));
-STATIC_DCL const char *FDECL(shop_string, (int));
-STATIC_DCL char *FDECL(tunesuffix, (mapseen *, char *));
+static void Fread(genericptr_t, long, long, dlb *);
+static xchar dname_to_dnum(const char *);
+static int find_branch(const char *, struct proto_dungeon *);
+static xchar parent_dnum(const char *, struct proto_dungeon *);
+static int level_range(xchar, int, int, int,
+                                   struct proto_dungeon *, int *);
+static xchar parent_dlevel(const char *, struct proto_dungeon *);
+static int correct_branch_type(struct tmpbranch *);
+static branch *add_branch(int, int, struct proto_dungeon *);
+static void add_level(s_level *);
+static void init_level(int, int, struct proto_dungeon *);
+static int possible_places(int, boolean *,
+                                       struct proto_dungeon *);
+static xchar pick_level(boolean *, int);
+static boolean place_level(int, struct proto_dungeon *);
+static boolean unplaced_floater(struct dungeon *);
+static boolean unreachable_level(d_level *, boolean);
+static void tport_menu(winid, char *, struct lchoice *, d_level *,
+                                   boolean);
+static const char *br_string(int);
+static char chr_u_on_lvl(d_level *);
+static void print_branch(winid, int, int, int, boolean,
+                                     struct lchoice *);
+static mapseen *load_mapseen(int);
+static void save_mapseen(int, mapseen *);
+static mapseen *find_mapseen_by_str(const char *);
+static boolean describe_cemetery_who(const char *, char *);
+static void print_mapseen(winid, mapseen *, int, int, boolean);
+static boolean interest_mapseen(mapseen *);
+static void traverse_mapseenchn(boolean, winid,
+                                            int, int, int *);
+static const char *seen_string(xchar, const char *);
+static const char *br_string2(branch *);
+static const char *shop_string(int);
+static char *tunesuffix(mapseen *, char *);
+static int overview_depthstart(int);
+static void overview_level_description(mapseen *, boolean, char *);
+static boolean overview_knows_branch(d_level *, d_level *);
+static void ai_stair_out_of_dungeon_text(char *);
 
 #ifdef DEBUG
 #define DD dungeons[i]
-STATIC_DCL void NDECL(dumpit);
+static void dumpit(void);
 
-STATIC_OVL void
-dumpit()
+static void
+dumpit(void)
 {
     int i;
     s_level *x;
@@ -136,9 +141,7 @@ dumpit()
 
 /* Save the dungeon structures. */
 void
-save_dungeon(fd, perform_write, free_data)
-int fd;
-boolean perform_write, free_data;
+save_dungeon(int fd, boolean perform_write, boolean free_data)
 {
     branch* curr, * next;
     mapseen* curr_ms, * next_ms;
@@ -191,7 +194,7 @@ boolean perform_write, free_data;
 
 /* Reset the dungeon structures. */
 void
-reset_dungeon(VOID_ARGS)
+reset_dungeon(void)
 {
     branch* curr, * next;
     mapseen* curr_ms, * next_ms;
@@ -223,8 +226,7 @@ reset_dungeon(VOID_ARGS)
 
 /* Restore the dungeon structures. */
 void
-restore_dungeon(fd)
-int fd;
+restore_dungeon(int fd)
 {
     branch *curr, *last;
     int count, i;
@@ -274,11 +276,8 @@ int fd;
     }
 }
 
-STATIC_OVL void
-Fread(ptr, size, nitems, stream)
-genericptr_t ptr;
-long size, nitems;
-dlb *stream;
+static void
+Fread(genericptr_t ptr, long size, long nitems, dlb *stream)
 {
     long cnt;
 
@@ -290,9 +289,8 @@ dlb *stream;
     }
 }
 
-STATIC_OVL xchar
-dname_to_dnum(s)
-const char *s;
+static xchar
+dname_to_dnum(const char *s)
 {
     xchar i;
 
@@ -306,8 +304,7 @@ const char *s;
 }
 
 s_level *
-find_level(s)
-const char *s;
+find_level(const char *s)
 {
     s_level *curr;
     for (curr = sp_levchn; curr; curr = curr->next)
@@ -317,10 +314,8 @@ const char *s;
 }
 
 /* Find the branch that links the named dungeon. */
-STATIC_OVL int
-find_branch(s, pd)
-const char *s; /* dungeon name */
-struct proto_dungeon *pd;
+static int
+find_branch(const char *s, struct proto_dungeon *pd)
 {
     int i;
 
@@ -353,10 +348,8 @@ struct proto_dungeon *pd;
  * Find the "parent" by searching the prototype branch list for the branch
  * listing, then figuring out to which dungeon it belongs.
  */
-STATIC_OVL xchar
-parent_dnum(s, pd)
-const char *s; /* dungeon name */
-struct proto_dungeon *pd;
+static xchar
+parent_dnum(const char *s, struct proto_dungeon *pd)
 {
     int i;
     xchar pdnum;
@@ -385,12 +378,8 @@ struct proto_dungeon *pd;
  *       a negative random component means from the (adjusted) base to the
  *       end of the dungeon.
  */
-STATIC_OVL int
-level_range(dgn, base, randc, chain, pd, adjusted_base)
-xchar dgn;
-int base, randc, chain;
-struct proto_dungeon *pd;
-int *adjusted_base;
+static int
+level_range(xchar dgn, int base, int randc, int chain, struct proto_dungeon *pd, int *adjusted_base)
 {
     int lmax = dungeons[dgn].num_dunlevs;
 
@@ -424,10 +413,8 @@ int *adjusted_base;
     return 1;
 }
 
-STATIC_OVL xchar
-parent_dlevel(s, pd)
-const char *s;
-struct proto_dungeon *pd;
+static xchar
+parent_dlevel(const char *s, struct proto_dungeon *pd)
 {
     int i, j, num, base, dnum = parent_dnum(s, pd);
     branch *curr;
@@ -451,9 +438,8 @@ struct proto_dungeon *pd;
 }
 
 /* Convert from the temporary branch type to the dungeon branch type. */
-STATIC_OVL int
-correct_branch_type(tbr)
-struct tmpbranch *tbr;
+static int
+correct_branch_type(struct tmpbranch *tbr)
 {
     switch (tbr->type) {
     case TBR_STAIR:
@@ -476,9 +462,7 @@ struct tmpbranch *tbr;
  * but needs to be repositioned.
  */
 void
-insert_branch(new_branch, extract_first)
-branch *new_branch;
-boolean extract_first;
+insert_branch(branch *new_branch, boolean extract_first)
 {
     branch *curr, *prev;
     int64_t new_val, curr_val, prev_val;
@@ -529,11 +513,8 @@ boolean extract_first;
 }
 
 /* Add a dungeon branch to the branch list. */
-STATIC_OVL branch *
-add_branch(dgn, child_entry_level, pd)
-int dgn;
-int child_entry_level;
-struct proto_dungeon *pd;
+static branch *
+add_branch(int dgn, int child_entry_level, struct proto_dungeon *pd)
 {
     int branch_num;
     branch *new_branch;
@@ -560,9 +541,8 @@ struct proto_dungeon *pd;
  * level that has a dungeon number less than the dungeon number of the
  * last entry.
  */
-STATIC_OVL void
-add_level(new_lev)
-s_level *new_lev;
+static void
+add_level(s_level *new_lev)
 {
     s_level *prev, *curr;
 
@@ -582,10 +562,8 @@ s_level *new_lev;
     }
 }
 
-STATIC_OVL void
-init_level(dgn, proto_index, pd)
-int dgn, proto_index;
-struct proto_dungeon *pd;
+static void
+init_level(int dgn, int proto_index, struct proto_dungeon *pd)
 {
     s_level *new_level;
     struct tmplevel *tlevel = &pd->tmplevel[proto_index];
@@ -619,11 +597,8 @@ struct proto_dungeon *pd;
     new_level->next = (s_level *) 0;
 }
 
-STATIC_OVL int
-possible_places(idx, map, pd)
-int idx;      /* prototype index */
-boolean *map; /* array MAXLEVEL+1 in length */
-struct proto_dungeon *pd;
+static int
+possible_places(int idx, boolean *map, struct proto_dungeon *pd)
 {
     int i, start, count;
     s_level *lev = pd->final_lev[idx];
@@ -651,10 +626,8 @@ struct proto_dungeon *pd;
 }
 
 /* Pick the nth TRUE entry in the given boolean array. */
-STATIC_OVL xchar
-pick_level(map, nth)
-boolean *map; /* an array MAXLEVEL+1 in size */
-int nth;
+static xchar
+pick_level(boolean *map, int nth)
 {
     int i;
     for (i = 1; i <= MAXLEVEL; i++)
@@ -665,11 +638,10 @@ int nth;
 }
 
 #ifdef DDEBUG
-STATIC_DCL void FDECL(indent, (int));
+static void indent(int);
 
-STATIC_OVL void
-indent(d)
-int d;
+static void
+indent(int d)
 {
     while (d-- > 0)
         fputs("    ", stderr);
@@ -683,10 +655,8 @@ int d;
  * all possible places have been tried.  If all possible places have
  * been exhausted, return false.
  */
-STATIC_OVL boolean
-place_level(proto_index, pd)
-int proto_index;
-struct proto_dungeon *pd;
+static boolean
+place_level(int proto_index, struct proto_dungeon *pd)
 {
     boolean map[MAXLEVEL + 1]; /* valid levels are 1..MAXLEVEL inclusive */
     s_level *lev;
@@ -773,11 +743,11 @@ struct level_map {
 
 /* initialize the "dungeon" structs */
 void
-init_dungeons()
+init_dungeons(void)
 {
     dlb *dgn_file;
-    register int i, cl = 0, cb = 0;
-    register s_level *x;
+    int i, cl = 0, cb = 0;
+    s_level *x;
     struct proto_dungeon pd;
     struct level_map *lev_map;
     struct version_info vers_info;
@@ -1075,24 +1045,21 @@ init_dungeons()
 
 /* return the level number for lev in *this* dungeon */
 xchar
-dunlev(lev)
-d_level *lev;
+dunlev(d_level *lev)
 {
     return lev->dlevel;
 }
 
 /* return the lowest level number for *this* dungeon */
 xchar
-dunlevs_in_dungeon(lev)
-d_level *lev;
+dunlevs_in_dungeon(d_level *lev)
 {
     return dungeons[lev->dnum].num_dunlevs;
 }
 
 /* return the lowest level explored in the game*/
 xchar
-deepest_lev_reached(noquest)
-boolean noquest;
+deepest_lev_reached(boolean noquest)
 {
     /* this function is used for three purposes: to provide a factor
      * of difficulty in monster generation; to provide a factor of
@@ -1109,9 +1076,9 @@ boolean noquest;
      * calculation.  _However_ the Quest is a difficult dungeon, so we
      * include it in the factor of difficulty calculations.
      */
-    register int i;
+    int i;
     d_level tmp;
-    register schar ret = 0;
+    schar ret = 0;
 
     for (i = 0; i < n_dgns; i++) {
         if (noquest && i == quest_dnum)
@@ -1129,8 +1096,7 @@ boolean noquest;
 /* return a bookkeeping level number for purpose of comparisons and
    save/restore */
 xchar
-ledger_no(lev)
-d_level *lev;
+ledger_no(d_level *lev)
 {
     return (xchar) (lev->dlevel + dungeons[lev->dnum].ledger_start);
 }
@@ -1146,7 +1112,7 @@ d_level *lev;
  * depth visited by the player.
  */
 xchar
-maxledgerno()
+maxledgerno(void)
 {
     return (xchar) (dungeons[n_dgns - 1].ledger_start
                     + dungeons[n_dgns - 1].num_dunlevs);
@@ -1154,10 +1120,9 @@ maxledgerno()
 
 /* return the dungeon that this ledgerno exists in */
 xchar
-ledger_to_dnum(ledgerno)
-xchar ledgerno;
+ledger_to_dnum(xchar ledgerno)
 {
-    register int i;
+    int i;
 
     /* find i such that (i->base + 1) <= ledgerno <= (i->base + i->count) */
     for (i = 0; i < n_dgns; i++)
@@ -1172,8 +1137,7 @@ xchar ledgerno;
 
 /* return the level of the dungeon this ledgerno exists in */
 xchar
-ledger_to_dlev(ledgerno)
-xchar ledgerno;
+ledger_to_dlev(xchar ledgerno)
 {
     return (xchar) (ledgerno
                     - dungeons[ledger_to_dnum(ledgerno)].ledger_start);
@@ -1182,16 +1146,14 @@ xchar ledgerno;
 /* returns the depth of a level, in floors below the surface
    (note levels in different dungeons can have the same depth) */
 schar
-depth(lev)
-d_level *lev;
+depth(d_level *lev)
 {
     return (schar) (dungeons[lev->dnum].depth_start + lev->dlevel - 1);
 }
 
 /* are "lev1" and "lev2" actually the same? */
 boolean
-on_level(lev1, lev2)
-d_level *lev1, *lev2;
+on_level(d_level *lev1, d_level *lev2)
 {
     return (boolean) (lev1->dnum == lev2->dnum
                       && lev1->dlevel == lev2->dlevel);
@@ -1199,8 +1161,7 @@ d_level *lev1, *lev2;
 
 /* is this level referenced in the special level chain? */
 s_level *
-Is_special(lev)
-d_level *lev;
+Is_special(d_level *lev)
 {
     s_level *levtmp;
 
@@ -1216,8 +1177,7 @@ d_level *lev;
  * branch.  Otherwise, return null.
  */
 branch *
-Is_branchlev(lev)
-d_level *lev;
+Is_branchlev(d_level *lev)
 {
     branch *curr;
 
@@ -1229,8 +1189,7 @@ d_level *lev;
 }
 
 branch*
-get_current_branch(lev)
-d_level* lev;
+get_current_branch(d_level *lev)
 {
     if (!lev || lev->dnum == main_dungeon_dnum)
         return (branch*)0;
@@ -1245,8 +1204,7 @@ d_level* lev;
 
 /* returns True iff the branch 'lev' is in a branch which builds up */
 boolean
-builds_up(lev)
-d_level *lev;
+builds_up(d_level *lev)
 {
     dungeon *dptr = &dungeons[lev->dnum];
     /*
@@ -1259,8 +1217,7 @@ d_level *lev;
 
 /* goto the next level (or appropriate dungeon) */
 void
-next_level(at_stairs)
-boolean at_stairs;
+next_level(boolean at_stairs)
 {
     if (at_stairs && u.ux == sstairs.sx && u.uy == sstairs.sy) {
         /* Taking a down dungeon branch. */
@@ -1277,14 +1234,13 @@ boolean at_stairs;
 
 /* goto the previous level (or appropriate dungeon) */
 void
-prev_level(at_stairs)
-boolean at_stairs;
+prev_level(boolean at_stairs)
 {
     if (at_stairs && u.ux == sstairs.sx && u.uy == sstairs.sy) {
         /* Taking an up dungeon branch. */
         /* KMH -- Upwards branches are okay if not level 1 */
         /* (Just make sure it doesn't go above depth 1) */
-        if (!u.uz.dnum && u.uz.dlevel == 1 && !u.uhave.amulet)
+        if (!u.uz.dnum && u.uz.dlevel == 1 && !is_uhave_amulet())
             done(ESCAPED);
         else
             goto_level(&sstairs.tolev, at_stairs, FALSE, FALSE, FALSE);
@@ -1298,14 +1254,14 @@ boolean at_stairs;
 }
 
 void
-u_on_newpos(x, y)
-int x, y;
+u_on_newpos(int x, int y)
 {
     u.ux = x;
     u.uy = y;
 #ifdef CLIPPING
     cliparound(u.ux, u.uy, TRUE);
 #endif
+    u.uundetected = 0; /* relocating reveals a hidden hero */
     /* ridden steed always shares hero's location */
     if (u.usteed)
         u.usteed->mx = u.ux, u.usteed->my = u.uy;
@@ -1317,10 +1273,10 @@ int x, y;
 
 /* place you on a random location when arriving on a level */
 void
-u_on_rndspot(upflag)
-int upflag;
+u_on_rndspot(int upflag)
 {
     int up = (upflag & 1), was_in_W_tower = (upflag & 2);
+    debugprint_pos();
 
     /*
      * Place the hero at a random location within the relevant region.
@@ -1350,9 +1306,9 @@ int upflag;
 
 /* place you on the special staircase */
 void
-u_on_sstairs(upflag)
-int upflag;
+u_on_sstairs(int upflag)
 {
+    debugprint_pos();
     if (sstairs.sx)
         u_on_newpos(sstairs.sx, sstairs.sy);
     else
@@ -1361,8 +1317,9 @@ int upflag;
 
 /* place you on upstairs (or special equivalent) */
 void
-u_on_upstairs()
+u_on_upstairs(void)
 {
+    debugprint_pos();
     if (xupstair)
         u_on_newpos(xupstair, yupstair);
     else
@@ -1371,8 +1328,9 @@ u_on_upstairs()
 
 /* place you on dnstairs (or special equivalent) */
 void
-u_on_dnstairs()
+u_on_dnstairs(void)
 {
+    debugprint_pos();
     if (xdnstair)
         u_on_newpos(xdnstair, ydnstair);
     else
@@ -1380,8 +1338,7 @@ u_on_dnstairs()
 }
 
 boolean
-On_stairs(x, y)
-xchar x, y;
+On_stairs(xchar x, xchar y)
 {
     return (boolean) ((x == xupstair && y == yupstair)
                       || (x == xdnstair && y == ydnstair)
@@ -1391,17 +1348,15 @@ xchar x, y;
 }
 
 boolean
-Is_botlevel(lev)
-d_level *lev;
+Is_botlevel(d_level *lev)
 {
     return (boolean) (lev->dlevel == dungeons[lev->dnum].num_dunlevs);
 }
 
 boolean
-Can_dig_down(lev)
-d_level *lev;
+Can_dig_down(d_level *lev)
 {
-    return (boolean) (!level.flags.hardfloor
+    return (boolean) (!is_levflag_hardfloor(&level.flags)
                       && !Is_botlevel(lev)
                       && !Invocation_lev(lev));
 }
@@ -1412,8 +1367,7 @@ d_level *lev;
  * both digging and falling.
  */
 boolean
-Can_fall_thru(lev)
-d_level *lev;
+Can_fall_thru(d_level *lev)
 {
     return (boolean) (Can_dig_down(lev) || Is_stronghold(lev));
 }
@@ -1425,9 +1379,7 @@ d_level *lev;
  * Checks for amulets and such must be done elsewhere.
  */
 boolean
-Can_rise_up(x, y, lev)
-int x, y;
-d_level *lev;
+Can_rise_up(int x, int y, d_level *lev)
 {
     /* can't rise up from inside the top of the Wizard's tower */
     /* KMH -- or in sokoban */
@@ -1441,8 +1393,7 @@ d_level *lev;
 }
 
 boolean
-has_ceiling(lev)
-d_level *lev;
+has_ceiling(d_level *lev)
 {
     /* [what about level 1 of the quest?] */
     return (boolean) (!Is_airlevel(lev) && !Is_waterlevel(lev));
@@ -1461,19 +1412,14 @@ d_level *lev;
  */
 
 void
-get_level(newlevel, levnum)
-d_level *newlevel;
-int levnum;
+get_level(d_level *newlevel, int levnum)
 {
     xchar dgn = u.uz.dnum;
     get_level_in_dungeon(newlevel, levnum, dgn);
 }
 
 void
-get_level_in_dungeon(newlevel, levnum, dgn)
-d_level *newlevel;
-int levnum;
-xchar dgn;
+get_level_in_dungeon(d_level *newlevel, int levnum, xchar dgn)
 {
     branch *br;
 
@@ -1521,40 +1467,35 @@ xchar dgn;
 
 /* are you in the quest dungeon? */
 boolean
-In_quest(lev)
-d_level *lev;
+In_quest(d_level *lev)
 {
     return (boolean) (lev->dnum == quest_dnum);
 }
 
 /* are you in the mines dungeon? */
 boolean
-In_mines(lev)
-d_level *lev;
+In_mines(d_level *lev)
 {
     return (boolean) (lev->dnum == mines_dnum);
 }
 
 /* are you in the modron level? */
 boolean
-In_modron_level(lev)
-d_level* lev;
+In_modron_level(d_level *lev)
 {
     return (boolean)(lev->dnum == modron_dnum);
 }
 
 /* are you in the bovine level? */
 boolean
-In_bovine_level(lev)
-d_level* lev;
+In_bovine_level(d_level *lev)
 {
     return (boolean)(lev->dnum == bovine_dnum);
 }
 
 /* are you in the large circular dungeon level? */
 boolean
-In_large_circular_dgn_level(lev)
-d_level* lev;
+In_large_circular_dgn_level(d_level *lev)
 {
     return (boolean)(lev->dnum == large_circular_dgn_dnum);
 }
@@ -1568,8 +1509,7 @@ d_level* lev;
  *      + Field end2 is the "child" dungeon.
  */
 branch *
-dungeon_branch(s)
-const char *s;
+dungeon_branch(const char *s)
 {
     branch *br;
     xchar dnum;
@@ -1596,8 +1536,7 @@ const char *s;
  * Assumes that end1 is always the "parent".
  */
 boolean
-at_dgn_entrance(s)
-const char *s;
+at_dgn_entrance(const char *s)
 {
     branch *br;
 
@@ -1607,16 +1546,14 @@ const char *s;
 
 /* is `lev' part of Vlad's tower? */
 boolean
-In_V_tower(lev)
-d_level *lev;
+In_V_tower(d_level *lev)
 {
     return (boolean) (lev->dnum == tower_dnum);
 }
 
 /* is `lev' a level containing the Wizard's tower? */
 boolean
-On_W_tower_level(lev)
-d_level *lev;
+On_W_tower_level(d_level *lev)
 {
     return (boolean) (Is_wiz1_level(lev)
                       || Is_wiz2_level(lev)
@@ -1625,9 +1562,7 @@ d_level *lev;
 
 /* is <x,y> of `lev' inside the Wizard's tower? */
 boolean
-In_W_tower(x, y, lev)
-int x, y;
-d_level *lev;
+In_W_tower(int x, int y, d_level *lev)
 {
     if (!On_W_tower_level(lev))
         return FALSE;
@@ -1646,16 +1581,14 @@ d_level *lev;
 
 /* are you in one of the Hell levels? */
 boolean
-In_hell(lev)
-d_level *lev;
+In_hell(d_level *lev)
 {
     return (boolean) (dungeons[lev->dnum].flags.hellish);
 }
 
 /* sets *lev to be the gateway to Gehennom... */
 void
-find_hell(lev)
-d_level *lev;
+find_hell(d_level *lev)
 {
     lev->dnum = gehennom_dnum; // valley_level.dnum;
     lev->dlevel = 1;
@@ -1663,8 +1596,7 @@ d_level *lev;
 
 /* go directly to hell... */
 void
-goto_hell(at_stairs, falling)
-boolean at_stairs, falling;
+goto_hell(boolean at_stairs, boolean falling)
 {
     d_level lev;
 
@@ -1674,8 +1606,7 @@ boolean at_stairs, falling;
 
 /* equivalent to dest = source */
 void
-assign_level(dest, src)
-d_level *dest, *src;
+assign_level(d_level *dest, d_level *src)
 {
     dest->dnum = src->dnum;
     dest->dlevel = src->dlevel;
@@ -1683,9 +1614,7 @@ d_level *dest, *src;
 
 /* dest = src + rn1(range) */
 void
-assign_rnd_level(dest, src, range)
-d_level *dest, *src;
-int range;
+assign_rnd_level(d_level *dest, d_level *src, int range)
 {
     dest->dnum = src->dnum;
     dest->dlevel = src->dlevel + ((range > 0) ? rnd(range) : -rnd(-range));
@@ -1697,8 +1626,7 @@ int range;
 }
 
 int
-induced_align(pct)
-int pct;
+induced_align(int pct)
 {
     s_level *lev = Is_special(&u.uz);
     aligntyp al;
@@ -1716,8 +1644,7 @@ int pct;
 }
 
 boolean
-Invocation_lev(lev)
-d_level *lev;
+Invocation_lev(d_level *lev)
 {
     return (boolean) (In_hell(lev)
                       && lev->dlevel == dungeons[lev->dnum].num_dunlevs - 1);
@@ -1727,7 +1654,7 @@ d_level *lev;
  * dependent on the location in the dungeon (eg. monster creation).
  */
 xchar
-level_difficulty()
+level_difficulty(void)
 {
     int res;
 
@@ -1736,7 +1663,7 @@ level_difficulty()
     {
         res = deepest_lev_reached(FALSE);  //2 * depth(&sanctum_level); //ulevel removed, depth doubled from before
     } 
-    else if (u.uhave.amulet) 
+    else if (is_uhave_amulet()) 
     {
         res = deepest_lev_reached(FALSE); // 2 * deepest_lev_reached(FALSE) - depth(&u.uz);
     } 
@@ -1793,8 +1720,7 @@ level_difficulty()
  * Recognized levels are as shown by print_dungeon().
  */
 schar
-lev_by_name(nam)
-const char *nam;
+lev_by_name(const char *nam)
 {
     schar lev = 0;
     s_level *slev = (s_level *)0;
@@ -1880,9 +1806,8 @@ const char *nam;
     return lev;
 }
 
-STATIC_OVL boolean
-unplaced_floater(dptr)
-struct dungeon *dptr;
+static boolean
+unplaced_floater(struct dungeon *dptr)
 {
     branch *br;
     int idx = (int) (dptr - dungeons);
@@ -1896,10 +1821,8 @@ struct dungeon *dptr;
     return FALSE;
 }
 
-STATIC_OVL boolean
-unreachable_level(lvl_p, unplaced)
-d_level *lvl_p;
-boolean unplaced;
+static boolean
+unreachable_level(d_level *lvl_p, boolean unplaced)
 {
     s_level *dummy;
 
@@ -1912,13 +1835,8 @@ boolean unplaced;
     return FALSE;
 }
 
-STATIC_OVL void
-tport_menu(win, entry, lchoices, lvl_p, unreachable)
-winid win;
-char *entry;
-struct lchoice *lchoices;
-d_level *lvl_p;
-boolean unreachable;
+static void
+tport_menu(winid win, char *entry, struct lchoice *lchoices, d_level *lvl_p, boolean unreachable)
 {
     char tmpbuf[BUFSZ];
     anything any;
@@ -1950,9 +1868,8 @@ boolean unreachable;
 }
 
 /* Convert a branch type to a string usable by print_dungeon(). */
-STATIC_OVL const char *
-br_string(type)
-int type;
+static const char *
+br_string(int type)
 {
     static const char Portal[] = "Portal";
     static const char Connection[] = "Connection";
@@ -1973,22 +1890,15 @@ int type;
     return _Unknown;
 }
 
-STATIC_OVL char
-chr_u_on_lvl(dlev)
-d_level *dlev;
+static char
+chr_u_on_lvl(d_level *dlev)
 {
     return u.uz.dnum == dlev->dnum && u.uz.dlevel == dlev->dlevel ? '*' : ' ';
 }
 
 /* Print all child branches between the lower and upper bounds. */
-STATIC_OVL void
-print_branch(win, dnum, lower_bound, upper_bound, bymenu, lchoices_p)
-winid win;
-int dnum;
-int lower_bound;
-int upper_bound;
-boolean bymenu;
-struct lchoice *lchoices_p;
+static void
+print_branch(winid win, int dnum, int lower_bound, int upper_bound, boolean bymenu, struct lchoice *lchoices_p)
 {
     branch *br;
     char buf[BUFSZ];
@@ -2012,10 +1922,7 @@ struct lchoice *lchoices_p;
 
 /* Print available dungeon information. */
 schar
-print_dungeon(bymenu, rlev, rdgn)
-boolean bymenu;
-schar *rlev;
-xchar *rdgn;
+print_dungeon(boolean bymenu, schar *rlev, xchar *rdgn)
 {
     int i, last_level, nlev;
     char buf[BUFSZ];
@@ -2029,7 +1936,7 @@ xchar *rdgn;
     winid win = create_nhwindow(NHW_MENU);
 
     if (bymenu) {
-        start_menu_ex(win, GHMENU_STYLE_DUNGEON_OVERVIEW);
+        start_menu_style(win, GHMENU_STYLE_DUNGEON_OVERVIEW);
         lchoices.idx = 0;
         lchoices.menuletter = 'a';
     }
@@ -2173,9 +2080,7 @@ xchar *rdgn;
  * teleport or via the Eye.
  */
 void
-recbranch_mapseen(source, dest)
-d_level *source;
-d_level *dest;
+recbranch_mapseen(d_level *source, d_level *dest)
 {
     mapseen *mptr;
     branch *br;
@@ -2207,8 +2112,7 @@ d_level *dest;
 }
 
 char *
-get_annotation(lev)
-d_level *lev;
+get_annotation(d_level *lev)
 {
     mapseen *mptr;
 
@@ -2219,7 +2123,7 @@ d_level *lev;
 
 /* #annotate command - add a custom name to the current level */
 int
-donamelevel()
+donamelevel(void)
 {
     mapseen *mptr;
     char nbuf[BUFSZ]; /* Buffer for response */
@@ -2228,21 +2132,24 @@ donamelevel()
         return 0;
 
     nbuf[0] = '\0';
-#ifdef EDIT_GETLIN
-    if (mptr->custom) {
+    if (mptr->custom)
+    {
         Strncpy(nbuf, mptr->custom, BUFSZ);
         nbuf[BUFSZ - 1] = '\0';
     }
-#else
-    if (mptr->custom) {
+#ifndef EDIT_GETLIN
+    if (mptr->custom)
+    {
         char tmpbuf[BUFSZ];
 
         Sprintf(tmpbuf, "Replace annotation \"%.30s%s\" with?", mptr->custom,
                 (strlen(mptr->custom) > 30) ? "..." : "");
-        getlin(tmpbuf, nbuf);
-    } else
+        getlin_ex(GETLINE_GENERAL_PREFILLED, ATR_NONE, NO_COLOR, tmpbuf, nbuf, (char *) 0, (char *) 0, (char *) 0);
+    }
+    else
 #endif
-        getlin("What do you want to call this dungeon level?", nbuf);
+        getlin_ex(GETLINE_GENERAL_PREFILLED, ATR_NONE, NO_COLOR, "What do you want to call this dungeon level?", nbuf,
+                  (char *) 0, (char *) 0, (char *) 0);
 
     /* empty input or ESC means don't add or change annotation;
        space-only means discard current annotation without adding new one */
@@ -2268,8 +2175,7 @@ donamelevel()
 
 /* find the particular mapseen object in the chain; may return null */
 mapseen *
-find_mapseen(lev)
-d_level *lev;
+find_mapseen(d_level *lev)
 {
     mapseen *mptr;
 
@@ -2280,9 +2186,131 @@ d_level *lev;
     return mptr;
 }
 
-STATIC_OVL mapseen *
-find_mapseen_by_str(s)
-const char *s;
+/* Does the overview record the branch joining levels 'here' and 'there'?
+   The record is kept on the level a branch starts from, whichever of the
+   two that is, and only once the hero has travelled the branch; see
+   recbranch_mapseen().  Forgetting that level clears it. */
+static boolean
+overview_knows_branch(d_level *here, d_level *there)
+{
+    mapseen *mptr;
+
+    if ((mptr = find_mapseen(here)) != 0 && mptr->br
+        && on_level(&mptr->br->end2, there))
+        return TRUE;
+    if ((mptr = find_mapseen(there)) != 0 && mptr->br
+        && on_level(&mptr->br->end2, here))
+        return TRUE;
+    return FALSE;
+}
+
+/* AI snapshot text for a staircase or ladder leading out of the dungeon
+   on dungeon level 1, chosen by whether the hero holds the Amulet. */
+static void
+ai_stair_out_of_dungeon_text(char *outbuf)
+{
+    Strcpy(outbuf, is_uhave_amulet()
+           ? " out of the dungeon"
+           : " out of the dungeon (climbing it without the Amulet"
+             " of Yendor ends the game)");
+}
+
+/* For the AI snapshot's map legend: where the staircase or ladder at <x,y>
+   of the current level leads, as text to follow its description, or an
+   empty string.  Says only what the overview and the staircase's own tile
+   already show.  A staircase or ladder symbol displayed where the level
+   has no such feature at that spot is answered from the symbol's own
+   up/down direction instead, so what is printed does not depend on
+   whether the feature is real.  The order of the tests follows
+   next_level() and prev_level(). */
+void
+ai_stair_destination_text(int x, int y, int sym, char *outbuf)
+{
+    d_level dest;
+    mapseen *mptr;
+    char descbuf[BUFSZ];
+
+    *outbuf = '\0';
+    if (In_endgame(&u.uz))
+        return;
+
+    if (sstairs.sx && x == sstairs.sx && y == sstairs.sy)
+    {
+        if (sstairs.up && !u.uz.dnum && u.uz.dlevel == 1)
+        {
+            ai_stair_out_of_dungeon_text(outbuf);
+            return;
+        }
+        dest = sstairs.tolev;
+    }
+    else if ((xupstair && x == xupstair && y == yupstair)
+             || (xupladder && x == xupladder && y == yupladder))
+    {
+        dest.dnum = u.uz.dnum;
+        dest.dlevel = u.uz.dlevel - 1;
+    }
+    else if ((xdnstair && x == xdnstair && y == ydnstair)
+             || (xdnladder && x == xdnladder && y == ydnladder))
+    {
+        dest.dnum = u.uz.dnum;
+        dest.dlevel = u.uz.dlevel + 1;
+    }
+    else if (sym == S_upstair || sym == S_upladder)
+    {
+        if (!u.uz.dnum && u.uz.dlevel == 1)
+        {
+            ai_stair_out_of_dungeon_text(outbuf);
+            return;
+        }
+        dest.dnum = u.uz.dnum;
+        dest.dlevel = u.uz.dlevel - 1;
+    }
+    else if (sym == S_dnstair || sym == S_dnladder)
+    {
+        dest.dnum = u.uz.dnum;
+        dest.dlevel = u.uz.dlevel + 1;
+    }
+    else
+        return;
+
+    if (dest.dlevel < 1 || dest.dlevel > dunlevs_in_dungeon(&dest)
+        || In_endgame(&dest))
+        return;
+
+    /* a record the hero has lost counts as no record */
+    mptr = find_mapseen(&dest);
+    if (mptr && (is_msflag_forgot(&mptr->flags)
+                 || is_msflag_unreachable(&mptr->flags)))
+        mptr = (mapseen *) 0;
+
+    if (dest.dnum != u.uz.dnum)
+    {
+        /* where a branch leads is known only once it has been travelled */
+        if (!overview_knows_branch(&u.uz, &dest))
+        {
+            Strcpy(outbuf, " to another dungeon branch");
+            return;
+        }
+        Sprintf(outbuf, " to %s, Level %d", dungeons[dest.dnum].dname,
+                overview_depthstart(dest.dnum) + dest.dlevel - 1);
+    }
+    else
+    {
+        Sprintf(outbuf, " to Level %d",
+                overview_depthstart(dest.dnum) + dest.dlevel - 1);
+    }
+
+    /* the name only where the overview prints the level */
+    if (mptr && interest_mapseen(mptr))
+    {
+        overview_level_description(mptr, TRUE, descbuf);
+        if (*descbuf)
+            Sprintf(eos(outbuf), " (%.80s)", descbuf);
+    }
+}
+
+static mapseen *
+find_mapseen_by_str(const char *s)
 {
     mapseen *mptr;
 
@@ -2295,8 +2323,7 @@ const char *s;
 
 
 void
-forget_mapseen(ledger_num)
-int ledger_num;
+forget_mapseen(int ledger_num)
 {
     mapseen *mptr;
     struct cemetery *bp;
@@ -2308,7 +2335,7 @@ int ledger_num;
 
     /* if not found, then nothing to forget */
     if (mptr) {
-        mptr->flags.forgot = 1;
+        set_msflag_forgot(&mptr->flags, 1);
         mptr->br = (branch *) 0;
 
         /* custom names are erased, not just forgotten until revisited */
@@ -2324,8 +2351,7 @@ int ledger_num;
 }
 
 void
-rm_mapseen(ledger_num)
-int ledger_num;
+rm_mapseen(int ledger_num)
 {
     mapseen *mptr, *mprev = (mapseen *)0;
     struct cemetery *bp, *bpnext;
@@ -2356,10 +2382,8 @@ int ledger_num;
     }
 }
 
-STATIC_OVL void
-save_mapseen(fd, mptr)
-int fd;
-mapseen *mptr;
+static void
+save_mapseen(int fd, mapseen *mptr)
 {
     branch *curr;
     int brindx;
@@ -2379,9 +2403,8 @@ mapseen *mptr;
     savecemetery(fd, WRITE_SAVE, &mptr->final_resting_place);
 }
 
-STATIC_OVL mapseen *
-load_mapseen(fd)
-int fd;
+static mapseen *
+load_mapseen(int fd)
 {
     int branchnum, brindx;
     mapseen *load;
@@ -2415,11 +2438,7 @@ int fd;
 
 /* to support '#stats' wizard-mode command */
 void
-overview_stats(win, statsfmt, total_count, total_size)
-winid win;
-const char *statsfmt;
-int64_t* total_count;
-size_t* total_size;
+overview_stats(winid win, const char *statsfmt, int64_t *total_count, size_t *total_size)
 {
     char buf[BUFSZ], hdrbuf[QBUFSZ];
     int64_t ocount, bcount, acount;
@@ -2466,8 +2485,7 @@ size_t* total_size;
  * ignore such levels, end of game disclosure will include them.]
  */
 void
-remdun_mapseen(dnum)
-int dnum;
+remdun_mapseen(int dnum)
 {
     mapseen *mptr, **mptraddr;
 
@@ -2475,7 +2493,7 @@ int dnum;
     while ((mptr = *mptraddr) != 0) {
         if (mptr->lev.dnum == dnum) {
 #if 1 /* use this... */
-            mptr->flags.unreachable = 1;
+            set_msflag_unreachable(&mptr->flags, 1);
         }
 #else /* old deletion code */
             *mptraddr = mptr->next;
@@ -2491,8 +2509,7 @@ int dnum;
 }
 
 void
-init_mapseen(lev)
-d_level *lev;
+init_mapseen(d_level *lev)
 {
     /* Create a level and insert in "sorted" order.  This is an insertion
      * sort first by dungeon (in order of discovery) and then by level number.
@@ -2534,20 +2551,19 @@ d_level *lev;
   /* || (feat).water || (feat).ice || (feat).lava */
 
 /* returns true if this level has something interesting to print out */
-STATIC_OVL boolean
-interest_mapseen(mptr)
-mapseen *mptr;
+static boolean
+interest_mapseen(mapseen *mptr)
 {
     if (on_level(&u.uz, &mptr->lev))
         return TRUE;
-    if (mptr->flags.unreachable || mptr->flags.forgot)
+    if (is_msflag_unreachable(&mptr->flags) || is_msflag_forgot(&mptr->flags))
         return FALSE;
     /* level is of interest if it has an auto-generated annotation */
-    if (mptr->flags.oracle || mptr->flags.bigroom || mptr->flags.roguelevel
-        || mptr->flags.castle || mptr->flags.valley || mptr->flags.msanctum || mptr->flags.special_level
-        || mptr->flags.quest_summons || mptr->flags.questing
-        || mptr->flags.modron_hint_shown || mptr->flags.yacc_hint_shown || mptr->flags.quantum_hint_shown 
-        || mptr->flags.lost_world_hint_shown)
+    if (is_msflag_oracle(&mptr->flags) || is_msflag_bigroom(&mptr->flags) || is_msflag_roguelevel(&mptr->flags)
+        || is_msflag_castle(&mptr->flags) || is_msflag_valley(&mptr->flags) || is_msflag_msanctum(&mptr->flags) || is_msflag_special_level(&mptr->flags)
+        || is_msflag_quest_summons(&mptr->flags) || is_msflag_questing(&mptr->flags)
+        || is_msflag_modron_hint_shown(&mptr->flags) || is_msflag_yacc_hint_shown(&mptr->flags) || is_msflag_quantum_hint_shown(&mptr->flags) 
+        || is_msflag_lost_world_hint_shown(&mptr->flags))
         return TRUE;
     /* when in Sokoban, list all sokoban levels visited; when not in it,
        list any visited Sokoban level which remains unsolved (will usually
@@ -2555,7 +2571,7 @@ mapseen *mptr;
        climb out on the far side on the first Sokoban level; also, wizard
        mode overrides teleport restrictions) */
     if (In_sokoban(&mptr->lev)
-        && (In_sokoban(&u.uz) || !mptr->flags.sokosolved))
+        && (In_sokoban(&u.uz) || !is_msflag_sokosolved(&mptr->flags)))
         return TRUE;
     /* when in the endgame, list all endgame levels visited, whether they
        have annotations or not, so that #overview doesn't become extremely
@@ -2568,7 +2584,7 @@ mapseen *mptr;
        or is the furthest level reached in its branch */
     return (boolean) (INTEREST(mptr->feat)
                       || (mptr->final_resting_place
-                          && (mptr->flags.knownbones || wizard))
+                          && (is_msflag_knownbones(&mptr->flags) || wizard))
                       || mptr->custom || mptr->br
                       || (mptr->lev.dlevel
                           == dungeons[mptr->lev.dnum].dunlev_ureached));
@@ -2576,7 +2592,7 @@ mapseen *mptr;
 
 /* recalculate mapseen for the current level */
 void
-recalc_mapseen(VOID_ARGS)
+recalc_mapseen(void)
 {
     mapseen *mptr;
     struct monst *mtmp = (struct monst*)0;
@@ -2595,9 +2611,10 @@ recalc_mapseen(VOID_ARGS)
 
     /* reset all features; mptr->feat.* = 0; */
     (void) memset((genericptr_t) &mptr->feat, 0, sizeof mptr->feat);
+    mptr->flags.bitflags &= ~(MSFLAG_SHOPKIND_MASK | MSFLAG_SHOP_UNTENDED);
     /* reset most flags; some level-specific ones are left as-is */
-    if (mptr->flags.unreachable) {
-        mptr->flags.unreachable = 0; /* reached it; Eye of the Aethiopica? */
+    if is_msflag_unreachable(&(mptr->flags)) {
+        set_msflag_unreachable(&mptr->flags, 0); /* reached it; Eye of the Aethiopica? */
         if (In_quest(&u.uz)) {
             mapseen *mptrtmp = mapseenchn;
 
@@ -2606,40 +2623,40 @@ recalc_mapseen(VOID_ARGS)
                data for all quest levels, not just the one we're on now */
             do {
                 if (mptrtmp->lev.dnum == mptr->lev.dnum)
-                    mptrtmp->flags.unreachable = 0;
+                    set_msflag_unreachable(&mptrtmp->flags, 0);
                 mptrtmp = mptrtmp->next;
             } while (mptrtmp);
         }
     }
-    mptr->flags.knownbones = 0;
-    mptr->flags.sokosolved = In_sokoban(&u.uz) && !Sokoban;
-    /* mptr->flags.bigroom retains previous value when hero can't see */
+    set_msflag_knownbones(&mptr->flags, 0);
+    set_msflag_sokosolved(&mptr->flags, In_sokoban(&u.uz) && !Sokoban);
+    /* is_msflag_bigroom(&mptr->flags) retains previous value when hero can't see */
     if (!Blind)
-        mptr->flags.bigroom = Is_bigroom(&u.uz);
-    else if (mptr->flags.forgot)
-        mptr->flags.bigroom = 0;
-    mptr->flags.roguelevel = Is_really_rogue_level(&u.uz);
-    mptr->flags.oracle = 0; /* recalculated during room traversal below */
-    mptr->flags.castletune = 0;
-    /* flags.castle, flags.valley, flags.msanctum, mptr->flags.special_level retain previous value */
-    mptr->flags.forgot = 0;
+        set_msflag_bigroom(&mptr->flags, Is_bigroom(&u.uz));
+    else if is_msflag_forgot(&(mptr->flags))
+        set_msflag_bigroom(&mptr->flags, 0);
+    set_msflag_roguelevel(&mptr->flags, Is_really_rogue_level(&u.uz));
+    set_msflag_oracle(&mptr->flags, 0); /* recalculated during room traversal below */
+    set_msflag_castletune(&mptr->flags, 0);
+    /* flags.castle, flags.valley, flags.msanctum, is_msflag_special_level(&mptr->flags) retain previous value */
+    set_msflag_forgot(&mptr->flags, 0);
     /* flags.quest_summons disabled once quest finished */
-    mptr->flags.quest_summons = (at_dgn_entrance("The Quest")
-                                 && u.uevent.qcalled
-                                 && !(u.uevent.qcompleted
-                                      || u.uevent.qexpelled
-                                      || quest_status.leader_is_dead));
-    mptr->flags.questing = (on_level(&u.uz, &qstart_level)
-                            && quest_status.got_quest);
-    mptr->flags.modron_hint_shown = (at_dgn_entrance("Plane of the Modron") && u.uevent.modron_portal_hint && !u.uevent.modron_plane_entered);
-    mptr->flags.yacc_hint_shown = (at_dgn_entrance("Hellish Pastures") && u.uevent.bovine_portal_hint && !u.uevent.hellish_pastures_entered);
-    mptr->flags.quantum_hint_shown = (at_dgn_entrance("The Large Circular Dungeon") && u.uevent.quantum_portal_hint && !u.uevent.large_circular_dgn_entered);
+    set_msflag_quest_summons(&mptr->flags, (at_dgn_entrance("The Quest")
+                                 && is_uevent_qcalled()
+                                 && !(is_uevent_qcompleted()
+                                      || is_uevent_qexpelled()
+                                      || is_qstatus_leader_is_dead())));
+    set_msflag_questing(&mptr->flags, (on_level(&u.uz, &qstart_level)
+                            && is_qstatus_got_quest()));
+    set_msflag_modron_hint_shown(&mptr->flags, (at_dgn_entrance("Plane of the Modron") && is_uevent_modron_portal_hint() && !is_uevent_modron_plane_entered()));
+    set_msflag_yacc_hint_shown(&mptr->flags, (at_dgn_entrance("Hellish Pastures") && is_uevent_bovine_portal_hint() && !is_uevent_hellish_pastures_entered()));
+    set_msflag_quantum_hint_shown(&mptr->flags, (at_dgn_entrance("The Large Circular Dungeon") && is_uevent_quantum_portal_hint() && !is_uevent_large_circular_dgn_entered()));
 
     debugprint_pos();
     /* track rooms the hero is in */
     for (i = 0; i < SIZE(u.urooms); ++i) {
         if (!u.urooms[i])
-            continue;
+            break;
 
         ridx = u.urooms[i] - ROOMOFFSET;
         mptr->msrooms[ridx].seen = 1;
@@ -2665,10 +2682,16 @@ recalc_mapseen(VOID_ARGS)
     {
         if (mptr->msrooms[i].seen) 
         {
-            if (rooms[i].rtype >= SHOPBASE) 
+            if (rooms[i].rtype >= SHOPBASE || rooms[i].rtype == DESERTEDSHOP)
             {
-                if (mptr->msrooms[i].untended)
-                    mptr->feat.shoptype = DESERTEDSHOP;
+                /* a deserted shop is listed as an untended shop of the kind
+                   it was stocked as, which its rsubtype holds */
+                boolean deserted = (rooms[i].rtype == DESERTEDSHOP);
+                boolean untended = (deserted || mptr->msrooms[i].untended);
+                int kind = deserted ? rooms[i].rsubtype : rooms[i].rtype;
+
+                if (untended)
+                    mptr->feat.shoptype = UNTENDED_SHOP_TYPE;
                 else if (!mptr->feat.nshop)
                     mptr->feat.shoptype = rooms[i].rtype;
                 else if (mptr->feat.shoptype != (unsigned) rooms[i].rtype)
@@ -2676,7 +2699,11 @@ recalc_mapseen(VOID_ARGS)
                 count = mptr->feat.nshop + 1;
                 if (count <= 3)
                     mptr->feat.nshop = count;
-            } 
+                if (kind >= SHOPBASE && kind <= MAXRTYPE)
+                    mptr->flags.bitflags |= msflag_shopkind_bit(kind);
+                if (untended)
+                    mptr->flags.bitflags |= MSFLAG_SHOP_UNTENDED;
+            }
             else if (rooms[i].rtype == TEMPLE) 
             {
                 /* altar and temple alignment handled below */
@@ -2707,7 +2734,7 @@ recalc_mapseen(VOID_ARGS)
             }
             else if (rooms[i].orig_rtype == DELPHI)
             {
-                mptr->flags.oracle = 1;
+                set_msflag_oracle(&mptr->flags, 1);
             }
         }
     }
@@ -2732,7 +2759,7 @@ recalc_mapseen(VOID_ARGS)
      */
     for (x = 1; x < COLNO; x++) {
         for (y = 0; y < ROWNO; y++) {
-            if (cansee(x, y) || (x == u.ux && y == u.uy && !Levitation)) {
+            if (cansee(x, y) || (x == u.ux && y == u.uy && !Levitating)) {
                 ltyp = levl[x][y].typ;
                 if (ltyp == DRAWBRIDGE_UP)
                     ltyp = db_under_typ(levl[x][y].drawbridgemask);
@@ -2845,7 +2872,7 @@ recalc_mapseen(VOID_ARGS)
                      */
                     for (ty = max(0, y - 1); ty <= min(ROWNO, y + 1); ++ty)
                         if (isok(tx, ty) && IS_THRONE(levl[tx][ty].typ)) {
-                            mptr->flags.ludios = 1;
+                            set_msflag_ludios(&mptr->flags, 1);
                             break;
                         }
                     break;
@@ -2856,7 +2883,10 @@ recalc_mapseen(VOID_ARGS)
             case DBWALL:
             case DRAWBRIDGE_DOWN:
                 if (Is_stronghold(&u.uz))
-                    mptr->flags.castle = 1, mptr->flags.castletune = 1;
+                {
+                    set_msflag_castle(&mptr->flags, 1);
+                    set_msflag_castletune(&mptr->flags, 1);
+                }
                 break;
             default:
                 break;
@@ -2902,7 +2932,7 @@ recalc_mapseen(VOID_ARGS)
     for (bp = mptr->final_resting_place; bp; bp = bp->next)
         if (lastseentyp[bp->frpx][bp->frpy]) {
             bp->bonesknown = TRUE;
-            mptr->flags.knownbones = 1;
+            set_msflag_knownbones(&mptr->flags, 1);
         }
 
 }
@@ -2911,21 +2941,19 @@ recalc_mapseen(VOID_ARGS)
 /* valley and sanctum levels get automatic annotation once temple is entered
  */
 void
-mapseen_temple(priest)
-struct monst *priest UNUSED; /* currently unused; might be useful someday */
+mapseen_temple(struct monst *priest UNUSED)
 {
     mapseen *mptr = find_mapseen(&u.uz);
 
     if (Is_valley(&u.uz))
-        mptr->flags.valley = 1;
+        set_msflag_valley(&mptr->flags, 1);
     else if (Is_sanctum(&u.uz))
-        mptr->flags.msanctum = 1;
+        set_msflag_msanctum(&mptr->flags, 1);
 }
 
 /* room entry message has just been delivered so learn room even if blind */
 void
-room_discovered(roomno)
-int roomno;
+room_discovered(int roomno)
 {
     mapseen *mptr = find_mapseen(&u.uz);
 
@@ -2934,18 +2962,20 @@ int roomno;
 
 /* #overview command */
 int
-dooverview()
+dooverview(void)
 {
     show_overview(0, 0);
     return 0;
 }
 
+/*
+ * Parameters:
+ *   why: 0 => #overview command, 1 or 2 => final disclosure (1: hero lived, 2: hero died)
+ *   reason: how hero died; used when disclosing end-of-game level
+ */
 /* called for #overview or for end of game disclosure */
 void
-show_overview(why, reason)
-int why;    /* 0 => #overview command,
-               1 or 2 => final disclosure (1: hero lived, 2: hero died) */
-int reason; /* how hero died; used when disclosing end-of-game level */
+show_overview(int why, int reason)
 {
     winid win;
     int lastdun = -1;
@@ -2954,24 +2984,33 @@ int reason; /* how hero died; used when disclosing end-of-game level */
     /* lazy initialization */
     (void) recalc_mapseen();
 
+    if (iflags.dumping_ai_snapshot)
+    {
+        putstr(0, ATR_TITLE, "Dungeon overview:");
+        putstr(0, ATR_NONE,
+            "Each branch's level range shows how far the hero has explored"
+            " it, not how deep the branch goes. The entries below are the"
+            " levels the hero remembers; a range does not mean every level"
+            " inside it was visited, and its last level is not necessarily"
+            " the branch's end.");
+    }
+
     win = create_nhwindow(NHW_MENU);
     /* show the endgame levels before the rest of the dungeon,
        so that the Planes (dnum 5-ish) come out above main dungeon (dnum 0) */
     if (In_endgame(&u.uz))
         traverse_mapseenchn(TRUE, win, why, reason, &lastdun);
     /* if game is over or we're not in the endgame yet, show the dungeon */
-    if (why > 0 || !In_endgame(&u.uz) || reason == SNAPSHOT)
+    if (why > 0 || !In_endgame(&u.uz) || reason == SNAPSHOT
+        || reason == SNAPSHOT_AI)
         traverse_mapseenchn(FALSE, win, why, reason, &lastdun);
     display_nhwindow(win, TRUE);
     destroy_nhwindow(win);
 }
 
 /* display endgame levels or non-endgame levels, not both */
-STATIC_OVL void
-traverse_mapseenchn(viewendgame, win, why, reason, lastdun_p)
-boolean viewendgame;
-winid win;
-int why, reason, *lastdun_p;
+static void
+traverse_mapseenchn(boolean viewendgame, winid win, int why, int reason, int *lastdun_p)
 {
     mapseen *mptr;
     boolean showheader;
@@ -2989,10 +3028,8 @@ int why, reason, *lastdun_p;
     }
 }
 
-STATIC_OVL const char *
-seen_string(x, obj)
-xchar x;
-const char *obj;
+static const char *
+seen_string(xchar x, const char *obj)
 {
     /* players are computer scientists: 0, 1, 2, n */
     switch (x) {
@@ -3011,13 +3048,12 @@ const char *obj;
 }
 
 /* better br_string */
-STATIC_OVL const char *
-br_string2(br)
-branch *br;
+static const char *
+br_string2(branch *br)
 {
     /* Special case: quest portal says closed if kicked from quest */
     boolean closed_portal = (br->end2.dnum == quest_dnum
-                             && u.uevent.qexpelled);
+                             && is_uevent_qexpelled());
 
     switch (br->type) {
     case BR_PORTAL:
@@ -3035,9 +3071,7 @@ branch *br;
 
 /* get the name of an endgame level; topten.c does something similar */
 const char *
-endgamelevelname(outbuf, indx)
-char *outbuf;
-int indx;
+endgamelevelname(char *outbuf, int indx)
 {
     const char *planename = 0;
 
@@ -3066,15 +3100,14 @@ int indx;
     return outbuf;
 }
 
-STATIC_OVL const char *
-shop_string(rtype)
-int rtype;
+static const char *
+shop_string(int rtype)
 {
     const char *str = "shop"; /* catchall */
 
     /* Yuck, redundancy...but shclass.name doesn't cut it as a noun */
     switch (rtype) {
-    case SHOPBASE - 1:
+    case UNTENDED_SHOP_TYPE:
         str = "untended shop";
         break; /* see recalc_mapseen */
     case SHOPBASE:
@@ -3101,6 +3134,9 @@ int rtype;
     case WANDSHOP:
         str = "wand shop";
         break;
+    case TOOLSHOP:
+        str = "tool shop";
+        break;
     case BOOKSHOP:
         str = "bookstore";
         break;
@@ -3124,13 +3160,11 @@ int rtype;
 
 /* if player knows about the mastermind tune, append it to Castle annotation;
    if drawbridge has been destroyed, flags.castletune will be zero */
-STATIC_OVL char *
-tunesuffix(mptr, outbuf)
-mapseen *mptr;
-char *outbuf;
+static char *
+tunesuffix(mapseen *mptr, char *outbuf)
 {
     *outbuf = '\0';
-    if (mptr->flags.castletune && u.uevent.uheard_tune) {
+    if (is_msflag_castletune(&mptr->flags) && u.uevent.uheard_tune) {
         char tmp[BUFSZ];
 
         if (u.uevent.uheard_tune == 2)
@@ -3151,7 +3185,18 @@ char *outbuf;
 /* K&R: don't require support for concatenation of adjacent string literals */
 #define PREFIX "      " /* two TABs + empty BULLET: six spaces */
 #endif
-#define COMMA (i++ > 0 ? ", " : PREFIX)
+/* The separator in front of the next feature on an overview line.  A feature
+   that printed a list of its own sets *after_list, so that the list is closed
+   off with a semicolon rather than running into the feature after it. */
+static const char *
+overview_separator(int *count, boolean *after_list)
+{
+    const char *sep = (*count)++ == 0 ? PREFIX : *after_list ? "; " : ", ";
+
+    *after_list = FALSE;
+    return sep;
+}
+#define COMMA overview_separator(&i, &after_list)
 /* "iterate" once; safe to use as ``if (cond) ADDTOBUF(); else whatever;'' */
 #define ADDNTOBUF(nam, var)                                                  \
     do {                                                                     \
@@ -3159,22 +3204,138 @@ char *outbuf;
             Sprintf(eos(buf), "%s%s %s", COMMA, seen_string((var), (nam)), \
                     var != 1 ? makeplural(nam) : (nam));                                       \
     } while (0)
-#define ADDTOBUF(nam, var)                           \
+#define MAX_LISTED_SHOP_KINDS 5
+#define ADDTOBUF(nam, var)                        \
     do {                                             \
         if (var)                                     \
             Sprintf(eos(buf), "%s%s", COMMA, (nam)); \
     } while (0)
 
-STATIC_OVL void
-print_mapseen(win, mptr, final, how, printdun)
-winid win;
-mapseen *mptr;
-int final; /* 0: not final; 1: game over, alive; 2: game over, dead */
-int how;   /* cause of death; only used if final==2 and mptr->lev==u.uz */
-boolean printdun;
+/* Rewrite a cemetery name "name-Rol-Rac-Gen-Aln" (bones.c) into 'outbuf' as
+   "name (chaotic female gnollish Priestess)".  Returns FALSE, leaving
+   'outbuf' untouched, when 'who' does not end in four known file codes. */
+static boolean
+describe_cemetery_who(const char *who, char *outbuf)
 {
-    char buf[BUFSZ], tmpbuf[BUFSZ];
+    char code[4][4];
+    size_t len = strlen(who);
+    int i, rolenum, racenum, gendnum, alignnum;
+    const char *p;
+
+    /* at least one character of name before the four "-Xxx" groups */
+    if (len < 4 * 4 + 1)
+        return FALSE;
+    for (i = 0; i < 4; i++)
+    {
+        p = who + len - 4 * (4 - i);
+        if (*p != '-')
+            return FALSE;
+        Strncpy(code[i], p + 1, 3);
+        code[i][3] = '\0';
+    }
+    rolenum = str2role(code[0]);
+    racenum = str2race(code[1]);
+    gendnum = str2gend(code[2]);
+    alignnum = str2align(code[3]);
+    if (rolenum < 0 || racenum < 0 || gendnum < 0 || alignnum < 0)
+        return FALSE;
+
+    Sprintf(outbuf, "%.*s (%s %s %s %s)", (int) (len - 4 * 4), who,
+            aligns[alignnum].adj, genders[gendnum].adj, races[racenum].adj,
+            (gendnum == 1 && roles[rolenum].name.f)
+                ? roles[rolenum].name.f : roles[rolenum].name.m);
+    return TRUE;
+}
+
+/* first level number the overview prints for dungeon 'dnum' */
+static int
+overview_depthstart(int dnum)
+{
+    if (dnum == quest_dnum || dnum == knox_level.dnum)
+        return 1;
+    return dungeons[dnum].depth_start;
+}
+
+/* The overview's one-line description of a level, without indentation or
+   full stop; empty when it has none.  The cases are assumed to be mutually
+   exclusive.  Each is knowledge the hero has: recalc_mapseen(),
+   mapseen_temple() and set_special_level_seen() set these flags only once
+   the evidence has been met.  'brief' leaves out what only the overview
+   has room for. */
+static void
+overview_level_description(mapseen *mptr, boolean brief, char *outbuf)
+{
+    char tmpbuf[BUFSZ];
+    s_level *slev;
+
+    *outbuf = '\0';
+    if (is_msflag_oracle(&mptr->flags))
+    {
+        Strcpy(outbuf, "Oracle of Delphi");
+    }
+    else if (In_sokoban(&mptr->lev))
+    {
+        if (!brief)
+            Strcpy(outbuf, is_msflag_sokosolved(&mptr->flags) ? "Solved"
+                                                              : "Unsolved");
+    }
+    else if (is_msflag_bigroom(&mptr->flags))
+    {
+        Strcpy(outbuf, "A very big room");
+    }
+    else if (is_msflag_roguelevel(&mptr->flags))
+    {
+        Strcpy(outbuf, "A primitive area");
+    }
+    else if (on_level(&mptr->lev, &qstart_level))
+    {
+        Sprintf(outbuf, "Home%s",
+                is_msflag_unreachable(&mptr->flags) ? " (no way back...)"
+                                                    : "");
+        if (is_uevent_qcompleted())
+            Sprintf(outbuf, "Completed quest for %s", ldrname());
+        else if (is_msflag_questing(&mptr->flags))
+            Sprintf(outbuf, "Given quest by %s", ldrname());
+    }
+    else if (is_msflag_ludios(&mptr->flags))
+    {
+        /* presence of the ludios branch in #overview output indicates that
+           the player has made it onto the level; presence of this annotation
+           indicates that the fort's entrance has been seen (or mapped) */
+        Strcpy(outbuf, "Fort Ludios");
+    }
+    else if (is_msflag_castle(&mptr->flags))
+    {
+        Sprintf(outbuf, "The castle%s",
+                brief ? "" : tunesuffix(mptr, tmpbuf));
+    }
+    else if (is_msflag_valley(&mptr->flags))
+    {
+        Strcpy(outbuf, "Valley of the Dead");
+    }
+    else if (is_msflag_msanctum(&mptr->flags))
+    {
+        Strcpy(outbuf, "Moloch's Sanctum");
+    }
+    else if (is_msflag_special_level(&mptr->flags)) //(Inhell || Is_medusa_level(&mptr->lev))
+    {
+        if ((slev = Is_special(&mptr->lev)) != 0)
+        {
+            if (is_msflag_special_level_true_nature_known(&mptr->flags))
+                Strcpy(outbuf, slev->name);
+            else if (strcmp(mptr->flags.special_description, ""))
+                Strcpy(outbuf, mptr->flags.special_description);
+        }
+    }
+}
+
+static void
+print_mapseen(winid win, mapseen *mptr, int final, int how, boolean printdun)
+{
+    /* buf holds a whole level line, whose features are appended unchecked */
+    char buf[BUFSZ * 2], tmpbuf[BUFSZ];
     int i, depthstart, dnum;
+    boolean after_list = FALSE; /* see overview_separator() */
     boolean died_here = (final == 2 && on_level(&u.uz, &mptr->lev));
 
     /* Damnable special cases */
@@ -3182,12 +3343,9 @@ boolean printdun;
      * other text.
      */
     dnum = mptr->lev.dnum;
-    if (dnum == quest_dnum || dnum == knox_level.dnum)
-        depthstart = 1;
-    else
-        depthstart = dungeons[dnum].depth_start;
+    depthstart = overview_depthstart(dnum);
 
-    if (printdun) 
+    if (printdun)
     {
         char dbuf[BUFSZ * 2];
         if (dungeons[dnum].dunlev_ureached == dungeons[dnum].entry_lev
@@ -3202,6 +3360,15 @@ boolean printdun;
             Sprintf(dbuf, "Levels %d to %d",
                     depthstart,
                     depthstart + dungeons[dnum].dunlev_ureached - 1);
+        if (iflags.dumping_ai_snapshot)
+        {
+            if (*dbuf)
+                Strcat(dbuf, " reached so far");
+            /* depthstart is forced to 1 for these two */
+            if (dnum == quest_dnum || dnum == knox_level.dnum)
+                Sprintf(eos(dbuf), "%slevels here are numbered from 1, not"
+                        " by absolute depth", *dbuf ? "; " : "");
+        }
 #ifdef GNH_MOBILE
         putstr(win, ATR_TITLE | ATR_ALIGN_CENTER, dungeons[dnum].dname);
         if(strcmp(dbuf, ""))
@@ -3225,7 +3392,7 @@ boolean printdun;
     if (wizard) {
         s_level *slev;
 
-        if ((slev = Is_special(&mptr->lev)) != 0 && !mptr->flags.special_level_true_nature_known)
+        if ((slev = Is_special(&mptr->lev)) != 0 && !is_msflag_special_level_true_nature_known(&mptr->flags))
         {
             Sprintf(buf, " [%s]", slev->name);
             putstr_ex(win, buf, (!final && !iflags.in_dumplog ? ATR_BOLD : 0) | ATR_SUBHEADING | ATR_INDENT_AT_COLON, CLR_MSG_GOD, 1);
@@ -3240,17 +3407,24 @@ boolean printdun;
     }
     if (on_level(&u.uz, &mptr->lev))
     {
-        Sprintf(buf, " <- You %s here.",
+        Sprintf(buf, " <- You %s here",
             (!final || (final == 1 && how == ASCENDED)) ? "are"
             : (final == 1 && how == ESCAPED) ? "left from"
             : "were");
+        /* i is the number printed above; it differs from the level's number
+           within its branch wherever the branch is numbered by depth */
+        if (iflags.dumping_ai_snapshot && i != mptr->lev.dlevel
+            && !In_endgame(&mptr->lev))
+            Sprintf(eos(buf), " (level %d of %s)", (int) mptr->lev.dlevel,
+                    dungeons[dnum].dname);
+        Strcat(buf, ".");
 
         putstr_ex(win, buf, (!final && !iflags.in_dumplog ? ATR_BOLD : 0) | ATR_SUBHEADING | ATR_INDENT_AT_COLON, CLR_RED, 1);
     }
     putstr(win, (!final && !iflags.in_dumplog ? ATR_BOLD : 0) | ATR_SUBHEADING | ATR_INDENT_AT_COLON, "");
     //putstr(win, (!final && !iflags.in_dumplog ? ATR_BOLD : 0) | ATR_SUBHEADING | ATR_INDENT_AT_COLON, buf);
 
-    if (mptr->flags.forgot)
+    if is_msflag_forgot(&(mptr->flags))
         return;
 
     if (INTEREST(mptr->feat)) 
@@ -3261,13 +3435,73 @@ boolean printdun;
         /* List interests in an order vaguely corresponding to
          * how important they are.
          */
-        if (mptr->feat.nshop > 0) 
+        if (mptr->feat.nshop > 0)
         {
-            if (mptr->feat.nshop > 1)
-                ADDNTOBUF("shop", mptr->feat.nshop);
-            else
+            uint64_t kinds = mptr->flags.bitflags & MSFLAG_SHOPKIND_MASK;
+            int rtype, nkinds = 0, listed = 0, onekind = SHOPBASE;
+            boolean untended =
+                (mptr->flags.bitflags & MSFLAG_SHOP_UNTENDED) != 0;
+
+            for (rtype = SHOPBASE; rtype <= MAXRTYPE; rtype++)
+            {
+                if ((kinds & msflag_shopkind_bit(rtype)) != 0)
+                {
+                    nkinds++;
+                    onekind = rtype;
+                }
+            }
+
+            if (mptr->feat.nshop == 1 && nkinds == 1 && untended)
+                /* an untended shop is an ordinary shop without its keeper */
+                Sprintf(eos(buf), "%san untended %s", COMMA,
+                        shop_string(onekind));
+            else if (mptr->feat.nshop == 1)
                 Sprintf(eos(buf), "%s%s", COMMA,
                         an(shop_string(mptr->feat.shoptype)));
+            else if (nkinds == 0)
+                /* no kinds recorded: saved before they were kept */
+                ADDNTOBUF("shop", mptr->feat.nshop);
+            else if (nkinds == 1)
+            {
+                /* several shops of one kind; "jewelers" is its own plural */
+                const char *kindnam = shop_string(onekind);
+
+                Sprintf(eos(buf), "%s%s %s", COMMA,
+                        seen_string(mptr->feat.nshop, kindnam),
+                        kindnam[strlen(kindnam) - 1] == 's'
+                            ? kindnam : makeplural(kindnam));
+                if (untended)
+                    Strcat(buf, " (some untended)");
+            }
+            else
+            {
+                /* the last kind is joined with "and"; after_list then closes
+                   the kinds off from the features listed after them */
+                int tolist = min(nkinds, MAX_LISTED_SHOP_KINDS);
+
+                ADDNTOBUF("shop", mptr->feat.nshop);
+                Strcat(buf, ": ");
+                for (rtype = SHOPBASE; rtype <= MAXRTYPE; rtype++)
+                {
+                    if ((kinds & msflag_shopkind_bit(rtype)) == 0)
+                        continue;
+                    if (listed >= tolist || strlen(buf) + 64 >= sizeof buf)
+                        break;
+                    Sprintf(eos(buf), "%s%s",
+                            !listed ? ""
+                            : (listed == tolist - 1 && tolist == nkinds)
+                              ? " and " : ", ",
+                            an(shop_string(rtype)));
+                    listed++;
+                }
+                if (listed < nkinds)
+                    Sprintf(eos(buf), "%s%d more kind%s",
+                            listed ? " and " : "", nkinds - listed,
+                            plur(nkinds - listed));
+                if (untended)
+                    Strcat(buf, " (some untended)");
+                after_list = TRUE;
+            }
         }
 
         if (mptr->feat.naltar > 0) 
@@ -3330,62 +3564,26 @@ boolean printdun;
 
     /* we assume that these are mutually exclusive */
     *buf = '\0';
-    if (mptr->flags.oracle) {
-        Sprintf(buf, "%sOracle of Delphi.", PREFIX);
-    } else if (In_sokoban(&mptr->lev)) {
-        Sprintf(buf, "%s%s.", PREFIX,
-                mptr->flags.sokosolved ? "Solved" : "Unsolved");
-    } else if (mptr->flags.bigroom) {
-        Sprintf(buf, "%sA very big room.", PREFIX);
-    } else if (mptr->flags.roguelevel) {
-        Sprintf(buf, "%sA primitive area.", PREFIX);
-    } else if (on_level(&mptr->lev, &qstart_level)) {
-        Sprintf(buf, "%sHome%s.", PREFIX,
-                mptr->flags.unreachable ? " (no way back...)" : "");
-        if (u.uevent.qcompleted)
-            Sprintf(buf, "%sCompleted quest for %s.", PREFIX, ldrname());
-        else if (mptr->flags.questing)
-            Sprintf(buf, "%sGiven quest by %s.", PREFIX, ldrname());
-    } else if (mptr->flags.ludios) {
-        /* presence of the ludios branch in #overview output indicates that
-           the player has made it onto the level; presence of this annotation
-           indicates that the fort's entrance has been seen (or mapped) */
-        Sprintf(buf, "%sFort Ludios.", PREFIX);
-    } else if (mptr->flags.castle) {
-        Sprintf(buf, "%sThe castle%s.", PREFIX, tunesuffix(mptr, tmpbuf));
-    } else if (mptr->flags.valley) {
-        Sprintf(buf, "%sValley of the Dead.", PREFIX);
-    } else if (mptr->flags.msanctum) {
-        Sprintf(buf, "%sMoloch's Sanctum.", PREFIX);
-    }
-    else if (mptr->flags.special_level) //(Inhell || Is_medusa_level(&mptr->lev))
-    {
-        s_level* slev;
-        if ((slev = Is_special(&mptr->lev)) != 0)
-        {
-            if(mptr->flags.special_level_true_nature_known)
-                Sprintf(buf, "%s%s.", PREFIX, slev->name);
-            else if(strcmp(mptr->flags.special_description, ""))
-                Sprintf(buf, "%s%s.", PREFIX, mptr->flags.special_description);
-        }
-    }
+    overview_level_description(mptr, FALSE, tmpbuf);
+    if (*tmpbuf)
+        Sprintf(buf, "%s%s.", PREFIX, tmpbuf);
 
     if (*buf)
         putstr(win, ATR_INDENT_AT_SPACE, buf);
     /* quest entrance is not mutually-exclusive with bigroom or rogue level */
-    if (mptr->flags.quest_summons) {
+    if is_msflag_quest_summons(&(mptr->flags)) {
         Sprintf(buf, "%sSummoned by %s.", PREFIX, ldrname());
         putstr(win, ATR_INDENT_AT_SPACE, buf);
     }
-    if(mptr->flags.modron_hint_shown) {
+    if (is_msflag_modron_hint_shown(&mptr->flags)) {
         Sprintf(buf, "%sHad a sensation of unusually straight angles.", PREFIX);
         putstr(win, ATR_INDENT_AT_SPACE, buf);
     }
-    if (mptr->flags.yacc_hint_shown) {
+    if is_msflag_yacc_hint_shown(&(mptr->flags)) {
         Sprintf(buf, "%sHeard distant grunting and bellowing.", PREFIX);
         putstr(win, ATR_INDENT_AT_SPACE, buf);
     }
-    if (mptr->flags.quantum_hint_shown) {
+    if is_msflag_quantum_hint_shown(&(mptr->flags)) {
         Sprintf(buf, "%sHad a sensation of the fabric of reality stretching back and forth.", PREFIX);
         putstr(win, ATR_INDENT_AT_SPACE, buf);
     }
@@ -3417,6 +3615,9 @@ boolean printdun;
         int totalkncnt = kncnt;
         if (kncnt) {
             Sprintf(buf, "%s%s", PREFIX, "Final resting place for");
+            if (iflags.dumping_ai_snapshot)
+                Strcat(buf, " (each an earlier hero whose possessions, mostly"
+                            " cursed, lie there, usually with their ghost)");
             putstr_ex(win, buf, ATR_INDENT_AT_SPACE, NO_COLOR, final && totalkncnt == 1);
             if (died_here) {
                 /* disclosure occurs before bones creation, so listing dead
@@ -3433,7 +3634,13 @@ boolean printdun;
             }
             for (bp = mptr->final_resting_place; bp; bp = bp->next) {
                 if (bp->bonesknown || wizard || final) {
-                    Sprintf(buf, "%s%s%s, %s%c", final && totalkncnt == 1 ? " " : PREFIX, final && totalkncnt == 1 ? "" : TAB, bp->who,
+                    const char *who = bp->who;
+
+                    /* tmpbuf is free once the died_here line is out */
+                    if (iflags.dumping_ai_snapshot
+                        && describe_cemetery_who(bp->who, tmpbuf))
+                        who = tmpbuf;
+                    Sprintf(buf, "%s%s%s, %s%c", final && totalkncnt == 1 ? " " : PREFIX, final && totalkncnt == 1 ? "" : TAB, who,
                             bp->how, --kncnt ? ',' : '.');
                     putstr_ex(win, buf, ATR_INDENT_AT_SPACE, NO_COLOR, final && totalkncnt == 1 && kncnt);
                 }
@@ -3443,13 +3650,12 @@ boolean printdun;
 }
 
 void
-check_special_level_naming_by_mon(mon)
-struct monst* mon;
+check_special_level_naming_by_mon(struct monst *mon)
 {
     if (!mon)
         return;
 
-    if (!level.flags.no_special_level_naming_checks && Is_special(&u.uz) && level.flags.special_naming_reveal_type == SPECIAL_LEVEL_NAMING_REVEALED_ON_SEEING_MONSTER &&
+    if (!is_levflag_no_special_level_naming_checks(&level.flags) && Is_special(&u.uz) && level.flags.special_naming_reveal_type == SPECIAL_LEVEL_NAMING_REVEALED_ON_SEEING_MONSTER &&
         ((level.flags.special_naming_seen_monster_type >= LOW_PM && level.flags.special_naming_seen_monster_type == mon->mnum)
           || (level.flags.special_naming_seen_monster_type == NON_PM && level.flags.special_naming_seen_monster_class > 0 && level.flags.special_naming_seen_monster_class == mon->data->mlet)
         )
@@ -3460,9 +3666,7 @@ struct monst* mon;
 }
 
 void
-set_special_level_seen(lvl, set_also_true_nature_known)
-d_level* lvl;
-boolean set_also_true_nature_known;
+set_special_level_seen(d_level *lvl, boolean set_also_true_nature_known)
 {
     mapseen* mptr = find_mapseen(lvl);
 
@@ -3471,12 +3675,12 @@ boolean set_also_true_nature_known;
 
     if (Is_special(lvl))
     {
-        mptr->flags.special_level = 1;
+        set_msflag_special_level(&mptr->flags, 1);
         Strcpy(mptr->flags.special_description, level.flags.special_description);
         if (set_also_true_nature_known)
         {
-            mptr->flags.special_level_true_nature_known = 1;
-            level.flags.no_special_level_naming_checks = 1;
+            set_msflag_special_level_true_nature_known(&mptr->flags, 1);
+            set_levflag_no_special_level_naming_checks(&level.flags, 1);
         }
     }
 

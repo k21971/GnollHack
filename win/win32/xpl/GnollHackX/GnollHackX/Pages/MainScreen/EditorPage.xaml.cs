@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -22,21 +22,23 @@ using Xamarin.Essentials;
 namespace GnollHackX.Pages.MainScreen
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
-    public partial class EditorPage : ContentPage, ICloseablePage
+    public partial class EditorPage : CustomModalPage, ICloseablePage, IMessagePopupPage, IGHGamepadPopupPage
     {
         private string _fileName;
         private MainPage _mainPage;
         public EditorPage(MainPage mainPage, string fileName, string header)
         {
             _mainPage = mainPage;
-            Disappearing += (s, e) => { _mainPage.StartCarouselViewAndEnableButtons(); };
 
             InitializeComponent();
-            On<iOS>().SetUseSafeArea(true);
-            UIUtils.AdjustRootLayout(RootGrid);
-            UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
-            UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
+//#if GNH_MAUI
+//            SafeAreaEdges = SafeAreaEdges.All;
+//#else
+//            On<iOS>().SetUseSafeArea(true);
+//#endif
+            //UIUtils.AdjustRootLayout(RootGrid);
+            //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
+            //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
 
             _fileName = fileName;
             HeaderLabel.Text = header;
@@ -63,19 +65,35 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void OKButton_Clicked(object sender, EventArgs e)
         {
+            try
+            {
+                await OKButton_ClickedAsync(sender, e);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                OKButton.IsEnabled = true;
+                CancelButton.IsEnabled = true;
+                ResetButton.IsEnabled = true;
+            }
+        }
+
+        private async Task OKButton_ClickedAsync(object sender, EventArgs e)
+        {
             OKButton.IsEnabled = false;
             CancelButton.IsEnabled = false;
             ResetButton.IsEnabled = false;
             _backPressed = true;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             if (_textChanged)
             {
-                bool answer = await GHApp.DisplayMessageBox(this, "Save Changes?", "Are you sure to save changes to the options file?", "Yes", "No");
+                bool answer = await AppUtils.DisplayMessageBox(this, "Save Changes?", "Are you sure to save changes to the options file?", "Yes", "No");
                 if (answer)
                 {
                     try
                     {
 #if WINDOWS
+                        // WORKAROUND(WA-WINUI-0006): TextBox reports line breaks as a lone CR
                         // In UWP on Windows line endings are just \r so they need to be changed back to Environment.NewLine
                         string str = TextEditor.Text.Replace("\r", Environment.NewLine);
 #else
@@ -92,7 +110,7 @@ namespace GnollHackX.Pages.MainScreen
                         return;
                     }
                     ErrorLabel.Text = "";
-                    GHApp.CurrentMainPage?.InvalidateCarousel();
+                    _mainPage?.StartCarouselViewAndEnableButtons();
                     await GHApp.PopModalPageAsync();
                 }
                 else
@@ -106,14 +124,24 @@ namespace GnollHackX.Pages.MainScreen
             else
             {
                 ErrorLabel.Text = "";
-                GHApp.CurrentMainPage?.InvalidateCarousel();
+                _mainPage?.StartCarouselViewAndEnableButtons();
                 await GHApp.PopModalPageAsync();
             }
         }
 
         private async void CancelButton_Clicked(object sender, EventArgs e)
         {
-            await ClosePageAsync(true);
+            try
+            {
+                await ClosePageAsync(true);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                OKButton.IsEnabled = true;
+                CancelButton.IsEnabled = true;
+                ResetButton.IsEnabled = true;
+            }
         }
 
         public void ClosePage()
@@ -124,12 +152,14 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     try
                     {
-                        if (CancelButton.IsEnabled)
+                        if (MessagePopup.IsPopupOpen)
+                            MessagePopup.ClosePopup();
+                        else if (CancelButton.IsEnabled)
                             await ClosePageAsync(true);
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(ex);
+                        GHApp.ReportCaughtException(ex);
                     }
 
                 });
@@ -147,14 +177,14 @@ namespace GnollHackX.Pages.MainScreen
             ResetButton.IsEnabled = false;
             _backPressed = true;
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             if (_textChanged)
             {
-                bool answer = await GHApp.DisplayMessageBox(this, "Close without Saving?", "Are you sure to close without saving changes?", "Yes", "No");
+                bool answer = await AppUtils.DisplayMessageBox(this, "Close without Saving?", "Are you sure to close without saving changes?", "Yes", "No");
                 if (answer)
                 {
                     ErrorLabel.Text = "";
-                    GHApp.CurrentMainPage?.InvalidateCarousel();
+                    _mainPage?.StartCarouselViewAndEnableButtons();
                     await GHApp.PopModalPageAsync();
                 }
                 else
@@ -168,13 +198,18 @@ namespace GnollHackX.Pages.MainScreen
             else
             {
                 ErrorLabel.Text = "";
-                GHApp.CurrentMainPage?.InvalidateCarousel();
+                _mainPage?.StartCarouselViewAndEnableButtons();
                 await GHApp.PopModalPageAsync();
             }
         }
         private bool _backPressed = false;
         private async Task<bool> BackButtonPressed(object sender, EventArgs e)
         {
+            if (MessagePopup.IsPopupOpen)
+            {
+                MessagePopup.ClosePopup();
+                return false;
+            }
             if (!_backPressed)
             {
                 await ClosePageAsync(false);
@@ -198,17 +233,32 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void ResetButton_Clicked(object sender, EventArgs e)
         {
+            try
+            {
+                await ResetButton_ClickedAsync(sender, e);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                OKButton.IsEnabled = true;
+                CancelButton.IsEnabled = true;
+                ResetButton.IsEnabled = true;
+            }
+        }
+
+        private async Task ResetButton_ClickedAsync(object sender, EventArgs e)
+        {
             OKButton.IsEnabled = false;
             CancelButton.IsEnabled = false;
             ResetButton.IsEnabled = false;
             _backPressed = true;
-            GHApp.PlayButtonClickedSound();
-            bool answer = await GHApp.DisplayMessageBox(this, "Reset Options File?", "Are you sure to reset the options file?", "Yes", "No");
+            AppUtils.PlayButtonClickedSound();
+            bool answer = await AppUtils.DisplayMessageBox(this, "Reset Options File?", "Are you sure to reset the options file?", "Yes", "No");
             if(answer)
             {
                 ErrorLabel.Text = "";
                 await GHApp.GnollHackService.ResetDefaultsFile();
-                GHApp.CurrentMainPage?.InvalidateCarousel();
+                _mainPage?.StartCarouselViewAndEnableButtons();
                 await GHApp.PopModalPageAsync();
             }
             else
@@ -245,5 +295,18 @@ namespace GnollHackX.Pages.MainScreen
             }
         }
 
+        public bool SendGamepadButtonToPopup(GHGamepadButtonEvent e) => MessagePopup.HandleGamepadButton(e);
+
+        public bool IsPopupOpen => MessagePopup.IsPopupOpen;
+        public void ClosePopup() => MessagePopup.ClosePopup();
+        public bool SendKeyToPopup(int key, bool isCtrl, bool isMeta) => MessagePopup.SendKeyToPopup(key, isCtrl, isMeta);
+        public bool SendSpecialKeyToPopup(GHSpecialKey spkey, bool isCtrl, bool isMeta, bool isShift) => MessagePopup.SendSpecialKeyToPopup(spkey, isCtrl, isMeta, isShift);
+        public Task<bool> ShowMessagePopupAsync(string title, string message, string okButtonText, string cancelButtonText = null,
+#if GNH_MAUI
+            Microsoft.Maui.Graphics.Color titleColor = null, bool acceptEnterSpaceForOkCancel = false
+#else
+            Color? titleColor = null, bool acceptEnterSpaceForOkCancel = false
+#endif
+            ) => MessagePopup.ShowMessagePopupAsync(title, message, okButtonText, cancelButtonText, titleColor, acceptEnterSpaceForOkCancel);
     }
 }

@@ -1,4 +1,4 @@
-﻿using SkiaSharp;
+using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -13,6 +13,7 @@ using Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;
 
 namespace GnollHackM
 #else
+using GnollHackX.Controls;
 using Xamarin.Essentials;
 using Xamarin.Forms;
 using Xamarin.Forms.PlatformConfiguration;
@@ -22,12 +23,15 @@ using Xamarin.Forms.Xaml;
 namespace GnollHackX.Pages.MainScreen
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
-    public partial class DisplayFilePage : ContentPage, ICloseablePage
+    public partial class DisplayFilePage : CustomModalPage, ICloseablePage, IGHGamepadHandlingPage, IMessagePopupPage, IGHGamepadPopupPage
     {
         private string _fileName;
         private int _fixedWidth;
         private bool _isHtml;
+#if GNH_MAUI && WINDOWS
+        /* HTML source held back until WebView2 has initialized successfully. */
+        private HtmlWebViewSource _pendingHtmlSource = null;
+#endif
 
         public DisplayFilePage(string fileName, string header) : this(fileName, header, 0)
         {
@@ -49,10 +53,19 @@ namespace GnollHackX.Pages.MainScreen
         public DisplayFilePage(string fileName, string header, int fixedWidth, bool displayshare, bool isHtml, bool isScrolledDown)
         {
             InitializeComponent();
-            On<iOS>().SetUseSafeArea(true);
-            UIUtils.AdjustRootLayout(RootGrid);
-            UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
-            UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
+#if GNH_MAUI && WINDOWS
+            DisplayWebView.Loaded += DisplayWebView_Loaded;
+            DisplayWebView.HandlerChanged += (s, e) => ConfigureWebView2Background();
+            DisplayWebView.Navigated += DisplayWebView_Navigated;
+#endif
+//#if GNH_MAUI
+//            SafeAreaEdges = SafeAreaEdges.All;
+//#else
+//            On<iOS>().SetUseSafeArea(true);
+//#endif
+            //UIUtils.AdjustRootLayout(RootGrid);
+            //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
+            //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
 
             _fileName = fileName;
             _fixedWidth = fixedWidth;
@@ -66,13 +79,21 @@ namespace GnollHackX.Pages.MainScreen
                 HeaderLabel.TextColor = GHColors.White;
                 TextLabel.TextColor = GHColors.White;
             }
-            if (GHApp.IsiOS && _isHtml)
+            if ((GHApp.IsiOS || GHApp.IsWindows) && _isHtml)
                 DisplayWebView.Opacity = 0.0;
+            InitializeGamepadNavigation();
         }
 
         private async void CloseButton_Clicked(object sender, EventArgs e)
         {
-            await ClosePageAsync(true);
+            try
+            {
+                await ClosePageAsync(true);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         private async Task ClosePageAsync(bool playClickSound)
@@ -80,7 +101,7 @@ namespace GnollHackX.Pages.MainScreen
             CloseButton.IsEnabled = false;
             _backPressed = true;
             if (playClickSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 
@@ -92,12 +113,14 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     try
                     {
-                        if (CloseButton.IsEnabled)
+                        if (MessagePopup.IsPopupOpen)
+                            MessagePopup.ClosePopup();
+                        else if (CloseButton.IsEnabled)
                             await ClosePageAsync(true);
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(ex);
+                        GHApp.ReportCaughtException(ex);
                     }
 
                 });
@@ -111,6 +134,11 @@ namespace GnollHackX.Pages.MainScreen
         private bool _backPressed = false;
         private async Task<bool> BackButtonPressed(object sender, EventArgs e)
         {
+            if (MessagePopup.IsPopupOpen)
+            {
+                MessagePopup.ClosePopup();
+                return false;
+            }
             if (!_backPressed)
             {
                 await ClosePageAsync(false);
@@ -121,7 +149,90 @@ namespace GnollHackX.Pages.MainScreen
         private void ContentPage_Disappearing(object sender, EventArgs e)
         {
             GHApp.BackButtonPressed -= BackButtonPressed;
+            _gamepadNavigator.Detach();
+#if GNH_MAUI && WINDOWS
+            DisplayWebView.Navigated -= DisplayWebView_Navigated;
+#endif
         }
+
+#if GNH_MAUI && WINDOWS
+        // WORKAROUND(WA-MAUI-0020): WebViewHandler dereferences a null CoreWebView2 when WebView2 fails to initialize
+        /* MAUI's WebViewHandler dereferences CoreWebView2 without a null check when
+           WebView2 initialization fails, so the core is initialized here first and the
+           source is assigned only on success. */
+        private async void DisplayWebView_Loaded(object sender, EventArgs e)
+        {
+            try
+            {
+                await DisplayWebView_LoadedAsync(sender, e);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        private async Task DisplayWebView_LoadedAsync(object sender, EventArgs e)
+        {
+            HtmlWebViewSource source = _pendingHtmlSource;
+            if (source == null)
+                return;
+            _pendingHtmlSource = null;
+            try
+            {
+                ConfigureWebView2Background();
+                var webView2 = DisplayWebView.Handler?.PlatformView as Microsoft.UI.Xaml.Controls.WebView2;
+                if (webView2 != null)
+                    await webView2.EnsureCoreWebView2Async();
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("WebView2 initialization failed: " + ex.Message, true, GHConstants.SentryGnollHackGeneralCategoryName);
+                ShowHtmlDisplayError();
+                return;
+            }
+            try
+            {
+                DisplayWebView.Source = source;
+            }
+            catch (Exception ex)
+            {
+                GHApp.MaybeWriteGHLog("WebView2 source assignment failed: " + ex.Message, true, GHConstants.SentryGnollHackGeneralCategoryName);
+                ShowHtmlDisplayError();
+            }
+        }
+
+        /* The WebView starts at opacity 0 on Windows so the WebView2 surface is not
+           seen before content exists; reveal it once the HTML has loaded. */
+        private async void DisplayWebView_Navigated(object sender, WebNavigatedEventArgs e)
+        {
+            try
+            {
+                if (DisplayWebView.Opacity < 1.0)
+                    await DisplayWebView.FadeToAsync(1.0, 256);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
+        }
+
+        /* WebView2 paints an opaque white surface until content renders; match the
+           dumplog body colour instead. */
+        private void ConfigureWebView2Background()
+        {
+            var webView2 = DisplayWebView.Handler?.PlatformView as Microsoft.UI.Xaml.Controls.WebView2;
+            if (webView2 != null)
+                webView2.DefaultBackgroundColor = Windows.UI.Color.FromArgb(255, 0x22, 0x22, 0x22);
+        }
+
+        private void ShowHtmlDisplayError()
+        {
+            DisplayWebView.IsVisible = false;
+            TextLabel.Text = "Failed to initialize the web view. HTML content cannot be displayed on this computer.";
+            TextLabel.IsVisible = true;
+        }
+#endif
         //protected override bool OnBackButtonPressed()
         //{
         //    return true;
@@ -139,7 +250,12 @@ namespace GnollHackX.Pages.MainScreen
                     var htmlSource = new HtmlWebViewSource();
                     htmlSource.Html = text;
                     htmlSource.BaseUrl = GHApp.PlatformService.GetBaseUrl();
+#if GNH_MAUI && WINDOWS
+                    // WORKAROUND(WA-MAUI-0020): WebViewHandler dereferences a null CoreWebView2 if WebView2 init fails
+                    _pendingHtmlSource = htmlSource;
+#else
                     DisplayWebView.Source = htmlSource;
+#endif
                     DisplayWebView.IsVisible = true;
                 }
                 else
@@ -200,7 +316,7 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     Thickness safearea = new Thickness();
 #if GNH_MAUI
-                    bool usingsafe = On<iOS>().UsingSafeArea();
+                    bool usingsafe = SafeAreaEdges != SafeAreaEdges.None; // On<iOS>().UsingSafeArea();
 #else
                     bool usingsafe = On<Xamarin.Forms.PlatformConfiguration.iOS>().UsingSafeArea();
 #endif
@@ -244,8 +360,21 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void ShareButton_Clicked(object sender, EventArgs e)
         {
+            try
+            {
+                await ShareButton_ClickedAsync(sender, e);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                ShareButton.IsEnabled = true;
+            }
+        }
+
+        private async Task ShareButton_ClickedAsync(object sender, EventArgs e)
+        {
             ShareButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             try
             {
                 await Share.RequestAsync(new ShareFileRequest
@@ -256,7 +385,7 @@ namespace GnollHackX.Pages.MainScreen
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Share File Failure", "GnollHack failed to share " + HeaderLabel.Text + ": " + ex.Message, "OK");
+                await AppUtils.DisplayMessageBox(this, "Share File Failure", "GnollHack failed to share " + HeaderLabel.Text + ": " + ex.Message, "OK");
             }
             ShareButton.IsEnabled = true;
         }
@@ -264,6 +393,7 @@ namespace GnollHackX.Pages.MainScreen
         private void ContentPage_Appearing(object sender, EventArgs e)
         {
             GHApp.BackButtonPressed += BackButtonPressed;
+            _gamepadNavigator.Attach();
             if (GHApp.IsiOS && _isHtml)
             {
 #if GNH_MAUI
@@ -290,13 +420,17 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     try
                     {
+#if GNH_MAUI
+                        await DisplayWebView.FadeToAsync(1.0, 512);
+#else
                         await DisplayWebView.FadeTo(1.0, 512);
+#endif
                         //Animation displayFileAnimation = new Animation(v => DisplayWebView.Opacity = (double)v, 0.01, 1.00);
                         //displayFileAnimation.Commit(MainGrid, "DisplayFileShowAnimation", length: 512, rate: 16, repeat: () => false);
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(ex);
+                        GHApp.ReportCaughtException(ex);
                     }
                 });
             }
@@ -305,5 +439,114 @@ namespace GnollHackX.Pages.MainScreen
                 System.Diagnostics.Debug.WriteLine(ex);
             }
         }
+
+        /* Gamepad focus: Close, or Share and Close; B closes the page. While the text label shows, D-pad Up/Down
+           scroll it by a line, held to repeat, the left and right sticks scroll it continuously by their vertical
+           deflection, LB/RB by a page, and LT/RT jump to the start and end of the text. The HTML view leaves
+           only the buttons. */
+        private readonly GHGamepadPageNavigator _gamepadNavigator = new GHGamepadPageNavigator();
+
+        /* A text line in font sizes */
+        private const float GamepadLineHeightFactor = 1.2f;
+
+        /* Dips per second at full stick deflection */
+        private const float GamepadStickScrollSpeed = 1200f;
+
+        private void InitializeGamepadNavigation()
+        {
+            GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
+            main.AddButton(CloseButton);
+            main.AddButton(ShareButton);
+            main.AddButton(CloseButton2);
+            main.HorizontalMoves = true;
+            main.SetInitialFocus(CloseButton, CloseButton2);
+            main.Back = () =>
+            {
+                ClosePage();
+                return true;
+            };
+        }
+
+        private bool IsTextScrollable { get { return TextLabel.IsVisible && TextLabel.IsScrollable; } }
+
+        public bool HandleGamepadButton(GHGamepadButtonEvent e)
+        {
+            if (GHApp.PushingModalPage || GHApp.IsSystemBrowserOpen)
+                return true;
+            if (!e.RevealsUi && IsTextScrollable)
+            {
+                bool step = e.Kind == GHGamepadButtonEventKind.Pressed || e.Kind == GHGamepadButtonEventKind.Repeat;
+                try
+                {
+                    switch (e.Button)
+                    {
+                        case GHGamepadButton.DPadUp:
+                        case GHGamepadButton.DPadDown:
+                            if (step)
+                            {
+                                float line = (float)TextLabel.FontSize * GamepadLineHeightFactor;
+                                TextLabel.ScrollBy(e.Button == GHGamepadButton.DPadUp ? -line : line);
+                            }
+                            return true;
+                        case GHGamepadButton.LeftStickUp:
+                        case GHGamepadButton.LeftStickDown:
+                        case GHGamepadButton.RightStickUp:
+                        case GHGamepadButton.RightStickDown:
+                            /* The sticks scroll in UpdateGamepadSticks */
+                            return true;
+                        case GHGamepadButton.LB:
+                        case GHGamepadButton.RB:
+                            if (step)
+                                TextLabel.ScrollPage(e.Button == GHGamepadButton.LB ? -1 : 1);
+                            return true;
+                        case GHGamepadButton.LT:
+                        case GHGamepadButton.RT:
+                            if (e.Kind == GHGamepadButtonEventKind.Pressed)
+                                TextLabel.ScrollToEdge(e.Button == GHGamepadButton.LT ? -1 : 1);
+                            return true;
+                        default:
+                            break;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(ex);
+                    return true;
+                }
+            }
+            return _gamepadNavigator.HandleButton(e);
+        }
+
+        public void UpdateGamepadSticks(GHGamepadSticks sticks, double dtSeconds)
+        {
+            if (sticks.IsNeutral || dtSeconds <= 0.0 || !IsTextScrollable
+                || GHApp.PushingModalPage || GHApp.IsSystemBrowserOpen)
+                return;
+            float deflection = Math.Max(-1f, Math.Min(1f, sticks.LeftY + sticks.RightY));
+            if (deflection == 0f)
+                return;
+            try
+            {
+                TextLabel.ScrollBy(deflection * GamepadStickScrollSpeed * (float)dtSeconds);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex);
+            }
+        }
+
+        public bool SendGamepadButtonToPopup(GHGamepadButtonEvent e) => MessagePopup.HandleGamepadButton(e);
+
+        public bool IsPopupOpen => MessagePopup.IsPopupOpen;
+        public void ClosePopup() => MessagePopup.ClosePopup();
+        public bool SendKeyToPopup(int key, bool isCtrl, bool isMeta) => MessagePopup.SendKeyToPopup(key, isCtrl, isMeta);
+        public bool SendSpecialKeyToPopup(GHSpecialKey spkey, bool isCtrl, bool isMeta, bool isShift) => MessagePopup.SendSpecialKeyToPopup(spkey, isCtrl, isMeta, isShift);
+        public Task<bool> ShowMessagePopupAsync(string title, string message, string okButtonText, string cancelButtonText = null,
+#if GNH_MAUI
+            Microsoft.Maui.Graphics.Color titleColor = null, bool acceptEnterSpaceForOkCancel = false
+#else
+            Color? titleColor = null, bool acceptEnterSpaceForOkCancel = false
+#endif
+            ) => MessagePopup.ShowMessagePopupAsync(title, message, okButtonText, cancelButtonText, titleColor, acceptEnterSpaceForOkCancel);
     }
  }

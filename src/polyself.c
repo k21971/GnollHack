@@ -23,29 +23,33 @@
 
 #include "hack.h"
 
-STATIC_DCL void FDECL(check_strangling, (BOOLEAN_P));
-STATIC_DCL void FDECL(polyman, (const char *, const char *));
-STATIC_DCL void NDECL(break_armor);
-STATIC_DCL void FDECL(drop_weapon, (int));
-STATIC_DCL int FDECL(armor_to_dragon, (int));
-STATIC_DCL void NDECL(newman);
-STATIC_DCL void NDECL(polysense);
+static void check_strangling(boolean);
+static void polyman(const char *, const char *);
+static void break_armor(void);
+static void drop_weapon(int);
+static int armor_to_dragon(int);
+static int form_to_dragon(int);
+static void newman(void);
+static void polysense(void);
 
-STATIC_VAR const char no_longer_petrify_resistant[] =
+static const char no_longer_petrify_resistant[] =
     "No longer petrify-resistant, you";
 
 /* controls whether taking on new form or becoming new man can also
    change sex (ought to be an arg to polymon() and newman() instead) */
-STATIC_VAR int sex_change_ok = 0;
+static int sex_change_ok = 0;
 
-/* update the youmonst.data structure pointer and intrinsics */
+/* update the youmonst.data structure pointer and intrinsics 
+   set u.umonnum and u.mmlev before calling this function */
 void
-set_uasmon(VOID_ARGS)
+set_uasmon(void)
 {
     struct permonst *mdat = &mons[u.umonnum];
     int i;
 
     set_mon_data(&youmonst, mdat, 0);
+
+    youmonst.m_lev = u.mmlev;
 
     /* Clear out FROM_FORMs*/
     for (i = 1; i <= LAST_PROP; i++)
@@ -121,14 +125,14 @@ set_uasmon(VOID_ARGS)
     status_reassess();
 }
 
-/* Levitation overrides Flying; set or clear BFlying|I_SPECIAL */
+/* Levitating overrides Flying; set or clear BFlying|I_SPECIAL */
 void
-float_vs_flight(VOID_ARGS)
+float_vs_flight(void)
 {
     boolean stuck_in_floor = (u.utrap && u.utraptype != TT_PIT);
 
     /* floating overrides flight; so does being trapped in the floor */
-    if ((HLevitation || ELevitation)
+    if ((Levitation || Levitation_from_spell)
         || ((HFlying || EFlying) && stuck_in_floor))
         HBlocks_Flying |= I_SPECIAL;
     else
@@ -136,7 +140,7 @@ float_vs_flight(VOID_ARGS)
     /* being trapped on the ground (bear trap, web, molten lava survived
        with fire resistance, former lava solidified via cold, tethered
        to a buried iron ball) overrides floating--the floor is reachable */
-    if ((HLevitation || ELevitation) && stuck_in_floor)
+    if ((Levitation || Levitation_from_spell) && stuck_in_floor)
         HBlocks_Levitation |= I_SPECIAL;
     else
         HBlocks_Levitation &= ~I_SPECIAL;
@@ -144,9 +148,8 @@ float_vs_flight(VOID_ARGS)
 }
 
 /* for changing into form that's immune to strangulation */
-STATIC_OVL void
-check_strangling(on)
-boolean on;
+static void
+check_strangling(boolean on)
 {
     /* on -- maybe resume strangling */
     if (on) {
@@ -173,9 +176,8 @@ boolean on;
 }
 
 /* make a (new) human out of the player */
-STATIC_OVL void
-polyman(fmt, arg)
-const char *fmt, *arg;
+static void
+polyman(const char *fmt, const char *arg)
 {
     boolean sticky = (sticks(youmonst.data) && u.ustuck && !u.uswallow),
             was_mimicking = (U_AP_TYPE == M_AP_OBJECT);
@@ -188,6 +190,8 @@ const char *fmt, *arg;
         u.umonnum = u.umonster;
         flags.female = u.mfemale;
     }
+
+    u.mmlev = mons[u.umonnum].mlevel;
     set_uasmon();
 
     u.mh = u.mhmax = u.basemhmax = 0;
@@ -224,8 +228,16 @@ const char *fmt, *arg;
         done(GENOCIDED);
     }
 
-    //if (u.twoweap && !could_twoweap(youmonst.data))
-    //    untwoweapon();
+    /* Auto-disable two-weapon fighting if the player can no longer
+     * dual wield: no player skill AND new form lacks M7_DUAL_WIELDER */
+    if (u.twoweap)
+    {
+        boolean has_skill =
+            (P_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT) != P_ISRESTRICTED);
+        boolean form_can = is_dual_wielder_form(youmonst.data);
+        if (!has_skill && !form_can)
+            untwoweapon();
+    }
 
     if (u.utrap && u.utraptype == TT_PIT) {
         set_utrap(rn1(6, 2), TT_PIT); /* time to escape resets */
@@ -236,14 +248,14 @@ const char *fmt, *arg;
     }
     check_strangling(TRUE);
 
-    if (!Levitation && !u.ustuck && is_pool_or_lava(u.ux, u.uy))
+    if (!Levitating && !u.ustuck && is_pool_or_lava(u.ux, u.uy))
         spoteffects(TRUE);
 
     see_monsters();
 }
 
 void
-change_sex(VOID_ARGS)
+change_sex(void)
 {
     /* setting u.umonster for caveman/cavewoman or priest/priestess
        swap unintentionally makes `Upolyd' appear to be true */
@@ -267,13 +279,15 @@ change_sex(VOID_ARGS)
     else
         Strcpy(pl_character, urole.name.m);
     u.umonster = urole.monsternum;
-    if (!already_polyd) {
+    if (!already_polyd && u.umonnum != u.umonster) {
         u.umonnum = u.umonster;
+        /* Keep u.mmlev */
+        set_uasmon();
     }
 }
 
-STATIC_OVL void
-newman(VOID_ARGS)
+static void
+newman(void)
 {
     int i, oldlvl, newlvl, hpmax, enmax;
 
@@ -425,12 +439,17 @@ newman(VOID_ARGS)
 }
 
 void
-polyself(psflags)
-int psflags;
+polyself(int psflags)
+{
+    polyself_ex(psflags, 0);
+}
+
+void
+polyself_ex(int psflags, int duration)
 {
     char buf[BUFSZ] = DUMMY;
     int old_light, new_light, old_ambient, new_ambient, mntmp, class, tryct;
-    boolean forcecontrol = (psflags == 1), monsterpoly = (psflags == 2),
+    boolean forcecontrol = (psflags & 1) != 0, monsterpoly = (psflags & 2) != 0, forcerestrictedpoly = (psflags & 4) != 0,
             draconian = (uarm && is_dragon_scale_armor(uarm)),
             bullheaded =
                 ((umisc && umisc->otyp == NOSE_RING_OF_BULLHEADEDNESS)
@@ -503,6 +522,7 @@ int psflags;
             {
             by_class:
                 class = name_to_monclass(buf, &mntmp);
+                debugprint_pos();
                 if (class && mntmp == NON_PM)
                     mntmp = mkclass_poly(class);
             }
@@ -550,9 +570,9 @@ int psflags;
             }
             else
             {
-                if (forcecontrol)
+                if (forcecontrol && !forcerestrictedpoly)
                     break;
-                else if (mons[mntmp].difficulty > max(5, u.ulevel * 2))
+                else if (mons[mntmp].difficulty > max(MIN_CONTROLLED_POLYMORPH_LEVEL, (3 * u.ulevel) / 2))
                 {
                     if(wizard && !forcecontrol && yn_query("Enforce polymorph control success?") == 'y')
                     {
@@ -573,11 +593,10 @@ int psflags;
             goto do_merge;
         if (bullheaded && (tryct <= 0 || mntmp == PM_MINOTAUR))
             goto do_minotaur;
-        if (isvamp && (tryct <= 0 || mntmp == PM_WOLF || mntmp == PM_FOG_CLOUD
-                       || is_bat(&mons[mntmp])))
+        if (isvamp && (tryct <= 0 || mntmp == PM_WOLF || mntmp == PM_FOG_CLOUD || is_bat(&mons[mntmp])))
             goto do_vampyr;
 
-        if (!forcecontrol && mntmp >= LOW_PM && (mons[mntmp].difficulty > max(5, u.ulevel * 3) || (!rn2(2) && mons[mntmp].difficulty > max(5, u.ulevel * 2))))
+        if ((!forcecontrol || forcerestrictedpoly) && mntmp >= LOW_PM && (mons[mntmp].difficulty > max(MIN_CONTROLLED_POLYMORPH_LEVEL, u.ulevel * 2) || (!rn2(2) && mons[mntmp].difficulty > max(MIN_CONTROLLED_POLYMORPH_LEVEL, (3 * u.ulevel) / 2))))
         {
             /* Control fails -- Randomize instead */
             pline("Oops! That form was too difficult for your polymorph control!");
@@ -618,7 +637,7 @@ int psflags;
                        re-converting scales to mail poses risk
                        of evaporation due to over enchanting */
                     uarm->otyp += GRAY_DRAGON_SCALES - GRAY_DRAGON_SCALE_MAIL;
-                    uarm->dknown = 1;
+                    set_obj_dknown(uarm, 1);
                     context.botl = 1; /* AC is changing */
                 }
                 uskin = uarm;
@@ -701,7 +720,7 @@ int psflags;
     }
     else
     {
-        (void) polymon(mntmp);
+        (void) polymon_ex(mntmp, FALSE, duration);
     }
     sex_change_ok--; /* reset */
 
@@ -730,11 +749,16 @@ made_change:
     }
 }
 
+int
+polymon(int mntmp)
+{
+    return polymon_ex(mntmp, FALSE, 0);
+}
+
 /* (try to) make a mntmp monster out of the player;
    returns 1 if polymorph successful */
 int
-polymon(mntmp)
-int mntmp;
+polymon_ex(int mntmp, boolean growing_up, int duration)
 {
     char buf[BUFSZ];
     boolean sticky = sticks(youmonst.data) && u.ustuck && !u.uswallow,
@@ -802,9 +826,9 @@ int mntmp;
         Strcat(buf, (is_male(&mons[mntmp]) || is_female(&mons[mntmp]))
                        ? "" : flags.female ? "female " : "male ");
     }
-    play_sfx_sound(SFX_POLYMORPH_SUCCESS);
+    play_sfx_sound(growing_up ? SFX_GAIN_LEVEL :SFX_POLYMORPH_SUCCESS);
     Strcat(buf, pm_monster_name(&mons[mntmp], flags.female));
-    You_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s!", (u.umonnum != mntmp) ? "turn into" : "feel like", an(buf));
+    You_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s!", growing_up ? (humanoid(&mons[mntmp]) ? "become" : "grow up into") : (u.umonnum != mntmp) ? "turn into" : "feel like", an(buf));
 
     if (Stoned && poly_when_stoned(&mons[mntmp])) {
         /* poly_when_stoned already checked stone golem genocide */
@@ -812,8 +836,10 @@ int mntmp;
         make_stoned(0L, "You turn to stone!", 0, (char *) 0, 0);
     }
 
-    u.mtimedone = rn1(500, 500);
+    /* duration > 0: timed, == 0: standard rnd, < 0: permanent (mtimedone=0) */
+    u.mtimedone = duration > 0 ? duration : duration == 0 ? standard_poly_rnd_duration() : 0;
     u.umonnum = mntmp;
+    u.mmlev = mons[mntmp].mlevel;
     set_uasmon();
 
     /* New stats for monster, to last only as long as polymorphed.
@@ -869,51 +895,68 @@ int mntmp;
      * We can't do the above, since there's no such thing as an
      * "experience level of you as a monster" for a polymorphed character.
      */
-    mlvl = (int) mons[mntmp].mlevel;
-    int hp = 1;
-    if (youmonst.data->mlet == S_DRAGON && mntmp >= PM_GRAY_DRAGON) 
+    mlvl = (int)mons[mntmp].mlevel;
+
+    if (!growing_up)
     {
-        hp = (int)((In_endgame(&u.uz) ? (8.0 * (double)mlvl) : ((double)d(mlvl, 8))) + constitution_hp_bonus(ACURR(A_CON)) * (double)mlvl);
-//    } else if (is_golem(youmonst.data)) {
-//        hp = golemhp(mntmp);
-    } 
-    else
-    {
-        if (!mlvl)
+        int hp = 1;
+        if (youmonst.data->mlet == S_DRAGON && mntmp >= PM_GRAY_DRAGON)
         {
-            hp = rnd(4) + (int)(constitution_hp_bonus(ACURR(A_CON)) / 2.0);
+            hp = (int)((In_endgame(&u.uz) ? (8.0 * (double)mlvl) : ((double)d(mlvl, 8))) + constitution_hp_bonus(ACURR(A_CON)) * (double)mlvl);
+            //    } else if (is_golem(youmonst.data)) {
+            //        hp = golemhp(mntmp);
         }
         else
-            hp = d(mlvl, 8) + (int)(constitution_hp_bonus(ACURR(A_CON)) * (double)mlvl);
-        /*
-        if (is_home_elemental(&mons[mntmp]))
-            hp *= 2;
-         */
-    }
-    if (hp < 1)
-        hp = 1;
-    u.mhmax = hp;
-    u.basemhmax = hp;
-    u.mh = u.mhmax;
-    updatemaxhp();
+        {
+            if (!mlvl)
+            {
+                hp = rnd(4) + (int)(constitution_hp_bonus(ACURR(A_CON)) / 2.0);
+            }
+            else
+                hp = d(mlvl, 8) + (int)(constitution_hp_bonus(ACURR(A_CON)) * (double)mlvl);
+            /*
+            if (is_home_elemental(&mons[mntmp]))
+                hp *= 2;
+             */
+        }
+        if (hp < 1)
+            hp = 1;
+        u.mhmax = hp;
+        u.basemhmax = hp;
+        u.mh = u.mhmax;
+        updatemaxhp();
 
-    if (u.ulevel < mlvl) {
-        /* Low level characters can't become high level monsters for long */
+        if (u.ulevel < mlvl) 
+        {
+            /* Low level characters can't become high level monsters for long */
 #ifdef DUMB
         /* DRS/NS 2.2.6 messes up -- Peter Kendell */
-        int mtd = u.mtimedone, ulv = u.ulevel;
+            int mtd = u.mtimedone, ulv = u.ulevel;
 
-        u.mtimedone = mtd * ulv / mlvl;
+            u.mtimedone = mtd * ulv / mlvl;
 #else
-        u.mtimedone = u.mtimedone * u.ulevel / mlvl;
+            u.mtimedone = u.mtimedone * u.ulevel / mlvl;
 #endif
+        }
     }
 
-    if (uskin && mntmp != armor_to_dragon(uskin->otyp))
-        skinback(FALSE);
+    /* Merged dragon scales stay merged across the dragon's ages;
+       any non-dragon form unmerges them */
+    if (uskin)
+    {
+        int form_dragon = form_to_dragon(mntmp);
+
+        if (form_dragon == NON_PM
+            || form_dragon != armor_to_dragon(uskin->otyp))
+            skinback(FALSE);
+    }
     break_armor();
-    drop_weapon(1);
-    (void) hideunder(&youmonst);
+
+    if (!growing_up)
+    {
+        drop_weapon(1);
+        (void)hideunder(&youmonst);
+    }
 
     if (u.utrap && u.utraptype == TT_PIT) {
         set_utrap(rn1(6, 2), TT_PIT); /* time to escape resets */
@@ -990,10 +1033,10 @@ int mntmp;
     }
     find_ac();
     find_mc();
-    if ((!Levitation && !u.ustuck && !Flying && is_pool_or_lava(u.ux, u.uy))
+    if ((!Levitating && !u.ustuck && !Flying && is_pool_or_lava(u.ux, u.uy))
         || (Underwater && !Swimming))
         spoteffects(TRUE);
-    if (Passes_walls && u.utrap
+    if (Passwall && u.utrap
         && (u.utraptype == TT_INFLOOR || u.utraptype == TT_BURIEDBALL)) {
         if (u.utraptype == TT_INFLOOR) {
             pline_The_ex(ATR_NONE, CLR_MSG_POSITIVE, "rock seems to no longer trap you.");
@@ -1047,9 +1090,7 @@ int mntmp;
 }
 
 int
-monster_attribute_maximum(monster_class_ptr, attribute_index)
-struct permonst *monster_class_ptr;
-int attribute_index;
+monster_attribute_maximum(struct permonst *monster_class_ptr, int attribute_index)
 {
     if (!monster_class_ptr)
         return 0;
@@ -1103,9 +1144,7 @@ int attribute_index;
 }
 
 int
-monster_attribute_minimum(monster_class_ptr, attribute_index)
-struct permonst* monster_class_ptr;
-int attribute_index;
+monster_attribute_minimum(struct permonst *monster_class_ptr, int attribute_index)
 {
     if (!monster_class_ptr)
         return 0;
@@ -1140,10 +1179,10 @@ int attribute_index;
         return 3;
 }
 
-STATIC_OVL void
-break_armor()
+static void
+break_armor(void)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     //Suit, cloak, robe, shirt
     if (breakarm(youmonst.data)) 
@@ -1170,7 +1209,7 @@ break_armor()
                 You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "break out of %s!", yname(otmp));
                 exercise(A_STR, FALSE);
                 boolean had_stone_res = Stone_resistance;
-                otmp->in_use = 1;
+                set_obj_in_use(otmp, 1);
                 otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Do not burn it in lava; it is already broken */
                 (void)Armor_gone();
                 boolean ogone = finish_obj_tracking(trackidx);
@@ -1201,7 +1240,7 @@ break_armor()
             {
                 play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_BREAK);
                 Your_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s tears apart!", cloak_simple_name(otmp));
-                otmp->in_use = 1;
+                set_obj_in_use(otmp, 1);
                 otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Do not burn it in lava; it is already broken */
                 (void) Cloak_off();
                 boolean ogone = finish_obj_tracking(trackidx);
@@ -1231,7 +1270,7 @@ break_armor()
             {
                 play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_BREAK);
                 Your_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s is torn to pieces!", robe_simple_name(otmp));
-                otmp->in_use = 1;
+                set_obj_in_use(otmp, 1);
                 otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Do not burn it in lava; it is already broken */
                 (void)Robe_off();
                 boolean ogone = finish_obj_tracking(trackidx);
@@ -1261,7 +1300,7 @@ break_armor()
             {
                 play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_BREAK);
                 Your_ex(ATR_NONE, CLR_MSG_NEGATIVE, "shirt rips to shreds!");
-                otmp->in_use = 1;
+                set_obj_in_use(otmp, 1);
                 otmp->item_flags |= ITEM_FLAGS_LAVA_EFFECTS_SKIP; /* Do not burn it in lava; it is already broken */
                 (void)Shirt_off();
                 boolean ogone = finish_obj_tracking(trackidx);
@@ -1594,9 +1633,8 @@ break_armor()
     }
 }
 
-STATIC_OVL void
-drop_weapon(alone)
-int alone;
+static void
+drop_weapon(int alone)
 {
     struct obj *otmp;
     const char *what, *which, *whichtoo;
@@ -1631,28 +1669,32 @@ int alone;
             if (u.twoweap) {
                 otmp = uarms;
                 uwep2gone();
-                if (otmp && otmp->in_use)
+                if (otmp && is_obj_in_use(otmp))
                     updateinv = FALSE;
                 else if (candropwep2)
                     (void)dropxf(otmp);
             }
             otmp = uwep;
             uwepgone();
-            if (otmp->in_use)
+            if (is_obj_in_use(otmp))
                 updateinv = FALSE;
             else if (candropwep)
                 (void)dropxf(otmp);
 
             if (updateinv)
                 update_inventory();
-        } /*else if (!could_twoweap(youmonst.data)) {
-            untwoweapon();
-        }*/
+        } else if (u.twoweap) {
+            boolean has_skill =
+                (P_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT) != P_ISRESTRICTED);
+            boolean form_can = is_dual_wielder_form(youmonst.data);
+            if (!has_skill && !form_can)
+                untwoweapon();
+        }
     }
 }
 
 void
-rehumanize(VOID_ARGS)
+rehumanize(void)
 {
     boolean was_flying = (Flying != 0);
 
@@ -1664,7 +1706,7 @@ rehumanize(VOID_ARGS)
             done(DIED);
         } else if (uamul && uamul->otyp == AMULET_OF_UNCHANGING) {
             Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s!", simpleonames(uamul), otense(uamul, "fail"));
-            uamul->dknown = 1;
+            set_obj_dknown(uamul, 1);
             makeknown(AMULET_OF_UNCHANGING);
         }
     }
@@ -1700,7 +1742,7 @@ rehumanize(VOID_ARGS)
 }
 
 int
-dobreathe(VOID_ARGS)
+dobreathe(void)
 {
     struct attack *mattk;
 
@@ -1730,7 +1772,8 @@ dobreathe(VOID_ARGS)
     if (typ == -1)
         return 0;
 
-    if (!getdir((char*)0))
+    debugprint_pos();
+    if (!getdir((char*)0, "Breathe", get_breath_weapon_flash_name(typ)))
         return 0;
 
     if (!u.dx && !u.dy && !u.dz)
@@ -1751,8 +1794,7 @@ int ray1_effect_choices[3] = { AD_DISN, AD_ELEC, AD_COLD }; /* Elemental */
 int ray2_effect_choices[3] = { AD_DRAY, AD_STON, AD_SLEE }; /* Magic */
 
 int
-get_ray_adtyp(adtyp)
-uchar adtyp;
+get_ray_adtyp(uchar adtyp)
 {
     int typ = (adtyp == AD_RBRE) ? rnd(AD_ACID) :
         (adtyp == AD_REY1) ? ray1_effect_choices[rn2(3)] :
@@ -1764,12 +1806,8 @@ uchar adtyp;
     return typ;
 }
 
-STATIC_OVL int 
-choose_random_breath_weapon(intarr_ptr, arrsize, attk_name, mon)
-int* intarr_ptr;
-int arrsize;
-const char* attk_name;
-struct monst* mon;
+static int 
+choose_random_breath_weapon(int *intarr_ptr, int arrsize, const char *attk_name, struct monst *mon)
 {
     int typ = -1;
     char buf[BUFSZ];
@@ -1783,7 +1821,7 @@ struct monst* mon;
         maybe_get_replaced_glyph(glyph, u.ux, u.uy, data_to_replacement_info(glyph, LAYER_MONSTER, (struct obj*)0, &youmonst, 0UL, 0UL, 0UL, MAT_NONE, 0)) : 
         maybe_get_replaced_glyph(glyph, mon->mx, mon->my, data_to_replacement_info(glyph, LAYER_MONSTER, (struct obj*)0, mon, 0UL, 0UL, 0UL, MAT_NONE, 0));
     menuwin = create_nhwindow_ex(NHW_MENU, 0, gui_glyph, zerocreatewindowinfo);
-    start_menu_ex(menuwin, GHMENU_STYLE_MONSTER_ABILITY);
+    start_menu_style(menuwin, GHMENU_STYLE_MONSTER_ABILITY);
 
     if (!intarr_ptr) /* Random breath weapon */
     {
@@ -1821,10 +1859,7 @@ struct monst* mon;
 }
 
 int
-get_ray_adtyp_choose(adtyp, attk_name, mon)
-uchar adtyp;
-const char* attk_name;
-struct monst* mon;
+get_ray_adtyp_choose(uchar adtyp, const char *attk_name, struct monst *mon)
 {
     int typ = (adtyp == AD_RBRE) ? choose_random_breath_weapon(NULL, 0, attk_name, mon) :
         (adtyp == AD_REY1) ? choose_random_breath_weapon(ray1_effect_choices, SIZE(ray1_effect_choices), attk_name, mon) :
@@ -1837,14 +1872,13 @@ struct monst* mon;
 }
 
 int
-dosteedbreathe(VOID_ARGS)
+dosteedbreathe(void)
 {
     return dosteedbreathemon(u.usteed);
 }
 
 int
-dosteedbreathemon(mon)
-struct monst* mon;
+dosteedbreathemon(struct monst *mon)
 {
     struct attack* mattk;
 
@@ -1858,7 +1892,7 @@ struct monst* mon;
     if (mon->mspec_used > 0)
     {
         play_sfx_sound(SFX_NOT_READY_YET);
-        pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s breath weapon is not ready yet.", s_suffix(Monnam(mon)));
+        pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s is not ready yet.", Monnam_possessive(mon, "breath weapon"));
         return 0;
     }
 
@@ -1875,7 +1909,8 @@ struct monst* mon;
         return 0;
 
     /* Then the direction */
-    if (!getdir((char*)0))
+    debugprint_pos();
+    if (!getdir((char*)0, "Steed breath", get_breath_weapon_flash_name(typ)))
         return 0;
 
     if (!u.dx && !u.dy && !u.dz)
@@ -1899,12 +1934,13 @@ struct monst* mon;
 
 
 int
-dospit(VOID_ARGS)
+dospit(void)
 {
     struct obj *otmp;
     struct attack *mattk;
 
-    if (!getdir((char *) 0))
+    debugprint_pos();
+    if (!getdir((char *) 0, "Spit", (const char *) 0))
         return 0;
     mattk = attacktype_fordmg(youmonst.data, AT_SPIT, AD_ANY);
     if (!mattk) {
@@ -1931,7 +1967,7 @@ dospit(VOID_ARGS)
 }
 
 int
-doremove(VOID_ARGS)
+doremove(void)
 {
     if (!Punished) {
         if (u.utrap && u.utraptype == TT_BURIEDBALL) {
@@ -1947,11 +1983,11 @@ doremove(VOID_ARGS)
 }
 
 int
-dospinweb(VOID_ARGS)
+dospinweb(void)
 {
-    register struct trap *ttmp = t_at(u.ux, u.uy);
+    struct trap *ttmp = t_at(u.ux, u.uy);
 
-    if (Levitation || Is_airlevel(&u.uz) || Underwater
+    if (Levitating || Is_airlevel(&u.uz) || Underwater
         || Is_waterlevel(&u.uz)) {
         You("must be on the ground to spin a web.");
         return 0;
@@ -2070,7 +2106,7 @@ dospinweb(VOID_ARGS)
 }
 
 int
-dosummon(VOID_ARGS)
+dosummon(void)
 {
     int placeholder;
     if (u.uen < WERE_SUMMON_MANA_COST) {
@@ -2088,9 +2124,9 @@ dosummon(VOID_ARGS)
 }
 
 int
-dogaze()
+dogaze(void)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
     int looked = 0;
     char qbuf[QBUFSZ];
     int i;
@@ -2126,7 +2162,8 @@ dogaze()
         return 0;
     }
 
-    if (!getdir((char*)0))
+    debugprint_pos();
+    if (!getdir((char*)0, "Gaze", (const char *) 0))
         return 0;
 
     if (!u.dx && !u.dy && !u.dz)
@@ -2162,11 +2199,11 @@ dogaze()
             if (mtmp && !DEADMONSTER(mtmp) && canseemon(mtmp))
             {
                 looked++;
-                if (Invis && !has_see_invisible(mtmp))
+                if (Invis && !can_mon_see_invisible(mtmp))
                 {
                     pline("%s seems not to notice your gaze.", Monnam(mtmp));
                 }
-                else if (is_invisible(mtmp) && !See_invisible)
+                else if (is_invisible(mtmp) && !Can_see_invisible)
                 {
                     You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "see where to gaze at %s.", Monnam(mtmp));
                 }
@@ -2223,6 +2260,7 @@ dogaze()
                         int dmg = d(2, 6), lev = (int)u.ulevel;
 
                         You("attack %s with a fiery gaze!", mon_nam(mtmp));
+                        mburn_away_slime(mtmp, canseemon(mtmp));
 
                         if (is_mon_immune_to_fire(mtmp)) 
                         {
@@ -2256,9 +2294,9 @@ dogaze()
                             You("gaze at %s but without effect.", mon_nam(mtmp));
                             break;
                         }
-                        else if (Blind || (is_invisible(mtmp) && !See_invisible))
+                        else if (Blind || (is_invisible(mtmp) && !Can_see_invisible))
                         {
-                            You("stare blindly at %s general direction.", s_suffix(mon_nam(mtmp)));
+                            You("stare blindly at %s.", mon_nam_possessive(mtmp, "general direction"));
                             break;
                         }
 #if 0
@@ -2266,7 +2304,7 @@ dogaze()
                         {
                             You("gaze at %s.", mon_nam(mtmp));
                             play_sfx_sound_at_location(SFX_GENERAL_REFLECTS, mtmp->mx, mtmp->my);
-                            (void)mon_reflects(mtmp, "The gaze is reflected away by %s %s!");
+                            (void)mon_reflects(mtmp, "The gaze is reflected away by %s!");
                             break;
                         }
 #endif
@@ -2305,8 +2343,8 @@ dogaze()
                         {
                             if (!Free_action) {
                                 play_sfx_sound(SFX_ACQUIRE_PARALYSIS);
-                                You("are frozen by %s gaze!",
-                                    s_suffix(mon_nam(mtmp)));
+                                You("are frozen by %s!",
+                                    mon_nam_possessive(mtmp, "gaze"));
                                 nomul((u.ulevel > 6 || rn2(4))
                                     ? -d((int)mtmp->m_lev + 1,
                                     (int)mtmp->data->mattk[0].damd)
@@ -2319,8 +2357,8 @@ dogaze()
                                 return 1;
                             }
                             else
-                                You("stiffen momentarily under %s gaze.",
-                                    s_suffix(mon_nam(mtmp)));
+                                You("stiffen momentarily under %s.",
+                                    mon_nam_possessive(mtmp, "gaze"));
                         }
                         /* Technically this one shouldn't affect you at all because
                          * the Medusa gaze is an active monster attack that only
@@ -2355,7 +2393,7 @@ dogaze()
 }
 
 int
-doeyestalk(VOID_ARGS)
+doeyestalk(void)
 {
     if (Blind) {
         You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "see anything to gaze at.");
@@ -2371,18 +2409,6 @@ doeyestalk(VOID_ARGS)
         You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "gaze at anything you can see.");
         return 0;
     }
-
-    if (!getdir((char*)0))
-        return 0;
-
-    if (!u.dx && !u.dy && !u.dz)
-    {
-        play_sfx_sound(SFX_GENERAL_CANNOT);
-        You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "gaze at yourself.");
-        return 0;
-    }
-
-    update_u_facing(TRUE);
 
     int attacksperformed = 0;
     int i;
@@ -2406,8 +2432,21 @@ doeyestalk(VOID_ARGS)
         if (typ == -1)
             continue;
 
+        debugprint_pos();
+        if (!getdir((char*)0, "Eyestalk", get_eyestalk_flash_name(typ)))
+            continue;
+
+        if (!u.dx && !u.dy && !u.dz)
+        {
+            play_sfx_sound(SFX_GENERAL_CANNOT);
+            You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "gaze at yourself.");
+            continue;
+        }
+
         u.uen -= EYE_STALK_MANA_COST;
         context.botl = 1;
+
+        update_u_facing(TRUE);
 
         if ((typ >= AD_MAGM) && (typ <= AD_STON))
         {
@@ -2421,11 +2460,11 @@ doeyestalk(VOID_ARGS)
 
     }
 
-    return 1;
+    return attacksperformed > 0;
 }
 
 int
-dohide(VOID_ARGS)
+dohide(void)
 {
     boolean ismimic = is_mimic(youmonst.data),
             on_ceiling = is_clinger(youmonst.data) || Flying;
@@ -2498,7 +2537,7 @@ dohide(VOID_ARGS)
 }
 
 int
-dopoly(VOID_ARGS)
+dopoly(void)
 {
     struct permonst *savedat = youmonst.data;
 
@@ -2513,7 +2552,7 @@ dopoly(VOID_ARGS)
 }
 
 int
-dodryfountain(VOID_ARGS)
+dodryfountain(void)
 {
     if (IS_FOUNTAIN(levl[u.ux][u.uy].typ)) {
         if (split_mon(&youmonst, (struct monst*) 0))
@@ -2527,7 +2566,7 @@ dodryfountain(VOID_ARGS)
 }
 
 int
-douseunicornhorn()
+douseunicornhorn(void)
 {
     if (u.uen < UNICORN_HORN_MANA_COST) {
         play_sfx_sound(SFX_NOT_ENOUGH_MANA);
@@ -2548,7 +2587,7 @@ douseunicornhorn()
 }
 
 int
-doshriek(VOID_ARGS)
+doshriek(void)
 {
     play_monster_chat_sound(&youmonst, 0);
     You("shriek.");
@@ -2560,7 +2599,7 @@ doshriek(VOID_ARGS)
 }
 
 int
-dolayegg(VOID_ARGS)
+dolayegg(void)
 {
     struct obj* uegg;
 
@@ -2600,7 +2639,8 @@ dolayegg(VOID_ARGS)
     uegg->owt = weight(uegg);
     /* this sets hatch timers if appropriate */
     set_corpsenm(uegg, egg_type_from_parent(u.umonnum, FALSE));
-    uegg->known = uegg->dknown = 1;
+    set_obj_known(uegg, 1);
+    set_obj_dknown(uegg, 1);
     You("%s an egg.", eggs_in_water(youmonst.data) ? "spawn" : "lay");
     if (!dropy(uegg))
         stackobj(uegg);
@@ -2610,7 +2650,7 @@ dolayegg(VOID_ARGS)
 
 
 int
-domindblast(VOID_ARGS)
+domindblast(void)
 {
     struct monst *mtmp, *nmon;
 
@@ -2636,9 +2676,9 @@ domindblast(VOID_ARGS)
             continue;
         u_sen = (has_telepathy(mtmp)) && is_blinded(mtmp);
         if (u_sen || (has_telepathy(mtmp) && rn2(2)) || !rn2(10)) {
-            You_ex(ATR_NONE, CLR_MSG_SPELL, "lock in on %s %s.", s_suffix(mon_nam(mtmp)),
-                u_sen ? "telepathy"
-                      : has_telepathy(mtmp) ? "latent telepathy" : "mind");
+            You_ex(ATR_NONE, CLR_MSG_SPELL, "lock in on %s.",
+                mon_nam_possessive(mtmp, u_sen ? "telepathy"
+                      : has_telepathy(mtmp) ? "latent telepathy" : "mind"));
             deduct_monster_hp(mtmp, adjust_damage(rnd(15), &youmonst, mtmp, AD_PSIO, ADFLAGS_NONE));
             if (DEADMONSTER(mtmp))
                 killed(mtmp);
@@ -2648,7 +2688,7 @@ domindblast(VOID_ARGS)
 }
 
 void
-uunstick(VOID_ARGS)
+uunstick(void)
 {
     if (!u.ustuck) {
         impossible("uunstick: no ustuck?");
@@ -2659,8 +2699,7 @@ uunstick(VOID_ARGS)
 }
 
 void
-skinback(silently)
-boolean silently;
+skinback(boolean silently)
 {
     if (uskin) {
         if (!silently)
@@ -2673,9 +2712,7 @@ boolean silently;
 }
 
 const char *
-mbodypart(mon, part)
-struct monst *mon;
-int part;
+mbodypart(struct monst *mon, int part)
 {
     static NEARDATA const char
         *humanoid_parts[] = { "arm",       "eye",  "face",         "finger",
@@ -2834,14 +2871,13 @@ int part;
 }
 
 const char *
-body_part(part)
-int part;
+body_part(int part)
 {
     return mbodypart(&youmonst, part);
 }
 
 int
-poly_gender(VOID_ARGS)
+poly_gender(void)
 {
     /* Returns gender of polymorphed player;
      * 0/1=same meaning as flags.female, 2=none.
@@ -2852,9 +2888,7 @@ poly_gender(VOID_ARGS)
 }
 
 void
-ugolemeffects(damtype, dam)
-int damtype;
-double dam;
+ugolemeffects(int damtype, double dam)
 {
     double heal = 0;
 
@@ -2884,9 +2918,8 @@ double dam;
     }
 }
 
-STATIC_OVL int
-armor_to_dragon(atyp)
-int atyp;
+static int
+armor_to_dragon(int atyp)
 {
     switch (atyp) {
     case GRAY_DRAGON_SCALE_MAIL:
@@ -2921,9 +2954,56 @@ int atyp;
     }
 }
 
+/* Adult dragon that a hatchling, adult, or ancient dragon form belongs to;
+   NON_PM for any other form */
+static int
+form_to_dragon(int mntmp)
+{
+    switch (mntmp) {
+    case PM_GRAY_DRAGON_HATCHLING:
+    case PM_GRAY_DRAGON:
+    case PM_ANCIENT_GRAY_DRAGON:
+        return PM_GRAY_DRAGON;
+    case PM_SILVER_DRAGON_HATCHLING:
+    case PM_SILVER_DRAGON:
+    case PM_ANCIENT_SILVER_DRAGON:
+        return PM_SILVER_DRAGON;
+    case PM_RED_DRAGON_HATCHLING:
+    case PM_RED_DRAGON:
+    case PM_ANCIENT_RED_DRAGON:
+        return PM_RED_DRAGON;
+    case PM_ORANGE_DRAGON_HATCHLING:
+    case PM_ORANGE_DRAGON:
+    case PM_ANCIENT_ORANGE_DRAGON:
+        return PM_ORANGE_DRAGON;
+    case PM_WHITE_DRAGON_HATCHLING:
+    case PM_WHITE_DRAGON:
+    case PM_ANCIENT_WHITE_DRAGON:
+        return PM_WHITE_DRAGON;
+    case PM_BLACK_DRAGON_HATCHLING:
+    case PM_BLACK_DRAGON:
+    case PM_ANCIENT_BLACK_DRAGON:
+        return PM_BLACK_DRAGON;
+    case PM_BLUE_DRAGON_HATCHLING:
+    case PM_BLUE_DRAGON:
+    case PM_ANCIENT_BLUE_DRAGON:
+        return PM_BLUE_DRAGON;
+    case PM_GREEN_DRAGON_HATCHLING:
+    case PM_GREEN_DRAGON:
+    case PM_ANCIENT_GREEN_DRAGON:
+        return PM_GREEN_DRAGON;
+    case PM_YELLOW_DRAGON_HATCHLING:
+    case PM_YELLOW_DRAGON:
+    case PM_ANCIENT_YELLOW_DRAGON:
+        return PM_YELLOW_DRAGON;
+    default:
+        return NON_PM;
+    }
+}
+
 /* some species have awareness of other species */
-STATIC_OVL void
-polysense(VOID_ARGS)
+static void
+polysense(void)
 {
     short warnidx = NON_PM;
 
@@ -2953,7 +3033,7 @@ polysense(VOID_ARGS)
 
 /* True iff hero's role or race has been genocided */
 boolean
-ugenocided(VOID_ARGS)
+ugenocided(void)
 {
     return (boolean) ((mvitals[urole.monsternum].mvflags & MV_GENOCIDED)
                       || (mvitals[urace.monsternum].mvflags & MV_GENOCIDED)
@@ -2962,7 +3042,7 @@ ugenocided(VOID_ARGS)
 
 /* how hero feels "inside" after self-genocide of role or race */
 const char *
-udeadinside(VOID_ARGS)
+udeadinside(void)
 {
     /* self-genocide used to always say "you feel dead inside" but that
        seems silly when you're polymorphed into something undead;
@@ -2976,9 +3056,127 @@ udeadinside(VOID_ARGS)
 }
 
 void
-reset_polyself(VOID_ARGS)
+reset_polyself(void)
 {
     sex_change_ok = 0;
+}
+
+
+/*
+ * Player grows up while in polymorphed form, mirroring how
+ * grow_up() in makemon.c works for monsters.
+ * Returns TRUE if the player transformed into a bigger form.
+ * If victim is non-NULL, this is kill-based growth (HP accumulation).
+ * If victim is NULL, this is immediate growth (potion/wraith/etc).
+ *
+ * Unlike the early version, this function accumulates HP and monster
+ * levels even when no grow-up form exists or after reaching the largest
+ * form, matching the monster-side behavior.
+ */
+boolean
+u_grow_up(struct monst *victim)
+{
+    int oldtype, newtype, max_increase, cur_increase, lev_limit, hp_threshold;
+    struct permonst* ptr = youmonst.data;
+
+    if (!Upolyd)
+        return FALSE;
+
+    if (!ptr)
+        return FALSE;
+
+    oldtype = u.umonnum;
+    newtype = little_to_big(oldtype);
+
+    /* growth limits differ depending on method of advancement */
+    if (victim)
+    {
+        /* Kill-based growth — accumulate HP toward threshold */
+        hp_threshold = ((int) u.mmlev) * 8;
+        if (!u.mmlev)
+            hp_threshold = 4;
+
+        lev_limit = 3 * (int) ptr->mlevel / 2; /* same as adj_lev() */
+        /* If they can grow up, be sure the level is high enough for that */
+        if (oldtype != newtype && (int) mons[newtype].mlevel > lev_limit)
+            lev_limit = (int) mons[newtype].mlevel;
+
+        max_increase = rnd((int) victim->m_lev + 1);
+        if (u.basemhmax + max_increase > hp_threshold + 1)
+            max_increase = max((hp_threshold + 1) - u.basemhmax, 0);
+        cur_increase = (max_increase > 1) ? rn2(max_increase) : 0;
+    }
+    else
+    {
+        /* Potion/wraith — always go up a level
+           unless already at maximum */
+        max_increase = cur_increase = rnd(8);
+        hp_threshold = 0; /* smaller than basemhmax + max_increase */
+        lev_limit = MAX_MONSTER_LEVEL; /* recalc below */
+    }
+
+    u.basemhmax += max_increase;
+    u.mh += cur_increase;
+    updatemaxhp();
+
+    if (u.basemhmax <= hp_threshold)
+        return FALSE; /* doesn't gain a level */
+
+    if (lev_limit < MIN_GROWUP_LEV_LIMIT)
+        lev_limit = MIN_GROWUP_LEV_LIMIT;
+    else if (lev_limit > MAX_MONSTER_LEVEL)
+        lev_limit = MAX_MONSTER_LEVEL;
+
+    if (u.mmlev < MAX_MONSTER_LEVEL)
+    {
+        u.mmlev++;
+        youmonst.m_lev = u.mmlev;
+    }
+
+    if (u.mmlev >= mons[newtype].mlevel && newtype != oldtype)
+    {
+        /* Check if grown-up form has been genocided */
+        if (mvitals[newtype].mvflags & MV_GENOCIDED)
+        {
+            if (Unchanging)
+            {
+                /* Player can't grow into genocided form nor rehumanize; nothing happens, as unchanging would have prevented non-growing-up change anyway */
+                You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "like %s for a moment.",
+                    an(pm_monster_name(&mons[newtype], flags.female)));
+                goto no_polymorph_here;
+            }
+            else
+            {
+                /* Player can't grow into genocided form — rehumanize */
+                pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "As you are about to grow into %s, you suddenly revert to your original form!",
+                    an(pm_monster_name(&mons[newtype], flags.female)));
+                rehumanize();
+            }
+            return FALSE;
+        }
+
+        /* polymon_ex() handles messaging, attribute changes, equipment, duration refresh,
+           visual updates, trap interactions, etc. */
+        return !!polymon_ex(newtype, TRUE, 0);
+    }
+
+no_polymorph_here:
+    /* sanity checks */
+    if ((int) u.mmlev > lev_limit)
+    {
+        u.mmlev--; /* undo increment */
+        youmonst.m_lev = u.mmlev;
+        /* HP might have been allowed to grow when it shouldn't */
+        if (u.basemhmax == hp_threshold + 1)
+        {
+            u.basemhmax--;
+            updatemaxhp();
+        }
+    }
+    if (u.mh > u.mhmax)
+        u.mh = u.mhmax;
+
+    return FALSE;
 }
 
 /*polyself.c*/

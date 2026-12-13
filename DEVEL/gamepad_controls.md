@@ -1,0 +1,857 @@
+# Gamepad Controls
+
+GnollHack's native gamepad controls are built for the **Steam Deck**: the Avalonia Linux
+build, launched through Steam. They also work with an **Xbox controller** in the WinUI 3
+build, on desktop Linux and in the Avalonia Windows build, which is for development, and with any controller
+macOS supports in the Avalonia macOS build. They also work with a USB or Bluetooth controller in
+the Android build, and with any controller iOS supports in the iOS build.
+
+Contents:
+
+- [Control scheme](#control-scheme)
+- [Steam Input](#steam-input)
+- [The GnollHack Steam Input layout](#the-gnollhack-steam-input-layout)
+- [Eligibility and environment variables](#eligibility-and-environment-variables)
+- [Diagnostics](#diagnostics)
+- [Development](#development)
+
+## Control Scheme
+
+Button names follow the Steam Deck. On an Xbox controller L1/R1 are LB/RB, L2/R2 are LT/RT,
+View is Back and Menu is Start. The on-screen hints draw the glyphs of the controller in use
+(Steam Deck, Xbox, PlayStation or Nintendo), which Steam's `SteamVirtualGamepadInfo` file names.
+
+A long press is 0.5 s. The D-pad, L1/R1 and stick directions repeat while held (0.4 s, then
+every 0.09 s) where they navigate.
+
+**Pages outside the game.** The main menu and the About, Reset, Import/Export, Vault and Version
+pages work like the game menu: the D-pad or left stick moves a focus highlight over the buttons, A
+presses the focused button and B goes back (on the main menu B does nothing; its in-page popups
+take A and B as well). The main menu starts on Play Game, and the Reset page starts on Close.
+On the main menu the focus also reaches the Classic, Casual and Wizard Mode switches, between
+Exit and Play Game, and a popup's "do not show again" check box: their row is tinted while
+focused, and A flips them as a tap does. A centered line above the switches says what the focused
+switch does. Right on a mode switch or Play Game goes to Exit, and
+Left on the buttons from Reset to Exit goes to Classic Mode. The main menu's shortcuts are X Play Game, Y About, Menu Settings and View Vault, each when its
+button is available. On most pages, L2/R2 go to the first and last entry of the scrolling list
+(or of the page when it has none). The game menu has no L2/R2, and on Top Scores and Replays the
+list is one stop, so they go to the list and to the last button.
+
+On pages with a scrolling list, the right stick scrolls it, faster the further it is pushed; Top
+Scores and Replays, whose list moves by selection instead, and the game menu have no right stick.
+When the list has been scrolled so that the focus is out of view (by the right stick, touch or the
+mouse), Up/Down and the press that brings the focus back put it on the topmost visible entry
+instead of scrolling back to it; with no focus, Up/Down do the same.
+A picker's own dropdown list, opened with the mouse or a tap, closes at the next controller press,
+which only focuses its picker.
+The other pages work the same way, with these additions:
+
+- **Settings:** the focus walks the rows in order, and the focused row is tinted. A flips a
+  switch or edits a text field. On a picker, what A does depends on its list. A picker
+  of commands (R2 and L2 Action, the back grips, the Quick slots, Bar Commands) opens a radial of
+  its commands: eight per page, opening on the page with the current command, whose hub names it,
+  with L1/R1 changing the page, a stick or the D-pad selecting, A setting and B closing. A plain
+  list of two or more opens a scrolling list popup, at most eight and a half rows tall, with the
+  current value in green and marked with a dot: Up/Down or the left stick walk it, the right stick
+  scrolls, L1/R1 page, L2/R2 go to the ends, A sets and B closes. A tap or click on a row sets it,
+  and one outside the list closes it. Left/Right step a
+  picker or a volume slider (5 %, held to repeat), or move between two buttons in one row. L1/R1
+  jump to the previous/next section. X shows the row's explanation, as tapping its label does.
+  A subtitle under the page's title says so, naming the button for the pad in use.
+  B saves and closes, as Escape does; if a field is invalid, the focus goes to its row.
+- **Library, Oracle, Music, Snapshots, Achievements, Save Transfer:** the focus moves over the
+  rows and the buttons below them; A opens a row.
+- **Top Scores and Replays:** Up/Down move the list's selection, and A opens the dumplog or plays
+  the replay; past the list's ends the focus moves on to the buttons. Replays in multiple
+  selection mode leave the list to touch.
+- **Text viewer:** the sticks and D-pad Up/Down scroll the text, L1/R1 page, and L2/R2 go to its
+  start and end. The HTML view has only its buttons.
+- **Wiki and other web pages:** the controller moves between the page's links; see
+  [In-App Browser (Wiki)](#in-app-browser-wiki).
+- **Name page:** the focus starts on the name field.
+
+**Text fields and the Steam keyboard.** On a Steam Deck in Game Mode, A on a text field focuses
+it and opens Steam's on-screen keyboard, placed away from the field; the keyboard's Enter closes
+it and confirms, and B ends the edit. A getline prompt (wish, engrave, name) opens the keyboard
+as soon as it appears, and Y reopens it. Typing on it keeps controller mode: a key that arrives
+while the keyboard is shown does not end it. In Desktop Mode, or with `GNOLLHACK_STEAM_KEYBOARD=off`,
+A only focuses the field; Steam + X opens the keyboard by hand. `GNOLLHACK_STEAM_KEYBOARD=on`
+allows it on any Linux session, and `GNOLLHACK_STEAM_KEYBOARD_LAUNCH` (`xdg-open`, the default,
+`steam` or `launcher`) picks how the `steam://open/keyboard` link is opened. On Android, A on a
+text field focuses it and opens the Android keyboard, a getline prompt opens it as soon as it
+appears, and Y reopens it; typing on it keeps controller mode, and with a hardware keyboard
+connected it does not open. iOS does the same with its own keyboard. Windows has no on-screen
+keyboard here. Where none is available, text is typed on a physical keyboard: A only focuses a
+page's field, and in a getline prompt A is OK and submits what has been typed.
+
+Pages that keep the keyboard adapter (the tombstone, and the developer-only editor and performance
+suite) receive A as Enter, B as Escape, directions as arrow keys and L1/R1 as Page Up and Page
+Down, but act only on the keys they handle: the tombstone on A or B (either dismisses it), and the
+editor and the performance suite on B, which closes them.
+
+**Message boxes.** Every page shows its message boxes (errors, confirmations such as Confirm
+Deletion) as an in-page popup, which takes the controller: Left/Right move between its buttons,
+A presses the focused one, and B is Cancel, or OK when there is no Cancel. On the main menu they
+appear in its alert overlay.
+
+### On the Map
+
+Both shoulder buttons are **hold modifiers** on the map, each for the controls the other hand
+uses: **L1** changes the right-side controls (A, B, X, Y, R2, Menu) and **R1** the left-side
+controls (D-pad, left stick, L3, View). Neither does anything on its own. A layer is sampled when
+the other button is pressed. The hint strip shows the layer while a modifier is held, with the
+held modifier's badge and its outlined up arrow (see Hint badges) in gold. Holding one shoulder,
+pressing the other and releasing either with nothing pressed in between opens a Quick radial: **L1
+then R1** opens Right Quick and **R1 then L1** Left Quick. Any other press while both are held, such as
+Y for Rest, cancels that.
+
+| Control | Alone | L1 held | R1 held | L1 + R1 held |
+|---------|-------|---------|---------|--------------|
+| A | **Context command**: nothing when there is none, runs it when there is exactly one, opens the Actions radial when there are several | Open the **commands radial** | -- | -- |
+| B | **Search**; first closes an overlay, and interrupts running and other occupations instead | Search 20 times | -- | -- |
+| X | Pick up | Pick and Stash | -- | -- |
+| Y | **Repeat** | Wait | -- | Rest |
+| R2 | R2's **command** (default By Role: Cast Quick, Polearm or Fire) | **L1 + R2 Action** (default **Cast**, the spell list, shown as the Spells radial) | -- | R2's command |
+| L2 | L2's **command** (default Kick) | -- | **R1 + L2 Action** (default **Throw**) | L2's command |
+| R1 | Modifier | **Right Quick** radial, on release | | |
+| L1 | Modifier | | **Left Quick** radial, on release | |
+| Menu | Open the game menu (Menu again closes it) | Abilities | -- | -- |
+| View | Inventory | -- | Equipment (the equipment screen, as the Equipment button opens) | -- |
+| D-pad | Walk one step per press, repeating while held; two directions together walk diagonally | -- | **Zoom**: Up/Down zoom in and out, one step per press and then continuously while held, Left toggles the minimap, Right returns to normal zoom | -- |
+| Left stick | Walk (8-way); with **Aim and Confirm**, aim, and A moves | -- | Run in that direction; with Aim and Confirm, aim, and A runs | -- |
+| Right stick | Pan the map | | | |
+| L3 (also the left trackpad's click) | **Run**: the next direction, on the left stick or the D-pad, runs as the keyboard's `G` prefix does | -- | Center the map on the hero | -- |
+| R3 | Open the Toggles radial | | | |
+| L4, L5, R4, R5 (back grips) | Configurable; defaults Pick-axe, Polearm, Cast Quick, Zap Quick | | | |
+The grips are set in **Settings, Controller**. Their pickers appear only when the controller
+has grips, and they work only with the GnollHack Steam Input layout or another layout that binds
+them to the same keys (see below); with any other layout they do nothing or act as whatever button
+they are bound to, which the game cannot detect.
+
+**Trigger commands.** R2 Action and L2 Action in **Settings, Controller** take any command the bar
+buttons can hold, None, or By Role, by default By Role and Kick. By Role runs Cast Quick for Healers,
+Monks, Priests and Wizards (Cast while no quick spell is set), Polearm for Knights, and Fire for the
+others, from the role the game reports at its start (GUI_CMD_REPORT_ROLE_CLICK_COMMAND). They suit a
+command that asks for a direction. L1 + R2 Action and R1 + L2 Action are each trigger's **secondary
+command**, run with that side's own modifier held; they take the same choices, by default Cast and
+Throw. Their By Role runs Cast for Healers, Monks, Priests and Wizards and Throw for the others. A
+trigger's label on the hint strip names the quick spell when its command is Cast Quick (`Cast Minor
+Healing`), and while R2 is Cast Quick the strip also shows L1 + R2's command.
+
+**Quick radials.** Holding L1 and pressing R1 opens the gold **Right Quick** radial, and holding R1
+and pressing L1 the gold **Left Quick** radial, when a shoulder is released (see the shoulder
+paragraph above). They run the chosen action at once, with the direction radial if it asks for a
+direction. Pressing the second shoulder again closes them. Their eight slots are set in **Settings, Quick Radials** (any
+command the bar buttons can hold, or None). The section sits between Controller and Bar Commands,
+after Behavior. The page shows Bar Commands with Use Controller off, without a controller backend, or
+with Hide Command Bar off.
+
+| Radial | Defaults, slots 1-8 |
+|---|---|
+| Right Quick | 2-Weapon, Swap, Chat, Throw, Cast, Cast Quick, Zap, Zap Quick |
+| Left Quick | Apply, Drop Items, Drop Types, Pray, Yell, Engrave, Pick-axe, Polearm |
+
+**Aim and Confirm.** With **Settings, Controller, Aim and Confirm** on, the left stick only aims: the
+square next to the hero in that direction is outlined, red over a hostile monster in view, and nothing
+moves. A moves there, and holding A keeps walking at the stick's repeat rate; a new aim waits the first
+repeat delay. R1 + A, or L3 and then A, runs once. Releasing the stick ends the aim and a held A, and
+with the stick centered A is the context button as usual. The D-pad and position and direction prompts
+are unchanged.
+
+**Spells to Favorites.** With **Settings, Adventuring, New Spells to Favorites** on, a spell learned during
+play goes to the first empty slot of the Hotbar, which the Spells radial and the lists call Favorites.
+**Initial Spells to Favorites** does the same for a new caster's starting spells at character creation.
+Both default to on and do not depend on Use Controller. After the learn message, the game says the spell
+has been added to your Favorites, or that it is in Known Spells when the Hotbar is full. Each setting
+reaches the game when it starts and again whenever it changes; Initial Spells to Favorites matters only
+when a new character is created. The
+Hotbar is saved with the character, in the spells' hotkey field: slots 1-10 are also the spell table's
+hotkeys `1`..`0` when `spell_table_format` is on. The game sends it to the GUI inside the Cast menu: each
+spell row on the Hotbar carries `MENU_FLAGS_HOTBAR_SLOT` with its slot in the row's `style`, and the
+spell's long-tap menu has two rows only the radial uses, Set Favorites Slot (the slot is the item's count)
+and Remove from Favorites, which the touch list never shows. The list shows the Hotbar's spells as Favorites
+instead: the Cast, Mix Spells, View Spells and Set Quick Spell lists put them first, under a Favorites
+heading in slot order, and the rest under Spells. When the menu opens from the controller (Use Controller on
+and the last input the controller's), each favorite's row ends in a half-transparent gold circle with its
+radial position in small type, page and letter, 1A to 3H (drawn from `MENU_FLAGS_HOTBAR_SLOT`, which these
+rows all carry); a menu opened by touch, the mouse or a key leaves out the circles and the room kept for
+them. The Cast list's long tap
+has Mark as Favorite (the first empty slot) or Unmark as Favorite, and for a favorite Move First (to slot
+1, the favorites before it each one slot later) and Move Last (to the last used slot, the favorites after
+it each one slot earlier), which replace Move to Top and Move to Bottom and use their arrows. These rows
+carry `MENU_FLAGS_LIST_ONLY`, which no radial shows.
+
+**Direction radial.** When a command asks for a direction with the controller active, the violet
+**Direction** radial opens over the prompt (see [Radials](#radials)). If a trigger's command raised it
+while that trigger is still held, within a second of the press and with no menu or dialog in between,
+releasing the trigger confirms. This covers L2 or R2 alone, L1 + R2, R1 + L2 and L1 + R1 + the trigger. Force Fight on a trigger opens no
+radial, because it is a prefix: press a direction on the left stick or the D-pad next. Any other key,
+including B, gets the core's invalid direction help.
+
+**Map overlays.** While More Messages or the Status Screen (the extended status bar) is open
+(both from the Toggles radial), the right stick and D-pad Up/Down scroll it, B closes it, and the left stick
+still walks.
+
+**Choosing a position** (getpos): the left stick moves the cursor, with 8-square jumps at full
+push; the right stick pans. A selects, B cancels, L1/R1 go to the previous/next interesting
+spot, L2/R2 to the previous/next monster, and Y puts the cursor on the hero.
+
+**Choosing a direction** (getdir): the direction radial answers every direction prompt while the
+controller is active; see [Radials](#radials). After touch, the mouse or a key, the prompt's arrows
+return; B cancels, Menu opens the game menu, and the next other press brings back the radial. With
+the Status Screen or More Messages open, B in the radial cancels the command and leaves the overlay
+open.
+
+**Running with L3.** L3 on the map arms a run: the hint strip shows it, and the next direction on the
+left stick or the D-pad sends the keyboard's run prefix (`G`) with that direction, once, as R1 + the left stick does. Clicking
+L3 while the stick is pushed runs at once. L3 again or B cancels it, and B then does nothing else; any
+other command button cancels it and does its own action. Only the direction reaches the game with the
+prefix, so a cancel never brings up the core's invalid direction help.
+
+When choosing a position, L3 opens the Actions radial without its commands pages, and R3 the Toggles radial.
+
+**Hint badges.** The hints on the map, in menus and dialogs, and in the radials draw button
+badges: A, B, X and Y as white circles with a black letter (drawn symbols on PlayStation pads),
+L1/R1 as shoulder bumpers labeled with the pad's name for them (L1, LB or L), L2/R2 as triggers,
+L3/R3 as stick caps, the back grips as paddles, Menu as three lines, View as two overlapping
+squares, and the D-pad and sticks as a plus and a ring. An outlined up arrow after a badge means
+**hold** the button. A long hint strip wraps onto two centered lines; with no modifier held,
+the map strip starts its second line at L1.
+
+**Hint size.** **Settings, Controller, Hint Size** (100% to 200%) enlarges every hint strip, the
+hint bar below radial menus and their L1/R1 page chips. When a strip runs out of width, the game
+page strip shrinks back toward 100%, and the one-line strips of the Wiki, the Overseer and the file
+dialogs first drop their last hints. The game page strip, the Wiki's toolbar row and the Overseer's
+and file dialogs' hint rows grow with it.
+
+**Command bar.** While the controller is the active input (outside replays), the bottom command
+bar's buttons and its dimmed background are hidden but keep their space, so the map, the messages
+and the context buttons stay where they are, and the hint strip (with its own backing) is
+centered vertically in the bar's area. Menus likewise hide their OK and Cancel buttons, keeping
+the space; the hints show X OK and B Cancel. Touch, the mouse or a keyboard key brings the
+buttons back; the first touch on the bar only does that. Keys typed on Steam's on-screen keyboard
+do not, and neither does the first pointer move after the pointer re-enters the window, as it does
+when Steam's overlay (a screenshot, for example) goes away. **Settings, Controller, Hide Command Bar**
+is on by default. With it off, the bar and the menus' OK and Cancel stay while the controller is
+active and work at once, ending controller mode; the hint strip sits right above them and can cover
+the lowest messages, and Settings also shows Bar Commands.
+
+**Replays:** A pauses, L1/R1 and L2/R2 change the speed, D-pad Right steps forward, Y opens Go to
+Turn, B quits. In Go to Turn, A confirms and B cancels; the number itself takes no controller input.
+
+### Radials
+
+The radials stay open until an item is chosen or they are closed. The exception is the direction
+radial while its trigger is held, which lasts as long as the trigger.
+
+- **Select** with whichever stick is pushed further, or step with D-pad Left/Right; D-pad
+  Up/Down jump to the top and bottom slots. The center hub describes the highlighted item.
+- **A** activates it, **B** closes the radial (R3 also closes the Toggles radial), **L1/R1** change page;
+  in a Quick radial, the shoulder pressed second to open it closes it.
+  **Menu** closes the radial and opens the game menu.
+- **Toggles radial (R3):** More Messages, Status Screen, Auto-Center, Look Mode, Auto-Dig,
+  Ignore Stopping, Max Hit Points and Max Mana (the maximum in the health and mana orbs, as
+  tapping an orb does; unavailable while the orbs are hidden). The two orb toggles show the orbs
+  themselves, with the current and maximum values. Toggling an option leaves the radial open.
+- **Actions radial** (A with several context commands, or L1 + A for the commands pages):
+  the context buttons (eight slots per page, overflowing onto further pages), then the **commands pages**.
+  The first is the **Quick Commands** page: Rest, Search 20 and Extended, then, Southeast to
+  Northwest, Monster, Polearm, Effects, Wield Last/Unwield and Skills, in the order of the left-side
+  buttons, each in its own slot when it applies, whether or not the others do. Every other
+  command of the single commands page and of the command bar in use, which the More list leaves out,
+  follows in alphabetical order, eight per page with no gaps. Back to Game, the count pad and, outside
+  wizard mode, the wizard commands are left out. The hub shows the page number above the page name, and
+  under the highlighted command's name what it does; Cast Quick's description names the quick spell. The
+  Quick radials, the Quick Commands and the command picker in Settings describe their commands the same
+  way.
+  **X** switches between the context page and the first commands page; L1/R1 page.
+- **Spells radial** (the Cast menu, from any binding or the command bar, while the controller is the
+  active input; after touch, the mouse or a key it shows as the usual list; the table format stays a
+  list): two sets of pages, shown as two tabs above the ring, with **X** switching between them.
+  - **Favorites** (the Hotbar): three pages of eight slots at fixed compass directions, filled by the
+    player; slot 1 is Favorites 1A (North), slot 9 Favorites 2A, the letters A to H running clockwise from
+    North. It opens on the Favorites page used last.
+    An empty slot shows `+` Empty, and A or Y on it chooses a spell for it.
+  - **Known Spells**: every spell known, in pages of eight ordered by school, level and name. With more
+    than 16 spells the first page is a ring of the twelve schools with counts, and A opens a school's
+    pages; B goes back to the ring. The last page holds the Cast menu's own commands: View Spells, Mix
+    Spells, Sort Spells, Reorder Spells and Set Quick Spell.
+  - A spell's tile and name use the Cast menu's state colors. The hub shows its cooldown (only when it
+    has one), name, level, and success, mana and casts with the Cast menu's symbols, and the description
+    shows between the ring and the hints. A gold star marks a spell on the Hotbar, and NEW one learned
+    since the radial was last opened.
+  - **A** selects the spell's row, so it casts; it refuses only what the Cast menu cannot select, a
+    forgotten spell or one cooling down.
+  - **Y** is the list's long tap: the spell's command menu shows as **Actions**, with View Information,
+    Mix Reagents, Move to Top, Move to Bottom, Set as Quick Spell and Forget, then Add to Favorites (Move
+    in Favorites once it is there) and Remove from Favorites. A spell on the Hotbar has no Move to Top and
+    Move to Bottom. The hub shows the spell's tile and name. After View Information, Move to Top, Move to
+    Bottom (for a spell not on the Hotbar), Forget and the Favorites items, the game shows the Cast menu
+    again, so the radial returns on the same spell. B goes back to it.
+  - **Add to / Move in Favorites** carries the spell over the Favorites pages: A places it (swapping with
+    or replacing a filled slot, as the hub says), Y removes it, B cancels.
+  - L1/R1 page within the current set or school only. **Menu** shows the same menu as the list, still
+    waiting for an answer, instead of opening the game menu; Menu in that list brings the radial back. Touch,
+    the mouse or a key while the radial shows also closes it and shows the list. Once on the list, the Cast
+    menu stays there when it comes back after a command, such as Mark as Favorite, until Menu brings the
+    radial back or the menu is left and the game waits for a command again.
+  - A spell that cannot be cast has a grayed icon and a slice tinted with its reason's color, as in the
+    Cast menu's text. With an empty Hotbar the radial opens on Known Spells.
+- **Direction radial** (any direction prompt): violet and see-through,
+  with no dimming of the map and slices only 8 % opaque, 16 % when selected, because it is used for
+  aiming. The eight directions sit at their compass positions, in place of the map's direction arrows. The hub names the command and what it uses, such as Fire and the quivered stack, with the highlighted direction above them, or Tilt to aim. A prompt that names no command shows Direction instead. Either stick selects.
+  **A** confirms the highlighted direction, **B** cancels the command and
+  **L3** does nothing. **D-pad Up** answers `<`, **D-pad Down** `>` and **Y** self, at once. L3 is not
+  self because aiming hard can click the stick. D-pad Left/Right step the highlight. While a trigger is held through its own
+  prompt, a stick already pushed when the radial opens counts at once, and **releasing the trigger** confirms the highlighted
+  direction; with nothing highlighted, it cancels the command. Losing the window, or touch, the mouse or a key, closes the radial
+  and leaves the ordinary prompt up, with its arrows.
+
+- **Command radial** (A on a picker of commands in Settings): see Settings above. A stick still
+  pushed when it closes does nothing on the page until it returns to center.
+
+After a radial closes, both sticks stay disarmed until they return to center.
+
+### Menus, Dialogs and Text Windows
+
+Menus show a gold focus selector, and the y/n buttons, message boxes, text windows and the game
+menu follow the same rules:
+
+| Control | Action |
+|---------|--------|
+| Left stick, D-pad | Move the focus; in menus D-pad Left/Right page |
+| Right stick | Scroll |
+| A | Confirm, OK, or select the focused item; hold A on a menu row for its count or actions |
+| B | Cancel, close, back |
+| X | Menus and the count dialog: OK (accept the selection). getline: the list |
+| Y | Menus: All / None (select or unselect every item, in menus that select several). Count dialog: All. getline: reopen the Steam keyboard |
+| L1 / R1 | Menus: jump between sections |
+| L2 / R2 | Menus: first or last row |
+| Menu | Pick up, Pick & Stash and Take out menus: stash the focused item or not (toggle its stash mark) |
+| View | Pick up, Pick & Stash and Take out menus: Stash all / None (select every item to be stashed, or unselect every item). Inventory menus: close |
+
+A y/n prompt starts with the focus on its default answer, or on the leftmost button when it
+has none; Y answers Yes and X answers No when the prompt offers them. In an inventory or
+equipment menu, Menu flips between the item list and the equipment view, like the flip button;
+on the equipment view B closes the menu, and no other button does anything. Touch, moving the mouse or pressing a keyboard key leaves controller mode until the
+controller is used again; tapping a menu row moves the focus there.
+
+The press that makes the controller the active input only reveals the focus and the hints on pages,
+in menus and in dialogs. On the map, in radials, getpos, getdir and replays, and through the keyboard
+adapter, it already acts, and the sticks act with no press at all. While a web page's text field is
+being edited, A, B, L1/R1 and L2/R2 act on that press too.
+
+Smaller in-game states:
+
+- **Tips:** A shows the next tip, B skips the rest.
+- **The touch More Commands canvas:** L1/R1 and D-pad Left/Right page, B closes it. No command can
+  be picked there; the Actions radial reaches the same commands.
+- **The number pad, and waits for a key the game has no controller context for:** only B, which
+  cancels.
+
+### In-App Browser (Wiki)
+
+On desktop, every web link GnollHack opens (the wiki, About's links, the GnollHack Account page,
+Top Scores, popup links) opens in its in-app browser. The controller moves a gold focus ring
+between the links and controls of the page itself; the ring is drawn by a script the browser
+injects into each page. These controls exist in the Avalonia and WinUI 3 builds, and in the Android
+build for the game menu's Wiki and the Overseer; on Android every other web link opens the system
+browser. In the iOS build they exist for the Overseer, and for the game menu's Wiki while Use
+Controller is on and a controller has been seen in the session. Without a controller the Wiki opens
+the system browser, as every other web link does there; it takes touch only and holds the
+controller back while it is up. The Steam Deck's right trackpad stays a mouse.
+
+| Control | Action |
+|---------|--------|
+| D-pad, left stick | Move the focus to the nearest link or control in that direction: Up/Down to the next row of links, the one nearest horizontally in it, so no row is skipped. Up/Down stay in the article or in the sidebar; with nothing that way, they scroll a step, and Up at the top of the page goes to the toolbar. Left/Right also reach a link on the same line in the other column; with none, they go to the next or previous link in reading order. On a drop-down list, Left/Right change the option |
+| Right stick | Scroll, both ways |
+| A | Follow the link, press the button, or edit the text field |
+| B | End a text edit; else close an open menu around the focus; else go back; else close the browser |
+| X | Go forward, as the toolbar's forward button does |
+| Y | Edit the page's search field, if it has one |
+| L1 / R1 | Previous / next section heading |
+| L2 / R2 | Page up / down |
+| L3 | Top of the page |
+| View | Cycle the page's areas: the article, the sidebar (when the page has one), then the toolbar (Close, back, forward), then the article again. Each area keeps its last focus. Down in the toolbar returns to the page |
+| Menu | Close the browser |
+
+The focus starts on the article's first link; when that is just below the window, the first press
+scrolls it into view. Touch, the mouse or a key inside the page hides the ring; the next controller
+press only shows it again. **Text fields:** A or Y focuses the field and, on a Steam Deck in Game Mode, opens Steam's
+keyboard placed away from it; its Enter submits, B ends the edit, and a direction leaves the field.
+A hint strip in the toolbar row shows the controls for the current mode.
+
+### Overseer Chat
+
+The Overseer chat uses the same script, with the page divided into zones. L1/R1 step through them
+in this order, and View cycles them: Menu, Chat controls (New Chat, Search chats), Chat list,
+Messages, Write. The D-pad and left stick move physically and also cross zones; Left/Right stay on
+the line. The quota buttons (chat count, pinned count, trash) are a zone of their own that L1, R1
+and View pass over: only Up from the Menu links and Down from the last chat reach them. With nothing
+else to do, B leaves the page, with a confirmation.
+
+In the Write zone:
+
+| Control | Action |
+|---------|--------|
+| L2 | The model selector |
+| R2 | The Ask the Overseer entry |
+| Up / Down | The next line up or down, entering it at the entry, else at the model selector. Up from the top line goes to Messages |
+| Left / Right | Along the line: `+`, the entry and Send; the model selector, its filter and Make confidential |
+| Y | Open the model selector |
+| X | Write in the entry |
+
+While typing in a field with text on this page, including Search chats:
+
+| Control | Action |
+|---------|--------|
+| D-pad, left stick | Move the text cursor by a character or a displayed line |
+| L2 / R2 | The start / end of the text |
+| B | End the typing |
+| L1 / R1 | End the typing and go to the previous / next zone |
+
+A field with no text counts as not typing, so these keep their usual actions there. Other lines
+with buttons in the Write zone, such as attachment chips, Stop or a notice, are stops of their own
+for Up and Down.
+
+### File Dialogs
+
+Attaching, importing, sharing and saving a download use a dialog drawn inside the page (`FileDialogView`, shown by
+`GHFileDialogHost`) when the system's own cannot be used with a controller: always in Game Mode, where there is no
+FileChooser portal and GTK dialogs take no controller input (`WA-STEAM-0002`), and elsewhere when the last input came from
+a controller. After touch or the mouse, outside Game Mode, the system's dialog opens. `GNOLLHACK_FILE_DIALOG=custom` or
+`system` decides for testing. A message popup draws above the dialog and takes input first, and a second dialog opens when
+the first closes. `GNOLLHACK_FILE_DIALOG_TEST=1` makes both happen once, 3 seconds into a save dialog.
+
+On Windows the system's dialog opens after touch or the mouse, and the in-app one after a controller. On WinUI 3 a page's
+file input, such as the Overseer's `+`, is intercepted through the DevTools protocol while the controller is active
+(`WA-WINUI-0009`). The Avalonia Windows build does not intercept
+it, so there A on `+` opens Windows' dialog, which a controller cannot drive.
+
+| Control | Action |
+|---------|--------|
+| D-pad, left stick | Move between rows and the buttons |
+| Right stick | Scroll |
+| A | Open a place or folder; select a file; save to a place; OK on a message |
+| X | Attach the selected files |
+| B | Go up, then cancel; while saving, nothing |
+| L2 / R2 | First / last row |
+| Menu | Cancel |
+
+**Attaching and importing** read from named places only: Pictures, Documents and Downloads, and on Linux also GnollHack
+Screenshots (Steam's folder for the game, on a Steam launch) and removable media such as SD cards; importing also lists
+GnollHack Exports first. Hidden files, and anything a link would
+lead outside the place, are not listed. Attaching lists only the types the page accepts. The dialog cannot change a file.
+
+**Saving** goes to a `GnollHack` folder under Documents or Downloads, or on Linux on removable media. It never overwrites: a second copy
+becomes `name (2).ext`. The copy appears only when complete, and the dialog says where it went. Anything else is done in
+Desktop Mode, where the system's dialog also refuses GnollHack's own folders and the file being shared.
+
+## Steam Input
+
+GnollHack reads **Steam Input's virtual gamepad**, not the Deck's own controller. Steam turns
+the Deck's controls into a virtual Xbox 360 pad ("Microsoft X-Box 360 pad N", USB ID
+`28DE:11FF`) according to the game's Steam Input layout, and GnollHack reads that pad through
+evdev (`/dev/input/event*`). Two consequences:
+
+- **The layout must output a gamepad.** Steam's default for a game without declared controller
+  support sends keyboard and mouse only. With that default **no virtual pad exists, and the
+  controller does nothing in GnollHack** (touch still works). If the controls do nothing, open
+  the Steam button menu in game, Controller Settings, and select the **"GnollHack (Steam Deck)"**
+  layout from the official layouts. Steam's template **"Gamepad with Mouse Trackpad"** also
+  works, apart from the grips and the right trackpad's click, which it sends as R3. Making the
+  GnollHack layout the default in Steamworks is therefore a release prerequisite.
+- **The back grips need key bindings.** The virtual pad has no paddle buttons, so the GnollHack
+  layout sends the grips as **F2, F3, F4 and F5** (L4, L5, R4, R5), which the game turns back
+  into grips (`WA-STEAM-0001` in `DEVEL/workarounds/steam.md`). With Steam's plain Gamepad
+  template everything except the grips works. A player with another layout can bind the same four
+  keys in it by hand: Controller Settings, Edit Layout, back grips, keyboard keys.
+
+**A player's selection is kept.** Steam remembers the layout each player chose for the game, so
+publishing or changing the default does not reach a player who has already selected a template or
+a layout of their own. They switch to the GnollHack layout in Controller Settings.
+
+If Steam Input is turned off for the game, only the Deck's physical controller is visible
+(`28DE:1205`, the hid-steam trackpad-mouse and keyboard devices). GnollHack does not read it,
+and the device log says so (see [Diagnostics](#diagnostics)). Turn Steam Input on in the game's
+Properties, Controller, in Steam.
+
+**Steam recreates the virtual pad.** In Game Mode, Steam may recreate the virtual gamepad when
+any app is launched ([steam-for-linux#13665](https://github.com/ValveSoftware/steam-for-linux/issues/13665)).
+GnollHack watches `/dev/input` with inotify and opens the new pad automatically, so nothing
+special is needed; the device log shows the old pad closed and the new one opened.
+
+**Focus.** evdev delivers events whatever window has focus, so GnollHack ignores the pad while
+its window is inactive. In Game Mode and Desktop Mode, Steam silences the pad while the Quick
+Access Menu or the Steam overlay is open. In Desktop Mode the window raises no Deactivated event
+for them; the silent pad is what keeps the game from reacting.
+
+## The GnollHack Steam Input Layout
+
+### Content
+
+- Steam's **"Gamepad with Mouse Trackpad"** template: sticks as joysticks, analog triggers, D-pad,
+  every button to the virtual pad, right trackpad as mouse.
+- **Right trackpad click → left mouse button**: Soft Press, with the haptic tick of Valve's mouse
+  template. The plain template sends this click as R3; R3 stays on the right stick's click.
+- **Left trackpad click → L3**: the left trackpad in Single Button mode, Soft Press, with the same
+  haptic tick. The plain template uses the left trackpad as a D-pad on click; L3 also stays on the left
+  stick's click.
+- **L4 → F2, L5 → F3, R4 → F4, R5 → F5**: Regular Press, no extra activators, no turbo.
+- Gyro off.
+- Title "GnollHack (Steam Deck)".
+
+The analog sticks reach the game raw; GnollHack applies its own deadzone.
+
+### Authoring and Exporting
+
+The layout is authored on a Steam Deck, on the **GnollHack app installed from Steam** (app ID
+3558190) or the Non-Steam development shortcut. The file holds only the controller type and the
+bindings, so either one gives the same layout:
+
+1. Launch the game, open Controller Settings, and pick the "Gamepad with Mouse Trackpad" template.
+2. Set both trackpads' clicks and bind the four grips as above, and leave gyro off.
+3. In Steam, Settings, System, turn on developer mode, then "Steam Input Layout Dev Mode" under
+   Developer.
+4. In the layout's gear menu, Export Layout, type Shareable Personal Save, with the title above.
+   Share Layout with Community would publish it under the logged-in account.
+5. Take the exported `.vdf` from
+   `~/.local/share/Steam/userdata/<account>/ugc/referenced/<id>/<file ID>_controller_config.vdf`, or
+   in Desktop Mode run `xdg-open "steam://dumpcontrollerconfig?appid=3558190"`, which writes it to
+   `/tmp`. The same URL through `steam -ifrunning` over SSH in Game Mode writes nothing.
+6. Delete the `creator` and `url` lines, because the repository and the depots are public: the
+   first holds the author's Steam ID, and the second a local path with their account number. Valve's
+   templates have neither line. Copy the file over SSH to
+   `win/win32/xpl/GnollHackM/Platforms/Linux/Packaging/steam/input/controller_neptune.vdf` and
+   commit it. It is both the record of the layout and the file the depot ships. A small binding
+   change may be made by hand in the committed file, in the syntax of Valve's templates
+   (`controller_base/templates/` in a Steam install), raising `revision` by one; anything larger is
+   a new export. Its localization block remains the template's; the title it shows is the
+   top-level `title`.
+
+The Non-Steam development shortcut (see [Development](#development)) keeps its own personal layout.
+Rebind it by hand from the list above, or place the exported file in the shortcut's personal
+configuration folder.
+
+### Publishing
+
+**Active route: the bundled Action Manifest.** No Steam account is attached to the layout, the
+person changing the Steamworks setting needs no Steam Deck, and the layout is versioned with the
+game code. Valve also no longer recommends the Workshop for official configurations of new titles.
+
+- `Packaging/steam/input/gnollhack_input_manifest.vdf` is the manifest; it names
+  `controller_neptune.vdf` as the Steam Deck configuration.
+- The Steam target of `Build-LinuxPackages.ps1` copies the `.vdf` files of that folder into the
+  content root as `steam_input/`, and warns when `controller_neptune.vdf` is missing. The files
+  are inert until Steamworks selects them.
+- In Steamworks: Application, Steam Input, "Steam Input Template" = **"Custom Configuration
+  (Bundled with game)"**, path `steam_input/gnollhack_input_manifest.vdf`. Save, then publish the
+  app changes. Steam reads the manifest from the depots.
+- **Select it only after every live Linux branch's depot contains both files.** A branch without
+  the layout would name a missing file. Note the previous template first: to undo the change,
+  select it and publish, with no new build.
+- **The Windows depot does not carry the manifest.** The Steam Windows build is WinUI 3, which reads
+  Xbox controllers through XInput. Whether it should carry the layout has not been decided, and
+  XInput under Steam Input on Windows has not been tested.
+- **Unanswered by Valve's documentation:** what happens with a depot that has no manifest, what
+  happens with a controller type the manifest does not name, whether `legacy_set` works in a
+  game that does not use the Steam Input API, and whether a bundled layout needs its `creator` or
+  `url` line.
+  The setting belongs to the whole app, so it cannot be tried on a beta branch. "Steam Input Layout
+  Dev Mode" shows manifest errors.
+
+**Fallback route: an official configuration.** Publish the layout with Share Layout with Community,
+then in Steamworks choose "Custom Configuration", "Add Custom Configuration", paste the file ID and
+publish the app changes. It needs no new build, but the layout is published under the logged-in
+account, so that account must be fit to be public, and it must be used on a Steam Deck.
+
+A keyboard template produces no virtual pad, so keys behave as they always did.
+
+## Eligibility and Environment Variables
+
+| Backend | Platform | Used when |
+|---------|----------|-----------|
+| evdev | Avalonia Linux | `GNOLLHACK_GAMEPAD_EVDEV` allows it (below); off a Steam Deck, available once a controller has been seen |
+| Back-grip key bridge | Avalonia, any OS | `GNOLLHACK_GAMEPAD_KEYS` allows it (below) |
+| XInput | Windows (WinUI 3 and Avalonia) | Always; available once a controller has been seen. Xbox controllers through `xinput1_4.dll` |
+| GameController | Avalonia macOS | Always; available once a controller has been seen. Controllers macOS supports with an extended gamepad profile (Xbox, PlayStation, MFi) |
+| Android | MAUI Android | Always; available once a controller has been seen. Devices with a gamepad source, or a joystick source with an X axis, that are not virtual |
+| iOS | MAUI iOS | Always; available once a controller has been seen. Controllers iOS supports with an extended gamepad profile (clip-on controllers, Xbox, PlayStation, Nintendo, MFi) |
+
+A **Steam launch** is any of `SteamGameId`, `SteamAppId` (non-empty and not `0`),
+`SteamClientLaunch=1`, or `SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD`. Non-Steam shortcuts
+count too: Steam gives them a non-zero `SteamAppId`.
+
+| Variable | Values | Effect |
+|----------|--------|--------|
+| `GNOLLHACK_GAMEPAD_EVDEV` | `auto` (default) | On a Steam Deck, evdev runs when launched by Steam and reads only Steam's virtual pads; a terminal launch never reads the pad. Elsewhere it reads physical pads (never Valve's), plus Steam's virtual pads under a Steam launch |
+| | `off` | evdev does not run |
+| | `any` | Also runs on a Steam Deck without a Steam launch, with physical pads (never Valve's), and reads Steam's virtual pads without a Steam launch; for testing |
+| `GNOLLHACK_GAMEPAD_KEYS` | `auto` (default) | The key bridge runs on a Steam Deck launched by Steam |
+| | `on` | Always: F2-F5 act as the grips, so a PC developer can press them on a keyboard |
+| | `off` | Never; F2-F5 are ordinary keys |
+| `GNOLLHACK_GAMEPAD_LOG` | `raw` | Writes every evdev event to standard error, capped at 5000 lines per run; stick jitter inside the deadzone is skipped |
+| `GNOLLHACK_KEY_LOG` | `1` | Logs every KeyDown, KeyUp, TextInput and window activation, one line each, to standard error and the app log |
+
+The evdev backend honors `SDL_GAMECONTROLLER_IGNORE_DEVICES` and
+`SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT`, which Steam sets to hide the controllers it wraps.
+It never grabs a device.
+
+The bridge only takes F2-F5 without modifiers. **Settings, Controller, Use Controller** turns
+the whole feature off: evdev, XInput and GameController input is discarded, Android passes controller
+events on to the system unconsumed (see [Android](#android)), iOS gives the Menu and View buttons
+their system gestures back (see [iOS](#ios)), and F2-F5 pass through to the game
+as keys. The Controller section is shown only when a backend is available: evdev on a Steam Deck
+and the key bridge from their start, evdev elsewhere, XInput, GameController, Android and iOS once a controller has
+been seen in the session.
+
+## Diagnostics
+
+The **device log** is always on in the Avalonia Linux build. It goes to standard error, and with
+debug logging on also to the app log, at startup and on every hot-plug, with lines starting
+`GAMEPAD`:
+
+| Line | Meaning |
+|------|---------|
+| `GAMEPAD env mode=... steamLaunch=... deck=... eligible=...` | What the evdev backend saw in the environment, and whether it runs |
+| `GAMEPAD dev eventN +open ... verdict=accept:steam-virtual ... style=...` | A pad was opened, with its axes, deadzone and glyph style |
+| `GAMEPAD dev eventN ... verdict=skip` | A device was skipped, with the reason; most are filtered through sysfs without being opened |
+| `GAMEPAD keys bridge on (...)` / `off (...)` | Whether the back-grip bridge runs, and its keys |
+| `GAMEPAD hint: no Steam virtual gamepad (GnollHack's Steam Input layout is not a gamepad layout?)` | A Steam launch with no virtual pad: the layout outputs keyboard and mouse. Select the GnollHack layout or "Gamepad with Mouse Trackpad" |
+| `GAMEPAD hint: only valve-physical device present (Steam Input off?)` | Only the Deck's physical controller is visible. Turn Steam Input on for the game |
+| `GAMEPAD inactive: <cause>` | Controller mode ended, and why: `key <name>`, `key (character)` (a typed character is never named), `pointer move dx,dy`, `pointer press Mouse\|Touch\|Pen` (`Touchpad` too on WinUI) or `Use Controller off`. On Android the cause is `key` or `touch`, and on iOS `key command`, `key press` or `touch` followed by the touch type. Every build writes it, to standard error and as a Sentry breadcrumb, and to the app log with debug logging on |
+| `GAMEPAD pointer re-entry ignored dx,dy` | Avalonia: the first pointer move after the pointer left the window, or the window was deactivated, landed away from the old position and was not taken as mouse use |
+
+The hints are written once, 10 s after the backend starts. A frame that throws is
+logged at most once every 10 s, and 30 failed frames in a row stop the gamepad for the session.
+
+The Windows builds log no devices, only failures and `GAMEPAD inactive`.
+
+The macOS flavor writes `GAMEPAD gc +connect id=... name=... category=... profile=... style=...`,
+`GAMEPAD gc -disconnect id=...` and `GAMEPAD gc skip ...` (a controller without an extended gamepad
+profile) to standard error: the Terminal it was started from, or `~/Library/Logs/GnollHack/GnollHack.log`
+when started any other way. `GAMEPAD GameController backend
+not started: missing selector ...` means this macOS lacks a call the backend uses.
+
+The Android build writes its `GAMEPAD android` lines to logcat, and with debug logging on also to the
+app log. Read them with `adb logcat -d`, filtered for `GAMEPAD`: `adb logcat -d | Select-String 'GAMEPAD'`.
+
+| Line | Meaning |
+|------|---------|
+| `GAMEPAD android +connect id=... name="..." style=... analogTriggers=0\|1 stickClicks=0\|1 Android dev=... vid:pid=... sources=0x... layout=... axes=...` | A controller was added. `layout` is the axis layout, `Standard`, `RxRyStick` or `LinuxGamepad` (see [Android](#android)), and `axes` lists each axis the device reports as `name:min..max/flat` |
+| `GAMEPAD android -disconnect id=... dev=...` | The controller was removed, or re-added because its axes changed |
+| `GAMEPAD android skip "name" vid:pid=... sources=0x...` | An input device that is not a controller, such as the touch screen or the volume keys, once per device |
+| `GAMEPAD android unmapped key=... device=...` | A controller key the game does not map, once per key and device; Android handles it. The Guide button is key 110 |
+
+`GAMEPAD Android backend not started: ...` in the app log means the backend could not start.
+
+The iOS build writes its `GAMEPAD ios` lines to standard error, which the debugger's output shows, and
+with debug logging on also to the app log, which About, View App Log shows on the device.
+
+| Line | Meaning |
+|------|---------|
+| `GAMEPAD ios started controllers=N` | The backend started, a second after the first frame. `N` is how many controllers iOS reported then, of any profile; later ones arrive as `+connect` lines |
+| `GAMEPAD ios +connect id=... name="..." category="..." profile=... style=... analogTriggers=0\|1 stickClicks=0\|1 options=0\|1 home=0\|1 gestures=menu:0\|1,options:0\|1,home:0\|1 a="..."` | A controller was added. `profile` is its GameController profile class, `options` and `home` say whether it has those buttons, `gestures` says which of the three report a system gesture, and `a` is the symbol on the button the framework reports as A |
+| `GAMEPAD ios -disconnect id=...` | The controller was removed |
+| `GAMEPAD ios skip "name" category="...": no extended gamepad profile` | A controller without the standard layout, once per controller |
+| `GAMEPAD ios uikit press type=...` | While a controller was connected, UIKit delivered a press that has no key: a controller button that UIKit received as well. Once per press type, at most 16 types per run. In the iPad app on a Mac, where a keyboard key can arrive without a key too, it may be one of those |
+
+`GAMEPAD iOS backend not started: ...` in the app log means the backend could not start.
+
+On the Deck's development shortcut, standard error goes to
+`~/gnollhack-dev/logs/latest.log`.
+
+## Development
+
+A change to what a controller does or shows is tested on a device before it counts as verified: shared code on a Steam Deck
+in Game Mode, code specific to one platform on that platform. The agent procedure is in the `client_gamepad_testing` skill
+(`.agents/skills/client_gamepad_testing/SKILL.md`).
+
+### Steam Deck
+
+`Deploy-SteamDeck.ps1` (in `win/win32/xpl/GnollHackM/Platforms/Linux/Packaging/`) copies a
+staged Linux build to `~/gnollhack-dev/` on the Deck and installs `run-gnollhack.sh`, the target
+of a **Non-Steam Game shortcut** that is added once in Desktop Mode. The launcher logs each run
+to `~/gnollhack-dev/logs/` with the Steam environment variables at the top, and sources
+`~/gnollhack-dev/dev.env` first when it exists, exporting what it sets. For example:
+
+```sh
+GNOLLHACK_KEY_LOG=1
+GNOLLHACK_GAMEPAD_LOG=raw
+```
+
+The shortcut is a Steam launch on a Steam Deck, so `auto` applies; it needs the personal layout
+described above.
+
+**Game Mode and Desktop Mode differ:**
+
+- Game Mode (gamescope) is the real target. Test controls there.
+- In Desktop Mode, Steam's desktop layout does not double the input: face buttons and sticks
+  produce no key events while the game has focus. The Quick Access Menu and the overlay raise
+  no Deactivated event; the pad goes silent instead.
+
+The build itself is described in the `build_pipeline` skill (`.agents/skills/build_pipeline/SKILL.md`).
+
+### Windows
+
+Both Windows builds read Xbox controllers through XInput. Connected controllers are polled every
+frame, empty slots one at a time, every 0.5 s. A PlayStation controller works through Steam's
+XInput wrapping only.
+
+WinUI 3 is the shipping Windows build. Run it from Visual Studio, Debug x64, with the controller
+connected. There are no back grips: the key bridge is not registered, and F2-F5 stay ordinary keys.
+
+The Avalonia Windows flavor exercises on a PC the analog paths that ship on the Deck.
+This build does not ship. It tests its own code, and is a backup for an unavailable Deck and an extra check for shared code.
+XInput is a different backend, with no Steam Input, Steam keyboard or Gaming Mode, so it cannot speak for those.
+
+For the grips, set `GNOLLHACK_GAMEPAD_KEYS=on` and press F2-F5 on the keyboard.
+
+### macOS
+
+The macOS flavor reads controllers through Apple's GameController framework:
+any controller paired in System Settings, Bluetooth or connected by USB that has an extended gamepad
+profile, such as Xbox, DualShock 4 and DualSense controllers. The controller list is read every
+frame, so a controller works when switched on before or during the game. The Home button keeps its
+macOS action. There are no back grips (an Xbox Elite controller's paddles are not read), and a
+Nintendo controller has not been tested: its face buttons may come out by label rather than by
+position. It is tested on the Mac itself, with the procedure in the `client_gamepad_testing` skill.
+
+### Linux Desktop
+
+A controller works when plugged in, before or during the game, and the game plays with the mouse
+as usual without one. Under a Steam launch the virtual pad is read if Steam Input wraps the
+controller, and the controller itself if not. If nothing happens, look for `GAMEPAD dev` lines in
+standard error: `open=EACCES` means this user may not read the device, which udev normally grants to the
+active session. WSL has no gamepad drivers and is not a test platform. The evdev decoding is covered by unit tests whose fixtures are the capability
+bitmaps of Steam's virtual pad, measured on a Deck, and raw dumps.
+
+X and Y are swapped for Sony's vendor ID only. A Nintendo pad read directly has not been tested, and
+its X and Y may come out reversed: its top button should arrive as `BTN_NORTH`, which is `BTN_X`.
+
+### Android
+
+The Android build reads controllers from Android's key and joystick motion events
+(`Platforms/Android/GHAndroidGamepadBackend.cs`). The key and axis mapping and each controller's
+state are shared files that only Android uses, `GHAndroidGamepadMapping` and `GHAndroidGamepadDevice`
+in `GnollHackX/Gamepad/`, and are covered by unit tests. A controller is any device that is not
+virtual and reports itself as a gamepad, or as a joystick with an X axis: a USB-C clip-on controller
+such as the Backbone One, or a Bluetooth one such as an Xbox controller. Controllers can come and
+go during the game. The backend starts a second after the first frame and counts as available from
+its first controller, so Settings shows the Controller section once a controller has been seen in
+the session. The glyph style follows the USB vendor ID, then the device name. There are no back
+grips.
+
+Android reports the right stick and the triggers on different axes for different controllers, so
+each controller gets an axis layout from the axes it has:
+
+| Layout | Right stick | Triggers |
+|--------|-------------|----------|
+| `Standard` | Z/Rz | The trigger axes, or gas and brake |
+| `RxRyStick` | Rx/Ry | As `Standard` |
+| `LinuxGamepad` | Rx/Ry | Z and Rz, rescaled to 0..1 |
+
+A controller with analog triggers has its L2 and R2 keys ignored. Some controllers send Back and
+Menu for their two small buttons; they map to View and Menu.
+
+**What the game consumes.** With **Use Controller** on, the game consumes a controller's mapped
+keys and its joystick motion, and every other input reaches Android as usual; a touch ends
+controller mode. With Use Controller off it consumes nothing. Android then generates fallback keys
+for the controller's buttons, which the backend ignores, so the buttons work as Android's own:
+
+| Button | With Use Controller off |
+|--------|-------------------------|
+| A, Start, L3, R3 | Press the focused control |
+| B | Back |
+| X | Delete |
+| Y | Space, which reaches the game as a key |
+| Select (View) | Menu |
+| L1, R1, L2, R2 | Nothing |
+| Guide | Home |
+
+The Guide button is never consumed, so it goes home whatever the setting.
+
+**Modal pages.** MAUI shows each modal page in a DialogFragment with its own window, whose events
+never reach `MainActivity`. `GHAndroidWindowCallback` wraps that window's callback (`WA-MAUI-0013`),
+so its key, joystick motion and touch events reach the gamepad code too.
+
+**Interruptions.** The service's `Resync`, after a stalled frame or a change of its gate, keeps
+the stored stick and trigger values and keeps a held button silent until it is released.
+`InputLost`, from the activity's `OnPause` or from Android's joystick `ACTION_CANCEL` when the
+window loses focus (to the notification shade, for example), reports the sticks and triggers
+neutral, keeps one that was deflected neutral until it returns inside its release threshold, and
+releases the hat at once.
+
+**Text fields.** While a text field is being edited, the input method sees a hardware key before
+the game does. In landscape on a phone, input methods use fullscreen extract mode, where the D-pad
+moves the text cursor.
+
+**Testing.** Install a Debug build on the phone with USB or wireless debugging on, from
+`win\win32\xpl\GnollHackM`, with the Android target framework from `GnollHackM.csproj`:
+
+```powershell
+dotnet restore GnollHackM.csproj
+dotnet build GnollHackM.csproj -c Debug -f net11.0-android -t:Install
+```
+
+`adb` is in the Android SDK's platform-tools. A clip-on controller takes the phone's USB-C port,
+so `adb` reaches the phone over Android's Wireless debugging. The log lines are in
+[Diagnostics](#diagnostics).
+
+### iOS
+
+The iOS build reads controllers through Apple's GameController framework
+(`Platforms/iOS/GHiOSGamepadBackend.cs`), with the framework's managed binding: any controller iOS
+supports that has an extended gamepad profile, such as a clip-on controller (the Backbone One), an
+Xbox, DualShock 4 or DualSense controller, or a Nintendo Switch controller. Controllers can come and
+go during the game. The backend starts a second after the first frame and counts as available from
+its first controller, so Settings shows the Controller section once a controller has been seen in
+the session. The glyph style follows the profile class, then the product category, then the vendor
+name: `GHAppleGamepadMapping` in `GnollHackX/Gamepad/`, a shared file that only iOS uses, covered by
+unit tests. There are no back grips: an Xbox Elite controller's paddles are not read. The Home
+button and an Xbox controller's Share button keep their iOS actions. A Nintendo controller has not
+been tested; the `a="..."` field of its connect line says which button the framework reports as A.
+
+**Reading.** A controller's buttons and axes are resolved once, when it connects, and read every
+frame. Connects and disconnects come from the framework's notifications and take effect at the next
+frame. Y is inverted, because GameController has +Y up.
+
+**What the game takes.** With **Use Controller** on, the game disables the system gestures of the
+Menu and View (Options) buttons, which iOS would otherwise wait for before passing a press on. On
+iOS 18 and later it also adds a `GCEventInteraction` to its window while a controller is connected,
+so that UIKit does not act on the controller too. With Use Controller off the game ignores the
+controller, gives the gestures back and removes the interaction, so iOS and UIKit treat the
+controller as they would in any app. iOS 15 to 17 has no such interaction; the
+`GAMEPAD ios uikit press` lines show what UIKit received.
+
+**When the controller is held back.** Once a controller has been seen, the game counts its window
+as active only while the app is active and no view controller other than its own pages is presented
+on top. So Control Center, the notification shade, the app switcher, a system alert, a share sheet,
+a file or photo picker and the system browser all hold the controller back, and a button held
+through one of them stays silent until it is released. iOS delivers no controller input to an app
+in the background.
+
+**The Wiki.** With Use Controller on and a controller seen in the session, the game menu's Wiki
+opens in the in-app browser, as on Android, so the controller can browse it. Otherwise it opens the
+system browser (`WA-MAUI-0011` in `DEVEL/workarounds/maui.md`). Every other web link opens the
+system browser.
+
+**Touch and keys.** A touch in the game's window or a hardware key ends controller mode. A modifier
+key or Caps Lock alone does not, and neither does typing on the iOS keyboard.
+
+**Text fields.** A on a text field makes it first responder, which opens the iOS keyboard; with a
+hardware keyboard connected the keyboard is not offered, as on Android. In a web page WebKit decides
+whether a field focused by script opens the keyboard; if it does not, a tap on the field does.
+
+**Declared support.** `Info.plist` declares controller support with
+`GCSupportsControllerUserInteraction` and an `ExtendedGamepad` entry in `GCSupportedGameControllers`.
+The framework delivers input without them; they give the App Store listing its controller badge and
+the app its button remapping in the iOS Settings app.
+
+**The iPad app on a Mac** runs the same code. The declared support gives it Game Control settings
+in macOS, where a player can turn on Controller Emulation, which presents the keyboard and mouse as
+a controller. GnollHack reads the keyboard itself there as well.
+
+**Testing.** Build and deploy from Visual Studio, paired to the Mac, to an iPhone or iPad, then
+follow "Controller on iOS" in the `client_gamepad_testing` skill. The log lines are in
+[Diagnostics](#diagnostics).

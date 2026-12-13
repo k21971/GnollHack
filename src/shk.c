@@ -13,64 +13,63 @@
 #define PAY_SKIP (-1)
 #define PAY_BROKE (-2)
 
-STATIC_DCL void FDECL(makekops, (coord *));
-STATIC_DCL void FDECL(call_kops, (struct monst *, BOOLEAN_P));
-STATIC_DCL void FDECL(kops_gone, (BOOLEAN_P));
+static void makekops(coord *);
+static void call_kops(struct monst *, boolean);
+static void kops_gone(boolean);
 
 extern const struct shclass shtypes[]; /* defined in shknam.c */
 
-STATIC_VAR NEARDATA int64_t followmsg; /* last time of follow message */
-STATIC_VAR const char and_its_contents[] = " and its contents";
-STATIC_VAR const char the_contents_of[] = "the contents of ";
+static NEARDATA int64_t followmsg; /* last time of follow message */
+static const char and_its_contents[] = " and its contents";
+static const char the_contents_of[] = "the contents of ";
 
-STATIC_DCL int FDECL(append_honorific, (char *));
-STATIC_DCL int64_t FDECL(addupbill, (struct monst *));
-STATIC_DCL void FDECL(pacify_shk, (struct monst *));
-STATIC_DCL struct bill_x *FDECL(onbill, (struct obj *, struct monst *,
-                                         BOOLEAN_P));
-STATIC_DCL struct monst *FDECL(next_shkp, (struct monst *, BOOLEAN_P));
-STATIC_DCL int64_t FDECL(shop_debt, (struct eshk *));
-STATIC_DCL char *FDECL(shk_owns, (char *, struct obj *));
-STATIC_DCL char *FDECL(mon_owns, (char *, struct obj *));
-STATIC_DCL void FDECL(clear_unpaid_obj, (struct monst *, struct obj *));
-STATIC_DCL void FDECL(clear_unpaid, (struct monst *, struct obj *));
-STATIC_DCL int64_t FDECL(check_credit, (int64_t, struct monst *));
-STATIC_DCL void FDECL(pay, (int64_t, struct monst *));
-STATIC_DCL const char *FDECL(shk_embellish, (struct obj *, int64_t));
-STATIC_DCL int64_t FDECL(cost_per_charge, (struct monst *, struct obj *,
-                                        BOOLEAN_P));
-STATIC_DCL int64_t FDECL(cheapest_item, (struct monst *));
-STATIC_DCL int FDECL(dopayobj, (struct monst *, struct bill_x *,
-                                struct obj **, int, BOOLEAN_P));
-STATIC_DCL int64_t FDECL(stolen_container, (struct obj *, struct monst *,
-                                         int64_t, BOOLEAN_P));
-STATIC_DCL void FDECL(shk_names_obj, (struct monst *, struct obj *,
-                                      const char *, int64_t, const char *));
-STATIC_DCL struct obj *FDECL(bp_to_obj, (struct bill_x *));
-STATIC_DCL boolean FDECL(inherits, (struct monst *, int, int, BOOLEAN_P));
-STATIC_DCL void FDECL(set_repo_loc, (struct monst *));
-STATIC_DCL boolean NDECL(angry_shk_exists);
-STATIC_DCL void FDECL(rile_shk, (struct monst *));
-STATIC_DCL void FDECL(rouse_shk, (struct monst *, BOOLEAN_P));
-STATIC_DCL void FDECL(remove_damage, (struct monst *, BOOLEAN_P));
-STATIC_DCL void FDECL(sub_one_frombill, (struct obj *, struct monst *));
-STATIC_DCL void FDECL(dropped_container, (struct obj *, struct monst *, BOOLEAN_P));
-STATIC_DCL void FDECL(adjust_dropped_container_on_sale, (struct obj*, struct monst*));
-STATIC_DCL void FDECL(add_to_billobjs, (struct obj *));
-STATIC_DCL void FDECL(bill_box_content, (struct obj *, BOOLEAN_P, BOOLEAN_P,
-                                         struct monst *));
-STATIC_DCL boolean FDECL(rob_shop, (struct monst *));
-STATIC_DCL void FDECL(deserted_shop, (char *));
-STATIC_DCL boolean FDECL(special_stock, (struct obj *, struct monst *,
-                                         BOOLEAN_P));
-STATIC_DCL const char *FDECL(cad, (BOOLEAN_P));
+static int append_honorific(char *);
+static int64_t addupbill(struct monst *);
+static void pacify_shk(struct monst *);
+static struct bill_x *onbill(struct obj *, struct monst *,
+                                         boolean);
+static struct monst *next_shkp(struct monst *, boolean);
+static int64_t shop_debt(struct eshk *);
+static char *shk_owns(char *, struct obj *);
+static char *mon_owns(char *, struct obj *);
+static void clear_unpaid_obj(struct monst *, struct obj *);
+static void clear_unpaid(struct monst *, struct obj *);
+static int64_t check_credit(int64_t, struct monst *);
+static void pay(int64_t, struct monst *);
+static const char *shk_embellish(struct obj *, int64_t);
+static int64_t cost_per_charge(struct monst *, struct obj *,
+                                        boolean);
+static int64_t cheapest_item(struct monst *);
+static int dopayobj(struct monst *, struct bill_x *,
+                                struct obj **, int, boolean);
+static int64_t stolen_container(struct obj *, struct monst *,
+                                         int64_t, boolean);
+static void shk_names_obj(struct monst *, struct obj *,
+                                      const char *, int64_t, const char *);
+static struct obj *bp_to_obj(struct bill_x *);
+static boolean inherits(struct monst *, int, int, boolean);
+static void set_repo_loc(struct monst *);
+static boolean angry_shk_exists(void);
+static void rile_shk(struct monst *);
+static void rouse_shk(struct monst *, boolean);
+static void remove_damage(struct monst *, boolean);
+static void sub_one_frombill(struct obj *, struct monst *);
+static void adjust_dropped_container_on_sale(struct obj*, struct monst*);
+static void add_to_billobjs(struct obj *);
+static void bill_box_content(struct obj *, boolean, boolean,
+                                         struct monst *);
+static boolean rob_shop(struct monst *);
+static void deserted_shop(char *);
+static boolean special_stock(struct obj *, struct monst *,
+                                         boolean);
+static const char *cad(boolean);
 
 /*
-        invariants: obj->unpaid iff onbill(obj) [unless bp->useup]
+        invariants: is_obj_unpaid(obj) iff onbill(obj) [unless bp->useup]
                     obj->quan <= bp->bquan
  */
 
-STATIC_VAR const char *angrytexts[] = { "quite upset", "ticked off", "furious" };
+static const char *angrytexts[] = { "quite upset", "ticked off", "furious" };
 
 /*
  *  Transfer money from inventory to monster when paying
@@ -86,9 +85,7 @@ STATIC_VAR const char *angrytexts[] = { "quite upset", "ticked off", "furious" }
  *  if the monster kept the change.
  */
 int64_t
-money2mon(mon, amount)
-struct monst *mon;
-int64_t amount;
+money2mon(struct monst *mon, int64_t amount)
 {
     struct obj *ygold = findgold(invent);
 
@@ -128,9 +125,7 @@ int64_t amount;
  *  the priest gives you money for a ginger ale.
  */
 void
-money2u(mon, amount)
-struct monst *mon;
-int64_t amount;
+money2u(struct monst *mon, int64_t amount)
 {
     struct obj *mongold = findgold(mon->minvent);
 
@@ -158,15 +153,13 @@ int64_t amount;
     }
 }
 
-STATIC_OVL struct monst *
-next_shkp(shkp, withbill)
-register struct monst *shkp;
-register boolean withbill;
+static struct monst *
+next_shkp(struct monst *shkp, boolean withbill)
 {
     for (; shkp; shkp = shkp->nmon) {
         if (DEADMONSTER(shkp))
             continue;
-        if (shkp->isshk && (ESHK(shkp)->billct || !withbill))
+        if (is_mon_isshk(shkp) && (ESHK(shkp)->billct || !withbill))
             break;
     }
 
@@ -184,8 +177,7 @@ register boolean withbill;
 
 /* called in mon.c */
 void
-shkgone(mtmp)
-struct monst *mtmp;
+shkgone(struct monst *mtmp)
 {
     struct eshk *eshk = ESHK(mtmp);
     struct mkroom *sroom = &rooms[eshk->shoproom - ROOMOFFSET];
@@ -199,14 +191,14 @@ struct monst *mtmp;
         remove_damage(mtmp, TRUE);
         sroom->resident = (struct monst *) 0;
         if (!search_special(ANY_SHOP))
-            level.flags.has_shop = 0;
+            set_levflag_has_shop(&level.flags, 0);
 
         /* items on shop floor revert to ordinary objects */
         for (sx = sroom->lx; sx <= sroom->hx; sx++)
             for (sy = sroom->ly; sy <= sroom->hy; sy++)
                 for (otmp = level.objects[sx][sy]; otmp;
                      otmp = otmp->nexthere)
-                    otmp->no_charge = 0;
+                    set_obj_no_charge(otmp, 0);
 
         /* Make sure bill is set only when the
            dead shk is the resident shk. */
@@ -223,9 +215,7 @@ struct monst *mtmp;
 }
 
 void
-set_residency(shkp, zero_out)
-register struct monst *shkp;
-register boolean zero_out;
+set_residency(struct monst *shkp, boolean zero_out)
 {
     if (on_level(&(ESHK(shkp)->shoplevel), &u.uz))
         rooms[ESHK(shkp)->shoproom - ROOMOFFSET].resident =
@@ -233,8 +223,7 @@ register boolean zero_out;
 }
 
 void
-replshk(mtmp, mtmp2)
-struct monst *mtmp, *mtmp2;
+replshk(struct monst *mtmp, struct monst *mtmp2)
 {
     //rooms[ESHK(mtmp2)->shoproom - ROOMOFFSET].resident = mtmp2;
     set_residency(mtmp2, FALSE);
@@ -245,9 +234,7 @@ struct monst *mtmp, *mtmp2;
 
 /* do shopkeeper specific structure munging -dlc */
 void
-restshk(shkp, ghostly)
-struct monst *shkp;
-boolean ghostly;
+restshk(struct monst *shkp, boolean ghostly)
 {
     if (u.uz.dlevel) {
         struct eshk *eshkp = ESHK(shkp);
@@ -265,23 +252,19 @@ boolean ghostly;
 }
 
 /* Clear the unpaid bit on a single object and its contents. */
-STATIC_OVL void
-clear_unpaid_obj(shkp, otmp)
-struct monst *shkp;
-struct obj *otmp;
+static void
+clear_unpaid_obj(struct monst *shkp, struct obj *otmp)
 {
     if (Has_contents(otmp))
         clear_unpaid(shkp, otmp->cobj);
     debugprint_pos();
     if (onbill(otmp, shkp, TRUE))
-        otmp->unpaid = 0;
+        set_obj_unpaid(otmp, 0);
 }
 
 /* Clear the unpaid bit on all of the objects in the list. */
-STATIC_OVL void
-clear_unpaid(shkp, list)
-struct monst *shkp;
-struct obj *list;
+static void
+clear_unpaid(struct monst *shkp, struct obj *list)
 {
     while (list) {
         clear_unpaid_obj(shkp, list);
@@ -291,11 +274,10 @@ struct obj *list;
 
 /* either you paid or left the shop or the shopkeeper died */
 void
-setpaid(shkp)
-register struct monst *shkp;
+setpaid(struct monst *shkp)
 {
-    register struct obj *obj;
-    register struct monst *mtmp;
+    struct obj *obj;
+    struct monst *mtmp;
 
     clear_unpaid(shkp, invent);
     clear_unpaid(shkp, fobj);
@@ -322,13 +304,12 @@ register struct monst *shkp;
     }
 }
 
-STATIC_OVL int64_t
-addupbill(shkp)
-register struct monst *shkp;
+static int64_t
+addupbill(struct monst *shkp)
 {
-    register int ct = ESHK(shkp)->billct;
-    register struct bill_x *bp = ESHK(shkp)->bill_p;
-    register int64_t total = 0L;
+    int ct = ESHK(shkp)->billct;
+    struct bill_x *bp = ESHK(shkp)->bill_p;
+    int64_t total = 0L;
 
     while (ct--) {
         total += bp->price * bp->bquan;
@@ -337,13 +318,11 @@ register struct monst *shkp;
     return total;
 }
 
-STATIC_OVL void
-call_kops(shkp, nearshop)
-register struct monst *shkp;
-register boolean nearshop;
+static void
+call_kops(struct monst *shkp, boolean nearshop)
 {
     /* Keystone Kops srt@ucla */
-    register boolean nokops;
+    boolean nokops;
 
     if (!shkp)
         return;
@@ -395,21 +374,18 @@ register boolean nearshop;
 
 /* x,y is strictly inside shop */
 char
-inside_shop(x, y)
-register xchar x, y;
+inside_shop(xchar x, xchar y)
 {
-    register char rno;
+    char rno;
 
     rno = levl[x][y].roomno;
-    if ((rno < ROOMOFFSET) || levl[x][y].edge || !IS_SHOP(rno - ROOMOFFSET))
+    if ((rno < ROOMOFFSET) || is_levl_edge(&levl[x][y]) || !IS_SHOP(rno - ROOMOFFSET))
         rno = NO_ROOM;
     return rno;
 }
 
 void
-u_left_shop(leavestring, newlev)
-char *leavestring;
-boolean newlev;
+u_left_shop(char *leavestring, boolean newlev)
 {
     struct monst *shkp;
     struct eshk *eshkp;
@@ -421,7 +397,7 @@ boolean newlev;
      *   (he wasn't strictly-inside last turn anyway)))
      * THEN (there's nothing to do, so just return)
      */
-    if (!*leavestring && (!levl[u.ux][u.uy].edge || levl[u.ux0][u.uy0].edge))
+    if (!*leavestring && (!is_levl_edge(&levl[u.ux][u.uy]) || is_levl_edge(&levl[u.ux0][u.uy0])))
         return;
 
     debugprint_pos();
@@ -454,14 +430,13 @@ boolean newlev;
     }
 
     if (rob_shop(shkp)) {
-        call_kops(shkp, (!newlev && levl[u.ux0][u.uy0].edge));
+        call_kops(shkp, (!newlev && is_levl_edge(&levl[u.ux0][u.uy0])));
     }
 }
 
 /* robbery from outside the shop via telekinesis or grappling hook */
 void
-remote_burglary(x, y)
-xchar x, y;
+remote_burglary(xchar x, xchar y)
 {
     struct monst *shkp;
     struct eshk *eshkp;
@@ -483,9 +458,8 @@ xchar x, y;
 
 /* shop merchandise has been taken; pay for it with any credit available;
    return false if the debt is fully covered by credit, true otherwise */
-STATIC_OVL boolean
-rob_shop(shkp)
-struct monst *shkp;
+static boolean
+rob_shop(struct monst *shkp)
 {
     struct eshk *eshkp;
     int64_t total;
@@ -518,10 +492,13 @@ struct monst *shkp;
     return TRUE;
 }
 
+/*
+ * Parameters:
+ *   enterstring: const
+ */
 /* give a message when entering an untended shop (caller has verified that) */
-STATIC_OVL void
-deserted_shop(enterstring)
-/*const*/ char *enterstring;
+static void
+deserted_shop(char *enterstring)
 {
     struct monst *mtmp;
     struct mkroom *r = &rooms[(int) *enterstring - ROOMOFFSET];
@@ -547,22 +524,22 @@ deserted_shop(enterstring)
           !n ? "deserted" : "untended");
 }
 
+static char empty_shops[5];
+
 void
-u_entered_shop(enterstring)
-char *enterstring;
+u_entered_shop(char *enterstring)
 {
-    register int rt;
-    register struct monst *shkp;
-    register struct eshk *eshkp;
-    static char empty_shops[5];
+    int rt;
+    struct monst *shkp;
+    struct eshk *eshkp;
 
     if (!*enterstring)
         return;
 
-    if (!u.uachieve.entered_shop)
+    if (!is_uachieve_entered_shop())
     {
         //achievement_gained("Entered a Shop");
-        u.uachieve.entered_shop = 1;
+        set_uachieve_entered_shop(1);
     }
 
     debugprint_pos();
@@ -655,7 +632,7 @@ char *enterstring;
             }
             else
             {
-                shkp->u_know_mname = 1;
+                set_mon_u_know_mname(shkp, 1);
                 verbalize_ex(ATR_NONE, CLR_MSG_TALK_NORMAL, "%s, %s!  Welcome%s to %s %s!", Hello(shkp), plname,
                     eshkp->visitct ? " again" : "",
                     s_suffix(shkname(shkp)), shtypes[rt - SHOPBASE].name);
@@ -664,7 +641,7 @@ char *enterstring;
         }
         else
             You("enter %s %s%s!",
-                shkp->u_know_mname ? s_suffix(shkname(shkp)) : "the",
+                is_mon_u_know_mname(shkp) ? s_suffix(shkname(shkp)) : "the",
                 shtypes[rt - SHOPBASE].name,
                 eshkp->visitct++ ? " again" : "");
     }
@@ -762,15 +739,14 @@ char *enterstring;
 }
 
 /* called when removing a pick-axe or mattock from a container */
-STATIC_VAR NEARDATA int64_t pickmovetime = 0L;
+static NEARDATA int64_t pickmovetime = 0L;
 
 void
-pick_pick(obj)
-struct obj *obj;
+pick_pick(struct obj *obj)
 {
     struct monst *shkp;
 
-    if (obj->unpaid || !is_pick(obj))
+    if (is_obj_unpaid(obj) || !is_pick(obj))
         return;
     debugprint_pos();
     shkp = shop_keeper(*u.ushops);
@@ -803,10 +779,9 @@ struct obj *obj;
    quoted by the shopkeeper and also that they both belong to the same shk.
  */
 boolean
-same_price(obj1, obj2)
-struct obj *obj1, *obj2;
+same_price(struct obj *obj1, struct obj *obj2)
 {
-    register struct monst *shkp1, *shkp2;
+    struct monst *shkp1, *shkp2;
     struct bill_x *bp1 = 0, *bp2 = 0;
     boolean are_mergable = FALSE;
 
@@ -842,9 +817,8 @@ struct obj *obj1, *obj2;
  * turning the `$' command into a way to discover that the current
  * level is bones data which has a shk on the warpath.
  */
-STATIC_OVL int64_t
-shop_debt(eshkp)
-struct eshk *eshkp;
+static int64_t
+shop_debt(struct eshk *eshkp)
 {
     struct bill_x *bp;
     int ct;
@@ -857,7 +831,7 @@ struct eshk *eshkp;
 
 /* called in response to the `$' command */
 void
-shopper_financial_report()
+shopper_financial_report(void)
 {
     debugprint_pos();
     struct monst *shkp, *this_shkp = shop_keeper(inside_shop(u.ux, u.uy));
@@ -893,8 +867,7 @@ shopper_financial_report()
 }
 
 int
-inhishop(mtmp)
-register struct monst *mtmp;
+inhishop(struct monst *mtmp)
 {
     struct eshk *eshkp = ESHK(mtmp);
 
@@ -903,8 +876,7 @@ register struct monst *mtmp;
 }
 
 struct monst*
-shop_keeper(rmno)
-char rmno;
+shop_keeper(char rmno)
 {
     struct monst *shkp;
 
@@ -922,7 +894,7 @@ char rmno;
             /* would have segfaulted on ESHK dereference previously */
             s_level* slev = Is_special(&u.uz);
             impossible("%s? (rmno=%d, rtype=%d, mnum=%d, m_id=%u, mx=%d, my=%d, dnum=%d, dlevel=%d, slev=%s, \"%s\", dead=%d, hp=%d, repl=%d, dealloc=%d, revived=%d, mextra=%d, edog=%d, mtame=%d, e?=%d, other=%d)",
-                       shkp->isshk ? "shopkeeper career change"
+                       is_mon_isshk(shkp) ? "shopkeeper career change"
                                    : "shop resident not shopkeeper",
                        (int) rmno,
                        (int) rooms[rmno - ROOMOFFSET].rtype,
@@ -931,7 +903,7 @@ char rmno;
                        has_mname(shkp) ? MNAME(shkp) : "anonymous",
                        DEADMONSTER(shkp), shkp->mhp, (shkp->mon_flags & MON_FLAGS_DEBUG_REPLMON) != 0, (shkp->mon_flags & MON_FLAGS_DEBUG_DEALLOCATED) != 0,
                        shkp->mrevived, shkp->mextra != 0, has_edog(shkp), shkp->mtame, 
-                       shkp->isgd | shkp->isnpc | shkp->issmith | shkp->ispriest | shkp->isminion, shkp->issummoned | shkp->ispartymember
+                       is_mon_isgd(shkp) | is_mon_isnpc(shkp) | is_mon_issmith(shkp) | is_mon_ispriest(shkp) | is_mon_isminion(shkp), is_mon_issummoned(shkp) | is_mon_ispartymember(shkp)
                        );
             /* not sure if this is appropriate, because it does nothing to
                correct the underlying rooms[].resident issue but... */
@@ -942,51 +914,53 @@ char rmno;
 }
 
 boolean
-tended_shop(sroom)
-struct mkroom *sroom;
+tended_shop(struct mkroom *sroom)
 {
     struct monst *mtmp = sroom->resident;
 
     return !mtmp ? FALSE : (boolean) inhishop(mtmp) != 0;
 }
 
-STATIC_OVL struct bill_x *
-onbill(obj, shkp, silent)
-struct obj *obj;
-struct monst *shkp;
-boolean silent;
+static struct bill_x *
+onbill(struct obj *obj, struct monst *shkp, boolean silent)
 {
     if (shkp) {
-        register struct bill_x *bp = ESHK(shkp)->bill_p;
-        register int ct = ESHK(shkp)->billct;
+        struct bill_x *bp = ESHK(shkp)->bill_p;
+        int ct = ESHK(shkp)->billct;
 
         while (--ct >= 0)
             if (bp->bo_id == obj->o_id) {
-                if (!obj->unpaid)
-                    impossible("onbill: paid obj on bill?");
+                if (!is_obj_unpaid(obj))
+                {
+                    if (!silent)
+                        impossible("onbill: paid obj on bill?");
+                    set_obj_unpaid(obj, TRUE); /* Bill is the source of truth */
+                }
                 return bp;
             } else
                 bp++;
     }
-    if (obj->unpaid && !silent)
-        impossible("onbill: unpaid obj not on bill?");
+    if (is_obj_unpaid(obj))
+    {
+        if (!silent)
+            impossible("onbill: unpaid obj not on bill?");
+        set_obj_unpaid(obj, FALSE); /* Bill is the source of truth */
+    }
     return (struct bill_x *) 0;
 }
 
 /* check whether an object or any of its contents belongs to a shop */
 boolean
-is_unpaid(obj)
-struct obj *obj;
+is_unpaid(struct obj *obj)
 {
-    return (boolean) (obj->unpaid || (Has_contents(obj) && count_unpaid(obj->cobj, 0, FALSE)));
+    return (boolean) (is_obj_unpaid(obj) || (Has_contents(obj) && count_unpaid(obj->cobj, 0, FALSE)));
 }
 
 /* Delete the contents of the given object. */
 void
-delete_contents(obj)
-register struct obj *obj;
+delete_contents(struct obj *obj)
 {
-    register struct obj *curr;
+    struct obj *curr;
 
     while ((curr = obj->cobj) != 0) {
         obj_extract_self(curr);
@@ -996,17 +970,14 @@ register struct obj *obj;
 
 /* called with two args on merge */
 void
-obfree(obj, merge)
-register struct obj *obj, *merge;
+obfree(struct obj *obj, struct obj *merge)
 {
-    register struct bill_x *bp;
-    register struct bill_x *bpm;
-    register struct monst *shkp;
+    struct bill_x *bp;
+    struct bill_x *bpm;
+    struct monst *shkp;
 
     //int had_contents = Has_contents(obj);
 
-    if (obj->otyp == LEASH && obj->leashmon)
-        o_unleash(obj);
     if (obj->oclass == FOOD_CLASS)
         food_disappears(obj);
     if (obj->oclass == SPBOOK_CLASS)
@@ -1015,85 +986,98 @@ register struct obj *obj, *merge;
         delete_contents(obj);
     if (Is_container(obj))
         maybe_reset_pick(obj);
-    
-    shkp = 0;
-    if (obj->unpaid) 
-    {
-        /* look for a shopkeeper who owns this object */
-        debugprint_pos();
-        for (shkp = next_shkp(fmon, TRUE); shkp; shkp = next_shkp(shkp->nmon, TRUE))
-            if (onbill(obj, shkp, TRUE))
-                break;
-    }
-    /* sanity check, in case obj is on bill but not marked 'unpaid' */
-    if (!shkp)
-    {
-        shkp = shop_keeper(*u.ushops);
-    }
-    /*
-     * Note:  `shkp = shop_keeper(*u.ushops)' used to be
-     *    unconditional.  But obfree() is used all over
-     *    the place, so making its behavior be dependent
-     *    upon player location doesn't make much sense.
-     */
 
-    debugprint_pos();
-    if ((bp = onbill(obj, shkp, FALSE)) != 0) {
-        if (!merge) {
-            bp->useup = 1;
-            obj->unpaid = 0; /* only for doinvbill */
-            add_to_billobjs(obj);
-            return;
+    if (!is_memory_object(obj))
+    {
+        if (obj->otyp == LEASH && obj->leashmon)
+            o_unleash(obj);
+
+        shkp = 0;
+        if (is_obj_unpaid(obj)) 
+        {
+            /* look for a shopkeeper who owns this object */
+            debugprint_pos();
+            for (shkp = next_shkp(fmon, TRUE); shkp; shkp = next_shkp(shkp->nmon, TRUE))
+                if (onbill(obj, shkp, TRUE))
+                    break;
         }
-        debugprint_pos();
-        bpm = onbill(merge, shkp, FALSE);
-        if (!bpm) {
-            /* this used to be a rename */
-            impossible("obfree: not on bill??");
-            return;
-        } else {
-            /* this was a merger */
-            bpm->bquan += bp->bquan;
-            ESHK(shkp)->billct--;
-#ifdef DUMB
-            {
-                /* DRS/NS 2.2.6 messes up -- Peter Kendell */
-                int indx = ESHK(shkp)->billct;
+        /* sanity check, in case obj is on bill but not marked 'unpaid' */
+        if (!shkp)
+        {
+            shkp = shop_keeper(*u.ushops);
+        }
+        /*
+         * Note:  `shkp = shop_keeper(*u.ushops)' used to be
+         *    unconditional.  But obfree() is used all over
+         *    the place, so making its behavior be dependent
+         *    upon player location doesn't make much sense.
+         */
 
-                *bp = ESHK(shkp)->bill_p[indx];
+        debugprint_pos();
+        if ((bp = onbill(obj, shkp, FALSE)) != 0) {
+            if (!merge) {
+                bp->useup = 1;
+                set_obj_unpaid(obj, 0); /* only for doinvbill */
+                /* if obj is an active light or sound source, remove
+                   those registrations now; obj is about to become
+                   OBJ_ONBILL which obj_is_local() doesn't handle,
+                   and stale entries would cause a panic during
+                   savebones() -> savelev() */
+                if (obj_sheds_light(obj))
+                    del_light_source(LS_OBJECT, obj_to_any(obj));
+                if (obj_has_sound_source(obj))
+                    del_sound_source(SOUNDSOURCE_OBJECT, obj_to_any(obj));
+                add_to_billobjs(obj);
+                return;
             }
+            debugprint_pos();
+            bpm = onbill(merge, shkp, FALSE);
+            if (!bpm) {
+                /* this used to be a rename */
+                impossible("obfree: not on bill??");
+                return;
+            } else {
+                /* this was a merger */
+                bpm->bquan += bp->bquan;
+                ESHK(shkp)->billct--;
+#ifdef DUMB
+                {
+                    /* DRS/NS 2.2.6 messes up -- Peter Kendell */
+                    int indx = ESHK(shkp)->billct;
+
+                    *bp = ESHK(shkp)->bill_p[indx];
+                }
 #else
-            *bp = ESHK(shkp)->bill_p[ESHK(shkp)->billct];
+                *bp = ESHK(shkp)->bill_p[ESHK(shkp)->billct];
 #endif
+            }
+        } else {
+            /* not on bill; if the item is being merged away rather than
+               just deleted and has a higher price adjustment than the stack
+               being merged into, give the latter the former's obj->o_id so
+               that the merged stack takes on higher price; matters if hero
+               eventually buys them from a shop, but doesn't matter if hero
+               owns them and intends to sell (unless he subsequently buys
+               them back) or if no shopping activity ever involves them */
+            if (merge && (oid_price_adjustment(obj, obj->o_id)
+                          > oid_price_adjustment(merge, merge->o_id)))
+                merge->o_id = obj->o_id;
         }
-    } else {
-        /* not on bill; if the item is being merged away rather than
-           just deleted and has a higher price adjustment than the stack
-           being merged into, give the latter the former's obj->o_id so
-           that the merged stack takes on higher price; matters if hero
-           eventually buys them from a shop, but doesn't matter if hero
-           owns them and intends to sell (unless he subsequently buys
-           them back) or if no shopping activity ever involves them */
-        if (merge && (oid_price_adjustment(obj, obj->o_id)
-                      > oid_price_adjustment(merge, merge->o_id)))
-            merge->o_id = obj->o_id;
-    }
-    if (obj->owornmask) {
-        impossible("obfree: deleting worn obj (%d: %ld)", obj->otyp,
-                   obj->owornmask);
-        /* unfortunately at this point we don't know whether worn mask
-           applied to hero or a monster or perhaps something bogus, so
-           can't call remove_worn_item() to get <X>_off() side-effects */
-        if (setnotworn(obj))
-            return;
+        if (obj->owornmask) {
+            impossible("obfree: deleting worn obj (%d: %ld)", obj->otyp,
+                       obj->owornmask);
+            /* unfortunately at this point we don't know whether worn mask
+               applied to hero or a monster or perhaps something bogus, so
+               can't call remove_worn_item() to get <X>_off() side-effects */
+            if (setnotworn(obj))
+                return;
+        }
     }
     dealloc_obj(obj);
 }
 
-STATIC_OVL int64_t
-check_credit(tmp, shkp)
-int64_t tmp;
-register struct monst *shkp;
+static int64_t
+check_credit(int64_t tmp, struct monst *shkp)
 {
     int64_t credit = ESHK(shkp)->credit;
 
@@ -1111,10 +1095,8 @@ register struct monst *shkp;
     return tmp;
 }
 
-STATIC_OVL void
-pay(tmp, shkp)
-int64_t tmp;
-register struct monst *shkp;
+static void
+pay(int64_t tmp, struct monst *shkp)
 {
     int64_t robbed = ESHK(shkp)->robbed;
     int64_t balance = ((tmp <= 0L) ? tmp : check_credit(tmp, shkp));
@@ -1134,14 +1116,12 @@ register struct monst *shkp;
 
 /* return shkp to home position */
 void
-home_shk(shkp, killkops)
-register struct monst *shkp;
-register boolean killkops;
+home_shk(struct monst *shkp, boolean killkops)
 {
-    register xchar x = ESHK(shkp)->shk.x, y = ESHK(shkp)->shk.y;
+    xchar x = ESHK(shkp)->shk.x, y = ESHK(shkp)->shk.y;
 
     (void) mnearto(shkp, x, y, TRUE, FALSE);
-    level.flags.has_shop = 1;
+    set_levflag_has_shop(&level.flags, 1);
     if (killkops) {
         kops_gone(TRUE);
         pacify_guards();
@@ -1149,10 +1129,10 @@ register boolean killkops;
     after_shk_move(shkp);
 }
 
-STATIC_OVL boolean
-angry_shk_exists()
+static boolean
+angry_shk_exists(void)
 {
-    register struct monst *shkp;
+    struct monst *shkp;
 
     for (shkp = next_shkp(fmon, FALSE); shkp;
          shkp = next_shkp(shkp->nmon, FALSE))
@@ -1162,18 +1142,17 @@ angry_shk_exists()
 }
 
 /* remove previously applied surcharge from all billed items */
-STATIC_OVL void
-pacify_shk(shkp)
-register struct monst *shkp;
+static void
+pacify_shk(struct monst *shkp)
 {
-    NOTANGRY(shkp) = TRUE; /* make peaceful */
+    set_mon_mpeaceful(shkp, TRUE); /* make peaceful */
     if (ESHK(shkp)->surcharge) {
-        register struct bill_x *bp = ESHK(shkp)->bill_p;
-        register int ct = ESHK(shkp)->billct;
+        struct bill_x *bp = ESHK(shkp)->bill_p;
+        int ct = ESHK(shkp)->billct;
 
         ESHK(shkp)->surcharge = FALSE;
         while (ct-- > 0) {
-            register int64_t reduction = (bp->price + 3L) / 4L;
+            int64_t reduction = (bp->price + 3L) / 4L;
             bp->price -= reduction; /* undo 33% increase */
             bp++;
         }
@@ -1183,18 +1162,17 @@ register struct monst *shkp;
 }
 
 /* add aggravation surcharge to all billed items */
-STATIC_OVL void
-rile_shk(shkp)
-register struct monst *shkp;
+static void
+rile_shk(struct monst *shkp)
 {
-    NOTANGRY(shkp) = FALSE; /* make angry */
+    set_mon_mpeaceful(shkp, FALSE); /* make angry */
     if (!ESHK(shkp)->surcharge) {
-        register struct bill_x *bp = ESHK(shkp)->bill_p;
-        register int ct = ESHK(shkp)->billct;
+        struct bill_x *bp = ESHK(shkp)->bill_p;
+        int ct = ESHK(shkp)->billct;
 
         ESHK(shkp)->surcharge = TRUE;
         while (ct-- > 0) {
-            register int64_t surcharge = (bp->price + 2L) / 3L;
+            int64_t surcharge = (bp->price + 2L) / 3L;
             bp->price += surcharge;
             bp++;
         }
@@ -1203,19 +1181,17 @@ register struct monst *shkp;
 }
 
 /* wakeup and/or unparalyze shopkeeper */
-STATIC_OVL void
-rouse_shk(shkp, verbosely)
-struct monst *shkp;
-boolean verbosely;
+static void
+rouse_shk(struct monst *shkp, boolean verbosely)
 {
     if (!mon_can_move(shkp)) {
         /* greed induced recovery... */
         if (verbosely && canspotmon(shkp))
             pline("%s %s.", Shknam(shkp),
-                  shkp->msleeping ? "wakes up" : "can move again");
-        shkp->msleeping = 0;
+                  is_mon_msleeping(shkp) ? "wakes up" : "can move again");
+        set_mon_msleeping(shkp, 0);
         shkp->mfrozen = 0;
-        shkp->mcanmove = 1;
+        set_mon_mcanmove(shkp, 1);
         shkp->mprops[SLEEPING] = 0;
         shkp->mprops[PARALYZED] = 0;
         refresh_m_tile_gui_info(shkp, TRUE);
@@ -1223,9 +1199,7 @@ boolean verbosely;
 }
 
 void
-make_happy_shk(shkp, silentkops)
-register struct monst *shkp;
-register boolean silentkops;
+make_happy_shk(struct monst *shkp, boolean silentkops)
 {
     if (!shkp)
         return;
@@ -1257,6 +1231,7 @@ register boolean silentkops;
             /* if sensed, does disappear regardless whether seen */
             if (sensemon(shkp))
                 vanished = TRUE;
+            unstuck(shkp); /* release grab before leaving level */
             /* can't act as porter for the Amulet, even if shk
                happens to be going farther down rather than up */
             mdrop_special_objs(shkp);
@@ -1280,8 +1255,7 @@ register boolean silentkops;
 
 /* called by make_happy_shk() and also by arrival_from_mydogs_and_migrating_mons() for migrating shk */
 void
-make_happy_shoppers(silentkops)
-boolean silentkops;
+make_happy_shoppers(boolean silentkops)
 {
     if (!angry_shk_exists())
     {
@@ -1291,10 +1265,9 @@ boolean silentkops;
 }
 
 void
-hot_pursuit(shkp)
-register struct monst *shkp;
+hot_pursuit(struct monst *shkp)
 {
-    if (!shkp->isshk)
+    if (!is_mon_isshk(shkp))
         return;
 
     rile_shk(shkp);
@@ -1302,15 +1275,16 @@ register struct monst *shkp;
     ESHK(shkp)->following = 1;
 }
 
+/*
+ * Parameters:
+ *   ox: <ox,oy> predate 'noit_Monnam()', let alone Shknam()
+ */
 /* Used when the shkp is teleported or falls (ox == 0) out of his shop, or
    when the player is not on a costly_spot and he damages something inside
    the shop.  These conditions must be checked by the calling function. */
 /*ARGSUSED*/
 void
-make_angry_shk(shkp, ox, oy)
-struct monst *shkp;
-xchar ox UNUSED; /* <ox,oy> predate 'noit_Monnam()', let alone Shknam() */
-xchar oy UNUSED;
+make_angry_shk(struct monst *shkp, xchar ox UNUSED, xchar oy UNUSED)
 {
     struct eshk *eshkp = ESHK(shkp);
 
@@ -1329,18 +1303,17 @@ xchar oy UNUSED;
     hot_pursuit(shkp);
 }
 
-STATIC_VAR const char
+static const char
         no_money[] = "Moreover, you%s have no money.",
         not_enough_money[] = "Besides, you don't have enough to interest %s.";
 
 /* delivers the cheapest item on the list */
-STATIC_OVL int64_t
-cheapest_item(shkp)
-register struct monst *shkp;
+static int64_t
+cheapest_item(struct monst *shkp)
 {
-    register int ct = ESHK(shkp)->billct;
-    register struct bill_x *bp = ESHK(shkp)->bill_p;
-    register int64_t gmin = (bp->price * bp->bquan);
+    int ct = ESHK(shkp)->billct;
+    struct bill_x *bp = ESHK(shkp)->bill_p;
+    int64_t gmin = (bp->price * bp->bquan);
 
     while (ct--) {
         if (bp->price * bp->bquan < gmin)
@@ -1351,9 +1324,9 @@ register struct monst *shkp;
 }
 
 struct monst*
-can_pay_to_shkp()
+can_pay_to_shkp(void)
 {
-    register struct monst* shkp;
+    struct monst* shkp;
     struct monst* resident;
 
     resident = 0;
@@ -1370,10 +1343,10 @@ can_pay_to_shkp()
 }
 
 int
-dopay()
+dopay(void)
 {
-    register struct eshk *eshkp;
-    register struct monst *shkp;
+    struct eshk *eshkp;
+    struct monst *shkp;
     struct monst *nxtm, *resident;
     int64_t ltmp;
     int64_t umoney;
@@ -1463,7 +1436,7 @@ dopay()
             There_ex(ATR_NONE, CLR_MSG_FAIL, "is no one there to receive your payment.");
             return 0;
         }
-        if (!mtmp->isshk) {
+        if (!is_mon_isshk(mtmp)) {
             play_sfx_sound(SFX_GENERAL_CANNOT);
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s is not interested in your payment.", Monnam(mtmp));
             return 0;
@@ -1621,7 +1594,7 @@ dopay()
     }
     /* now check items on bill */
     if (eshkp->billct) {
-        register boolean itemize;
+        boolean itemize;
         int iprompt;
 
         umoney = money_cnt(invent);
@@ -1651,7 +1624,7 @@ dopay()
             tmp = 0;
             while (tmp < eshkp->billct) {
                 struct obj *otmp;
-                register struct bill_x *bp = &(eshkp->bill_p[tmp]);
+                struct bill_x *bp = &(eshkp->bill_p[tmp]);
 
                 /* find the object on one of the lists */
                 if ((otmp = bp_to_obj(bp)) != 0) {
@@ -1732,27 +1705,26 @@ dopay()
     return 1;
 }
 
+/*
+ * Parameters:
+ *   which: 0 => used-up item, 1 => other (unpaid or lost)
+ */
 /* return 2 if used-up portion paid
  *        1 if paid successfully
  *        0 if not enough money
  *       -1 if skip this object
  *       -2 if no money/credit left
  */
-STATIC_OVL int
-dopayobj(shkp, bp, obj_p, which, itemize)
-register struct monst *shkp;
-register struct bill_x *bp;
-struct obj **obj_p;
-int which; /* 0 => used-up item, 1 => other (unpaid or lost) */
-boolean itemize;
+static int
+dopayobj(struct monst *shkp, struct bill_x *bp, struct obj **obj_p, int which, boolean itemize)
 {
-    register struct obj *obj = *obj_p;
+    struct obj *obj = *obj_p;
     int64_t ltmp, quan, save_quan;
     int64_t umoney = money_cnt(invent);
     int buy;
     boolean stashed_gold = (hidden_gold() > 0L), consumed = (which == 0);
 
-    if (!obj->unpaid && !bp->useup) {
+    if (!is_obj_unpaid(obj) && !bp->useup) {
         impossible("Paid object on bill??");
         return PAY_BUY;
     }
@@ -1775,7 +1747,7 @@ boolean itemize;
         quan = obj->quan;
     }
     //obj->quan = quan;        /* to be used by doname() */
-    //obj->unpaid = 0;         /* ditto */
+    //set_obj_unpaid(obj, 0);         /* ditto */
     iflags.payobj_special_quan = quan;
     iflags.suppress_price++; /* affects containers */
     ltmp = bp->price * quan;
@@ -1826,7 +1798,7 @@ boolean itemize;
     if (buy != PAY_BUY) {
         /* restore unpaid object to original state */
         //obj->quan = save_quan;
-        //obj->unpaid = 1;
+        //set_obj_unpaid(obj, 1);
         iflags.payobj_special_quan = 0;
         iflags.suppress_price--;
         return buy;
@@ -1838,7 +1810,7 @@ boolean itemize;
                   consumed ? "paid for %s at a cost of %ld gold piece%s.%s"
                            : "bought %s for %ld gold piece%s.%s",
                   ltmp, "");
-    obj->unpaid = 0; /* It is now finally unpaid in reality! */
+    set_obj_unpaid(obj, 0); /* It is now finally unpaid in reality! */
     iflags.payobj_special_quan = 0;
     //obj->quan = save_quan; /* restore original count */
     /* quan => amount just bought, save_quan => remaining unpaid count */
@@ -1846,7 +1818,7 @@ boolean itemize;
         if (quan != bp->bquan) {
             /* eliminate used-up portion; remainder is still unpaid */
             bp->bquan = obj->quan;
-            obj->unpaid = 1;
+            set_obj_unpaid(obj, 1);
             bp->useup = 0;
             buy = PAY_SOME;
         } else { /* completely used-up, so get rid of it */
@@ -1862,16 +1834,19 @@ boolean itemize;
     return buy;
 }
 
-STATIC_VAR struct repo { /* repossession context */
+static struct repo { /* repossession context */
     struct monst *shopkeeper;
     coord location;
 } repo;
 
+/*
+ * Parameters:
+ *   croaked: -1: escaped dungeon; 0: quit; 1: died
+ *   silently: maybe avoid messages
+ */
 /* routine called after dying (or quitting) */
 boolean
-paybill(croaked, silently)
-int croaked; /* -1: escaped dungeon; 0: quit; 1: died */
-boolean silently; /* maybe avoid messages */
+paybill(int croaked, boolean silently)
 {
     struct monst *mtmp, *mtmp2, *firstshk, *resident, *creditor, *hostile,
         *localshk;
@@ -1956,12 +1931,8 @@ boolean silently; /* maybe avoid messages */
     return taken;
 }
 
-STATIC_OVL boolean
-inherits(shkp, numsk, croaked, silently)
-struct monst *shkp;
-int numsk;
-int croaked;
-boolean silently;
+static boolean
+inherits(struct monst *shkp, int numsk, int croaked, boolean silently)
 {
     int64_t loss = 0L;
     int64_t umoney;
@@ -2062,11 +2033,10 @@ boolean silently;
     return taken;
 }
 
-STATIC_OVL void
-set_repo_loc(shkp)
-struct monst *shkp;
+static void
+set_repo_loc(struct monst *shkp)
 {
-    register xchar ox, oy;
+    xchar ox, oy;
     struct eshk *eshkp = ESHK(shkp);
 
     /* if you're not in this shk's shop room, or if you're in its doorway
@@ -2093,7 +2063,7 @@ struct monst *shkp;
 /* called at game exit, after inventory disclosure but before making bones;
    shouldn't issue any messages */
 void
-finish_paybill()
+finish_paybill(void)
 {
     struct monst *shkp = repo.shopkeeper;
     int ox = repo.location.x, oy = repo.location.y;
@@ -2116,12 +2086,11 @@ finish_paybill()
 }
 
 /* find obj on one of the lists */
-STATIC_OVL struct obj *
-bp_to_obj(bp)
-register struct bill_x *bp;
+static struct obj *
+bp_to_obj(struct bill_x *bp)
 {
-    register struct obj *obj;
-    register unsigned int id = bp->bo_id;
+    struct obj *obj;
+    unsigned int id = bp->bo_id;
 
     if (bp->useup)
         obj = o_on(id, billobjs);
@@ -2136,8 +2105,7 @@ register struct bill_x *bp;
  * be any timeouts on the billobjs chain.
  */
 struct obj *
-find_oid(id)
-unsigned id;
+find_oid(unsigned id)
 {
     struct obj *obj;
     struct monst *mon, *mmtmp[3];
@@ -2168,35 +2136,110 @@ unsigned id;
     return (struct obj *) 0;
 }
 
+struct obj*
+find_oid_ex(unsigned id, int* where_ptr, int* base_where_ptr)
+{
+    struct obj* obj;
+    struct monst* mon, * mmtmp[3];
+    int i;
+    boolean is_contained = FALSE;
+
+    /* first check various obj lists directly */
+    if ((obj = o_on_ex(id, invent, &is_contained)) != 0)
+    {
+        if (where_ptr)
+            *where_ptr = is_contained ? OBJ_CONTAINED : OBJ_INVENT;
+        if (base_where_ptr)
+            *base_where_ptr = OBJ_INVENT;
+        return obj;
+    }
+    if ((obj = o_on_ex(id, fobj, &is_contained)) != 0)
+    {
+        if (where_ptr)
+            *where_ptr = is_contained ? OBJ_CONTAINED : OBJ_FLOOR;
+        if (base_where_ptr)
+            *base_where_ptr = OBJ_FLOOR;
+        return obj;
+    }
+    if ((obj = o_on_ex(id, level.buriedobjlist, &is_contained)) != 0)
+    {
+        if (where_ptr)
+            *where_ptr = is_contained ? OBJ_CONTAINED : OBJ_BURIED;
+        if (base_where_ptr)
+            *base_where_ptr = OBJ_BURIED;
+        return obj;
+    }
+    if ((obj = o_on_ex(id, migrating_objs, &is_contained)) != 0)
+    {
+        if (where_ptr)
+            *where_ptr = is_contained ? OBJ_CONTAINED : OBJ_MIGRATING;
+        if (base_where_ptr)
+            *base_where_ptr = OBJ_MIGRATING;
+        return obj;
+    }
+    if ((obj = o_on_ex(id, magic_objs, &is_contained)) != 0)
+    {
+        if (where_ptr)
+            *where_ptr = is_contained ? OBJ_CONTAINED : OBJ_MAGIC;
+        if (base_where_ptr)
+            *base_where_ptr = OBJ_MAGIC;
+        return obj;
+    }
+
+    /* not found yet; check inventory for members of various monst lists */
+    mmtmp[0] = fmon;
+    mmtmp[1] = migrating_mons;
+    mmtmp[2] = mydogs; /* for use during level changes */
+    for (i = 0; i < 3; i++)
+        for (mon = mmtmp[i]; mon; mon = mon->nmon)
+            if ((obj = o_on_ex(id, mon->minvent, &is_contained)) != 0)
+            {
+                if (where_ptr)
+                    *where_ptr = is_contained ? OBJ_CONTAINED : OBJ_MINVENT;
+                if (base_where_ptr)
+                    *base_where_ptr = OBJ_MINVENT;
+                return obj;
+            }
+
+    if (where_ptr)
+        *where_ptr = OBJ_FREE;
+    /* not found at all */
+    return (struct obj*)0;
+}
+
+/*
+ * Parameters:
+ *   nochrg: alternate return value: 1: no charge, 0: shop owned,
+ */
 /* Returns the price of an arbitrary item in the shop,
    0 if the item doesn't belong to a shopkeeper or hero is not in the shop. */
 int64_t
-get_cost_of_shop_item(obj, nochrg)
-register struct obj *obj;
-int *nochrg; /* alternate return value: 1: no charge, 0: shop owned,        */
+get_cost_of_shop_item(struct obj *obj, int *nochrg)
 {            /* -1: not in a shop (so should't be formatted as "no charge") */
     struct monst *shkp;
     struct obj *top;
     xchar x, y;
-    boolean freespot;
+    boolean freespot, top_on_floor;
     int64_t cost = 0L;
 
     *nochrg = -1; /* assume 'not applicable' */
     debugprint_pos();
     if (*u.ushops && obj->oclass != COIN_CLASS
         && obj != uball && obj != uchain
-        && get_obj_location(obj, &x, &y, CONTAINED_TOO)
+        && get_obj_location(obj, &x, &y, CONTAINED_TOO | MEMORY_TOO)
         && *in_rooms(x, y, SHOPBASE) == *u.ushops
         && (shkp = shop_keeper(inside_shop(x, y))) != 0 && inhishop(shkp)) {
         for (top = obj; top->where == OBJ_CONTAINED; top = top->ocontainer)
             continue;
-        freespot = (top->where == OBJ_FLOOR
+        /* a memory object stands for the floor object the hero saw */
+        top_on_floor = (top->where == OBJ_FLOOR || top->where == OBJ_MEMORY);
+        freespot = (top_on_floor
                     && x == ESHK(shkp)->shk.x && y == ESHK(shkp)->shk.y);
         /* no_charge is only set for floor items inside shop proper;
            items on freespot are implicitly 'no charge' */
-        *nochrg = (top->where == OBJ_FLOOR && (obj->no_charge || freespot));
+        *nochrg = (top_on_floor && (is_obj_no_charge(obj) || freespot));
 
-        if (carried(top) ? (int) obj->unpaid : !*nochrg)
+        if (carried(top) ? (int) is_obj_unpaid(obj) : !*nochrg)
             cost = obj->quan * get_cost(obj, shkp);
         if (Has_contents(obj) && !freespot)
             cost += contained_cost(obj, shkp, 0L, FALSE, TRUE);
@@ -2207,41 +2250,41 @@ int *nochrg; /* alternate return value: 1: no charge, 0: shop owned,        */
 /* decide whether to apply a surcharge (or hypothetically, a discount) to obj
    if it had ID number 'oid'; returns 1: increase, 0: normal, -1: decrease */
 int
-oid_price_adjustment(obj, oid)
-struct obj *obj;
-unsigned oid;
+oid_price_adjustment(struct obj *obj, unsigned oid)
 {
     int res = 0, otyp = obj->otyp;
 
-    if (!(obj->dknown && objects[otyp].oc_name_known)
+    if (!(is_obj_dknown(obj) && objects[otyp].oc_name_known)
         && (obj->oclass != GEM_CLASS || (obj->material != MAT_GLASS && obj->material != MAT_CRYSTAL))) {
         res = ((oid % 4) == 0); /* id%4 ==0 -> +1, ==1..3 -> 0 */
     }
     return res;
 }
 
+/*
+ * Parameters:
+ *   shkp: if angry, impose a surcharge
+ */
 /* calculate the value that the shk will charge for [one of] an object */
 int64_t
-get_cost(obj, shkp)
-register struct obj *obj;
-register struct monst *shkp; /* if angry, impose a surcharge */
+get_cost(struct obj *obj, struct monst *shkp)
 {
     int64_t tmp = getprice(obj, FALSE),
          /* used to perform a single calculation even when multiple
             adjustments (unID'd, dunce/tourist, charisma) are made */
         multiplier = 1L, divisor = 1L;
 
-    boolean shkp_is_shopkeeper = (shkp && shkp->isshk && has_eshk(shkp));
-    boolean shkp_is_priest = (shkp && shkp->ispriest && has_epri(shkp));
-    boolean shkp_is_smith = (shkp && shkp->issmith && has_esmi(shkp));
-    boolean shkp_is_npc = (shkp && shkp->isnpc && has_enpc(shkp));
+    boolean shkp_is_shopkeeper = (shkp && is_mon_isshk(shkp) && has_eshk(shkp));
+    boolean shkp_is_priest = (shkp && is_mon_ispriest(shkp) && has_epri(shkp));
+    boolean shkp_is_smith = (shkp && is_mon_issmith(shkp) && has_esmi(shkp));
+    boolean shkp_is_npc = (shkp && is_mon_isnpc(shkp) && has_enpc(shkp));
 
     if (!tmp)
         tmp = 5L;
     /* shopkeeper may notice if the player isn't very knowledgeable -
        especially when gem prices are concerned */
-    if (!obj->dknown 
-        || (!obj->oartifact && !objects[obj->otyp].oc_name_known) || (obj->oartifact && !obj->nknown))
+    if (!is_obj_dknown(obj) 
+        || (!obj->oartifact && !objects[obj->otyp].oc_name_known) || (obj->oartifact && !is_obj_nknown(obj)))
     {
         if (obj->oclass == GEM_CLASS
             && obj->material == MAT_GLASS)
@@ -2288,7 +2331,7 @@ register struct monst *shkp; /* if angry, impose a surcharge */
             }
             tmp = objects[i].oc_cost;
         }
-        else if (oid_price_adjustment(obj, obj->o_id) > 0) 
+        else if (oid_price_adjustment(obj, obj->o_id_memory ? obj->o_id_memory : obj->o_id) > 0)
         {
             /* unid'd, arbitrarily impose surcharge: tmp *= 4/3 */
             multiplier *= 4L;
@@ -2357,14 +2400,9 @@ register struct monst *shkp; /* if angry, impose a surcharge */
  * a different price quoted for selling as vs. buying.
  */
 int64_t
-contained_cost(obj, shkp, price, usell, unpaid_only)
-struct obj *obj;
-struct monst *shkp;
-int64_t price;
-boolean usell;
-boolean unpaid_only;
+contained_cost(struct obj *obj, struct monst *shkp, int64_t price, boolean usell, boolean unpaid_only)
 {
-    register struct obj *otmp, *top;
+    struct obj *otmp, *top;
     xchar x, y;
     boolean on_floor, freespot;
 
@@ -2373,8 +2411,8 @@ boolean unpaid_only;
     /* pick_obj() removes item from floor, adds it to shop bill, then
        puts it in inventory; behave as if it is still on the floor
        during the add-to-bill portion of that situation */
-    on_floor = (top->where == OBJ_FLOOR || top->where == OBJ_FREE);
-    if (top->where == OBJ_FREE || !get_obj_location(top, &x, &y, 0))
+    on_floor = (top->where == OBJ_FLOOR || top->where == OBJ_FREE || top->where == OBJ_MEMORY);
+    if (top->where == OBJ_FREE || !get_obj_location(top, &x, &y, MEMORY_TOO))
         x = u.ux, y = u.uy;
     freespot = (on_floor && x == ESHK(shkp)->shk.x && y == ESHK(shkp)->shk.y);
 
@@ -2384,7 +2422,7 @@ boolean unpaid_only;
             continue;
 
         if (usell) {
-            if (saleable(shkp, otmp) && !otmp->unpaid
+            if (saleable(shkp, otmp) && !is_obj_unpaid(otmp)
                 && otmp->oclass != BALL_CLASS
                 && !(otmp->oclass == FOOD_CLASS && otmp->oeaten)
                 && !(is_candle(otmp) && otmp->age < candle_starting_burn_time(otmp))
@@ -2395,8 +2433,8 @@ boolean unpaid_only;
             /* no_charge is only set for floor items (including
                contents of floor containers) inside shop proper;
                items on freespot are implicitly 'no charge' */
-            if (on_floor ? (!otmp->no_charge && !freespot)
-                         : (otmp->unpaid || !unpaid_only))
+            if (on_floor ? (!is_obj_no_charge(otmp) && !freespot)
+                         : (is_obj_unpaid(otmp) || !unpaid_only))
                 price += get_cost(otmp, shkp) * otmp->quan;
         }
 
@@ -2409,11 +2447,10 @@ boolean unpaid_only;
 
 /* count amount of gold inside container 'obj' and any nested containers */
 int64_t
-contained_gold(obj)
-struct obj *obj;
+contained_gold(struct obj *obj)
 {
-    register struct obj *otmp;
-    register int64_t value = 0L;
+    struct obj *otmp;
+    int64_t value = 0L;
 
     /* accumulate contained gold */
     for (otmp = obj->cobj; otmp; otmp = otmp->nobj)
@@ -2425,33 +2462,28 @@ struct obj *obj;
     return value;
 }
 
-STATIC_OVL void
-dropped_container(obj, shkp, sale)
-register struct obj *obj;
-register struct monst *shkp;
-register boolean sale;
+void
+dropped_container(struct obj *obj, struct monst *shkp, boolean sale)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     /* the "top" container is treated in the calling fn */
     for (otmp = obj->cobj; otmp; otmp = otmp->nobj) {
         if (otmp->oclass == COIN_CLASS)
             continue;
 
-        if (!otmp->unpaid && !(sale && saleable(shkp, otmp)))
-            otmp->no_charge = 1;
+        if (!is_obj_unpaid(otmp) && !(sale && saleable(shkp, otmp)))
+            set_obj_no_charge(otmp, 1);
 
         if (Has_contents(otmp))
             dropped_container(otmp, shkp, sale);
     }
 }
 
-STATIC_OVL void
-adjust_dropped_container_on_sale(obj, shkp)
-register struct obj* obj;
-register struct monst* shkp;
+static void
+adjust_dropped_container_on_sale(struct obj *obj, struct monst *shkp)
 {
-    register struct obj* otmp;
+    struct obj* otmp;
 
     /* the "top" container is treated in the calling fn */
     for (otmp = obj->cobj; otmp; otmp = otmp->nobj) {
@@ -2460,7 +2492,7 @@ register struct monst* shkp;
 
         /* Cannot use unpaid, since it has been cleared out earlier */
         if ((otmp->item_flags & ITEM_FLAGS_SAVED_UNPAID) == 0 && saleable(shkp, otmp))
-            otmp->no_charge = 0;
+            set_obj_no_charge(otmp, 0);
 
         otmp->item_flags &= ~ITEM_FLAGS_SAVED_UNPAID; // No longer needed, so clear out just in case
 
@@ -2470,17 +2502,16 @@ register struct monst* shkp;
 }
 
 void
-mark_unpaid_container_contents(obj)
-register struct obj* obj;
+mark_unpaid_container_contents(struct obj *obj)
 {
-    register struct obj* otmp;
+    struct obj* otmp;
 
     /* the "top" container is treated in the calling fn */
     for (otmp = obj->cobj; otmp; otmp = otmp->nobj) {
         if (otmp->oclass == COIN_CLASS)
             continue;
 
-        if (otmp->unpaid)
+        if (is_obj_unpaid(otmp))
             otmp->item_flags |= ITEM_FLAGS_SAVED_UNPAID;
 
         if (Has_contents(otmp))
@@ -2489,10 +2520,9 @@ register struct obj* obj;
 }
 
 void
-unmark_unpaid_container_contents(obj)
-register struct obj* obj;
+unmark_unpaid_container_contents(struct obj *obj)
 {
-    register struct obj* otmp;
+    struct obj* otmp;
 
     /* the "top" container is treated in the calling fn */
     for (otmp = obj->cobj; otmp; otmp = otmp->nobj) {
@@ -2507,29 +2537,25 @@ register struct obj* obj;
 }
 
 void
-picked_container(obj)
-register struct obj *obj;
+picked_container(struct obj *obj)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     /* the "top" container is treated in the calling fn */
     for (otmp = obj->cobj; otmp; otmp = otmp->nobj) {
         if (otmp->oclass == COIN_CLASS)
             continue;
 
-        if (otmp->no_charge)
-            otmp->no_charge = 0;
+        if (is_obj_no_charge(otmp))
+            set_obj_no_charge(otmp, 0);
 
         if (Has_contents(otmp))
             picked_container(otmp);
     }
 }
 
-STATIC_OVL boolean
-special_stock(obj, shkp, quietly)
-struct obj *obj;
-struct monst *shkp;
-boolean quietly;
+static boolean
+special_stock(struct obj *obj, struct monst *shkp, boolean quietly)
 {
     /* for unique situations */
     if (ESHK(shkp)->shoptype == CANDLESHOP
@@ -2537,7 +2563,7 @@ boolean quietly;
     {
         if (!quietly)
         {
-            if (is_izchak(shkp, TRUE) && !u.uevent.invoked) 
+            if (is_izchak(shkp, TRUE) && !is_uevent_invoked()) 
             {
                 if (Deaf || muteshk(shkp))
                 {
@@ -2581,9 +2607,7 @@ boolean quietly;
 
 /* calculate how much the shk will pay when buying [all of] an object */
 int64_t
-set_cost(obj, mtmp)
-register struct obj *obj;
-register struct monst * mtmp;
+set_cost(struct obj *obj, struct monst *mtmp)
 {
     int64_t tmp = getprice(obj, TRUE) * obj->quan, multiplier = 1L, divisor = 1L;
 
@@ -2599,7 +2623,7 @@ register struct monst * mtmp;
 
     /* shopkeeper may notice if the player isn't very knowledgeable -
        especially when gem prices are concerned */
-    if (!obj->dknown || !objects[obj->otyp].oc_name_known) {
+    if (!is_obj_dknown(obj) || !objects[obj->otyp].oc_name_known) {
         if (obj->oclass == GEM_CLASS) {
             /* different shop keepers give different prices */
             if (obj->material == MAT_GEMSTONE
@@ -2634,8 +2658,7 @@ register struct monst * mtmp;
 /* unlike alter_cost() which operates on a specific item, identifying or
    forgetting a gem causes all unpaid gems of its type to change value */
 void
-gem_learned(oindx)
-int oindx;
+gem_learned(int oindx)
 {
     struct obj *obj;
     struct monst *shkp;
@@ -2670,21 +2693,21 @@ int oindx;
     }
 }
 
+/* amt: if 0, use regular shop pricing, otherwise force amount;
+        if negative, use abs(amt) even if it's less than old cost */
 /* called when an item's value has been enhanced; if it happens to be
    on any shop bill, update that bill to reflect the new higher price
    [if the new price drops for some reason, keep the old one in place] */
 void
-alter_cost(obj, amt)
-struct obj *obj;
-int64_t amt; /* if 0, use regular shop pricing, otherwise force amount;
-             if negative, use abs(amt) even if it's less than old cost */
+alter_cost(struct obj *obj, int64_t amt)
 {
     struct bill_x *bp = 0;
     struct monst *shkp;
     int64_t new_price;
 
     debugprint_pos();
-    for (shkp = next_shkp(fmon, TRUE); shkp; shkp = next_shkp(shkp, TRUE))
+    for (shkp = next_shkp(fmon, TRUE); shkp;
+         shkp = next_shkp(shkp->nmon, TRUE))
         if ((bp = onbill(obj, shkp, TRUE)) != 0) {
             new_price = !amt ? get_cost(obj, shkp) : (amt < 0L) ? -amt : amt;
             if (new_price > bp->price || amt < 0L) {
@@ -2696,11 +2719,13 @@ int64_t amt; /* if 0, use regular shop pricing, otherwise force amount;
     return;
 }
 
+/*
+ * Parameters:
+ *   unp_obj: known to be unpaid or contain unpaid
+ */
 /* called from doinv(invent.c) for inventory of unpaid objects */
 int64_t
-unpaid_cost(unp_obj, include_contents)
-struct obj *unp_obj; /* known to be unpaid or contain unpaid */
-boolean include_contents;
+unpaid_cost(struct obj *unp_obj, boolean include_contents)
 {
     struct bill_x *bp = (struct bill_x *) 0;
     struct monst *shkp;
@@ -2727,7 +2752,7 @@ boolean include_contents;
     }
 
     /* onbill() gave no message if unexpected problem occurred */
-    if (!shkp || (unp_obj->unpaid && !bp)) {
+    if (!shkp || (is_obj_unpaid(unp_obj) && !bp)) {
         impossible("unpaid_cost: object wasn't on any bill.");
     } else {
         if (bp)
@@ -2739,10 +2764,7 @@ boolean include_contents;
 }
 
 void
-add_one_tobill(obj, dummy, shkp)
-struct obj *obj;
-boolean dummy;
-struct monst *shkp;
+add_one_tobill(struct obj *obj, boolean dummy, struct monst *shkp)
 {
     if (!obj || !shkp || !has_eshk(shkp))
         return;
@@ -2777,12 +2799,11 @@ struct monst *shkp;
         bp->useup = 0;
     bp->price = get_cost(obj, shkp);
     eshkp->billct++;
-    obj->unpaid = 1;
+    set_obj_unpaid(obj, 1);
 }
 
-STATIC_OVL void
-add_to_billobjs(obj)
-struct obj *obj;
+static void
+add_to_billobjs(struct obj *obj)
 {
     if (obj->where != OBJ_FREE)
     {
@@ -2798,13 +2819,10 @@ struct obj *obj;
 }
 
 /* recursive billing of objects within containers. */
-STATIC_OVL void
-bill_box_content(obj, ininv, dummy, shkp)
-register struct obj *obj;
-register boolean ininv, dummy;
-register struct monst *shkp;
+static void
+bill_box_content(struct obj *obj, boolean ininv, boolean dummy, struct monst *shkp)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     if (SchroedingersBox(obj))
         return;
@@ -2813,26 +2831,25 @@ register struct monst *shkp;
             continue;
 
         /* the "top" box is added in addtobill() */
-        if (!otmp->no_charge)
+        if (!is_obj_no_charge(otmp))
             add_one_tobill(otmp, dummy, shkp);
         if (Has_contents(otmp))
             bill_box_content(otmp, ininv, dummy, shkp);
     }
 }
 
+/*
+ * Parameters:
+ *   fmt: "%s %ld %s %s", doname(obj), amt, plur(amt), arg
+ */
 /* shopkeeper tells you what you bought or sold, sometimes partly IDing it */
-STATIC_OVL void
-shk_names_obj(shkp, obj, fmt, amt, arg)
-struct monst *shkp UNUSED;
-struct obj *obj;
-const char *fmt; /* "%s %ld %s %s", doname(obj), amt, plur(amt), arg */
-int64_t amt;
-const char *arg;
+static void
+shk_names_obj(struct monst *shkp UNUSED, struct obj *obj, const char *fmt, int64_t amt, const char *arg)
 {
     char *obj_name, fmtbuf[BUFSZ];
-    boolean was_unknown = !obj->dknown;
+    boolean was_unknown = !is_obj_dknown(obj);
 
-    obj->dknown = TRUE;
+    set_obj_dknown(obj, TRUE);
     /* Use real name for ordinary weapons/armor, and spell-less
      * scrolls/books (that is, blank and mail), but only if the
      * object is within the shk's area of interest/expertise.
@@ -2858,13 +2875,13 @@ const char *arg;
     }
 }
 
+/*
+ * Parameters:
+ *   shkpp: in: non-null if shk has been validated; out: shk
+ */
 /* decide whether a shopkeeper thinks an item belongs to her */
 boolean
-billable(shkpp, obj, roomno, reset_nocharge)
-struct monst **shkpp; /* in: non-null if shk has been validated; out: shk */
-struct obj *obj;
-char roomno;
-boolean reset_nocharge;
+billable(struct monst **shkpp, struct obj *obj, char roomno, boolean reset_nocharge)
 {
     struct monst *shkp = *shkpp;
 
@@ -2886,7 +2903,7 @@ boolean reset_nocharge;
         return FALSE;
     /* outer container might be marked no_charge but still have contents
        which should be charged for; clear no_charge when picking things up */
-    if (obj->no_charge) 
+    if (is_obj_no_charge(obj)) 
     {
         if (!Has_contents(obj) || (contained_gold(obj) == 0L
                                    && contained_cost(obj, shkp, 0L, FALSE,
@@ -2894,7 +2911,7 @@ boolean reset_nocharge;
             shkp = 0; /* not billable */
         if (reset_nocharge && !shkp && obj->oclass != COIN_CLASS) 
         {
-            obj->no_charge = 0;
+            set_obj_no_charge(obj, 0);
             if (Has_contents(obj))
                 picked_container(obj); /* clear no_charge */
         }
@@ -2903,9 +2920,7 @@ boolean reset_nocharge;
 }
 
 void
-addtobill(obj, ininv, dummy, silent)
-struct obj *obj;
-boolean ininv, dummy, silent;
+addtobill(struct obj *obj, boolean ininv, boolean dummy, boolean silent)
 {
     struct monst *shkp = 0;
     int64_t ltmp, cltmp, gltmp;
@@ -2930,12 +2945,12 @@ boolean ininv, dummy, silent;
     ltmp = cltmp = gltmp = 0L;
     container = Has_contents(obj);
 
-    if (!obj->no_charge)
+    if (!is_obj_no_charge(obj))
         ltmp = get_cost(obj, shkp);
 
-    if (obj->no_charge && !container) 
+    if (is_obj_no_charge(obj) && !container) 
     {
-        obj->no_charge = 0;
+        set_obj_no_charge(obj, 0);
         return;
     }
 
@@ -2948,7 +2963,7 @@ boolean ininv, dummy, silent;
             add_one_tobill(obj, dummy, shkp);
         if (cltmp)
             bill_box_content(obj, ininv, dummy, shkp);
-        picked_container(obj); /* reset contained obj->no_charge */
+        picked_container(obj); /* reset contained is_obj_no_charge(obj) */
 
         ltmp += cltmp;
 
@@ -2959,8 +2974,8 @@ boolean ininv, dummy, silent;
                 return;
         }
 
-        if (obj->no_charge)
-            obj->no_charge = 0;
+        if (is_obj_no_charge(obj))
+            set_obj_no_charge(obj, 0);
         contentscount = count_unpaid(obj->cobj, 0, FALSE);
     }
     else
@@ -3011,11 +3026,11 @@ boolean ininv, dummy, silent;
                     pline("%s I will charge the full price for %s.\"", buf, save_quan > 1 ? "these items" : "this item");
                         /* " (%ld %s %s %s%s.)" -- , ltmp, currency(ltmp),
                         (save_quan > 1L) ? "per"
-                        : (contentscount && !obj->unpaid)
+                        : (contentscount && !is_obj_unpaid(obj))
                         ? "for the contents of this"
                         : "for this",
                         xname(obj),
-                        (contentscount && obj->unpaid) ? and_its_contents : "");*/
+                        (contentscount && is_obj_unpaid(obj)) ? and_its_contents : "");*/
                     //obj->quan = save_quan;
 
                 }
@@ -3032,7 +3047,7 @@ boolean ininv, dummy, silent;
                         "only a modest sum for the contents of %s %s.%s",
                         "only a modest sum for %s %s and its contents.%s",
                     };
-                    int bidx = (contentscount && !obj->unpaid) ? 6 : (contentscount && obj->unpaid) ? 7 : rn2(6);
+                    int bidx = (contentscount && !is_obj_unpaid(obj)) ? 6 : (contentscount && is_obj_unpaid(obj)) ? 7 : rn2(6);
                     char fmtbuf[BUFSZ];
                     Sprintf(fmtbuf, "%s %s%s", "%s", base_line_fmt[bidx], "\""); // (%ld %s %s %s%s.)
 
@@ -3043,11 +3058,11 @@ boolean ininv, dummy, silent;
                     /* ,
                         ltmp, currency(ltmp),
                         (save_quan > 1L) ? "per"
-                        : (contentscount && !obj->unpaid)
+                        : (contentscount && !is_obj_unpaid(obj))
                         ? "for the contents of this"
                         : "for this",
                         xname(obj),
-                        (contentscount && obj->unpaid) ? and_its_contents : ""); */
+                        (contentscount && is_obj_unpaid(obj)) ? and_its_contents : ""); */
                     //obj->quan = save_quan;
                 }
             }
@@ -3056,11 +3071,11 @@ boolean ininv, dummy, silent;
                 obj->quan = 1L; /* fool xname() into giving singular */
                 pline("%s %ld %s %s %s%s.\"", buf, ltmp, currency(ltmp),
                     (save_quan > 1L) ? "per"
-                    : (contentscount && !obj->unpaid)
+                    : (contentscount && !is_obj_unpaid(obj))
                     ? "for the contents of this"
                     : "for this",
                     xname(obj),
-                    (contentscount && obj->unpaid) ? and_its_contents : "");
+                    (contentscount && is_obj_unpaid(obj)) ? and_its_contents : "");
                 obj->quan = save_quan;
 
             }
@@ -3071,9 +3086,9 @@ boolean ininv, dummy, silent;
     {
         if (ltmp)
             pline_The("list price of %s%s%s is %ld %s%s.",
-                      (contentscount && !obj->unpaid) ? the_contents_of : "",
+                      (contentscount && !is_obj_unpaid(obj)) ? the_contents_of : "",
                       the(xname(obj)),
-                      (contentscount && obj->unpaid) ? and_its_contents : "",
+                      (contentscount && is_obj_unpaid(obj)) ? and_its_contents : "",
                       ltmp, currency(ltmp), (obj->quan > 1L) ? " each" : "");
         else
             pline("%s does not notice.", Shknam(shkp));
@@ -3081,8 +3096,7 @@ boolean ininv, dummy, silent;
 }
 
 int
-append_honorific(buf)
-char *buf;
+append_honorific(char *buf)
 {
     /* (chooses among [0]..[3] normally; [1]..[4] after the
        Wizard has been killed or invocation ritual performed) */
@@ -3090,7 +3104,7 @@ char *buf;
                                            "esteemed",
                                            "most renowned and sacred" };
 
-    int honidx = rn2(SIZE(honored) - 1) + u.uevent.ukilled_wizard;
+    int honidx = rn2(SIZE(honored) - 1) + is_uevent_ukilled_wizard();
 
     Strcat(buf, honored[honidx]);
     if (!iflags.using_gui_sounds && is_vampire(youmonst.data))
@@ -3106,14 +3120,13 @@ char *buf;
 }
 
 void
-splitbill(obj, otmp)
-register struct obj *obj, *otmp;
+splitbill(struct obj *obj, struct obj *otmp)
 {
     /* otmp has been split off from obj */
-    register struct bill_x *bp;
-    register int64_t tmp;
+    struct bill_x *bp;
+    int64_t tmp;
     debugprint_pos();
-    register struct monst *shkp = shop_keeper(*u.ushops);
+    struct monst *shkp = shop_keeper(*u.ushops);
 
     if (!shkp || !inhishop(shkp)) {
         impossible("splitbill: no resident shopkeeper??");
@@ -3133,7 +3146,7 @@ register struct obj *obj, *otmp;
     bp->bquan -= otmp->quan;
 
     if (ESHK(shkp)->billct == BILLSZ)
-        otmp->unpaid = 0;
+        set_obj_unpaid(otmp, 0);
     else {
         tmp = bp->price;
         bp = &(ESHK(shkp)->bill_p[ESHK(shkp)->billct]);
@@ -3145,18 +3158,16 @@ register struct obj *obj, *otmp;
     }
 }
 
-STATIC_OVL void
-sub_one_frombill(obj, shkp)
-register struct obj *obj;
-register struct monst *shkp;
+static void
+sub_one_frombill(struct obj *obj, struct monst *shkp)
 {
-    register struct bill_x *bp;
+    struct bill_x *bp;
 
     debugprint_pos();
     if ((bp = onbill(obj, shkp, FALSE)) != 0) {
-        register struct obj *otmp;
+        struct obj *otmp;
 
-        obj->unpaid = 0;
+        set_obj_unpaid(obj, 0);
         if (bp->bquan > obj->quan) {
             otmp = newobj();
             *otmp = *obj;
@@ -3181,19 +3192,17 @@ register struct monst *shkp;
         *bp = ESHK(shkp)->bill_p[ESHK(shkp)->billct];
 #endif
         return;
-    } else if (obj->unpaid) {
+    } else if (is_obj_unpaid(obj)) {
         impossible("sub_one_frombill: unpaid object not on bill");
-        obj->unpaid = 0;
+        set_obj_unpaid(obj, 0);
     }
 }
 
 /* recursive check of unpaid objects within nested containers. */
 void
-subfrombill(obj, shkp)
-register struct obj *obj;
-register struct monst *shkp;
+subfrombill(struct obj *obj, struct monst *shkp)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     sub_one_frombill(obj, shkp);
 
@@ -3209,12 +3218,8 @@ register struct monst *shkp;
         }
 }
 
-STATIC_OVL int64_t
-stolen_container(obj, shkp, price, ininv)
-struct obj *obj;
-struct monst *shkp;
-int64_t price;
-boolean ininv;
+static int64_t
+stolen_container(struct obj *obj, struct monst *shkp, int64_t price, boolean ininv)
 {
     struct obj *otmp;
     struct bill_x *bp;
@@ -3240,7 +3245,7 @@ boolean ininv;
 
         if (billamt)
             price += billamt;
-        else if (ininv ? otmp->unpaid : !otmp->no_charge)
+        else if (ininv ? is_obj_unpaid(otmp) : !is_obj_no_charge(otmp))
             price += otmp->quan * get_cost(otmp, shkp);
 
         if (Has_contents(otmp))
@@ -3251,10 +3256,7 @@ boolean ininv;
 }
 
 int64_t
-stolen_value(obj, x, y, peaceful, silent)
-struct obj *obj;
-xchar x, y;
-boolean peaceful, silent;
+stolen_value(struct obj *obj, xchar x, xchar y, boolean peaceful, boolean silent)
 {
     int64_t value = 0L, gvalue = 0L, billamt = 0L;
     char roomno = *in_rooms(x, y, SHOPBASE);
@@ -3264,7 +3266,7 @@ boolean peaceful, silent;
     int64_t c_count = 0L, u_count = 0L;
 
     /* gather information for message(s) prior to manipulating bill */
-    was_unpaid = obj->unpaid ? TRUE : FALSE;
+    was_unpaid = is_obj_unpaid(obj) ? TRUE : FALSE;
     if (Has_contents(obj)) {
         c_count = count_contents(obj, TRUE, FALSE, TRUE);
         u_count = count_contents(obj, TRUE, FALSE, FALSE);
@@ -3288,7 +3290,7 @@ boolean peaceful, silent;
     } else {
         if (billamt)
             value += billamt;
-        else if (!obj->no_charge)
+        else if (!is_obj_no_charge(obj))
             value += obj->quan * get_cost(obj, shkp);
 
         if (Has_contents(obj)) {
@@ -3376,15 +3378,14 @@ boolean peaceful, silent;
 }
 
 /* auto-response flag for/from "sell foo?" 'a' => 'y', 'q' => 'n' */
-STATIC_VAR char sell_response = 'a';
-STATIC_VAR int sell_how = SELL_NORMAL;
+static char sell_response = 'a';
+static int sell_how = SELL_NORMAL;
 /* can't just use sell_response='y' for auto_credit because the 'a' response
    shouldn't carry over from ordinary selling to credit selling */
-STATIC_VAR boolean auto_credit = FALSE;
+static boolean auto_credit = FALSE;
 
 void
-sellobj_state(deliberate)
-int deliberate;
+sellobj_state(int deliberate)
 {
     /* If we're deliberately dropping something, there's no automatic
        response to the shopkeeper's "want to sell" query; however, if we
@@ -3398,12 +3399,10 @@ int deliberate;
 }
 
 void
-sellobj(obj, x, y)
-register struct obj *obj;
-xchar x, y;
+sellobj(struct obj *obj, xchar x, xchar y)
 {
-    register struct monst *shkp;
-    register struct eshk *eshkp;
+    struct monst *shkp;
+    struct eshk *eshkp;
     int64_t ltmp = 0L, cltmp = 0L, gltmp = 0L, offer, shkmoney;
     boolean saleitem, cgold = FALSE, container = Has_contents(obj);
     boolean isgold = (obj->oclass == COIN_CLASS);
@@ -3417,7 +3416,7 @@ xchar x, y;
     if (!costly_spot(x, y))
         return;
 
-    if (obj->unpaid && !container && !isgold) 
+    if (is_obj_unpaid(obj) && !container && !isgold) 
     {
         sub_one_frombill(obj, shkp);
         return;
@@ -3432,7 +3431,7 @@ xchar x, y;
     }
 
     saleitem = saleable(shkp, obj);
-    if (!isgold && !obj->unpaid && saleitem)
+    if (!isgold && !is_obj_unpaid(obj) && saleitem)
         ltmp = set_cost(obj, shkp);
 
     offer = ltmp + cltmp;
@@ -3445,13 +3444,13 @@ xchar x, y;
 
         if (container) {
             dropped_container(obj, shkp, FALSE);
-            if (!obj->unpaid)
-                obj->no_charge = 1;
+            if (!is_obj_unpaid(obj))
+                set_obj_no_charge(obj, 1);
             if (unpaid)
                 subfrombill(obj, shkp);
         }
         else
-            obj->no_charge = 1;
+            set_obj_no_charge(obj, 1);
 
         if (!unpaid && (sell_how != SELL_DONTSELL)
             && !special_stock(obj, shkp, FALSE))
@@ -3484,8 +3483,9 @@ xchar x, y;
         if (isgold)
             offer = obj->quan;
         else if (cgold)
-            offer += cgold;
-        if ((eshkp->robbed -= offer < 0L))
+            offer += gltmp;
+        eshkp->robbed -= offer;
+        if (eshkp->robbed < 0L)
             eshkp->robbed = 0L;
         if (offer && !Deaf && !muteshk(shkp))
         {
@@ -3539,8 +3539,8 @@ xchar x, y;
             {
                 if (container)
                     dropped_container(obj, shkp, FALSE);
-                if (!obj->unpaid)
-                    obj->no_charge = 1;
+                if (!is_obj_unpaid(obj))
+                    set_obj_no_charge(obj, 1);
                 subfrombill(obj, shkp);
             }
             return;
@@ -3560,7 +3560,7 @@ xchar x, y;
               cgold ? " in the rest" : "");
         if (container)
             dropped_container(obj, shkp, FALSE);
-        obj->no_charge = 1;
+        set_obj_no_charge(obj, 1);
         return;
     }
 
@@ -3571,14 +3571,14 @@ xchar x, y;
         int64_t tmpcr = ((offer * 9L) / 10L) + (offer <= 1L);
 
         /* Assume no sale first, and adjust upon sale (this is for saving during the question) */
-        boolean was_unpaid = obj->unpaid;
+        boolean was_unpaid = is_obj_unpaid(obj);
         if (container)
         {
             mark_unpaid_container_contents(obj);
             dropped_container(obj, shkp, FALSE);
         }
         if (!was_unpaid)
-            obj->no_charge = 1;
+            set_obj_no_charge(obj, 1);
         subfrombill(obj, shkp);
 
         if (sell_how == SELL_NORMAL || auto_credit) 
@@ -3615,7 +3615,7 @@ xchar x, y;
             if (container)
                 adjust_dropped_container_on_sale(obj, shkp);
             if (saleitem)
-                obj->no_charge = 0;
+                set_obj_no_charge(obj, 0);
         }
         else 
         {
@@ -3676,8 +3676,8 @@ xchar x, y;
                     (cltmp && !ltmp)
                         ? ((yourc == 1L) ? "your item in " : "your items in ")
                         : "",
-                    obj->unpaid ? "the" : "your");
-            one = obj->unpaid ? (yourc == 1L) : (obj->quan == 1L && !cltmp);
+                    is_obj_unpaid(obj) ? "the" : "your");
+            one = is_obj_unpaid(obj) ? (yourc == 1L) : (obj->quan == 1L && !cltmp);
             Sprintf(qsfx, "%s.  Sell %s?",
                     (cltmp && ltmp)
                         ? (only_partially_your_contents
@@ -3692,14 +3692,14 @@ xchar x, y;
             qbuf[0] = '\0'; /* just to pacify lint */
 
         /* Assume no sale first, and then make adjustments below if it in fact a sale; this way the game can be saved in the middle of the question */
-        boolean was_unpaid = obj->unpaid;
+        boolean was_unpaid = is_obj_unpaid(obj);
         if (container)
         {
             mark_unpaid_container_contents(obj);
             dropped_container(obj, shkp, FALSE); /* This marks all items non-unpaid items as no charge */
         }
         if (!was_unpaid)
-            obj->no_charge = 1;
+            set_obj_no_charge(obj, 1);
         subfrombill(obj, shkp); /* Note that this clears out unpaid */
 
         switch (sell_response ? sell_response : ynaq(qbuf))
@@ -3712,8 +3712,8 @@ xchar x, y;
             /* Moved to above to allow saving during question */
             //if (container)
             //    dropped_container(obj, shkp, FALSE);
-            //if (!obj->unpaid)
-            //    obj->no_charge = 1;
+            //if (!is_obj_unpaid(obj))
+            //    set_obj_no_charge(obj, 1);
             //subfrombill(obj, shkp);
             break;
         case 'a':
@@ -3724,7 +3724,7 @@ xchar x, y;
             if (container) /* Unmark saleable items from being nocharge; you need here knowledge of what has been unpaid before */
                 adjust_dropped_container_on_sale(obj, shkp); // dropped_container(obj, shkp, TRUE);
             if (saleitem) /* Adjust the item itself */
-                obj->no_charge = 0;
+                set_obj_no_charge(obj, 0);
             //subfrombill(obj, shkp);
             pay(-offer, shkp);
             play_sfx_sound(SFX_TRANSACT_SINGLE_ITEM);
@@ -3776,9 +3776,12 @@ xchar x, y;
     }
 }
 
+/*
+ * Parameters:
+ *   mode: 0: deliver count 1: paged
+ */
 int
-doinvbill(mode)
-int mode; /* 0: deliver count 1: paged */
+doinvbill(int mode)
 {
 #ifdef __SASC
     void sasc_bug(struct obj *, unsigned);
@@ -3858,8 +3861,7 @@ int mode; /* 0: deliver count 1: paged */
 }
 
 int64_t
-get_object_base_value(obj)
-struct obj* obj; 
+get_object_base_value(struct obj *obj)
 {
     if (!obj)
         return 0L;
@@ -3901,11 +3903,9 @@ struct obj* obj;
 }
 
 int64_t
-getprice(obj, shk_buying)
-register struct obj *obj;
-boolean shk_buying;
+getprice(struct obj *obj, boolean shk_buying)
 {
-    register int64_t tmp = get_object_base_value(obj);
+    int64_t tmp = get_object_base_value(obj);
     if (obj->oartifact)
     {
         tmp = arti_cost(obj);
@@ -3984,7 +3984,7 @@ boolean shk_buying;
             tmp = 0L;
         break;
     case POTION_CLASS:
-        if (obj->otyp == POT_WATER && !obj->blessed && !obj->cursed)
+        if (obj->otyp == POT_WATER && !is_obj_blessed(obj) && !is_obj_cursed(obj))
             tmp = 0L;
         break;
     case ARMOR_CLASS:
@@ -4005,11 +4005,9 @@ boolean shk_buying;
 
 /* shk catches thrown pick-axe */
 struct monst *
-shkcatch(obj, x, y)
-register struct obj *obj;
-register xchar x, y;
+shkcatch(struct obj *obj, xchar x, xchar y)
 {
-    register struct monst *shkp;
+    struct monst *shkp;
 
     debugprint_pos();
     if (!(shkp = shop_keeper(inside_shop(x, y))) || !inhishop(shkp))
@@ -4042,9 +4040,7 @@ register xchar x, y;
 }
 
 void
-add_damage(x, y, cost)
-register xchar x, y;
-int64_t cost;
+add_damage(xchar x, xchar y, int64_t cost)
 {
     struct damage *tmp_dam;
     char *shops;
@@ -4089,11 +4085,9 @@ int64_t cost;
  * assumption (they might all be dead too), but we have no reasonable way of
  * telling that.
  */
-STATIC_OVL
+static
 void
-remove_damage(shkp, croaked)
-struct monst *shkp;
-boolean croaked;
+remove_damage(struct monst *shkp, boolean croaked)
 {
     struct damage *tmp_dam, *tmp2_dam;
     struct obj *shk_inv = shkp->minvent;
@@ -4106,7 +4100,7 @@ boolean croaked;
     tmp_dam = level.damagelist;
     tmp2_dam = 0;
     while (tmp_dam) {
-        register xchar x = tmp_dam->place.x, y = tmp_dam->place.y;
+        xchar x = tmp_dam->place.x, y = tmp_dam->place.y;
         char shops[5];
         int disposition;
         unsigned old_doormask = 0;
@@ -4225,15 +4219,15 @@ boolean croaked;
 }
 
 /*
+ * Parameters:
+ *   catchup: restoring a level
+ */
+/*
  * 0: repair postponed, 1: silent repair (no messages), 2: normal repair
  * 3: untrap
  */
 int
-repair_damage(shkp, tmp_dam, once, catchup)
-struct monst *shkp;
-struct damage *tmp_dam;
-int *once;
-boolean catchup; /* restoring a level */
+repair_damage(struct monst *shkp, struct damage *tmp_dam, int *once, boolean catchup)
 {
     if (!shkp)
         return 0;
@@ -4252,13 +4246,13 @@ boolean catchup; /* restoring a level */
     x = tmp_dam->place.x;
     y = tmp_dam->place.y;
     if (!IS_ROOM(tmp_dam->typ)) {
-        if ((x == u.ux && y == u.uy && !Passes_walls)
+        if ((x == u.ux && y == u.uy && !Passwall)
             || (x == shkp->mx && y == shkp->my)
             || ((mtmp = m_at(x, y)) != 0 && !passes_walls(mtmp->data)))
             return 0;
     }
     ttmp = t_at(x, y);
-    if (ttmp && x == u.ux && y == u.uy && !Passes_walls)
+    if (ttmp && x == u.ux && y == u.uy && !Passwall)
         return 0;
 
     if (once && *once) {
@@ -4341,7 +4335,7 @@ boolean catchup; /* restoring a level */
              * shop's doorway rather than a wall, there might be some
              * other stuff here which isn't junk, and "your junk" has
              * a slang connotation which could be applicable if hero
-             * has Passes_walls ability.
+             * has Passwall ability.
              */
             if (!Deaf && !muteshk(shkp))
             {
@@ -4406,11 +4400,10 @@ boolean catchup; /* restoring a level */
 }
 
 /*
- * shk_move: return 1: moved  0: didn't  -1: let m_move do it  -2: died
+ * shk_move: return 1: moved  0: didn't  3: attacked, no move  -1: let m_move do it  -2: died
  */
 int
-shk_move(shkp)
-struct monst *shkp;
+shk_move(struct monst *shkp)
 {
     xchar gx, gy, omx, omy;
     int udist;
@@ -4430,8 +4423,9 @@ struct monst *shkp;
         if (ANGRY(shkp) || is_crazed(shkp) || (Conflict && !check_ability_resistance_success(shkp, A_WIS, 0))) {
             if (Displaced)
                 Your("displaced image doesn't fool %s!", shkname(shkp));
-            (void) mattacku(shkp);
-            return 0;
+            if (mattacku(shkp))
+                return -2;
+            return M_MOVE_NOMOVE_NO_ATTACK;
         }
         if (eshkp->following) {
             if (strncmp(eshkp->customer, plname, PL_NSIZ)) 
@@ -4536,8 +4530,7 @@ struct monst *shkp;
 
 /* called after shopkeeper moves, in case themove causes re-entry into shop */
 void
-after_shk_move(shkp)
-struct monst *shkp;
+after_shk_move(struct monst *shkp)
 {
     struct eshk *eshkp = ESHK(shkp);
 
@@ -4550,19 +4543,17 @@ struct monst *shkp;
 
 /* for use in levl_follower (mondata.c) */
 boolean
-is_fshk(mtmp)
-register struct monst *mtmp;
+is_fshk(struct monst *mtmp)
 {
-    return (boolean) (mtmp->isshk && ESHK(mtmp)->following);
+    return (boolean) (is_mon_isshk(mtmp) && ESHK(mtmp)->following);
 }
 
 /* You are digging in the shop. */
 void
-shopdig(fall)
-register int fall;
+shopdig(int fall)
 {
     debugprint_pos();
-    register struct monst *shkp = shop_keeper(*u.ushops);
+    struct monst *shkp = shop_keeper(*u.ushops);
     int lang;
     const char *grabs = "grabs";
 
@@ -4621,7 +4612,7 @@ register int fall;
                && mon_can_move(shkp)
                && (ESHK(shkp)->billct || ESHK(shkp)->debit)) 
     {
-        register struct obj *obj, *obj2;
+        struct obj *obj, *obj2;
 
         if (nolimbs(shkp->data)) 
         {
@@ -4680,9 +4671,8 @@ register int fall;
     }
 }
 
-STATIC_OVL void
-makekops(mm)
-coord *mm;
+static void
+makekops(coord *mm)
 {
     static const short k_mndx[4] = { PM_KEYSTONE_KOP, PM_KOP_SERGEANT,
                                      PM_KOP_LIEUTENANT, PM_KOP_KAPTAIN };
@@ -4714,11 +4704,9 @@ coord *mm;
 }
 
 void
-pay_for_damage(dmgstr, cant_mollify)
-const char *dmgstr;
-boolean cant_mollify;
+pay_for_damage(const char *dmgstr, boolean cant_mollify)
 {
-    register struct monst *shkp = (struct monst *) 0;
+    struct monst *shkp = (struct monst *) 0;
     char shops_affected[5];
     boolean uinshp = (*u.ushops != '\0');
     char qbuf[80];
@@ -4959,8 +4947,7 @@ boolean cant_mollify;
 
 /* called in dokick.c when we kick an object that might be in a store */
 boolean
-costly_spot(x, y)
-register xchar x, y;
+costly_spot(xchar x, xchar y)
 {
     if (!isok(x, y))
         return FALSE;
@@ -4968,7 +4955,7 @@ register xchar x, y;
     struct monst *shkp;
     struct eshk *eshkp;
 
-    if (!level.flags.has_shop)
+    if (!is_levflag_has_shop(&level.flags))
         return FALSE;
     debugprint_pos();
     shkp = shop_keeper(*in_rooms(x, y, SHOPBASE));
@@ -4982,11 +4969,10 @@ register xchar x, y;
 /* called by dotalk(sounds.c) when #chatting; returns obj if location
    contains shop goods and shopkeeper is willing & able to speak */
 struct obj *
-shop_object(x, y)
-register xchar x, y;
+shop_object(xchar x, xchar y)
 {
-    register struct obj *otmp;
-    register struct monst *shkp;
+    struct obj *otmp;
+    struct monst *shkp;
 
     debugprint_pos();
     if (!(shkp = shop_keeper(*in_rooms(x, y, SHOPBASE))) || !inhishop(shkp))
@@ -4995,7 +4981,7 @@ register xchar x, y;
     for (otmp = level.objects[x][y]; otmp; otmp = otmp->nexthere)
         if (otmp->oclass != COIN_CLASS)
             break;
-    /* note: otmp might have ->no_charge set, but that's ok */
+    /* note: otmp might is_obj_no_charge(have) set, but that's ok */
     return (otmp && costly_spot(x, y)
             && NOTANGRY(shkp) && mon_can_move(shkp))
                ? otmp
@@ -5004,10 +4990,9 @@ register xchar x, y;
 
 /* give price quotes for all objects linked to this one (ie, on this spot) */
 void
-price_quote(first_obj)
-register struct obj *first_obj;
+price_quote(struct obj *first_obj)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     char buf[BUFSZ], price[40];
     int64_t cost = 0L;
     int cnt = 0;
@@ -5022,7 +5007,7 @@ register struct obj *first_obj;
     for (otmp = first_obj; otmp; otmp = otmp->nexthere) {
         if (otmp->oclass == COIN_CLASS)
             continue;
-        cost = (otmp->no_charge || otmp == uball || otmp == uchain) ? 0L
+        cost = (is_obj_no_charge(otmp) || otmp == uball || otmp == uchain) ? 0L
                  : get_cost(otmp, shkp);
         contentsonly = !cost;
         if (Has_contents(otmp))
@@ -5057,13 +5042,11 @@ register struct obj *first_obj;
     destroy_nhwindow(tmpwin);
 }
 
-STATIC_OVL const char *
-shk_embellish(itm, cost)
-register struct obj *itm;
-int64_t cost;
+static const char *
+shk_embellish(struct obj *itm, int64_t cost)
 {
     if (!rn2(3)) {
-        register int o, choice = rn2(5);
+        int o, choice = rn2(5);
 
         if (choice == 0)
             choice = (cost < 100L ? 1 : cost < 500L ? 2 : 3);
@@ -5123,14 +5106,13 @@ const char* Izchak_speaks2[] = {
 };
 
 void
-shk_chat(shkp)
-struct monst *shkp;
+shk_chat(struct monst *shkp)
 {
     struct eshk *eshk;
     int64_t shkmoney;
     char ansbuf[BUFSZ] = "";
 
-    if (!shkp->isshk) 
+    if (!is_mon_isshk(shkp)) 
     {
         /* The monster type is shopkeeper, but this monster is
            not actually a shk, which could happen if someone
@@ -5195,7 +5177,7 @@ struct monst *shkp;
     } 
     else if (eshk->billct)
     {
-        register int64_t total = addupbill(shkp) + eshk->debit;
+        int64_t total = addupbill(shkp) + eshk->debit;
 
         if(!Deaf && !muteshk(shkp))
             play_voice_shopkeeper_simple_line(shkp, SHOPKEEPER_LINE_YOUR_BILL_COMES_TO_THIS_AMOUNT);
@@ -5283,8 +5265,7 @@ struct monst *shkp;
 }
 
 void
-izchak_talk(shkp)
-struct monst* shkp;
+izchak_talk(struct monst *shkp)
 {
     if (shkp && has_eshk(shkp) && !Deaf && !muteshk(shkp))
     {
@@ -5296,12 +5277,11 @@ struct monst* shkp;
 }
 
 
-STATIC_OVL void
-kops_gone(silent)
-boolean silent;
+static void
+kops_gone(boolean silent)
 {
-    register int cnt = 0;
-    register struct monst *mtmp, *mtmp2;
+    int cnt = 0;
+    struct monst *mtmp, *mtmp2;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp2) {
         mtmp2 = mtmp->nmon;
@@ -5342,11 +5322,12 @@ boolean silent;
 
 }
 
-STATIC_OVL int64_t
-cost_per_charge(shkp, otmp, altusage)
-struct monst *shkp;
-struct obj *otmp;
-boolean altusage; /* some items have an "alternate" use with different cost */
+/*
+ * Parameters:
+ *   altusage: some items have an "alternate" use with different cost
+ */
+static int64_t
+cost_per_charge(struct monst *shkp, struct obj *otmp, boolean altusage)
 {
     int64_t tmp = 0L;
 
@@ -5419,16 +5400,14 @@ boolean altusage; /* some items have an "alternate" use with different cost */
  * when an object is completely used.
  */
 void
-check_unpaid_usage(otmp, altusage)
-struct obj *otmp;
-boolean altusage;
+check_unpaid_usage(struct obj *otmp, boolean altusage)
 {
     struct monst *shkp;
     const char *fmt, *arg1, *arg2, *pricedesc;
     char buf[BUFSZ];
     int64_t tmp;
 
-    if (!otmp->unpaid || !*u.ushops
+    if (!is_obj_unpaid(otmp) || !*u.ushops
         || (otmp->charges <= 0 && objects[otmp->otyp].oc_charged))
         return;
     debugprint_pos();
@@ -5537,20 +5516,17 @@ boolean altusage;
 
 /* for using charges of unpaid objects "used in the normal manner" */
 void
-check_unpaid(otmp)
-struct obj *otmp;
+check_unpaid(struct obj *otmp)
 {
     check_unpaid_usage(otmp, FALSE); /* normal item use */
 }
 
 void
-costly_gold(x, y, amount)
-register xchar x, y;
-register int64_t amount;
+costly_gold(xchar x, xchar y, int64_t amount)
 {
-    register int64_t delta;
-    register struct monst *shkp;
-    register struct eshk *eshkp;
+    int64_t delta;
+    struct monst *shkp;
+    struct eshk *eshkp;
 
     if (!costly_spot(x, y))
         return;
@@ -5582,13 +5558,13 @@ register int64_t amount;
 /* used in domove to block diagonal shop-exit */
 /* x,y should always be a door */
 boolean
-block_door(x, y)
-register xchar x, y;
+block_door(xchar x, xchar y, boolean silent)
 {
-    register int roomno = *in_rooms(x, y, SHOPBASE);
-    register struct monst *shkp;
+    int roomno = *in_rooms(x, y, SHOPBASE);
+    struct monst *shkp;
 
-    if (roomno < 0 || !IS_SHOP(roomno))
+    /* in_rooms() gives a room number, IS_SHOP() takes a rooms[] index */
+    if (roomno < ROOMOFFSET || !IS_SHOP(roomno - ROOMOFFSET))
         return FALSE;
     if (!IS_DOOR(levl[x][y].typ))
         return FALSE;
@@ -5608,8 +5584,9 @@ register xchar x, y;
         && ESHK(shkp)->shd.y == y
         && mon_can_move(shkp)
         && (ESHK(shkp)->debit || ESHK(shkp)->billct || ESHK(shkp)->robbed)) {
-        pline("%s%s blocks your way!", Shknam(shkp),
-              Invis ? " senses your motion and" : "");
+        if (!silent)
+            pline("%s%s blocks your way!", Shknam(shkp),
+                  Invis ? " senses your motion and" : "");
         return TRUE;
     }
     return FALSE;
@@ -5618,19 +5595,19 @@ register xchar x, y;
 /* used in domove to block diagonal shop-entry;
    u.ux, u.uy should always be a door */
 boolean
-block_entry(x, y)
-register xchar x, y;
+block_entry(xchar x, xchar y, boolean silent)
 {
-    register xchar sx, sy;
-    register int roomno;
-    register struct monst *shkp;
+    xchar sx, sy;
+    int roomno;
+    struct monst *shkp;
 
     if (!(IS_DOOR(levl[u.ux][u.uy].typ)
           && (levl[u.ux][u.uy].doormask & D_MASK) == D_BROKEN))
         return FALSE;
 
     roomno = *in_rooms(x, y, SHOPBASE);
-    if (roomno < 0 || !IS_SHOP(roomno))
+    /* in_rooms() gives a room number, IS_SHOP() takes a rooms[] index */
+    if (roomno < ROOMOFFSET || !IS_SHOP(roomno - ROOMOFFSET))
         return FALSE;
     debugprint_pos();
     if (!(shkp = shop_keeper((char) roomno)) || !inhishop(shkp))
@@ -5646,8 +5623,9 @@ register xchar x, y;
         && (x == sx - 1 || x == sx + 1 || y == sy - 1 || y == sy + 1)
         && (Invis || carrying(PICK_AXE) || carrying(DWARVISH_MATTOCK) || carrying(SPADE_OF_COLOSSAL_EXCAVATION)
             || u.usteed)) {
-        pline("%s%s blocks your way!", Shknam(shkp),
-              Invis ? " senses your motion and" : "");
+        if (!silent)
+            pline("%s%s blocks your way!", Shknam(shkp),
+                  Invis ? " senses your motion and" : "");
         return TRUE;
     }
     return FALSE;
@@ -5655,9 +5633,7 @@ register xchar x, y;
 
 /* "your " or "Foobar's " (note the trailing space) */
 char *
-shk_your(buf, obj)
-char *buf;
-struct obj *obj;
+shk_your(char *buf, struct obj *obj)
 {
     if (!shk_owns(buf, obj) && !mon_owns(buf, obj))
         Strcpy(buf, the_your[carried(obj) ? 1 : 0]);
@@ -5665,25 +5641,21 @@ struct obj *obj;
 }
 
 char *
-Shk_Your(buf, obj)
-char *buf;
-struct obj *obj;
+Shk_Your(char *buf, struct obj *obj)
 {
     (void) shk_your(buf, obj);
     *buf = highc(*buf);
     return buf;
 }
 
-STATIC_OVL char *
-shk_owns(buf, obj)
-char *buf;
-struct obj *obj;
+static char *
+shk_owns(char *buf, struct obj *obj)
 {
     struct monst *shkp;
     xchar x, y;
 
     if (get_obj_location(obj, &x, &y, 0)
-        && (obj->unpaid || (obj->where == OBJ_FLOOR && !obj->no_charge
+        && (is_obj_unpaid(obj) || (obj->where == OBJ_FLOOR && !is_obj_no_charge(obj)
                             && costly_spot(x, y)))) {
         debugprint_pos();
         shkp = shop_keeper(inside_shop(x, y));
@@ -5692,19 +5664,20 @@ struct obj *obj;
     return (char *) 0;
 }
 
-STATIC_OVL char *
-mon_owns(buf, obj)
-char *buf;
-struct obj *obj;
+static char *
+mon_owns(char *buf, struct obj *obj)
 {
     if (obj->where == OBJ_MINVENT)
         return strcpy(buf, s_suffix(y_monnam(obj->ocarry)));
     return (char *) 0;
 }
 
-STATIC_OVL const char *
-cad(altusage)
-boolean altusage; /* used as a verbalized exclamation:  \"Cad! ...\" */
+/*
+ * Parameters:
+ *   altusage: used as a verbalized exclamation:  \"Cad! ...\"
+ */
+static const char *
+cad(boolean altusage)
 {
     const char *res = 0;
 
@@ -5740,10 +5713,7 @@ boolean altusage; /* used as a verbalized exclamation:  \"Cad! ...\" */
 
 /* returns 2 if chastised, 1 if shkp is present and 0 otherwise */
 int
-shk_chastise_pet(mtmp, obj, eating, ugivingitems)
-struct monst* mtmp;
-struct obj* obj;
-boolean eating, ugivingitems;
+shk_chastise_pet(struct monst *mtmp, struct obj *obj, boolean eating, boolean ugivingitems)
 {
     if (!mtmp || !has_edog(mtmp) || !obj)
         return 0;
@@ -5826,26 +5796,28 @@ boolean eating, ugivingitems;
 }
 
 boolean
-is_obj_on_shk_bill(obj, shkp)
-struct obj* obj;
-struct monst* shkp;
+is_obj_on_shk_bill(struct obj *obj, struct monst *shkp)
 {
     debugprint_pos();
     return !!onbill(obj, shkp, FALSE);
 }
 
 void
-reset_shk(VOID_ARGS)
+reset_shk(void)
 {
     pickmovetime = 0L;
     followmsg = 0;
+    memset((genericptr_t)empty_shops, 0, sizeof(empty_shops));
+    sell_response = 'a';
+    sell_how = SELL_NORMAL;
+    auto_credit = FALSE;
 }
 
 #ifdef __SASC
 void
 sasc_bug(struct obj *op, unsigned x)
 {
-    op->unpaid = x;
+    set_obj_unpaid(op, x);
 }
 #endif
 

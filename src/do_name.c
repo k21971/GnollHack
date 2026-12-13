@@ -7,37 +7,40 @@
 
 #include "hack.h"
 
-STATIC_DCL char *NDECL(nextmbuf);
-STATIC_DCL void FDECL(getpos_help, (BOOLEAN_P, const char *));
-STATIC_DCL int FDECL(CFDECLSPEC cmp_coord_distu, (const void *, const void *));
-STATIC_DCL boolean FDECL(gather_locs_interesting, (int, int, int));
-STATIC_DCL void FDECL(gather_locs, (coord **, int *, int));
-STATIC_DCL int FDECL(gloc_filter_floodfill_matcharea, (int, int));
-STATIC_DCL void FDECL(auto_describe, (int, int));
-STATIC_DCL void NDECL(do_mname);
-STATIC_DCL boolean FDECL(alreadynamed, (struct monst *, char *, char *));
-STATIC_DCL void FDECL(do_uoname, (struct obj *));
-STATIC_PTR char *FDECL(docall_xname, (struct obj *));
-STATIC_DCL void NDECL(namefloorobj);
-STATIC_DCL char *FDECL(bogusmon, (char *,char *));
-STATIC_DCL void FDECL(print_catalogue, (winid, struct obj*, int, uint64_t));
-STATIC_DCL void FDECL(print_artifact_catalogue, (winid, struct obj*));
-STATIC_DCL void FDECL(print_mythic_power_catalogue, (winid, struct obj*));
-STATIC_DCL int FDECL(CFDECLSPEC citemsortcmp, (const void*, const void*));
-STATIC_DCL int FDECL(CFDECLSPEC artilistsortcmp, (const void*, const void*));
-STATIC_DCL int FDECL(CFDECLSPEC mythicprefixsortcmp, (const void*, const void*));
-STATIC_DCL int FDECL(CFDECLSPEC mythicsuffixsortcmp, (const void*, const void*));
-STATIC_DCL const char* FDECL(gettitle, (short*, const char* const*, int, int, uint64_t, uint64_t));
-STATIC_DCL void NDECL(set_valid_pos_flags);
-STATIC_DCL void NDECL(clear_valid_pos_flags);
+static char *nextmbuf(void);
+static void getpos_help(boolean, const char *);
+static int CFDECLSPEC cmp_coord_distu(const void *, const void *);
+static boolean gather_locs_interesting(int, int, int);
+static void gather_locs(coord **, int *, int);
+static int gloc_filter_floodfill_matcharea(int, int);
+static void auto_describe(int, int);
+static void do_mname(void);
+static boolean alreadynamed(struct monst *, char *, char *);
+static void do_uoname(struct obj *);
+static char *docall_xname(struct obj *);
+static void namefloorobj(void);
+static char *bogusmon(char *,char *);
+static void print_catalogue(winid, struct obj*, int, uint64_t);
+static void print_artifact_catalogue(winid, struct obj*);
+static void print_mythic_power_catalogue(winid, struct obj*);
+static int CFDECLSPEC citemsortcmp(const void*, const void*);
+static int CFDECLSPEC artilistsortcmp(const void*, const void*);
+static int CFDECLSPEC mythicprefixsortcmp(const void*, const void*);
+static int CFDECLSPEC mythicsuffixsortcmp(const void*, const void*);
+static const char* gettitle(short*, const char* const*, int, int, uint64_t, uint64_t);
+static void set_valid_pos_flags(void);
+static void clear_valid_pos_flags(void);
+static boolean targeting_area_contains(int, int, int, int);
+static boolean targeting_area_square_reached(int, int);
+static void update_targeting_area_flags(int, int);
 
 extern const char what_is_an_unknown_object[]; /* from pager.c */
 
 #define NUMMBUF 5
 
 /* manage a pool of BUFSZ buffers, so callers don't have to */
-STATIC_OVL char *
-nextmbuf()
+static char *
+nextmbuf(void)
 {
     static char NEARDATA bufs[NUMMBUF][BUFSZ];
     static int bufidx = 0;
@@ -49,12 +52,17 @@ nextmbuf()
 /* function for getpos() to highlight desired map locations.
  * parameter value 0 = initialize, 1 = highlight, 2 = done
  */
-STATIC_DCL void FDECL((*getpos_hilitefunc), (int)) = (void FDECL((*), (int))) 0;
-STATIC_DCL int FDECL((*getpos_getinvalid), (int, int)) =
-                                           (int FDECL((*), (int, int))) 0;
+static void (*getpos_hilitefunc)(int) = (void (*)(int)) 0;
+static int (*getpos_getinvalid)(int, int) = (int (*)(int, int)) 0;
 
-STATIC_OVL void
-set_valid_pos_flags(VOID_ARGS)
+/* Area of effect being aimed in getpos(), set by getpos_set_targeting_area() */
+static int getpos_area_shape = TARGETING_AREA_NONE;
+static int getpos_area_radius = 0;
+static int getpos_area_kind = TARGETING_AREA_KIND_HARMFUL;
+static int getpos_area_flags = TARGETING_AREA_FLAGS_NONE;
+
+static void
+set_valid_pos_flags(void)
 {
     if (!getpos_getinvalid)
         return;
@@ -74,8 +82,8 @@ set_valid_pos_flags(VOID_ARGS)
         }
 }
 
-STATIC_OVL void
-clear_valid_pos_flags(VOID_ARGS)
+static void
+clear_valid_pos_flags(void)
 {
     int x, y;
     for (x = 1; x < COLNO; x++)
@@ -84,16 +92,100 @@ clear_valid_pos_flags(VOID_ARGS)
 }
 
 void
-getpos_sethilite(gp_hilitef, gp_getinvalidf)
-void FDECL((*gp_hilitef), (int));
-int FDECL((*gp_getinvalidf), (int, int));
+getpos_sethilite(void (*gp_hilitef)(int), int (*gp_getinvalidf)(int, int))
 {
     getpos_hilitefunc = gp_hilitef;
     getpos_getinvalid = gp_getinvalidf;
     set_valid_pos_flags();
 }
 
-STATIC_VAR const char *const gloc_descr[NUM_GLOCS][4] = {
+void
+getpos_set_targeting_area(int shape, int radius, int kind, int gpaflags)
+{
+    getpos_area_shape = shape;
+    getpos_area_radius = radius;
+    getpos_area_kind = kind;
+    getpos_area_flags = gpaflags;
+}
+
+static boolean
+targeting_area_contains(int centerx, int centery, int x, int y)
+{
+    int dx = abs(x - centerx);
+    int dy = abs(y - centery);
+
+    if (dx > getpos_area_radius || dy > getpos_area_radius)
+        return FALSE;
+
+    return getpos_area_shape != TARGETING_AREA_DIAMOND || dx + dy <= getpos_area_radius;
+}
+
+/* Whether the area's effect visibly does something at (x, y), a square inside its shape */
+static boolean
+targeting_area_square_reached(int x, int y)
+{
+    struct monst *mtmp;
+
+    if (x == u.ux && y == u.uy)
+        return TRUE;
+    if (!levl[x][y].seenv) /* never seen: the preview does not reveal the map */
+        return FALSE;
+    if ((mtmp = m_at(x, y)) != 0 && canspotmon(mtmp)) /* reached even inside a wall */
+        return TRUE;
+    if ((getpos_area_flags & TARGETING_AREA_FLAGS_GAS_CLOUD) != 0)
+        return region_shown_at(REGION_POISON_GAS, x, y);
+
+    return ZAP_POS(levl[x][y].typ);
+}
+
+/* Marks the squares the area being aimed reaches when centered on the cursor (cx, cy), or on the hero
+   when an invalid pick falls back there; with no area set, unmarks every square */
+static void
+update_targeting_area_flags(int cx, int cy)
+{
+    int x, y;
+    int centerx = 0, centery = 0;
+    boolean has_area = FALSE;
+    uint64_t areaflags = LFLAGS_V_TARGET_AREA;
+    uint64_t allflags = LFLAGS_V_TARGET_AREA | LFLAGS_V_TARGET_AREA_CHARM;
+
+    if (getpos_area_shape != TARGETING_AREA_NONE)
+    {
+        if (isok(cx, cy) && (!getpos_getinvalid || (*getpos_getinvalid)(cx, cy) == 0))
+        {
+            centerx = cx;
+            centery = cy;
+            has_area = TRUE;
+        }
+        else if ((getpos_area_flags & TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO) != 0)
+        {
+            centerx = u.ux;
+            centery = u.uy;
+            has_area = TRUE;
+        }
+    }
+
+    if (getpos_area_kind == TARGETING_AREA_KIND_CHARM)
+        areaflags |= LFLAGS_V_TARGET_AREA_CHARM;
+
+    for (x = 1; x < COLNO; x++)
+    {
+        for (y = 0; y < ROWNO; y++)
+        {
+            if (has_area && targeting_area_contains(centerx, centery, x, y) && targeting_area_square_reached(x, y))
+            {
+                remove_glyph_buffer_layer_flags(x, y, allflags & ~areaflags, 0UL);
+                add_glyph_buffer_layer_flags(x, y, areaflags, 0UL);
+            }
+            else
+            {
+                remove_glyph_buffer_layer_flags(x, y, allflags, 0UL);
+            }
+        }
+    }
+}
+
+static const char *const gloc_descr[NUM_GLOCS][4] = {
     { "any monsters", "monster", "next/previous monster", "monsters" },
     { "any items", "item", "next/previous object", "objects" },
     { "any doors", "door", "next/previous door or doorway", "doors or doorways" },
@@ -105,18 +197,14 @@ STATIC_VAR const char *const gloc_descr[NUM_GLOCS][4] = {
       "valid locations" }
 };
 
-STATIC_VAR const char *const gloc_filtertxt[NUM_GFILTER] = {
+static const char *const gloc_filtertxt[NUM_GFILTER] = {
     "",
     " in view",
     " in this area"
 };
 
 void
-getpos_help_keyxhelp(tmpwin, k1, k2, gloc)
-winid tmpwin;
-const char *k1;
-const char *k2;
-int gloc;
+getpos_help_keyxhelp(winid tmpwin, const char *k1, const char *k2, int gloc)
 {
     char sbuf[BUFSZ];
 
@@ -130,10 +218,8 @@ int gloc;
 }
 
 /* the response for '?' help request in getpos() */
-STATIC_OVL void
-getpos_help(force, goal)
-boolean force;
-const char *goal;
+static void
+getpos_help(boolean force, const char *goal)
 {
     static const char *const fastmovemode[2] = { "8 units at a time",
                                                  "skipping same glyphs" };
@@ -259,10 +345,8 @@ const char *goal;
     destroy_nhwindow(tmpwin);
 }
 
-STATIC_OVL int
-cmp_coord_distu(a, b)
-const void *a;
-const void *b;
+static int
+cmp_coord_distu(const void *a, const void *b)
 {
     const coord *c1 = a;
     const coord *c2 = b;
@@ -287,17 +371,16 @@ const void *b;
      && generic_glyph_to_cmap(levl[(x)][(y)].hero_memory_layers.glyph) == S_unexplored  \
      && !levl[(x)][(y)].seenv)
 
-STATIC_VAR struct opvar *gloc_filter_map = (struct opvar *) 0;
+static struct opvar *gloc_filter_map = (struct opvar *) 0;
 
 #define GLOC_SAME_AREA(x,y)                                     \
     (isok((x), (y))                                             \
      && (selection_getpoint((x),(y), gloc_filter_map)))
 
-STATIC_VAR int gloc_filter_floodfill_match_glyph;
+static int gloc_filter_floodfill_match_glyph;
 
 int
-gloc_filter_classify_glyph(glyph)
-int glyph;
+gloc_filter_classify_glyph(int glyph)
 {
     int c;
 
@@ -319,9 +402,8 @@ int glyph;
     return 0;
 }
 
-STATIC_OVL int
-gloc_filter_floodfill_matcharea(x, y)
-int x, y;
+static int
+gloc_filter_floodfill_matcharea(int x, int y)
 {
     int glyph = back_to_glyph(x, y);
 
@@ -339,8 +421,7 @@ int x, y;
 }
 
 void
-gloc_filter_floodfill(x, y)
-int x, y;
+gloc_filter_floodfill(int x, int y)
 {
     gloc_filter_floodfill_match_glyph = back_to_glyph(x, y);
 
@@ -349,7 +430,7 @@ int x, y;
 }
 
 void
-gloc_filter_init()
+gloc_filter_init(void)
 {
     if (iflags.getloc_filter == GFILTER_AREA) {
         if (!gloc_filter_map) {
@@ -370,7 +451,7 @@ gloc_filter_init()
 }
 
 void
-gloc_filter_done()
+gloc_filter_done(void)
 {
     if (gloc_filter_map) {
         opvar_free_x(gloc_filter_map);
@@ -378,9 +459,8 @@ gloc_filter_done()
     }
 }
 
-STATIC_OVL boolean
-gather_locs_interesting(x, y, gloc)
-int x, y, gloc;
+static boolean
+gather_locs_interesting(int x, int y, int gloc)
 {
     /* TODO: if glyph is a pile glyph, convert to ordinary one
      *       in order to keep tail/boulder/rock check simple.
@@ -469,11 +549,8 @@ int x, y, gloc;
 }
 
 /* gather locations for monsters or objects shown on the map */
-STATIC_OVL void
-gather_locs(arr_p, cnt_p, gloc)
-coord **arr_p;
-int *cnt_p;
-int gloc;
+static void
+gather_locs(coord **arr_p, int *cnt_p, int gloc)
 {
     int x, y, pass, idx;
 
@@ -517,9 +594,7 @@ int gloc;
 }
 
 char *
-dxdy_to_dist_descr(dx, dy, fulldir)
-int dx, dy;
-boolean fulldir;
+dxdy_to_dist_descr(int dx, int dy, boolean fulldir)
 {
     static char buf[30];
     int dst;
@@ -555,9 +630,7 @@ boolean fulldir;
 
 /* coordinate formatting for 'whatis_coord' option */
 char *
-coord_desc(x, y, outbuf, cmode)
-int x, y;
-char *outbuf, cmode;
+coord_desc(int x, int y, char *outbuf, char cmode)
 {
     static char screen_fmt[16]; /* [12] suffices: "[%02d,%02d]" */
     int dx, dy;
@@ -596,9 +669,8 @@ char *outbuf, cmode;
     return outbuf;
 }
 
-STATIC_OVL void
-auto_describe(cx, cy)
-int cx, cy;
+static void
+auto_describe(int cx, int cy)
 {
     coord cc;
     nhsym sym = 0;
@@ -627,9 +699,7 @@ int cx, cy;
 }
 
 boolean
-getpos_menu(ccp, gloc)
-coord *ccp;
-int gloc;
+getpos_menu(coord *ccp, int gloc)
 {
     coord *garr = DUMMY;
     int gcount = 0;
@@ -652,7 +722,7 @@ int gloc;
     }
 
     tmpwin = create_nhwindow(NHW_MENU);
-    start_menu_ex(tmpwin, GHMENU_STYLE_CHOOSE_SIMPLE);
+    start_menu_style(tmpwin, GHMENU_STYLE_CHOOSE_SIMPLE);
     any = zeroany;
 
     /* gather_locs returns array[0] == you. skip it. */
@@ -693,11 +763,7 @@ int gloc;
 }
 
 int
-getpos(ccp, force, goal, cursor_style)
-coord *ccp;
-boolean force;
-const char *goal;
-enum game_cursor_types cursor_style;
+getpos(coord *ccp, boolean force, const char *goal, enum game_cursor_types cursor_style)
 {
     const char *cp;
     static struct {
@@ -734,11 +800,20 @@ enum game_cursor_types cursor_style;
     int gcount[NUM_GLOCS] = DUMMY;
     int gidx[NUM_GLOCS] = DUMMY;
     boolean getpos_arrows_at_start = iflags.getpos_arrows;
+    boolean look_arrows_at_start = iflags.getpos_look_arrows;
+    boolean arrows_at_start = cursor_style == CURSOR_STYLE_LOOK_CURSOR ? look_arrows_at_start : getpos_arrows_at_start;
+#ifdef CLIPPING
+    boolean skip_cliparound = FALSE;
+#endif
 
     flags.show_cursor_on_u = TRUE;
     flags.force_paint_at_cursor = TRUE;
     flags.active_cursor_style = cursor_style;
-    update_cursor(flags.active_cursor_style, flags.show_cursor_on_u, flags.show_cursor_on_u);
+    update_cursor(flags.active_cursor_style,
+                  (flags.show_cursor_on_u ? CURSOR_FLAGS_FORCE_PAINT : CURSOR_FLAGS_NONE)
+                      | (arrows_at_start ? CURSOR_FLAGS_NONE : CURSOR_FLAGS_HOVER_ENABLED)
+                      | (getpos_area_shape != TARGETING_AREA_NONE ? CURSOR_FLAGS_TARGETING_AREA : CURSOR_FLAGS_NONE),
+                  flags.show_cursor_on_u);
     create_context_menu(
         iflags.getloc_travelmode ? CREATE_CONTEXT_MENU_IN_GETPOS_TRAVEL_MODE :
         cursor_style == CURSOR_STYLE_POLEARM_CURSOR || cursor_style == CURSOR_STYLE_PAY_CURSOR ? CREATE_CONTEXT_MENU_IN_GETPOS_MONSTER :
@@ -772,9 +847,10 @@ enum game_cursor_types cursor_style;
 #if defined(CLIPPING) && !defined(ANDROID)
     cliparound(cx, cy, FALSE);
 #endif
+    update_targeting_area_flags(cx, cy);
     curs(WIN_MAP, cx, cy);
     flush_screen(0);
-    if (getpos_arrows_at_start || cursor_style == CURSOR_STYLE_LOOK_CURSOR || cursor_style == CURSOR_STYLE_TRAVEL_CURSOR) // (cursor_style != CURSOR_STYLE_TELEPORT_CURSOR)
+    if (arrows_at_start) //|| cursor_style == CURSOR_STYLE_TRAVEL_CURSOR (cursor_style != CURSOR_STYLE_TELEPORT_CURSOR)
         issue_simple_gui_command(GUI_CMD_SAVE_AND_DISABLE_TRAVEL_MODE);
 #if defined(MAC) || defined(ANDROID)
     lock_mouse_cursor(TRUE);
@@ -786,6 +862,7 @@ enum game_cursor_types cursor_style;
         if (show_goal_msg) 
         {
             pline("Move cursor to %s:", goal);
+            update_targeting_area_flags(cx, cy);
             curs(WIN_MAP, cx, cy);
             flush_screen(0);
             show_goal_msg = FALSE;
@@ -802,6 +879,8 @@ enum game_cursor_types cursor_style;
         {
             (*getpos_hilitefunc)(2);
             hilite_state = FALSE;
+            set_valid_pos_flags();
+            update_targeting_area_flags(cx, cy);
             curs(WIN_MAP, cx, cy);
             flush_screen(0);
         }
@@ -820,6 +899,16 @@ enum game_cursor_types cursor_style;
         {
             if (!isok(tx, ty))
                 continue;
+            if (sidx == CLICK_MOVE_CURSOR)
+            {
+                /* The player points at the square, so it is on screen: move without recentering */
+                cx = tx;
+                cy = ty;
+#ifdef CLIPPING
+                skip_cliparound = TRUE;
+#endif
+                goto nxtc;
+            }
             /* a mouse click event, just assign and return */
             cx = tx;
             cy = ty;
@@ -904,7 +993,10 @@ enum game_cursor_types cursor_style;
             if (c == Cmd.spkeys[NHKF_GETPOS_HELP])
                 getpos_help(force, goal);
             else /* ^R */
+            {
                 docrt(); /* redraw */
+                set_valid_pos_flags();
+            }
             /* update message window to reflect that we're still targetting */
             show_goal_msg = TRUE;
             msg_given = TRUE;
@@ -1060,7 +1152,7 @@ enum game_cursor_types cursor_style;
                                     goto foundc;
                                 /* next, try glyph that's remembered here
                                    (might be trap or object) */
-                                if (level.flags.hero_memory
+                                if (is_levflag_hero_memory(&level.flags)
                                     /* !terrainmode: don't move to remembered
                                        trap or object if not currently shown */
                                     && !iflags.terrainmode) 
@@ -1123,8 +1215,11 @@ enum game_cursor_types cursor_style;
     nxtc:
         ;
 #ifdef CLIPPING
-        cliparound(cx, cy, FALSE);
+        if (!skip_cliparound)
+            cliparound(cx, cy, FALSE);
+        skip_cliparound = FALSE;
 #endif
+        update_targeting_area_flags(cx, cy);
         curs(WIN_MAP, cx, cy);
         flush_screen(0);
     }
@@ -1138,14 +1233,21 @@ enum game_cursor_types cursor_style;
     for (i = 0; i < NUM_GLOCS; i++)
         if (garr[i])
             free((genericptr_t) garr[i]);
-    getpos_hilitefunc = (void FDECL((*), (int))) 0;
-    getpos_getinvalid = (int FDECL((*), (int, int))) 0;
+    getpos_hilitefunc = (void (*)(int)) 0;
+    getpos_getinvalid = (int (*)(int, int)) 0;
+    if (getpos_area_shape != TARGETING_AREA_NONE)
+    {
+        getpos_set_targeting_area(TARGETING_AREA_NONE, 0, TARGETING_AREA_KIND_HARMFUL, TARGETING_AREA_FLAGS_NONE);
+        update_targeting_area_flags(cx, cy); /* With no area set, this unmarks every square */
+    }
 
     flags.show_cursor_on_u = FALSE;
     flags.force_paint_at_cursor = TRUE;
     flags.active_cursor_style = CURSOR_STYLE_GENERIC_CURSOR;
-    update_cursor(flags.active_cursor_style, flags.force_paint_at_cursor, flags.show_cursor_on_u);
-    if (getpos_arrows_at_start || cursor_style == CURSOR_STYLE_LOOK_CURSOR || cursor_style == CURSOR_STYLE_TRAVEL_CURSOR) // (cursor_style != CURSOR_STYLE_TELEPORT_CURSOR)
+    update_cursor(flags.active_cursor_style,
+                  flags.force_paint_at_cursor ? CURSOR_FLAGS_FORCE_PAINT : CURSOR_FLAGS_NONE,
+                  flags.show_cursor_on_u);
+    if (arrows_at_start) //  || cursor_style == CURSOR_STYLE_TRAVEL_CURSOR (cursor_style != CURSOR_STYLE_TELEPORT_CURSOR)
         issue_simple_gui_command(GUI_CMD_RESTORE_TRAVEL_MODE);
     create_context_menu(CREATE_CONTEXT_MENU_NORMAL);
     clear_valid_pos_flags();
@@ -1154,11 +1256,13 @@ enum game_cursor_types cursor_style;
     return result;
 }
 
+/*
+ * Parameters:
+ *   lth: desired length (caller handles adding 1 for terminator)
+ */
 /* allocate space for a monster's name; removes old name if there is one */
 void
-new_mname(mon, lth)
-struct monst *mon;
-size_t lth; /* desired length (caller handles adding 1 for terminator) */
+new_mname(struct monst *mon, size_t lth)
 {
     if (lth) {
         /* allocate mextra if necessary; otherwise get rid of old name */
@@ -1176,8 +1280,7 @@ size_t lth; /* desired length (caller handles adding 1 for terminator) */
 
 /* release a monster's name; retains mextra even if all fields are now null */
 void
-free_mname(mon)
-struct monst *mon;
+free_mname(struct monst *mon)
 {
     if (has_mname(mon)) {
         free((genericptr_t) MNAME(mon));
@@ -1185,11 +1288,13 @@ struct monst *mon;
     }
 }
 
+/*
+ * Parameters:
+ *   lth: desired length (caller handles adding 1 for terminator)
+ */
 /* allocate space for a monster's uname; removes old uname if there is one */
 void
-new_umname(mon, lth)
-struct monst* mon;
-size_t lth; /* desired length (caller handles adding 1 for terminator) */
+new_umname(struct monst *mon, size_t lth)
 {
     if (lth) 
     {
@@ -1209,8 +1314,7 @@ size_t lth; /* desired length (caller handles adding 1 for terminator) */
 
 /* release a monster's uname; retains mextra even if all fields are now null */
 void
-free_umname(mon)
-struct monst* mon;
+free_umname(struct monst *mon)
 {
     if (has_umname(mon)) {
         free((genericptr_t)UMNAME(mon));
@@ -1218,11 +1322,13 @@ struct monst* mon;
     }
 }
 
+/*
+ * Parameters:
+ *   lth: desired length (caller handles adding 1 for terminator)
+ */
 /* allocate space for an object's name; removes old name if there is one */
 void
-new_oname(obj, lth)
-struct obj *obj;
-size_t lth; /* desired length (caller handles adding 1 for terminator) */
+new_oname(struct obj *obj, size_t lth)
 {
     if (lth) {
         /* allocate oextra if necessary; otherwise get rid of old name */
@@ -1240,8 +1346,7 @@ size_t lth; /* desired length (caller handles adding 1 for terminator) */
 
 /* release an object's name; retains oextra even if all fields are now null */
 void
-free_oname(obj)
-struct obj *obj;
+free_oname(struct obj *obj)
 {
     if (has_oname(obj)) {
         free((genericptr_t) ONAME(obj));
@@ -1255,8 +1360,7 @@ struct obj *obj;
  *  if it doesn't.
  */
 const char *
-safe_oname(obj)
-struct obj *obj;
+safe_oname(struct obj *obj)
 {
     if (has_oname(obj))
         return ONAME(obj);
@@ -1264,11 +1368,13 @@ struct obj *obj;
 }
 
 
+/*
+ * Parameters:
+ *   lth: desired length (caller handles adding 1 for terminator)
+ */
 /* allocate space for an object's name; removes old name if there is one */
 void
-new_uoname(obj, lth)
-struct obj* obj;
-size_t lth; /* desired length (caller handles adding 1 for terminator) */
+new_uoname(struct obj *obj, size_t lth)
 {
     if (lth) {
         /* allocate oextra if necessary; otherwise get rid of old name */
@@ -1287,8 +1393,7 @@ size_t lth; /* desired length (caller handles adding 1 for terminator) */
 
 /* release an object's name; retains oextra even if all fields are now null */
 void
-free_uoname(obj)
-struct obj* obj;
+free_uoname(struct obj *obj)
 {
     if (has_uoname(obj)) {
         free((genericptr_t)UONAME(obj));
@@ -1302,8 +1407,7 @@ struct obj* obj;
  *  if it doesn't.
  */
 const char*
-safe_uoname(obj)
-struct obj* obj;
+safe_uoname(struct obj *obj)
 {
     if (has_uoname(obj))
         return UONAME(obj);
@@ -1314,9 +1418,7 @@ struct obj* obj;
 /* historical note: this returns a monster pointer because it used to
    allocate a new bigger block of memory to hold the monster and its name */
 struct monst *
-christen_monst(mtmp, name)
-struct monst *mtmp;
-const char *name;
+christen_monst(struct monst *mtmp, const char *name)
 {
     size_t lth;
     char buf[PL_PSIZ];
@@ -1335,9 +1437,7 @@ const char *name;
 }
 
 struct monst*
-u_name_monst(mtmp, name)
-struct monst* mtmp;
-const char* name;
+u_name_monst(struct monst *mtmp, const char *name)
 {
     size_t lth;
     char buf[PL_PSIZ];
@@ -1357,10 +1457,8 @@ const char* name;
 
 /* check whether user-supplied name matches or nearly matches an unnameable
    monster's name; if so, give an alternate reject message for do_mname() */
-STATIC_OVL boolean
-alreadynamed(mtmp, monnambuf, usrbuf)
-struct monst *mtmp;
-char *monnambuf, *usrbuf;
+static boolean
+alreadynamed(struct monst *mtmp, char *monnambuf, char *usrbuf)
 {
     char pronounbuf[10], *p;
 
@@ -1387,8 +1485,8 @@ char *monnambuf, *usrbuf;
 }
 
 /* allow player to assign a name to some chosen monster */
-STATIC_OVL void
-do_mname()
+static void
+do_mname(void)
 {
     char buf[BUFSZ] = DUMMY, monnambuf[BUFSZ], qbuf[QBUFSZ];
     coord cc;
@@ -1427,9 +1525,9 @@ do_mname()
     if (!mtmp
         || (!sensemon(mtmp)
             && (!(cansee(cx, cy) || see_with_infrared(mtmp))
-                || mtmp->mundetected || M_AP_TYPE(mtmp) == M_AP_FURNITURE
+                || is_undetected(mtmp) || M_AP_TYPE(mtmp) == M_AP_FURNITURE
                 || M_AP_TYPE(mtmp) == M_AP_OBJECT
-                || (is_invisible(mtmp) && !See_invisible)))) 
+                || (is_invisible(mtmp) && !Can_see_invisible)))) 
     {
         pline("I see no monster there.");
         return;
@@ -1450,22 +1548,22 @@ do_mname()
      * Don't say the name is being rejected if it happens to match
      * the existing name.
      */
-    if ((mtmp->data->geno & G_UNIQ) && !mtmp->ispriest) 
+    if ((mtmp->data->geno & G_UNIQ) && !is_mon_ispriest(mtmp)) 
     {
         if (!alreadynamed(mtmp, monnambuf, buf))
             pline("%s doesn't like being called names!", upstart(monnambuf));
     } 
-    else if (mtmp->isshk
+    else if (is_mon_isshk(mtmp)
                && !(Deaf || !mon_can_move(mtmp)
                     || mtmp->data->msound <= MS_ANIMAL)) 
     {
         if (!alreadynamed(mtmp, monnambuf, buf))
         {
-            mtmp->u_know_mname = 1;
+            set_mon_u_know_mname(mtmp, 1);
             verbalize_ex(ATR_NONE, CLR_MSG_TALK_NORMAL, "I'm %s, not %s.", shkname(mtmp), buf);
         }
     } 
-    else if (mtmp->ispriest || mtmp->isminion || mtmp->isshk || mtmp->issmith || mtmp->isnpc) 
+    else if (is_mon_ispriest(mtmp) || is_mon_isminion(mtmp) || is_mon_isshk(mtmp) || is_mon_issmith(mtmp) || is_mon_isnpc(mtmp)) 
     {
         if (!alreadynamed(mtmp, monnambuf, buf))
             pline("%s will not accept the name %s.", upstart(monnambuf), buf);
@@ -1474,7 +1572,7 @@ do_mname()
     {
         /* Peaceful animals who do not have names and tame animals can be named, others do not accept your naming */
         (void)christen_monst(mtmp, buf);
-        mtmp->u_know_mname = 1;
+        set_mon_u_know_mname(mtmp, 1);
 
         /* Clear out umname */
         if (has_umname(mtmp))
@@ -1482,7 +1580,7 @@ do_mname()
     }
     //else if (has_mname(mtmp))
     //{
-    //    if(!mtmp->u_know_mname || !*buf)
+    //    if(!is_mon_u_know_mname(mtmp) || !*buf)
     //        (void)u_name_monst(mtmp, buf);
     //    else
     //        pline("%s will not accept the name %s.", upstart(monnambuf), buf);
@@ -1493,17 +1591,16 @@ do_mname()
     }
 }
 
-STATIC_VAR int via_naming = 0;
+static int via_naming = 0;
 
 /*
  * This routine used to change the address of 'obj' so be unsafe if not
  * used with extreme care.  Applying a name to an object no longer
  * allocates a replacement object, so that old risk is gone.
  */
-STATIC_OVL
+static
 void
-do_uoname(obj)
-register struct obj *obj;
+do_uoname(struct obj *obj)
 {
     if (!obj)
         return;
@@ -1520,7 +1617,7 @@ register struct obj *obj;
     //    return;
     //}
 
-    //if (has_oname(obj) && obj->nknown) 
+    //if (has_oname(obj) && is_obj_nknown(obj)) 
     //{
     //    play_sfx_sound(SFX_GENERAL_CANNOT);
     //    pline_ex(AT_NONE, CLR_MSG_FAIL, "%s already has a true name.", Yname2(obj));
@@ -1542,9 +1639,7 @@ register struct obj *obj;
 }
 
 struct obj *
-oname(obj, name)
-struct obj *obj;
-const char *name;
+oname(struct obj *obj, const char *name)
 {
     size_t lth;
     char buf[PL_PSIZ];
@@ -1569,7 +1664,7 @@ const char *name;
     if (lth)
         artifact_exists(obj, name, TRUE);
     if (obj->oartifact) {
-        if (obj->unpaid)
+        if (is_obj_unpaid(obj))
             alter_cost(obj, 0L);
         if (via_naming) {
             /* violate illiteracy conduct since successfully wrote arti-name */
@@ -1588,9 +1683,7 @@ const char *name;
 
 
 struct obj*
-uoname(obj, name)
-struct obj* obj;
-const char* name;
+uoname(struct obj *obj, const char *name)
 {
     size_t lth;
     char buf[PL_PSIZ];
@@ -1610,14 +1703,13 @@ const char* name;
     return obj;
 }
 
-STATIC_VAR NEARDATA const char callable[] = {
+static NEARDATA const char callable[] = {
     SCROLL_CLASS, POTION_CLASS, WAND_CLASS,  RING_CLASS, AMULET_CLASS, FOOD_CLASS,
     GEM_CLASS, SPBOOK_CLASS, ARMOR_CLASS, TOOL_CLASS, MISCELLANEOUS_CLASS, WEAPON_CLASS, 0
 };
 
 boolean
-objtyp_is_callable(i)
-int i;
+objtyp_is_callable(int i)
 {
     return (boolean) (objects[i].oc_uname
                       || (OBJ_DESCR(objects[i])
@@ -1625,7 +1717,7 @@ int i;
 }
 
 int
-doname_specific_object()
+doname_specific_object(void)
 {
     struct obj* obj = 0;
     char allowall[2];
@@ -1639,7 +1731,7 @@ doname_specific_object()
 }
 
 int
-doname_type_of_object()
+doname_type_of_object(void)
 {
     struct obj* obj = 0;
     obj = getobj(callable, "call", 0, "");
@@ -1649,7 +1741,7 @@ doname_type_of_object()
            while blind and the hero can now see */
         (void)xname(obj);
 
-        if (!obj->dknown) {
+        if (!is_obj_dknown(obj)) {
             You("would never recognize another one.");
         }
         else {
@@ -1662,7 +1754,7 @@ doname_type_of_object()
 
 /* C and #name commands - player can name monster or object or type of obj */
 int
-docallcmd()
+docallcmd(void)
 {
     struct obj *obj;
     winid win;
@@ -1676,7 +1768,7 @@ docallcmd()
         getobj_autoselect_obj = 0;
 
     win = create_nhwindow(NHW_MENU);
-    start_menu_ex(win, GHMENU_STYLE_CHOOSE_COMMAND);
+    start_menu_style(win, GHMENU_STYLE_CHOOSE_COMMAND);
     any = zeroany;
     if (!getobj_autoselect_obj)
     {
@@ -1737,7 +1829,7 @@ docallcmd()
                while blind and the hero can now see */
             (void) xname(obj);
 
-            if (!obj->dknown) {
+            if (!is_obj_dknown(obj)) {
                 You("would never recognize another one.");
 #if 0
             } else if (!objtyp_is_callable(obj->otyp)) {
@@ -1762,9 +1854,8 @@ docallcmd()
 }
 
 /* for use by safe_qbuf() */
-STATIC_PTR char *
-docall_xname(obj)
-struct obj *obj;
+static char *
+docall_xname(struct obj *obj)
 {
     struct obj otemp;
 
@@ -1772,13 +1863,14 @@ struct obj *obj;
     otemp.oextra = (struct oextra *) 0;
     otemp.quan = 1L;
     /* in case water is already known, convert "[un]holy water" to "water" */
-    otemp.blessed = otemp.cursed = 0;
+    set_obj_blessed(&(otemp), 0);
+    set_obj_cursed(&(otemp), 0);
     /* remove attributes that are doname() caliber but get formatted
        by xname(); most of these fixups aren't really needed because the
        relevant type of object isn't callable so won't reach this far */
     if (otemp.oclass == WEAPON_CLASS)
     {
-        otemp.opoisoned = 0; /* not poisoned */
+        set_obj_opoisoned(&(otemp), 0); /* not poisoned */
         otemp.elemental_enchantment = 0; /* not specially enchanted */
         otemp.exceptionality = 0; /* not specially crafted */
         otemp.mythic_prefix = 0; /* not mythic */
@@ -1789,26 +1881,24 @@ struct obj *obj;
     else if (otemp.otyp == TOWEL || otemp.otyp == STATUE)
         otemp.special_quality = 0; /* not wet or historic */
     else if (otemp.otyp == TIN)
-        otemp.known = 0; /* suppress tin type (homemade, &c) and mon type */
+        set_obj_known(&(otemp), 0); /* suppress tin type (homemade, &c) and mon type */
     else if (otemp.otyp == FIGURINE)
         otemp.corpsenm = NON_PM; /* suppress mon type */
     else if (otemp.otyp == HEAVY_IRON_BALL)
         otemp.owt = objects[HEAVY_IRON_BALL].oc_weight; /* not "very heavy" */
-    else if (otemp.oclass == FOOD_CLASS && otemp.globby)
+    else if (otemp.oclass == FOOD_CLASS && is_obj_globby(&(otemp)))
         otemp.owt = 120; /* 6*20, neither a small glob nor a large one */
 
     return an(xname(&otemp));
 }
 
 void
-docall(obj, introline)
-struct obj *obj;
-const char* introline;
+docall(struct obj *obj, const char *introline)
 {
     char buf[BUFSZ] = DUMMY, qbuf[QBUFSZ];
     char **str1;
 
-    if (!obj->dknown)
+    if (!is_obj_dknown(obj))
         return; /* probably blind */
 
     flush_screen(1); /* Make sure that the screen shows the effect, if any, before query */
@@ -1823,21 +1913,19 @@ const char* introline;
     /* pointer to old name */
     str1 = &(objects[obj->otyp].oc_uname);
     buf[0] = '\0';
-#ifdef EDIT_GETLIN
     /* if there's an existing name, make it be the default answer */
     if (*str1)
     {
         Strncpy(buf, *str1, BUFSZ - 1);
         buf[BUFSZ - 1] = '\0';
     }
-#endif
 #ifdef ANDROID
     if (1) /* was showlog but that was always TRUE */
         and_getlin_log(qbuf, buf);
     else
 #endif
 
-    getlin_ex(GETLINE_GENERAL, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, (char*)0, introline);
+    getlin_ex(GETLINE_GENERAL_PREFILLED_SELECTED, ATR_NONE, NO_COLOR, qbuf, buf, (char*)0, (char*)0, introline);
 
     if (!*buf || *buf == '\033')
         return;
@@ -1863,8 +1951,8 @@ const char* introline;
     }
 }
 
-STATIC_OVL void
-namefloorobj()
+static void
+namefloorobj(void)
 {
     coord cc;
     int glyph;
@@ -1932,7 +2020,7 @@ namefloorobj()
         play_sfx_sound(SFX_GENERAL_CANNOT);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s %s can't be assigned a type name.",
               use_plural ? "Those" : "That", buf);
-    } else if (!obj->dknown) {
+    } else if (!is_obj_dknown(obj)) {
         play_sfx_sound(SFX_GENERAL_CANNOT);
         You_ex(ATR_NONE, CLR_MSG_FAIL, "don't know %s %s well enough to name %s.",
             use_plural ? "those" : "that", buf, use_plural ? "them" : "it");
@@ -1946,7 +2034,7 @@ namefloorobj()
     }
 }
 
-STATIC_VAR const char *const ghostnames[] = {
+static const char *const ghostnames[] = {
     /* these names should have length < PL_NSIZ */
     /* Capitalize the names for aesthetics -dgk */
     "Adri",    "Andries",       "Andreas",     "Bert",    "David",  "Dirk",
@@ -1959,7 +2047,7 @@ STATIC_VAR const char *const ghostnames[] = {
 
 /* ghost names formerly set by x_monnam(), now by makemon() instead */
 const char *
-rndghostname()
+rndghostname(void)
 {
     return rn2(7) ? ghostnames[rn2(SIZE(ghostnames))] : (const char *) plname;
 }
@@ -1982,33 +2070,30 @@ rndghostname()
  * noname_monnam(mon,article):
  *              article newt    art xan art invisible orc       art dog
  */
+ /* ARTICLE_NONE, ARTICLE_THE, ARTICLE_A: obvious
+  * ARTICLE_YOUR: "your" on pets, "the" on everything else
+  *
+  * If the monster would be referred to as "it" or if the monster has a name
+  * _and_ there is no adjective, "invisible", "saddled", etc., override this
+  * and always use no article.
+  */
+  /* SUPPRESS_IT, SUPPRESS_INVISIBLE, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE.
+   * EXACT_NAME: combination of all the above
+   * SUPPRESS_NAME: omit monster's assigned name (unless uniq w/ pname).
+   */
+
+
 
 /* Bug: if the monster is a priest or shopkeeper, not every one of these
  * options works, since those are special cases.
  */
 char *
-x_monnam(mtmp, article, adjective, suppress, called)
-register struct monst *mtmp;
-int article;
-/* ARTICLE_NONE, ARTICLE_THE, ARTICLE_A: obvious
- * ARTICLE_YOUR: "your" on pets, "the" on everything else
- *
- * If the monster would be referred to as "it" or if the monster has a name
- * _and_ there is no adjective, "invisible", "saddled", etc., override this
- * and always use no article.
- */
-const char *adjective;
-int suppress;
-/* SUPPRESS_IT, SUPPRESS_INVISIBLE, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE.
- * EXACT_NAME: combination of all the above
- * SUPPRESS_NAME: omit monster's assigned name (unless uniq w/ pname).
- */
-boolean called;
+x_monnam(struct monst *mtmp, int article, const char *adjective, int suppress, boolean called)
 {
     char *buf = nextmbuf();
     struct permonst *mdat = mtmp->data;
     const char* pm_name = mon_monster_name(mtmp); // mdat->mname;
-    boolean do_hallu, do_invis, do_it, do_saddle, do_name;
+    boolean do_hallu, do_invis, do_it, do_saddle, do_name, do_poly, do_distorted;
     boolean name_at_start = FALSE, has_adjectives = FALSE;
     /* note: uname is always at end */
     char *bp;
@@ -2025,6 +2110,8 @@ boolean called;
         article = ARTICLE_THE;
 
     do_hallu = Hallucination && !(suppress & SUPPRESS_HALLUCINATION);
+    do_distorted = !do_hallu && (suppress & ADD_HALLUCINATION_DISTORTED) && Hallucination && canspotmon(mtmp);
+    do_poly = !Hallucination && !(suppress & SUPPRESS_POLYMORPH) && (program_state.gameover || (True_seeing && canseemon(mtmp))) && mtmp->cham >= LOW_PM && mtmp->cham < NUM_MONSTERS;
     do_invis = is_invisible(mtmp) && !(suppress & SUPPRESS_INVISIBLE);
     do_it = !canspotmon(mtmp) && article != ARTICLE_YOUR
             && !program_state.gameover && mtmp != u.usteed
@@ -2041,7 +2128,7 @@ boolean called;
     }
 
     /* priests and minions: don't even use this function */
-    if (mtmp->ispriest || mtmp->isminion) {
+    if (is_mon_ispriest(mtmp) || is_mon_isminion(mtmp)) {
         char priestnambuf[BUFSZ];
         char *name;
         int64_t save_prop = EHalluc_resistance;
@@ -2062,14 +2149,14 @@ boolean called;
     /* an "aligned priest" not flagged as a priest or minion should be
        "priest" or "priestess" (normally handled by priestname()) */
     if (mdat == &mons[PM_ALIGNED_PRIEST])
-        pm_name = mtmp->female ? "priestess" : "priest";
+        pm_name = is_mon_female(mtmp) ? "priestess" : "priest";
 
     /* Shopkeepers: use shopkeeper name.  For normal shopkeepers, just
      * "Asidonhopo"; for unusual ones, "Asidonhopo the invisible
      * shopkeeper" or "Asidonhopo the blue dragon".  If hallucinating,
      * none of this applies.
      */
-    if (mtmp->isshk && !do_hallu) 
+    if (is_mon_isshk(mtmp) && !do_hallu) 
     {
         if (adjective && article == ARTICLE_THE) 
         {
@@ -2095,6 +2182,8 @@ boolean called;
         Strcat(strcat(buf, adjective), " ");
     if (do_invis)
         Strcat(buf, "invisible ");
+    if (do_distorted)
+        Strcat(buf, "hallucinogen-distorted ");
     if (do_saddle && (mtmp->worn_item_flags & W_SADDLE) && !Blind
         && !Hallucination)
         Strcat(buf, "saddled ");
@@ -2103,30 +2192,37 @@ boolean called;
 
     has_adjectives = (buf[0] != '\0');
 
+    if (do_poly)
+    {
+        Sprintf(eos(buf), "%s imitating ", pm_monster_name(&mons[mtmp->cham], has_mmonst(mtmp) ? is_mon_female(MMONST(mtmp)) :  is_mon_female(mtmp)));
+    }
+
     /* Put the actual monster name or type into the buffer now */
     /* Be sure to remember whether the buffer starts with a name */
     if (do_hallu) 
     {
         char rnamecode;
         char *rname = rndmonnam(&rnamecode);
-
+        boolean is_rname_pname = bogon_is_pname(rnamecode);
+        if (do_poly && !is_rname_pname)
+            rname = an(rname);
         Strcat(buf, rname);
-        name_at_start = bogon_is_pname(rnamecode);
+        name_at_start = !do_poly && is_rname_pname;
     }
     else if (do_name && has_umname(mtmp))
     {
         char* umname = UMNAME(mtmp);
         Strcat(buf, umname);
-        name_at_start = TRUE;
+        name_at_start = !do_poly;
     }
-    else if (do_name && has_mname(mtmp) && mtmp->u_know_mname)
+    else if (do_name && has_mname(mtmp) && is_mon_u_know_mname(mtmp))
     {
         char *name = MNAME(mtmp);
 
         if (mdat == &mons[PM_GHOST])
         {
             Sprintf(eos(buf), "%s ghost", s_suffix(name));
-            name_at_start = TRUE;
+            name_at_start = !do_poly;
         } 
         else if (is_mplayer(mdat) && (bp = strstri(name, " the ")) != 0) 
         {
@@ -2139,28 +2235,29 @@ boolean called;
                 Strcat(pbuf, buf);
             Strcat(pbuf, bp + 5); /* append the rest of the name */
             Strcpy(buf, pbuf);
-            article = ARTICLE_NONE;
-            name_at_start = TRUE;
+            if (!do_poly)
+                article = ARTICLE_NONE;
+            name_at_start = !do_poly;
         } 
         else 
         {
             char tmpbuf[BUFSZ * 2];
             Strcpy(tmpbuf, buf);
-            boolean npc_with_name_only = has_enpc(mtmp) && mtmp->isnpc && (npc_subtype_definitions[ENPC(mtmp)->npc_typ].general_flags & NPC_FLAGS_DISPLAY_NAME_ONLY) != 0;
+            boolean npc_with_name_only = has_enpc(mtmp) && is_mon_isnpc(mtmp) && (npc_subtype_definitions[ENPC(mtmp)->npc_typ].general_flags & NPC_FLAGS_DISPLAY_NAME_ONLY) != 0;
             if (!is_tame(mtmp) && !npc_with_name_only)
             {
                 if ((bp = strstri(name, " the ")) != 0)
                     Sprintf(buf, "%s%s %s", tmpbuf, pm_name, name);
                 else
                 {
-                    boolean is_high_level = (int)mtmp->m_lev >= (int)mdat->mlevel + 5 && (int)mtmp->m_lev >= (5 * (int)mdat->mlevel) / 4;
+                    boolean is_high_level = is_mon_high_level(mtmp);
                     Sprintf(buf, "%s%s the %s%s", tmpbuf, name, is_high_level ? "high-level " : "", pm_name);
                 }
             }
             else
                 Sprintf(buf, "%s%s", tmpbuf, name);
 
-            name_at_start = TRUE;
+            name_at_start = !do_poly;
         }
     } 
     else if (is_mplayer(mdat) && !In_endgame(&u.uz)) 
@@ -2168,14 +2265,14 @@ boolean called;
         char pbuf[BUFSZ];
 
         Strcpy(pbuf, rank_of((int) mtmp->m_lev, mtmp->mnum,
-                             (boolean) mtmp->female != 0));
+                             (boolean) is_mon_female(mtmp)));
         Strcat(buf, lcase(pbuf));
         name_at_start = FALSE;
     } 
     else 
     {
-        Strcat(buf, pm_name);
-        name_at_start = (boolean) is_mname_proper_name(mdat);
+        Strcat(buf, do_poly && !is_mname_proper_name(mdat) ? an(pm_name) : pm_name);
+        name_at_start = !do_poly && is_mname_proper_name(mdat);
     }
 
     /* Write article or your in start */
@@ -2212,16 +2309,14 @@ boolean called;
 }
 
 char *
-l_monnam(mtmp)
-struct monst *mtmp;
+l_monnam(struct monst *mtmp)
 {
     return x_monnam(mtmp, ARTICLE_NONE, (char *) 0,
                     (has_mname(mtmp)) ? SUPPRESS_SADDLE : 0, TRUE);
 }
 
 char *
-mon_nam(mtmp)
-struct monst *mtmp;
+mon_nam(struct monst *mtmp)
 {
     return x_monnam(mtmp, ARTICLE_THE, (char *) 0,
                     (has_mname(mtmp)) ? SUPPRESS_SADDLE : 0, FALSE);
@@ -2232,8 +2327,7 @@ struct monst *mtmp;
  * the player with a cursed potion of invisibility
  */
 char *
-noit_mon_nam(mtmp)
-struct monst *mtmp;
+noit_mon_nam(struct monst *mtmp)
 {
     return x_monnam(mtmp, ARTICLE_THE, (char *) 0,
                     (has_mname(mtmp)) ? (SUPPRESS_SADDLE | SUPPRESS_IT)
@@ -2242,8 +2336,7 @@ struct monst *mtmp;
 }
 
 char*
-noittame_mon_nam(mtmp)
-struct monst* mtmp;
+noittame_mon_nam(struct monst *mtmp)
 {
     if (mtmp && is_tame(mtmp))
         return noit_mon_nam(mtmp);
@@ -2252,28 +2345,25 @@ struct monst* mtmp;
 }
 
 char *
-Monnam(mtmp)
-struct monst *mtmp;
+Monnam(struct monst *mtmp)
 {
-    register char *bp = mon_nam(mtmp);
+    char *bp = mon_nam(mtmp);
 
     *bp = highc(*bp);
     return  bp;
 }
 
 char *
-noit_Monnam(mtmp)
-struct monst *mtmp;
+noit_Monnam(struct monst *mtmp)
 {
-    register char *bp = noit_mon_nam(mtmp);
+    char *bp = noit_mon_nam(mtmp);
 
     *bp = highc(*bp);
     return  bp;
 }
 
 char*
-noittame_Monnam(mtmp)
-struct monst* mtmp;
+noittame_Monnam(struct monst *mtmp)
 {
     if (mtmp && is_tame(mtmp))
         return noit_Monnam(mtmp);
@@ -2283,26 +2373,22 @@ struct monst* mtmp;
 
 /* return "a dog" rather than "Fido", honoring hallucination and visibility */
 char *
-noname_monnam(mtmp, article)
-struct monst *mtmp;
-int article;
+noname_monnam(struct monst *mtmp, int article)
 {
-    return x_monnam(mtmp, article, (char *) 0, SUPPRESS_NAME, FALSE);
+    return x_monnam(mtmp, article, (char *) 0, SUPPRESS_NAME | SUPPRESS_POLYMORPH, FALSE);
 }
 
 /* monster's own name -- overrides hallucination and [in]visibility
    so shouldn't be used in ordinary messages (mainly for disclosure) */
 char *
-m_monnam(mtmp)
-struct monst *mtmp;
+m_monnam(struct monst *mtmp)
 {
     return x_monnam(mtmp, ARTICLE_NONE, (char *) 0, EXACT_NAME, FALSE);
 }
 
 /* pet name: "your little dog" */
 char *
-y_monnam(mtmp)
-struct monst *mtmp;
+y_monnam(struct monst *mtmp)
 {
     int prefix, suppression_flag;
 
@@ -2318,16 +2404,13 @@ struct monst *mtmp;
 
 /* pet name: "Your little dog" */
 char*
-Ymonnam(mtmp)
-struct monst* mtmp;
+Ymonnam(struct monst *mtmp)
 {
     return upstart(y_monnam(mtmp));
 }
 
 char *
-Adjmonnam(mtmp, adj)
-struct monst *mtmp;
-const char *adj;
+Adjmonnam(struct monst *mtmp, const char *adj)
 {
     char *bp = x_monnam(mtmp, ARTICLE_THE, adj,
                         has_mname(mtmp) ? SUPPRESS_SADDLE : 0, FALSE);
@@ -2337,16 +2420,14 @@ const char *adj;
 }
 
 char *
-a_monnam(mtmp)
-struct monst *mtmp;
+a_monnam(struct monst *mtmp)
 {
     return x_monnam(mtmp, ARTICLE_A, (char *) 0,
                     has_mname(mtmp) ? SUPPRESS_SADDLE : 0, FALSE);
 }
 
 char *
-Amonnam(mtmp)
-struct monst *mtmp;
+Amonnam(struct monst *mtmp)
 {
     char *bp = a_monnam(mtmp);
 
@@ -2354,13 +2435,14 @@ struct monst *mtmp;
     return  bp;
 }
 
+/*
+ * Parameters:
+ *   article: only ARTICLE_NONE and ARTICLE_THE are handled here
+ */
 /* used for monster ID by the '/', ';', and 'C' commands to block remote
    identification of the endgame altars via their attending priests */
 char *
-distant_monnam(mon, article, outbuf)
-struct monst *mon;
-int article; /* only ARTICLE_NONE and ARTICLE_THE are handled here */
-char *outbuf;
+distant_monnam(struct monst *mon, int article, char *outbuf)
 {
     /* high priest(ess)'s identity is concealed on the Astral Plane,
        unless you're adjacent (overridden for hallucination which does
@@ -2368,7 +2450,7 @@ char *outbuf;
     if (mon->data == &mons[PM_HIGH_PRIEST] && !Hallucination
         && Is_astralevel(&u.uz) && distu(mon->mx, mon->my) > 2) {
         Strcpy(outbuf, article == ARTICLE_THE ? "the " : "");
-        Strcat(outbuf, mon->female ? "high priestess" : "high priest");
+        Strcat(outbuf, is_mon_female(mon) ? "high priestess" : "high priest");
     } else {
         Strcpy(outbuf, x_monnam(mon, article, (char *) 0, 0, TRUE));
     }
@@ -2391,9 +2473,8 @@ char *outbuf;
 }
 
 /* fake monsters used to be in a hard-coded array, now in a data file */
-STATIC_OVL char *
-bogusmon(buf, code)
-char *buf, *code;
+static char *
+bogusmon(char *buf, char *code)
 {
     char *mname = buf;
 
@@ -2412,8 +2493,7 @@ char *buf, *code;
 
 /* return a random monster name, for hallucination */
 char *
-rndmonnam(code)
-char *code;
+rndmonnam(char *code)
 {
     static char buf[BUFSZ];
     char *mname;
@@ -2431,7 +2511,7 @@ char *code;
     if (name >= SPECIAL_PM) {
         mname = bogusmon(buf, code);
     } else {
-        mname = strcpy(buf, pm_monster_name(&mons[name], !rn2(2)));
+        mname = strcpy(buf, pm_monster_name(&mons[name], !rn2_on_display_rng(2)));
     }
     return mname;
 #undef BOGUSMONSIZE
@@ -2439,8 +2519,7 @@ char *code;
 
 /* check bogusmon prefix to decide whether it's a personal name */
 boolean
-bogon_is_pname(code)
-char code;
+bogon_is_pname(char code)
 {
     if (!code)
         return FALSE;
@@ -2449,7 +2528,7 @@ char code;
 
 /* name of a Rogue player */
 const char *
-roguename()
+roguename(void)
 {
     char *i, *opts;
 
@@ -2467,7 +2546,7 @@ roguename()
 }
 
 #define NUM_HCOLORS 34
-STATIC_VAR NEARDATA const char *const hcolors[NUM_HCOLORS] = {
+static NEARDATA const char *const hcolors[NUM_HCOLORS] = {
     "ultraviolet", "infrared", "bluish-orange", "reddish-green", "dark white",
     "light black", "sky blue-pink", "salty", "sweet", "sour", "bitter",
     "striped", "spiral", "swirly", "plaid", "checkered", "argyle", "paisley",
@@ -2477,7 +2556,7 @@ STATIC_VAR NEARDATA const char *const hcolors[NUM_HCOLORS] = {
     "octarine", /* Discworld: the Colour of Magic */
 };
 
-STATIC_VAR NEARDATA uchar const hcolors2nhcolor[NUM_HCOLORS] = {
+static NEARDATA uchar const hcolors2nhcolor[NUM_HCOLORS] = {
     CLR_MAGENTA, CLR_RED, CLR_ORANGE, CLR_GREEN, CLR_GRAY,
     CLR_GRAY, CLR_BRIGHT_MAGENTA, CLR_MAX, CLR_MAX, CLR_MAX, CLR_MAX,
     CLR_MAX, CLR_MAX, CLR_MAX, CLR_MAX, CLR_MAX, CLR_MAX, CLR_MAX,
@@ -2488,8 +2567,7 @@ STATIC_VAR NEARDATA uchar const hcolors2nhcolor[NUM_HCOLORS] = {
 };
 
 const char *
-hcolor(colorpref)
-const char *colorpref;
+hcolor(const char *colorpref)
 {
     return hcolor_multi(colorpref, (int*)0, 0);
     //return (Hallucination || !colorpref)
@@ -2498,45 +2576,37 @@ const char *colorpref;
 }
 
 const char*
-hcolor_multi_buf0(colorpref)
-const char* colorpref;
+hcolor_multi_buf0(const char *colorpref)
 {
     return hcolor_multi(colorpref, get_colorless_multicolor_buffer(), 0);
 }
 
 const char*
-hcolor_multi_buf1(colorpref)
-const char* colorpref;
+hcolor_multi_buf1(const char *colorpref)
 {
     return hcolor_multi(colorpref, get_colorless_multicolor_buffer(), 1);
 }
 
 const char*
-hcolor_multi_buf2(colorpref)
-const char* colorpref;
+hcolor_multi_buf2(const char *colorpref)
 {
     return hcolor_multi(colorpref, get_colorless_multicolor_buffer(), 2);
 }
 
 const char*
-hcolor_multi_buf3(colorpref)
-const char* colorpref;
+hcolor_multi_buf3(const char *colorpref)
 {
     return hcolor_multi(colorpref, get_colorless_multicolor_buffer(), 3);
 }
 
 const char*
-hcolor_multi_buf4(colorpref)
-const char* colorpref;
+hcolor_multi_buf4(const char *colorpref)
 {
     return hcolor_multi(colorpref, get_colorless_multicolor_buffer(), 4);
 }
 
 const char*
-hcolor_multi(colorpref, multicolors_buf, multicolor_idx)
-const char* colorpref;
-int* multicolors_buf;
-int multicolor_idx;
+hcolor_multi(const char *colorpref, int *multicolors_buf, int multicolor_idx)
 {
     if (colorpref && !*colorpref)
     {
@@ -2567,8 +2637,7 @@ int multicolor_idx;
 }
 
 int
-color_name_to_nhcolor(colorpref)
-const char* colorpref;
+color_name_to_nhcolor(const char *colorpref)
 {
     int nhcolor;
     if (!colorpref || !*colorpref || colorpref == NH_COLORLESS)
@@ -2610,7 +2679,7 @@ const char* colorpref;
 
 /* return a random real color unless hallucinating */
 const char *
-rndcolor()
+rndcolor(void)
 {
     int k = rn2(CLR_MAX);
 
@@ -2619,7 +2688,7 @@ rndcolor()
                                            : c_obj_colors[k];
 }
 
-STATIC_VAR NEARDATA const char *const hliquids[] = {
+static NEARDATA const char *const hliquids[] = {
     "yoghurt", "oobleck", "clotted blood", "diluted water", "purified water",
     "instant coffee", "tea", "herbal infusion", "liquid rainbow",
     "creamy foam", "mulled wine", "bouillon", "nectar", "grog", "flubber",
@@ -2630,8 +2699,7 @@ STATIC_VAR NEARDATA const char *const hliquids[] = {
 };
 
 const char *
-hliquid(liquidpref)
-const char *liquidpref;
+hliquid(const char *liquidpref)
 {
     return (Hallucination || !liquidpref) ? hliquids[rn2(SIZE(hliquids))]
                                           : liquidpref;
@@ -2639,7 +2707,7 @@ const char *liquidpref;
 
 /* Aliases for road-runner nemesis
  */
-STATIC_VAR const char *const coynames[] = {
+static const char *const coynames[] = {
     "Carnivorous Vulgaris", "Road-Runnerus Digestus", "Eatibus Anythingus",
     "Famishus-Famishus", "Eatibus Almost Anythingus", "Eatius Birdius",
     "Famishius Fantasticus", "Eternalii Famishiis", "Famishus Vulgarus",
@@ -2651,9 +2719,7 @@ STATIC_VAR const char *const coynames[] = {
 };
 
 char *
-coyotename(mtmp, buf)
-struct monst *mtmp;
-char *buf;
+coyotename(struct monst *mtmp, char *buf)
 {
     if (mtmp && buf) {
         Sprintf(buf, "%s - %s",
@@ -2665,8 +2731,7 @@ char *buf;
 }
 
 char *
-rndorcname(s)
-char *s;
+rndorcname(char *s)
 {
     static const char *v[] = { "a", "ai", "og", "u" };
     static const char *snd[] = { "gor", "gris", "un", "bane", "ruk",
@@ -2686,8 +2751,7 @@ char *s;
 
 
 char*
-randomize_dwarf_name(s)
-char* s;
+randomize_dwarf_name(char *s)
 {
     static const char* start[] = { "th", "m", "d", "thr", "g",
         "d", "t", "l", "b", "", "n", "f", "fr", "gr", "aggr" };
@@ -2719,8 +2783,7 @@ char* s;
 }
 
 char*
-randomize_elf_name(s)
-char* s;
+randomize_elf_name(char *s)
 {
     static const char* start[] = { "", "", "", "g", "gal", "b", "c", "cel",
         "d", "l", "b", "n", "f", "f", "gl", "gw" };
@@ -2757,8 +2820,7 @@ char* s;
 }
 
 char*
-randomize_gnome_name(s)
-char* s;
+randomize_gnome_name(char *s)
 {
     static const char* start[] = { "", "", "", "g", "h", "b", "p",
         "d", "l", "br", "n", "f", "sh", "w", "r", "z", "t", "fr", "gl", "v", "wr", "sch", "gn" };
@@ -2795,8 +2857,7 @@ char* s;
 
 
 char*
-randomize_hobbit_name(s)
-char* s;
+randomize_hobbit_name(char *s)
 {
     static const char* start[] = { "", "b", "bl", "s", "br",
         "d", "dr", "f", "fl", "fr", "g", "gr", "h", "l", "m", "p", "pr", "s", "t" };
@@ -2833,8 +2894,7 @@ char* s;
 }
 
 char*
-randomize_modron_name(s)
-char* s;
+randomize_modron_name(char *s)
 {
     static const char* start[] = { "alph", "bet", "gamm", "thet", "kapp", "zet", "iot", "delt", "et", "sigm", "omeg", "ypsil", "omicr" };
     static const char* v[] = { "a", "i", "o", "ati", "adri", "ahe" };
@@ -2850,8 +2910,7 @@ char* s;
 }
 
 char*
-randomize_gnoll_name(s)
-char* s;
+randomize_gnoll_name(char *s)
 {
     static const char* start[] = { "bh", "gh", "gn", "ghn", "gr" "th", "dh", "dr", "dhr", "br", "bhr", "rr", "rh" };
     static const char* v[] = { "a", "e", "o", "u", "y"  };
@@ -2867,8 +2926,7 @@ char* s;
 }
 
 char*
-randomize_flind_name(s)
-char* s;
+randomize_flind_name(char *s)
 {
     if (s)
     {
@@ -2882,8 +2940,7 @@ char* s;
 
 
 char*
-randomize_male_human_name(s)
-char* s;
+randomize_male_human_name(char *s)
 {
     static const char* names[] = { 
         "Ackley",
@@ -3185,8 +3242,7 @@ char* s;
 
 
 char*
-randomize_female_human_name(s)
-char* s;
+randomize_female_human_name(char *s)
 {
     static const char* names[] = {
         "Abby",
@@ -3577,8 +3633,7 @@ char* s;
 }
 
 char*
-randomize_demon_name(s)
-char* s;
+randomize_demon_name(char *s)
 {
     static const char* names[] = {
         "Baalzephon",
@@ -3701,8 +3756,7 @@ char* s;
 }
 
 char*
-randomize_undead_spellcaster_name(s)
-char* s;
+randomize_undead_spellcaster_name(char *s)
 {
     static const char* names[] = {
         "Arklem Greeth",
@@ -3733,8 +3787,7 @@ char* s;
 }
 
 char*
-randomize_angel_name(s)
-char* s;
+randomize_angel_name(char *s)
 {
     static const char* names[] = {
         "Aglibol",
@@ -3907,9 +3960,7 @@ char* s;
 
 
 struct monst *
-christen_orc(mtmp, gang, other)
-struct monst *mtmp;
-const char *gang, *other;
+christen_orc(struct monst *mtmp, const char *gang, const char *other)
 {
     int sz = 0;
     char buf[BUFSZ], buf2[BUFSZ], *orcname;
@@ -3940,7 +3991,7 @@ const char *gang, *other;
 }
 
 /* make sure "The Colour of Magic" remains the first entry in here */
-STATIC_VAR const char *const sir_Terry_novels[] = {
+static const char *const sir_Terry_novels[] = {
     "The Colour of Magic", "The Light Fantastic", "Equal Rites", "Mort",
     "Sourcery", "Wyrd Sisters", "Pyramids", "Guards! Guards!", "Eric",
     "Moving Pictures", "Reaper Man", "Witches Abroad", "Small Gods",
@@ -3954,14 +4005,14 @@ STATIC_VAR const char *const sir_Terry_novels[] = {
     "Raising Steam", "The Shepherd's Crown"
 };
 
-STATIC_OVL
+/*
+ * Parameters:
+ *   numrandomized: Only this first elements are included in randomization
+ *   excludedtitles, excludedtitles2: Requires a 64-bit long to work for more than 32 novels
+ */
+static
 const char*
-gettitle(titleidx, titlearray, arraysize, numrandomized, excludedtitles, excludedtitles2)
-short* titleidx;
-const char* const* titlearray;
-int arraysize;
-int numrandomized; /* Only this first elements are included in randomization */
-uint64_t excludedtitles, excludedtitles2; /* Requires a 64-bit long to work for more than 32 novels */
+gettitle(short *titleidx, const char* const *titlearray, int arraysize, int numrandomized, uint64_t excludedtitles, uint64_t excludedtitles2)
 {
     short num = (short)min(arraysize, numrandomized); /* num is the titles randomized before exclusions */
     short j, k = num; /* k is the titles randomized after exclusions */
@@ -4032,9 +4083,7 @@ uint64_t excludedtitles, excludedtitles2; /* Requires a 64-bit long to work for 
 }
 
 const char *
-noveltitle(novidx, excludedtitles, excludedtitles2)
-short* novidx;
-uint64_t excludedtitles, excludedtitles2;
+noveltitle(short *novidx, uint64_t excludedtitles, uint64_t excludedtitles2)
 {
     if (novidx && *novidx == -1)
         return (const char*)0; /* Blank */
@@ -4042,7 +4091,7 @@ uint64_t excludedtitles, excludedtitles2;
 }
 
 
-STATIC_VAR const char* const manual_names[MAX_MANUAL_TYPES] = {
+static const char* const manual_names[MAX_MANUAL_TYPES] = {
     /* Manuals */
     "Wands 101", "Armor 101", "Weapons 101", "Gray Stones 101",
     "Basics of Kicking", "Basics of Enchantment", "Basics of Eating and Drinking", "Introduction to Dangerous Monsters",
@@ -4060,10 +4109,12 @@ STATIC_VAR const char* const manual_names[MAX_MANUAL_TYPES] = {
     "Catalogue of Comestibles", "Catalogue of Gems and Stones", "Catalogue of Artifacts", "Catalogue of Amulets", "Catalogue of Mythic Powers",
 };
 
+/*
+ * Parameters:
+ *   mnlidx: >= 0 from array, -1 = blank, -2 = random
+ */
 const char*
-manualtitle(mnlidx, excludedtitles, excludedtitles2)
-short* mnlidx; /* >= 0 from array, -1 = blank, -2 = random */
-uint64_t excludedtitles, excludedtitles2;
+manualtitle(short *mnlidx, uint64_t excludedtitles, uint64_t excludedtitles2)
 {
     if (mnlidx && *mnlidx == -1)
         return (const char*)0; /* Blank */
@@ -4071,10 +4122,8 @@ uint64_t excludedtitles, excludedtitles2;
 }
 
 /* qsort comparison routine */
-STATIC_OVL int
-citemsortcmp(p, q)
-const void* p;
-const void* q;
+static int
+citemsortcmp(const void *p, const void *q)
 {
     short sp = *(short*)p;
     short sq = *(short*)q;
@@ -4095,10 +4144,8 @@ const void* q;
 }
 
 /* qsort comparison routine */
-STATIC_OVL int
-artilistsortcmp(p, q)
-const void* p;
-const void* q;
+static int
+artilistsortcmp(const void *p, const void *q)
 {
     short sp = *(short*)p;
     short sq = *(short*)q;
@@ -4113,10 +4160,8 @@ const void* q;
     return namediff;
 }
 
-STATIC_OVL int
-mythicprefixsortcmp(p, q)
-const void* p;
-const void* q;
+static int
+mythicprefixsortcmp(const void *p, const void *q)
 {
     short sp = *(short*)p;
     short sq = *(short*)q;
@@ -4127,10 +4172,8 @@ const void* q;
     return namediff;
 }
 
-STATIC_OVL int
-mythicsuffixsortcmp(p, q)
-const void* p;
-const void* q;
+static int
+mythicsuffixsortcmp(const void *p, const void *q)
 {
     short sp = *(short*)p;
     short sq = *(short*)q;
@@ -4142,17 +4185,13 @@ const void* q;
 }
 
 
-STATIC_VAR short sorted_citems[NUM_OBJECTS];
+static short sorted_citems[NUM_OBJECTS];
 
 #define CATALOGUE_MAGICAL 1
 #define CATALOGUE_CLERICAL 2
 
-STATIC_OVL void
-print_catalogue(datawin, obj, objectclass, cflags)
-winid datawin;
-struct obj* obj;
-int objectclass;
-uint64_t cflags;
+static void
+print_catalogue(winid datawin, struct obj *obj, int objectclass, uint64_t cflags)
 {
     short i, cnt = 0;
     char buf[BUFSZ];
@@ -4186,7 +4225,7 @@ uint64_t cflags;
         if ((cflags & CATALOGUE_CLERICAL) && index(magicschools, objects[i].oc_skill))
             continue;
 
-        if (obj && obj->cursed && (
+        if (obj && is_obj_cursed(obj) && (
             (i % 3) == (short)(obj->o_id % 3)
             || (((unsigned int)i + obj->o_id) % 7) == 0
             || (((unsigned int)i + obj->o_id + 1) % 11) == 0
@@ -4259,10 +4298,8 @@ uint64_t cflags;
     }
 }
 
-STATIC_OVL void
-print_artifact_catalogue(datawin, obj)
-winid datawin;
-struct obj* obj;
+static void
+print_artifact_catalogue(winid datawin, struct obj *obj)
 {
     short i, cnt = 0;
     char buf[BUFSZ];
@@ -4273,7 +4310,7 @@ struct obj* obj;
         if (artilist[i].aflags2 & AF2_NO_CATALOGUE)
             continue;
 
-        if (obj && obj->cursed && (
+        if (obj && is_obj_cursed(obj) && (
             (i % 3) == (short)(obj->o_id % 3)
             || (((unsigned int)i + obj->o_id) % 7) == 0
             || (((unsigned int)i + obj->o_id + 1) % 11) == 0
@@ -4306,10 +4343,12 @@ struct obj* obj;
     }
 }
 
-STATIC_OVL void
-print_mythic_power_catalogue(datawin, obj)
-winid datawin;
-struct obj* obj UNUSED; /* Could be used to check for cursed status etc. */
+/*
+ * Parameters:
+ *   obj: Could be used to check for cursed status etc.
+ */
+static void
+print_mythic_power_catalogue(winid datawin, struct obj* obj UNUSED)
 {
     int prefixcnt = 0;
     int suffixcnt = 0;
@@ -4388,8 +4427,7 @@ struct obj* obj UNUSED; /* Could be used to check for cursed status etc. */
 }
 
 void
-read_manual(obj)
-struct obj* obj;
+read_manual(struct obj *obj)
 {
     if (!obj)
         return;
@@ -4527,7 +4565,7 @@ struct obj* obj;
             putstr(datawin, ATR_INDENT_AT_PERIOD, "11. Celestial weapons can only be used by lawful characters, primordial weapons only by neutral characters, and infernal weapons only by chaotic characters.");
             break;
         case MANUAL_GRAY_STONES_101:
-            putstr(datawin, ATR_INDENT_AT_PERIOD, "1. You can identify any gem or stone by applying an uncursed or blessed touchstone (one of the gray stones) unto it.");
+            putstr(datawin, ATR_INDENT_AT_PERIOD, "1. You can identify any gem or stone by applying unto it a touchstone (one of the gray stones) that still has charges. Each identification uses one charge, and a cursed touchstone may shatter a gem instead.");
             putstr(datawin, ATR_INDENT_AT_PERIOD, "2. Beware of the cursed loadstone (one of the gray stones). It is cursed and you cannot drop it once you have picked it up. And it's very heavy.");
             putstr(datawin, ATR_INDENT_AT_PERIOD, "3. You can identify a loadstone by kicking it while on the floor. If it does not move, it is a loadstone.");
             putstr(datawin, ATR_INDENT_AT_PERIOD, "4. If you have unidentified gray stones in a container on the floor, you may pick it up and tip it so that its contents drop on the ground.");
@@ -4797,9 +4835,7 @@ struct obj* obj;
 }
 
 const char *
-lookup_novel(lookname, idx)
-const char *lookname;
-short* idx;
+lookup_novel(const char *lookname, short *idx)
 {
     short k;
     /* Take American or U.K. spelling of this one */
@@ -4822,9 +4858,7 @@ short* idx;
 }
 
 const char*
-lookup_manual(lookname, idx)
-const char* lookname;
-short* idx;
+lookup_manual(const char *lookname, short *idx)
 {
     short k;
     for (k = 0; k < SIZE(manual_names); ++k) {
@@ -4842,10 +4876,109 @@ short* idx;
     return (const char*)0;
 }
 
+/*
+ * Produce a possessive phrase from a name string and a noun.
+ *
+ * For normal names:      "the goblin's hand"
+ * For polymorphed names: "the hand of the chameleon imitating a goblin"
+ * For pronouns:          "Your hand", "His hand", etc.
+ *
+ * name   - the name/pronoun (e.g. from mon_nam(), Monnam(), or "Your")
+ * noun   - the thing possessed (e.g. "hand", "body", "long sword")
+ * alt_of - if non-NULL, replaces " of " for the polymorphed/pronoun case
+ *          (e.g. "wielded by" => "the long sword wielded by ...")
+ *
+ * Returns: pointer to a nextmbuf() rotating buffer.
+ */
+char *
+name_possessive_ex(const char *name, const char *noun, boolean capitalize, const char *alt_of)
+{
+    char *buf = nextmbuf();
+    if (!name || !*name) {
+        Strcpy(buf, noun ? noun : "");
+        if (capitalize && *buf)
+            *buf = highc(*buf);
+        return buf;
+    }
+    if (!noun || !*noun) {
+        Strcpy(buf, s_suffix(name));
+        if (capitalize)
+            *buf = highc(*buf);
+        return buf;
+    }
+
+    /* Check for pronoun inputs */
+    size_t namelen = strlen(name);
+    if (namelen <= 4)
+    {
+        /* Possessive adjectives: already possessive, just concatenate */
+        if (!strcmpi(name, "your") || !strcmpi(name, "his")
+            || !strcmpi(name, "her") || !strcmpi(name, "my")
+            || !strcmpi(name, "its") || !strcmpi(name, "our")) 
+        {
+            Sprintf(buf, "%s %s", name, noun);
+            if (capitalize)
+                *buf = highc(*buf);
+            return buf;
+        }
+
+        /* Subject pronouns: convert to possessive adjective */
+        const char* poss_adj = 0;
+        if (!strcmpi(name, "you"))
+            poss_adj = "your";
+        else if (!strcmpi(name, "he"))
+            poss_adj = "his";
+        else if (!strcmpi(name, "she"))
+            poss_adj = "her";
+        else if (!strcmpi(name, "it"))
+            poss_adj = "its";
+        else if (!strcmpi(name, "i"))
+            poss_adj = "my";
+        else if (!strcmpi(name, "we"))
+            poss_adj = "our";
+        else if (!strcmpi(name, "they"))
+            poss_adj = "their";
+
+        if (poss_adj)
+        {
+            Sprintf(buf, "%s %s", poss_adj, noun);
+            if (capitalize)
+                *buf = highc(*buf);
+            return buf;
+        }
+    }
+    else if (namelen == 5 && !strcmpi(name, "their"))
+    {
+        Sprintf(buf, "%s %s", name, noun);
+        if (capitalize)
+            *buf = highc(*buf);
+        return buf;
+    }
+
+    /* Check for "imitating" in the name */
+    if (strstr(name, " imitating ")) 
+    {
+        Sprintf(buf, "the %s %s %s", noun, alt_of ? alt_of : "of", name);
+        if (capitalize)
+            *buf = highc(*buf);
+        return buf;
+    }
+
+    /* Normal case: "the goblin's hand" */
+    Sprintf(buf, "%s %s", s_suffix(name), noun);
+    if (capitalize)
+        *buf = highc(*buf);
+    return buf;
+}
+
 void
-reset_doname(VOID_ARGS)
+reset_doname(void)
 {
     via_naming = 0;
+    getpos_area_shape = TARGETING_AREA_NONE;
+    getpos_area_radius = 0;
+    getpos_area_kind = TARGETING_AREA_KIND_HARMFUL;
+    getpos_area_flags = TARGETING_AREA_FLAGS_NONE;
 }
 
 /*do_name.c*/

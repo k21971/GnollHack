@@ -12,16 +12,16 @@
  */
 #include "hack.h"
 
-STATIC_DCL void FDECL(give_may_advance_msg, (int));
-STATIC_DCL boolean FDECL(could_advance, (int));
-STATIC_DCL boolean FDECL(peaked_skill, (int));
-STATIC_DCL int FDECL(slots_required, (int));
-STATIC_DCL int FDECL(slots_required_core, (int, int));
-STATIC_DCL void FDECL(skill_advance, (int));
-STATIC_DCL void FDECL(open_skill_cmd_menu, (int, BOOLEAN_P));
-STATIC_DCL void FDECL(doskilldescription, (int));
-STATIC_DCL const char* FDECL(get_skill_range_name, (int, BOOLEAN_P));
-STATIC_DCL int FDECL(adjust_skill_level, (enum p_skills, int));
+static void give_may_advance_msg(int);
+static boolean could_advance(int);
+static boolean peaked_skill(int);
+static int slots_required(int);
+static int slots_required_core(int, int);
+static void skill_advance(int);
+static void open_skill_cmd_menu(int, boolean);
+static void doskilldescription(int);
+static const char* get_skill_range_name(int, boolean);
+static int adjust_skill_level(enum p_skills, int);
 
 /* Categories whose names don't come from OBJ_NAME(objects[type])
  */
@@ -98,12 +98,11 @@ NEARDATA const char* const odd_skill_names_plural[NUM_PN_CATEGORIES] = {
                : odd_skill_names_plural[-skill_names_indices[type]])
 
 
-STATIC_VAR NEARDATA const char kebabable[] = { S_XORN, S_DRAGON, S_JABBERWOCK,
+static NEARDATA const char kebabable[] = { S_XORN, S_DRAGON, S_JABBERWOCK,
                                            S_NAGA, S_GIANT,  '\0' };
 
-STATIC_OVL void
-give_may_advance_msg(skill)
-int skill;
+static void
+give_may_advance_msg(int skill)
 {
     play_sfx_sound(SFX_GAIN_SKILL);
 
@@ -115,8 +114,7 @@ int skill;
 }
 
 const char*
-get_skill_name(skill_id)
-int skill_id;
+get_skill_name(int skill_id)
 {
     int absid = abs(skill_id);
     if (absid >= P_NUM_SKILLS)
@@ -126,8 +124,7 @@ int skill_id;
 }
 
 const char*
-get_skill_plural_name(skill_id)
-int skill_id;
+get_skill_plural_name(int skill_id)
 {
     int absid = abs(skill_id);
     if (absid >= P_NUM_SKILLS)
@@ -137,8 +134,7 @@ int skill_id;
 }
 
 const char*
-otyp_weapon_skill_name(otyp)
-int otyp;
+otyp_weapon_skill_name(int otyp)
 {
     schar type = objects[otyp].oc_skill;
     int skill = ((type < 0) ? -type : type);
@@ -147,8 +143,7 @@ int otyp;
 }
 
 const char*
-weapon_skill_name(obj)
-struct obj* obj;
+weapon_skill_name(struct obj *obj)
 {
     if (!obj)
         return "";
@@ -162,8 +157,7 @@ struct obj* obj;
    mostly used to shorten "you drop your <weapon>" messages when slippery
    fingers or polymorph causes hero to involuntarily drop wielded weapon(s) */
 const char *
-weapon_descr(obj)
-struct obj *obj;
+weapon_descr(struct obj *obj)
 {
     if (!obj)
         return empty_string;
@@ -244,9 +238,7 @@ struct obj *obj;
 }
 
 int
-weapon_range(ammo, launcher)
-struct obj* ammo;
-struct obj* launcher;
+weapon_range(struct obj *ammo, struct obj *launcher)
 {
     if (!ammo && !launcher)
         return 0;
@@ -255,10 +247,7 @@ struct obj* launcher;
 }
 
 int
-m_weapon_range(mtmp, ammo, launcher)
-struct monst* mtmp;
-struct obj* ammo;
-struct obj* launcher;
+m_weapon_range(struct monst *mtmp, struct obj *ammo, struct obj *launcher)
 {
     if (!mtmp)
         return 0;
@@ -343,14 +332,14 @@ struct obj* launcher;
 }
 
 /*
+ * Parameters:
+ *   use_type: 0 = Melee weapon (full enchantment bonuses), 1 = thrown weapon or missile (half, +1 damage has priority), 2 = launcher (half, +1 to-hit has priority)
+ */
+/*
  *      weapon_to_hit_value returns an integer representing the "to hit" bonuses
  *      of "otmp" against the monster.
  */
-int basehitval(otmp, mon, mattacker, use_type)
-struct obj* otmp;
-struct monst* mon;
-struct monst* mattacker;
-int use_type; // OBSOLETE: /* 0 = Melee weapon (full enchantment bonuses), 1 = thrown weapon or missile (half, +1 damage has priority), 2 = launcher (half, +1 to-hit has priority) */
+int basehitval(struct obj *otmp, struct monst *mon, struct monst *mattacker, int use_type)
 {
     if (!otmp || !mon)
         return 0;
@@ -375,7 +364,7 @@ int use_type; // OBSOLETE: /* 0 = Melee weapon (full enchantment bonuses), 1 = t
         applicable_enchantment = (applicable_enchantment + 1 * sgn(applicable_enchantment)) / 2;
 #endif
 
-    if(mattacker && cursed_items_are_positive_mon(mattacker) && otmp->cursed)
+    if(mattacker && cursed_items_are_positive_mon(mattacker) && is_obj_cursed(otmp))
     { 
         if (Is_weapon || Is_worn_gauntlets || Is_worn_boots)
         {
@@ -399,11 +388,7 @@ int use_type; // OBSOLETE: /* 0 = Melee weapon (full enchantment bonuses), 1 = t
 }
 
 int
-weapon_to_hit_value(otmp, mon, mattacker, use_type)
-struct obj *otmp;
-struct monst *mon;
-struct monst* mattacker;
-int use_type;
+weapon_to_hit_value(struct obj *otmp, struct monst *mon, struct monst *mattacker, int use_type)
 {
     int tmp = 0;
     struct permonst *ptr = mon->data;
@@ -413,7 +398,7 @@ int use_type;
     /* Put weapon vs. monster type "to hit" bonuses in below: */
 
     /* Blessed weapons, gloves, and boots used against undead or demons */
-    if ((is_weapon(otmp) || is_gloves(otmp) || is_boots(otmp)) && otmp->blessed
+    if ((is_weapon(otmp) || is_gloves(otmp) || is_boots(otmp)) && is_obj_blessed(otmp)
         && (is_demon(ptr) || is_undead(ptr) || is_vampshifter(mon)))
         tmp += 2;
 
@@ -463,15 +448,15 @@ int use_type;
  */
 
 /*
+ * Parameters:
+ *   use_type: 0 = Melee weapon (full enchantment bonuses), 1 = thrown weapon or missile (half, +1 damage has priority), 2 = launcher (half, +1 to-hit has priority)
+ */
+/*
  *      weapon_dmg_value returns an integer representing the damage bonuses
  *      of "otmp" against the monster.
  */
 int
-weapon_dmg_value(otmp, mon, mattacker, use_type)
-struct obj *otmp;
-struct monst *mon;
-struct monst* mattacker;
-int use_type; //OBSOLETE /* 0 = Melee weapon (full enchantment bonuses), 1 = thrown weapon or missile (half, +1 damage has priority), 2 = launcher (half, +1 to-hit has priority) */
+weapon_dmg_value(struct obj *otmp, struct monst *mon, struct monst *mattacker, int use_type)
 {
     if (!otmp || !mon)
         return 0;
@@ -542,7 +527,7 @@ int use_type; //OBSOLETE /* 0 = Melee weapon (full enchantment bonuses), 1 = thr
                 applicable_enchantment = (applicable_enchantment + 0) / 2;
 #endif
 
-            if (mattacker && cursed_items_are_positive_mon(mattacker) && otmp->cursed)
+            if (mattacker && cursed_items_are_positive_mon(mattacker) && is_obj_cursed(otmp))
             {
                 tmp2 += abs(applicable_enchantment);
                 if (has_obj_mythic_great_damage(otmp))
@@ -585,7 +570,7 @@ int use_type; //OBSOLETE /* 0 = Melee weapon (full enchantment bonuses), 1 = thr
     if (otmp->material <= MAT_LEATHER && thick_skinned(ptr))
         /* thick skinned/scaled creatures don't feel it */
         tmp = 0;
-    if (is_shade(ptr) && !shade_glare(otmp))
+    if (is_shade(ptr) && !shade_glare(otmp, mon))
         tmp = 0;
 
     /* "very heavy iron ball"; weight increase is in increments */
@@ -608,15 +593,15 @@ int use_type; //OBSOLETE /* 0 = Melee weapon (full enchantment bonuses), 1 = thr
     {
         int bonus = 0;
 
-        if (otmp->blessed && mon_hates_blessed(mon))
+        if (is_obj_blessed(otmp) && mon_hates_blessed(mon))
             bonus += rnd(4);
-        if (otmp->cursed && mon_hates_cursed(mon))
+        if (is_obj_cursed(otmp) && mon_hates_cursed(mon))
             bonus += rnd(4);
         if ((is_axe(otmp) || is_saw(otmp)) && is_wooden(ptr))
             bonus += rnd(8);
         if (obj_counts_as_silver(otmp) && mon_hates_silver(mon))
             bonus += rnd(20);
-        if ((artifact_light(otmp) || obj_shines_magical_light(otmp) || has_obj_mythic_magical_light(otmp)) && otmp->lamplit && mon_hates_light(mon))
+        if ((artifact_light(otmp) || obj_shines_magical_light(otmp) || has_obj_mythic_magical_light(otmp)) && is_obj_lamplit(otmp) && mon_hates_light(mon))
             bonus += rnd(20);
 
         /* if the weapon is going to get a double damage bonus, adjust
@@ -652,11 +637,7 @@ int use_type; //OBSOLETE /* 0 = Melee weapon (full enchantment bonuses), 1 = thr
 
 
 int
-weapon_total_dmg_value(otmp, mon, mattacker, use_type)
-struct obj* otmp;
-struct monst* mon;
-struct monst* mattacker;
-int use_type;
+weapon_total_dmg_value(struct obj *otmp, struct monst *mon, struct monst *mattacker, int use_type)
 {
     int basedmg = weapon_dmg_value(otmp, mon, mattacker, use_type);
     int edmg = weapon_extra_dmg_value(otmp, mon, mattacker, basedmg);
@@ -665,9 +646,7 @@ int use_type;
 }
 
 int
-get_critical_strike_percentage_chance(weapon, mon, mattacker)
-struct obj* weapon;
-struct monst *mon, *mattacker;
+get_critical_strike_percentage_chance(struct obj *weapon, struct monst *mon, struct monst *mattacker)
 {
     if (!mon || !mattacker)
     {
@@ -683,11 +662,7 @@ struct monst *mon, *mattacker;
 }
 
 int
-weapon_extra_dmg_value(otmp, mon, mattacker, basedmg)
-struct obj* otmp;
-struct monst* mon;
-struct monst* mattacker;
-int basedmg;
+weapon_extra_dmg_value(struct obj *otmp, struct monst *mon, struct monst *mattacker, int basedmg)
 {
     if (!otmp || !mon)
         return 0;
@@ -759,10 +734,7 @@ int basedmg;
 }
 
 boolean
-eligible_for_extra_damage(otmp, mon, mattacker)
-struct obj* otmp;
-struct monst* mon;
-struct monst* mattacker;
+eligible_for_extra_damage(struct obj *otmp, struct monst *mon, struct monst *mattacker)
 {
     int otyp = otmp->otyp;
     struct permonst* ptr = mon->data;
@@ -787,14 +759,14 @@ struct monst* mattacker;
         return FALSE;
 }
 
+/*
+ * Parameters:
+ *   silverhit_p: output flag mask for silver bonus
+ */
 /* check whether blessed and/or silver damage applies for *non-weapon* hit;
    return value is the amount of the extra damage */
 int
-special_dmgval(magr, mdef, armask, silverhit_p)
-struct monst *magr, *mdef;
-int64_t armask; /* armor mask, multiple bits accepted for W_ARMC|W_ARM|W_ARMU
-              * or W_ARMG|W_RINGL|W_RINGR only */
-int64_t *silverhit_p; /* output flag mask for silver bonus */
+special_dmgval(struct monst *magr, struct monst *mdef, int64_t armask, int64_t *silverhit_p)
 {
     struct obj *obj;
     struct permonst *ptr = mdef->data;
@@ -836,7 +808,7 @@ int64_t *silverhit_p; /* output flag mask for silver bonus */
 
     if (obj) 
     {
-        if (obj->blessed
+        if (is_obj_blessed(obj)
             && (is_undead(ptr) || is_demon(ptr) || is_vampshifter(mdef)))
             bonus += rnd(4);
         /* the only silver armor is shield of reflection (silver dragon
@@ -882,10 +854,7 @@ int64_t *silverhit_p; /* output flag mask for silver bonus */
 /* give a "silver <item> sears <target>" message;
    not used for weapon hit, so we only handle rings */
 void
-silver_sears(magr, mdef, silverhit)
-struct monst *magr UNUSED;
-struct monst *mdef;
-int64_t silverhit;
+silver_sears(struct monst *magr UNUSED, struct monst *mdef, int64_t silverhit)
 {
     char rings[20]; /* plenty of room for "rings" */
     int ltyp = ((uleft && (silverhit & W_RINGL) != 0L)
@@ -893,10 +862,10 @@ int64_t silverhit;
         rtyp = ((uright && (silverhit & W_RINGR) != 0L)
                 ? uright->otyp : STRANGE_OBJECT);
     boolean both,
-        l_ag = ((ltyp != STRANGE_OBJECT && uleft ? obj_counts_as_silver(uleft) : objects[ltyp].oc_material == MAT_SILVER) && uleft && uleft->dknown),
-        r_ag = ((rtyp != STRANGE_OBJECT && uright ? obj_counts_as_silver(uright) : objects[rtyp].oc_material == MAT_SILVER) && uright && uright->dknown),
-        really_l_ag = ((ltyp != STRANGE_OBJECT && uleft ? uleft->material == MAT_SILVER : objects[ltyp].oc_material == MAT_SILVER) && uleft && uleft->dknown),
-        really_r_ag = ((rtyp != STRANGE_OBJECT && uright ? uright->material == MAT_SILVER : objects[rtyp].oc_material == MAT_SILVER) && uright && uright->dknown);
+        l_ag = ((ltyp != STRANGE_OBJECT && uleft ? obj_counts_as_silver(uleft) : objects[ltyp].oc_material == MAT_SILVER) && uleft && is_obj_dknown(uleft)),
+        r_ag = ((rtyp != STRANGE_OBJECT && uright ? obj_counts_as_silver(uright) : objects[rtyp].oc_material == MAT_SILVER) && uright && is_obj_dknown(uright)),
+        really_l_ag = ((ltyp != STRANGE_OBJECT && uleft ? uleft->material == MAT_SILVER : objects[ltyp].oc_material == MAT_SILVER) && uleft && is_obj_dknown(uleft)),
+        really_r_ag = ((rtyp != STRANGE_OBJECT && uright ? uright->material == MAT_SILVER : objects[rtyp].oc_material == MAT_SILVER) && uright && is_obj_dknown(uright));
 
     if ((silverhit & (W_RINGL | W_RINGR)) != 0L) 
     {
@@ -906,7 +875,7 @@ int64_t silverhit;
            and both known; singular if multi_claw (where one of ltyp or
            rtyp will always be STRANGE_OBJECT) even if both rings are known
            silver [see hmonas(uhitm.c) for explanation of 'multi_claw'] */
-        both = ((ltyp == rtyp && uleft && uright && uleft->dknown == uright->dknown)
+        both = ((ltyp == rtyp && uleft && uright && is_obj_dknown(uleft) == is_obj_dknown(uright))
                 || (l_ag && r_ag));
         Sprintf(rings, "ring%s", both ? "s" : "");
         Your("%s%s %s %s!",
@@ -918,13 +887,13 @@ int64_t silverhit;
     }
 }
 
-STATIC_DCL struct obj *FDECL(oselect, (struct monst *, int));
-STATIC_DCL struct obj* FDECL(oselect_with_best_exceptionality, (struct monst*, int));
-STATIC_DCL struct obj* FDECL(oselect_with_best_bounded_exceptionality, (struct monst*, int, int, int));
-//STATIC_DCL struct obj* FDECL(oskillselect_with_best_exceptionality, (struct monst*, SCHAR_P));
-STATIC_DCL struct obj* FDECL(oskillselect_with_best_bounded_exceptionality, (struct monst*, SCHAR_P, int, int));
-STATIC_DCL struct obj* FDECL(oselect_with_exceptionality, (struct monst*, int, int));
-STATIC_DCL struct obj* FDECL(oskillselect_with_exceptionality, (struct monst*, SCHAR_P, int));
+static struct obj *oselect(struct monst *, int);
+static struct obj* oselect_with_best_exceptionality(struct monst*, int);
+static struct obj* oselect_with_best_bounded_exceptionality(struct monst*, int, int, int);
+//static struct obj* oskillselect_with_best_exceptionality(struct monst*, schar);
+static struct obj* oskillselect_with_best_bounded_exceptionality(struct monst*, schar, int, int);
+static struct obj* oselect_with_exceptionality(struct monst*, int, int);
+static struct obj* oskillselect_with_exceptionality(struct monst*, schar, int);
 #define Oselect(x)                      \
     if ((otmp = oselect(mtmp, x)) != 0) \
         return otmp;
@@ -933,18 +902,14 @@ STATIC_DCL struct obj* FDECL(oskillselect_with_exceptionality, (struct monst*, S
     if ((otmp = oselect_with_exceptionality(mtmp, x, e)) != 0) \
         return otmp;
 
-STATIC_OVL struct obj*
-oselect(mtmp, otyp)
-struct monst* mtmp;
-int otyp;
+static struct obj*
+oselect(struct monst *mtmp, int otyp)
 {
     return oselect_with_exceptionality(mtmp, otyp, -1);
 }
 
-STATIC_OVL struct obj *
-oselect_with_exceptionality(mtmp, otyp, exceptionality)
-struct monst *mtmp;
-int otyp, exceptionality;
+static struct obj *
+oselect_with_exceptionality(struct monst *mtmp, int otyp, int exceptionality)
 {
     struct obj *otmp;
 
@@ -963,11 +928,8 @@ int otyp, exceptionality;
     return (struct obj *) 0;
 }
 
-STATIC_OVL struct obj*
-oskillselect_with_exceptionality(mtmp, oskill, exceptionality)
-struct monst* mtmp;
-schar oskill;
-int exceptionality;
+static struct obj*
+oskillselect_with_exceptionality(struct monst *mtmp, schar oskill, int exceptionality)
 {
     struct obj* otmp;
 
@@ -983,10 +945,8 @@ int exceptionality;
     return (struct obj*)0;
 }
 
-STATIC_OVL struct obj*
-oselect_with_best_bounded_exceptionality(mtmp, otyp, lowestexc, highestexc)
-struct monst* mtmp;
-int otyp, lowestexc, highestexc;
+static struct obj*
+oselect_with_best_bounded_exceptionality(struct monst *mtmp, int otyp, int lowestexc, int highestexc)
 {
     if (!mtmp->minvent)
         return (struct obj*)0;
@@ -1002,10 +962,8 @@ int otyp, lowestexc, highestexc;
     return (struct obj*)0;
 }
 
-STATIC_OVL struct obj*
-oselect_with_best_exceptionality(mtmp, otyp)
-struct monst* mtmp;
-int otyp;
+static struct obj*
+oselect_with_best_exceptionality(struct monst *mtmp, int otyp)
 {
     if (!mtmp->minvent)
         return (struct obj*)0;
@@ -1025,11 +983,8 @@ int otyp;
     return oselect_with_best_bounded_exceptionality(mtmp, otyp, lowestexc, highestexc);
 }
 
-STATIC_OVL struct obj*
-oskillselect_with_best_bounded_exceptionality(mtmp, oskill, lowestexc, highestexc)
-struct monst* mtmp;
-schar oskill;
-int lowestexc, highestexc;
+static struct obj*
+oskillselect_with_best_bounded_exceptionality(struct monst *mtmp, schar oskill, int lowestexc, int highestexc)
 {
     if (!mtmp->minvent)
         return (struct obj*)0;
@@ -1046,10 +1001,8 @@ int lowestexc, highestexc;
 }
 
 #if 0
-STATIC_OVL struct obj*
-oskillselect_with_best_exceptionality(mtmp, oskill)
-struct monst* mtmp;
-schar oskill;
+static struct obj*
+oskillselect_with_best_exceptionality(struct monst *mtmp, schar oskill)
 {
     if (!mtmp->minvent)
         return (struct obj*)0;
@@ -1071,7 +1024,7 @@ schar oskill;
 #endif
 
 /* TODO: have monsters use aklys' throw-and-return */
-STATIC_VAR NEARDATA const int rwep[] = {
+static NEARDATA const int rwep[] = {
     DWARVISH_SPEAR, ELVEN_SPEAR, SPEAR, ORCISH_SPEAR, JAVELIN,
     SHURIKEN, YA, ELVEN_ARROW, ARROW, ORCISH_ARROW,
     CROSSBOW_BOLT, GNOLLISH_QUARREL, 
@@ -1081,27 +1034,26 @@ STATIC_VAR NEARDATA const int rwep[] = {
     /* BOOMERANG, */ CREAM_PIE
 };
 
-STATIC_VAR NEARDATA const int pwep[] = { HALBERD,  BARDICHE, SPETUM,
+static NEARDATA const int pwep[] = { HALBERD,  BARDICHE, SPETUM,
                                      BILL_GUISARME, VOULGE,   RANSEUR,
                                      GUISARME,      GLAIVE,   LUCERN_HAMMER,
                                      BEC_DE_CORBIN, FAUCHARD, PARTISAN,
                                      LANCE };
 
-STATIC_VAR struct obj *propellor;
+static struct obj *propellor;
 
 /* select a ranged weapon for the monster */
 struct obj *
-select_rwep(mtmp)
-register struct monst *mtmp;
+select_rwep(struct monst *mtmp)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     struct obj *mwep;
     boolean mweponly;
     int i;
 
     char mlet = mtmp->data->mlet;
 
-    propellor = (struct obj *) &zeroobj;
+    propellor = &naughtobj;
     Oselect(EGG);      /* cockatrice egg */
     if (mlet == S_KOP) /* pies are first choice for Kops */
         Oselect(CREAM_PIE);
@@ -1164,7 +1116,7 @@ register struct monst *mtmp;
             { /* propellor */
                 for (otmp = mtmp->minvent; otmp; otmp = otmp->nobj)
                     if (otmp->oclass == GEM_CLASS
-                        && (!(objects[otmp->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) || !otmp->cursed))
+                        && (!(objects[otmp->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) || !is_obj_cursed(otmp)))
                     {
                         propellor = otmp2;
                         return otmp;
@@ -1172,7 +1124,7 @@ register struct monst *mtmp;
             }
 
             /* KMH -- This belongs here so darts will work */
-            propellor = (struct obj*)&zeroobj;
+            propellor = &naughtobj;
 
             prop = objects[rwep[i]].oc_skill;
             if (prop < 0) 
@@ -1246,7 +1198,7 @@ register struct monst *mtmp;
                     propellor = 0;
             }
             /* propellor = obj, propellor to use
-             * propellor = &zeroobj, doesn't need a propellor
+             * propellor = &naughtobj, doesn't need a propellor
              * propellor = 0, needed one and didn't have one
              */
             if (propellor != 0) 
@@ -1278,7 +1230,7 @@ register struct monst *mtmp;
                     {
                         for (otmp = mtmp->minvent; otmp; otmp = otmp->nobj)
                         {
-                            if ((objects[otmp->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && !otmp->cursed && otmp->exceptionality == (uchar)exc && !inappropriate_exceptionality(mtmp, otmp))
+                            if ((objects[otmp->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && !is_obj_cursed(otmp) && otmp->exceptionality == (uchar)exc && !inappropriate_exceptionality(mtmp, otmp))
                                 return otmp;
                         }
                     }
@@ -1292,8 +1244,7 @@ register struct monst *mtmp;
 
 /* is 'obj' a type of weapon that any monster knows how to throw? */
 boolean
-monmightthrowwep(obj)
-struct obj *obj;
+monmightthrowwep(struct obj *obj)
 {
     short idx;
 
@@ -1304,7 +1255,7 @@ struct obj *obj;
 }
 
 /* Weapons in order of preference */
-STATIC_VAR const NEARDATA short hwep[] = 
+static const NEARDATA short hwep[] = 
 {
     BLACK_BLADE_OF_DISINTEGRATION, GLASS_SWORD, SWORD_OF_NINE_LIVES_STEALING, WRAITHBLADE,
     TSURUGI, RUNESWORD, RUNED_FLAIL, HEAVENLY_OAK_MACE,
@@ -1328,13 +1279,10 @@ STATIC_VAR const NEARDATA short hwep[] =
 
 /* select a hand to hand weapon for the monster */
 struct obj *
-select_hwep(mtmp, poleok, tx, ty)
-register struct monst *mtmp;
-boolean poleok;
-xchar tx, ty;
+select_hwep(struct monst *mtmp, boolean poleok, xchar tx, xchar ty)
 {
-    register struct obj *otmp;
-    register int i;
+    struct obj *otmp;
+    int i;
     boolean strong = (strongmonst(mtmp->data) || mtmp->data->str >= 10);
     boolean wearing_shield = (mtmp->worn_item_flags & W_ARMS) != 0;
 
@@ -1401,11 +1349,9 @@ xchar tx, ty;
 
 /* select a nth suitable hand to hand weapon for the marilith */
 struct obj*
-select_multiweapon_nth_hwep(mtmp, handindex)
-register struct monst* mtmp;
-int handindex;
+select_multiweapon_nth_hwep(struct monst *mtmp, int handindex)
 {
-    register struct obj* otmp;
+    struct obj* otmp;
     //boolean strong = (strongmonst(mtmp->data) || mtmp->data->str >= 13);
     boolean wearing_shield = (mtmp->worn_item_flags & W_ARMS) != 0;
     int weaponindex = 1; //Start with second hand, if free
@@ -1450,9 +1396,7 @@ int handindex;
  * otherwise never unwield stuff on their own.  Might print message.
  */
 void
-possibly_unwield(mon, polyspot)
-struct monst *mon;
-boolean polyspot;
+possibly_unwield(struct monst *mon, boolean polyspot)
 {
     struct obj *obj, *mw_tmp;
 
@@ -1510,10 +1454,7 @@ boolean polyspot;
  * Returns 1 if the monster took time to do it, 0 if it did not.
  */
 int
-mon_wield_item(mon, verbose_fail, tx, ty)
-register struct monst *mon;
-boolean verbose_fail;
-xchar tx, ty;
+mon_wield_item(struct monst *mon, boolean verbose_fail, xchar tx, xchar ty)
 {
     if (!mon)
         return 0;
@@ -1572,7 +1513,7 @@ xchar tx, ty;
                    mon_nam(mon));
         return 0;
     }
-    if (obj && obj != &zeroobj) 
+    if (obj && obj != &naughtobj)
     {
         struct obj *mw_tmp = MON_WEP(mon);
 
@@ -1609,8 +1550,9 @@ xchar tx, ty;
 
                 if (obj->otyp == PICK_AXE) 
                 {
-                    pline("Since %s weapon%s %s,", s_suffix(mon_nam(mon)),
-                          plur(mw_tmp->quan), welded_buf);
+                    pline("Since %s %s,", 
+                        mon_nam_possessive_ex(mon, mw_tmp->quan == 1 ? "weapon" : "weapons", "wielded by"),
+                        welded_buf);
                     pline("%s cannot wield that %s.", mon_nam(mon),
                           xname(obj));
                 }
@@ -1619,7 +1561,7 @@ xchar tx, ty;
                     pline("%s tries to wield %s.", Monnam(mon), acxname(obj));
                     pline("%s %s!", Yname2(mw_tmp), welded_buf);
                 }
-                mw_tmp->bknown = 1;
+                set_obj_bknown(mw_tmp, 1);
             }
             mon->weapon_strategy = NO_WEAPON_WANTED;
             return 1;
@@ -1632,19 +1574,19 @@ xchar tx, ty;
             pline("%s wields %s!", Monnam(mon), acxname(obj));
             if (mwelded(mw_tmp, mon)) 
             {
-                pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s %s to %s %s!", Tobjnam(obj, "weld"),
+                pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s %s to %s!", Tobjnam(obj, "weld"),
                       is_plural(obj) ? "themselves" : "itself",
-                      s_suffix(mon_nam(mon)), mbodypart(mon, HAND));
-                obj->bknown = 1;
+                      mon_nam_possessive(mon, mbodypart(mon, HAND)));
+                set_obj_bknown(obj, 1);
             }
         }
-        if (obj && (artifact_light(obj) || has_obj_mythic_magical_light(obj) || (obj_shines_magical_light(obj) && !inappropriate_monster_character_type(mon, obj))) && !obj->lamplit) 
+        if (obj && (artifact_light(obj) || has_obj_mythic_magical_light(obj) || (obj_shines_magical_light(obj) && !inappropriate_monster_character_type(mon, obj))) && !is_obj_lamplit(obj)) 
         {
             begin_burn(obj, FALSE);
             if (canseemon(mon))
-                pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s in %s %s!", Tobjnam(obj, "shine"),
-                      arti_light_description(obj), s_suffix(mon_nam(mon)),
-                      mbodypart(mon, HAND));
+                pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s in %s!", Tobjnam(obj, "shine"),
+                      arti_light_description(obj),
+                      mon_nam_possessive(mon, mbodypart(mon, HAND)));
         }
         obj->owornmask = W_WEP;
         update_all_mon_statistics(mon, FALSE);
@@ -1660,8 +1602,7 @@ xchar tx, ty;
 
 /* force monster to stop wielding current weapon, if any */
 void
-mwepgone(mon)
-struct monst *mon;
+mwepgone(struct monst *mon)
 {
     struct obj *mwep = MON_WEP(mon);
 
@@ -1673,7 +1614,7 @@ struct monst *mon;
 
 /* attack bonus for strength & dexterity */
 int
-u_strdex_to_hit_bonus()
+u_strdex_to_hit_bonus(void)
 {
     int sbon = 0;
     int str = ACURR(A_STR), dex = ACURR(A_DEX);
@@ -1689,7 +1630,7 @@ u_strdex_to_hit_bonus()
 
 /* attack bonus for dexterity only for ranged*/
 int
-u_ranged_strdex_to_hit_bonus()
+u_ranged_strdex_to_hit_bonus(void)
 {
     int sbon = 0;
     int /*str = ACURR(A_STR),*/ dex = ACURR(A_DEX);
@@ -1700,15 +1641,12 @@ u_ranged_strdex_to_hit_bonus()
     return sbon;
 }
 
-int strength_tohit_bonus(str)
-int str;
+int strength_tohit_bonus(int str)
 {
     return (int)strength_tohit_bonus_core(str, FALSE);
 }
 
-double strength_tohit_bonus_core(str, is_average)
-int str;
-boolean is_average;
+double strength_tohit_bonus_core(int str, boolean is_average)
 {
     double sbon = 0;
     if (str <= 18)
@@ -1748,7 +1686,7 @@ boolean is_average;
 
 /* damage bonus for strength */
 int
-u_str_dmg_bonus()
+u_str_dmg_bonus(void)
 {
     int str = ACURR(A_STR);
 
@@ -1757,22 +1695,19 @@ u_str_dmg_bonus()
 
 /* damage bonus for strength for thrown weapons (bows get full strength)*/
 int
-u_thrown_str_dmg_bonus()
+u_thrown_str_dmg_bonus(void)
 {
     return u_str_dmg_bonus() / 2;
 }
 
 int
-strength_damage_bonus(str)
-int str;
+strength_damage_bonus(int str)
 {
     return (int)strength_damage_bonus_core(str, FALSE);
 }
 
 double
-strength_damage_bonus_core(str, is_average)
-int str;
-boolean is_average;
+strength_damage_bonus_core(int str, boolean is_average)
 {
     double sbon = 0;
     if (str <= 18)
@@ -1814,8 +1749,7 @@ boolean is_average;
 
 /* monster damage bonus for strength*/
 int
-m_str_dmg_bonus(mon)
-struct monst* mon;
+m_str_dmg_bonus(struct monst *mon)
 {
     int bonus = 0;
 
@@ -1830,8 +1764,7 @@ struct monst* mon;
 
 /* monster damage bonus for strength for throw weapons (bows get full damage bonus)*/
 int
-m_thrown_str_dmg_bonus(mon)
-struct monst* mon;
+m_thrown_str_dmg_bonus(struct monst *mon)
 {
     int bonus = 0;
 
@@ -1846,8 +1779,7 @@ struct monst* mon;
 
 /* monster to hit bonus for strength and dex*/
 int
-m_strdex_to_hit_bonus(mon)
-struct monst* mon;
+m_strdex_to_hit_bonus(struct monst *mon)
 {
     int bonus = 0;
 
@@ -1862,8 +1794,7 @@ struct monst* mon;
 
 /* monster to hit bonus for dex only for ranged*/
 int
-m_ranged_strdex_to_hit_bonus(mon)
-struct monst* mon;
+m_ranged_strdex_to_hit_bonus(struct monst *mon)
 {
     int bonus = 0;
 
@@ -1876,37 +1807,34 @@ struct monst* mon;
 }
 
 int
-dexterity_ac_bonus(dex)
-int dex;
+dexterity_ac_bonus(int dex)
 {
     return max(-3, (min(25, dex) - 8) / 2);
 }
 
-int dexterity_tohit_bonus(dex)
-int dex;
+int dexterity_tohit_bonus(int dex)
 {
     return max(-3, (min(25, dex) - 9) / 2);
 }
 
-int dexterity_ranged_tohit_bonus(dex)
-int dex;
+int dexterity_ranged_tohit_bonus(int dex)
 {
     return max(-6, (min(25, dex) - 9));
 }
 
-double constitution_hp_bonus(con)
-int con;
+double constitution_hp_bonus(int con)
 {
     return  max(-2.0, (double)(min(25, con) - 7) / 2.0);
 }
 
 
+/*
+ * Parameters:
+ *   amt: positive: new value; negative: increment by -amt; zero: no-op
+ */
 /* increase a towel's wetness */
 void
-wet_a_towel(obj, amt, verbose)
-struct obj *obj;
-int amt; /* positive: new value; negative: increment by -amt; zero: no-op */
-boolean verbose;
+wet_a_towel(struct obj *obj, int amt, boolean verbose)
 {
     int newspe = (amt <= 0) ? obj->special_quality - amt : amt;
 
@@ -1918,11 +1846,9 @@ boolean verbose;
                                      : (!obj->special_quality ? "wet" : "wetter");
 
             if (carried(obj))
-                pline("%s gets %s.", Yobjnam2(obj, (const char *) 0),
-                      wetness);
+                pline("%s gets %s.", Yobjnam2(obj, (const char *) 0), wetness);
             else if (mcarried(obj) && canseemon(obj->ocarry))
-                pline("%s %s gets %s.", s_suffix(Monnam(obj->ocarry)),
-                      xname(obj), wetness);
+                pline("%s gets %s.", Monnam_possessive_ex(obj->ocarry, xname(obj), obj->owornmask ?  "worn by" : "carried by"), wetness);
         }
     }
     obj->special_quality = min(newspe, 7);
@@ -1936,12 +1862,13 @@ boolean verbose;
     */
 }
 
+/*
+ * Parameters:
+ *   amt: positive: new value; negative: decrement by -amt; zero: no-op
+ */
 /* decrease a towel's wetness */
 void
-dry_a_towel(obj, amt, verbose)
-struct obj *obj;
-int amt; /* positive: new value; negative: decrement by -amt; zero: no-op */
-boolean verbose;
+dry_a_towel(struct obj *obj, int amt, boolean verbose)
 {
     int newspe = (amt <= 0) ? obj->special_quality + amt : amt;
 
@@ -1952,8 +1879,8 @@ boolean verbose;
                 pline("%s dries%s.", Yobjnam2(obj, (const char *) 0),
                       !newspe ? " out" : "");
             else if (mcarried(obj) && canseemon(obj->ocarry))
-                pline("%s %s drie%s.", s_suffix(Monnam(obj->ocarry)),
-                      xname(obj), !newspe ? " out" : "");
+                pline("%s dries%s.", Monnam_possessive_ex(obj->ocarry, xname(obj), obj->owornmask ? "worn by" : "carried by"),
+                      !newspe ? " out" : "");
         }
     }
     newspe = min(newspe, 7);
@@ -1969,8 +1896,7 @@ boolean verbose;
 }
 
 const char*
-skill_level_name_core(lvl)
-int lvl;
+skill_level_name_core(int lvl)
 {
     const char* ptr;
     switch (lvl) {
@@ -2001,12 +1927,13 @@ int lvl;
     return ptr;
 }
 
+/*
+ * Parameters:
+ *   style: 0 = normal, 1 = max, 2 = next level
+ */
 /* copy the skill level name into the given buffer */
 char *
-skill_level_name(skill, buf, style)
-int skill;
-char *buf;
-uchar style; /* 0 = normal, 1 = max, 2 = next level */
+skill_level_name(int skill, char *buf, uchar style)
 {
     int lvl = style == 1 ? P_MAX_SKILL_LEVEL(skill) : style == 2 ? min(P_MAX_SKILL_LEVEL(skill), P_SKILL_LEVEL(skill) + 1) : P_SKILL_LEVEL(skill);
     const char* ptr = skill_level_name_core(lvl);
@@ -2015,33 +1942,27 @@ uchar style; /* 0 = normal, 1 = max, 2 = next level */
 }
 
 const char *
-skill_name(skill, plural)
-int skill;
-boolean plural;
+skill_name(int skill, boolean plural)
 {
     return plural ? P_NAME_PLURAL(skill) : P_NAME(skill);
 }
 
 int
-limited_skill_level(skill, nextlevel, limit_by_twoweap)
-enum p_skills skill;
-boolean nextlevel, limit_by_twoweap;
+limited_skill_level(enum p_skills skill, boolean nextlevel, boolean limit_by_twoweap, boolean check_poly)
 {
     int res = P_SKILL_LEVEL(skill);
     if (nextlevel)
         res++;
 
     if (limit_by_twoweap && u.twoweap)
-        res = min(P_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT), res);
+        res = min(effective_twoweap_skill_level(check_poly), res);
 
     res = min(P_MAX_SKILL_LEVEL(skill), res);
     return res;
 }
 
-STATIC_OVL int
-adjust_skill_level(skill, undjusted_skill_level)
-enum p_skills skill;
-int undjusted_skill_level;
+static int
+adjust_skill_level(enum p_skills skill, int undjusted_skill_level)
 {
     int res = undjusted_skill_level;
     if (skill == P_BARE_HANDED_COMBAT)
@@ -2068,25 +1989,21 @@ int undjusted_skill_level;
 }
 
 int
-adjusted_limited_skill_level(skill, nextlevel, limit_by_twoweap)
-enum p_skills skill;
-boolean nextlevel, limit_by_twoweap;
+adjusted_limited_skill_level(enum p_skills skill, boolean nextlevel, boolean limit_by_twoweap, boolean check_poly)
 {
-    int res = limited_skill_level(skill, nextlevel, limit_by_twoweap);
+    int res = limited_skill_level(skill, nextlevel, limit_by_twoweap, check_poly);
     return adjust_skill_level(skill, res);
 }
 
 int
-adjusted_skill_level(skill)
-enum p_skills skill;
+adjusted_skill_level(enum p_skills skill)
 {
     int res = P_SKILL_LEVEL(skill);
     return adjust_skill_level(skill, res);
 }
 
 int
-two_handed_weapon_multishot_percentage_chance(skill_level)
-int skill_level;
+two_handed_weapon_multishot_percentage_chance(int skill_level)
 {
     int percentage = 0;
     switch (skill_level)
@@ -2114,8 +2031,7 @@ int skill_level;
 }
 
 int
-martial_arts_multishot_percentage_chance(skill_level)
-int skill_level;
+martial_arts_multishot_percentage_chance(int skill_level)
 {
     int percentage = 0;
     switch (skill_level)
@@ -2142,16 +2058,14 @@ int skill_level;
     return percentage;
 }
 
-STATIC_OVL int
-slots_required(skill)
-int skill;
+static int
+slots_required(int skill)
 {
     return slots_required_core(skill, 0);
 }
     /* return the # of slots required to advance the skill */
-STATIC_OVL int
-slots_required_core(skill, lvl)
-int skill, lvl;
+static int
+slots_required_core(int skill, int lvl)
 {
     int tmp = lvl > 0 ? lvl : P_SKILL_LEVEL(skill);
 
@@ -2205,8 +2119,7 @@ int skill, lvl;
 
 
 int
-practice_needed_to_advance(skill_id, skill_level)
-int skill_id, skill_level;
+practice_needed_to_advance(int skill_id, int skill_level)
 {
     int res = 0, i;
     switch (skill_id)
@@ -2230,9 +2143,7 @@ int skill_id, skill_level;
 
 /* return true if this skill can be advanced */
 boolean
-can_advance(skill, speedy)
-int skill;
-boolean speedy;
+can_advance(int skill, boolean speedy)
 {
     if (P_RESTRICTED(skill)
         || P_SKILL_LEVEL(skill) >= P_MAX_SKILL_LEVEL(skill)
@@ -2249,9 +2160,8 @@ boolean speedy;
 }
 
 /* return true if this skill could be advanced if more slots were available */
-STATIC_OVL boolean
-could_advance(skill)
-int skill;
+static boolean
+could_advance(int skill)
 {
     if (P_RESTRICTED(skill)
         || P_SKILL_LEVEL(skill) >= P_MAX_SKILL_LEVEL(skill)
@@ -2268,9 +2178,8 @@ int skill;
 
 /* return true if this skill has reached its maximum and there's been enough
    practice to become eligible for the next step if that had been possible */
-STATIC_OVL boolean
-peaked_skill(skill)
-int skill;
+static boolean
+peaked_skill(int skill)
 {
     if (P_RESTRICTED(skill))
         return FALSE;
@@ -2284,9 +2193,8 @@ int skill;
                          ));
 }
 
-STATIC_OVL void
-skill_advance(skill)
-int skill;
+static void
+skill_advance(int skill)
 {
     u.weapon_slots -= slots_required(skill);
     P_SKILL_LEVEL(skill)++;
@@ -2304,7 +2212,7 @@ int skill;
         bot();
     }
 
-    if (!u.uachieve.role_achievement &&
+    if (!is_uachieve_role_achievement() &&
         (
             (Role_if(PM_CAVEMAN) && skill == P_BLUDGEONING_WEAPON && P_SKILL_LEVEL(skill) == P_GRAND_MASTER)
             || (Role_if(PM_MONK) && skill == P_MARTIAL_ARTS && P_SKILL_LEVEL(skill) == P_GRAND_MASTER)
@@ -2313,7 +2221,7 @@ int skill;
             )
        )
     {
-        u.uachieve.role_achievement = 1;
+        set_uachieve_role_achievement(1);
         char abuf[BUFSZ];
         char* ra_desc = get_role_achievement_description(1);
         strcpy_capitalized_for_title(abuf, ra_desc);
@@ -2325,7 +2233,7 @@ int skill;
     update_can_advance_any_skill();
 }
 
-STATIC_VAR const struct skill_range {
+static const struct skill_range {
     short first, last;
     const char *name;
     const char* singular;
@@ -2338,7 +2246,7 @@ STATIC_VAR const struct skill_range {
 
 /* 'S' command  */
 int
-doskill()
+doskill(void)
 {
     if(iflags.skill_table_format)
         return enhance_weapon_skill();
@@ -2347,7 +2255,7 @@ doskill()
 }
 
 int
-doskill_core()
+doskill_core(void)
 {
     int pass, i, n;
     int color = CLR_WHITE;
@@ -2366,7 +2274,7 @@ doskill_core()
     do
     {
         win = create_nhwindow(NHW_MENU);
-        start_menu_ex(win, GHMENU_STYLE_SKILLS_ALTERNATE);
+        start_menu_style(win, GHMENU_STYLE_SKILLS_ALTERNATE);
 
         for (pass = 0; pass < SIZE(skill_ranges); pass++)
         {
@@ -2490,10 +2398,8 @@ doskill_core()
     return 0;
 }
 
-STATIC_OVL void
-open_skill_cmd_menu(skill_id, speedy)
-int skill_id;
-boolean speedy;
+static void
+open_skill_cmd_menu(int skill_id, boolean speedy)
 {
     int cmd_idx = 0;
     menu_item* pick_list = (menu_item*)0;
@@ -2522,7 +2428,7 @@ boolean speedy;
 
     any = zeroany;
     win = create_nhwindow_ex(NHW_MENU, GHWINDOW_STYLE_SKILL_COMMAND_MENU, GLYPH_SKILL_TILE_OFF + skill_id, createinfo);
-    start_menu_ex(win, GHMENU_STYLE_SKILL_COMMAND);
+    start_menu_style(win, GHMENU_STYLE_SKILL_COMMAND);
 
     /* Skill description */
     Strcpy(buf, "View skill information");
@@ -2658,9 +2564,8 @@ boolean speedy;
     }
 }
 
-STATIC_OVL void
-doskilldescription(skill_id)
-int skill_id;
+static void
+doskilldescription(int skill_id)
 {
     winid win = WIN_ERR;
     int glyph = GLYPH_SKILL_TILE_OFF + skill_id;
@@ -2809,9 +2714,9 @@ int skill_id;
             }
             else if (skill_id == P_MARTIAL_ARTS)
             {
-                int tohitbonus = weapon_skill_hit_bonus((struct obj*)0, skill_id, FALSE, FALSE, FALSE, lvl, FALSE, FALSE);
-                int dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, skill_id, FALSE, FALSE, FALSE, lvl, FALSE, FALSE);
-                int criticalhitpct = get_skill_critical_strike_chance(skill_id, FALSE, FALSE, lvl, FALSE, FALSE);
+                int tohitbonus = weapon_skill_hit_bonus((struct obj*)0, skill_id, FALSE, FALSE, FALSE, lvl, FALSE, FALSE, FALSE, FALSE);
+                int dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, skill_id, FALSE, FALSE, FALSE, lvl, FALSE, FALSE, FALSE, FALSE);
+                int criticalhitpct = get_skill_critical_strike_chance(skill_id, FALSE, FALSE, lvl, FALSE, FALSE, FALSE);
                 int multihitpct = martial_arts_multishot_percentage_chance(lvl);
                 Sprintf(hbuf, "%s%d", tohitbonus >= 0 ? "+" : "", tohitbonus);
                 Sprintf(dbuf, "%s%d", dmgbonus >= 0 ? "+" : "", dmgbonus);
@@ -2825,9 +2730,9 @@ int skill_id;
                 int tohitbonus, dmgbonus, criticalhitpct;
                 if (skill_id == P_BARE_HANDED_COMBAT && P_SKILL_LEVEL(P_BARE_HANDED_COMBAT) >= P_GRAND_MASTER && P_SKILL_LEVEL(P_MARTIAL_ARTS) > P_UNSKILLED)
                 {
-                    tohitbonus = weapon_skill_hit_bonus((struct obj*)0, P_MARTIAL_ARTS, FALSE, FALSE, FALSE, 0, FALSE, FALSE);
-                    dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, P_MARTIAL_ARTS, FALSE, FALSE, FALSE, 0, FALSE, FALSE);
-                    criticalhitpct = get_skill_critical_strike_chance(P_MARTIAL_ARTS, FALSE, FALSE, 0, FALSE, FALSE);
+                    tohitbonus = weapon_skill_hit_bonus((struct obj*)0, P_MARTIAL_ARTS, FALSE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                    dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, P_MARTIAL_ARTS, FALSE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                    criticalhitpct = get_skill_critical_strike_chance(P_MARTIAL_ARTS, FALSE, FALSE, 0, FALSE, FALSE, FALSE);
                     Sprintf(hbuf, "from Martial Arts %s%d", tohitbonus >= 0 ? "+" : "", tohitbonus);
                     Sprintf(dbuf, "from Martial Arts %s%d", dmgbonus >= 0 ? "+" : "", dmgbonus);
                     Sprintf(cbuf, "from Martial Arts %d%%", criticalhitpct);
@@ -2839,9 +2744,9 @@ int skill_id;
                 }
                 else
                 {
-                    tohitbonus = weapon_skill_hit_bonus((struct obj*)0, skill_id, FALSE, FALSE, FALSE, lvl, FALSE, FALSE);
-                    dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, skill_id, FALSE, FALSE, FALSE, lvl, FALSE, FALSE);
-                    criticalhitpct = get_skill_critical_strike_chance(skill_id, FALSE, FALSE, lvl, FALSE, FALSE);
+                    tohitbonus = weapon_skill_hit_bonus((struct obj*)0, skill_id, FALSE, FALSE, FALSE, lvl, FALSE, FALSE, FALSE, FALSE);
+                    dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, skill_id, FALSE, FALSE, FALSE, lvl, FALSE, FALSE, FALSE, FALSE);
+                    criticalhitpct = get_skill_critical_strike_chance(skill_id, FALSE, FALSE, lvl, FALSE, FALSE, FALSE);
                     Sprintf(hbuf, "%s%d", tohitbonus >= 0 ? "+" : "", tohitbonus);
                     Sprintf(dbuf, "%s%d", dmgbonus >= 0 ? "+" : "", dmgbonus);
                     Sprintf(cbuf, "%d%%", criticalhitpct);
@@ -2849,8 +2754,8 @@ int skill_id;
                     {
                     case P_THROWN_WEAPON:
                     {
-                        tohitbonus = weapon_skill_hit_bonus((struct obj*)0, P_NONE, FALSE, FALSE, 2, lvl, FALSE, TRUE);
-                        dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, P_NONE, FALSE, FALSE, 2, lvl, FALSE, TRUE);
+                        tohitbonus = weapon_skill_hit_bonus((struct obj*)0, P_NONE, FALSE, FALSE, 2, lvl, FALSE, TRUE, FALSE, FALSE);
+                        dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, P_NONE, FALSE, FALSE, 2, lvl, FALSE, TRUE, FALSE, FALSE);
                         int clvladj = max(-1, lvl - 2);
                         Sprintf(thbuf, "%s%d", tohitbonus >= 0 ? "+" : "", tohitbonus);
                         Sprintf(tdbuf, "%s%d", dmgbonus >= 0 ? "+" : "", dmgbonus);
@@ -3061,10 +2966,8 @@ int skill_id;
 
 }
 
-STATIC_OVL const char*
-get_skill_range_name(skill_id, singular)
-int skill_id;
-boolean singular;
+static const char*
+get_skill_range_name(int skill_id, boolean singular)
 {
     int i;
     for (i = 0; i < SIZE(skill_ranges); i++)
@@ -3087,7 +2990,7 @@ boolean singular;
  * others unselectable.
  */
 int
-enhance_weapon_skill()
+enhance_weapon_skill(void)
 {
     int pass, i, n, to_advance, eventually_advance, maxxed_cnt;
     size_t len, longest;
@@ -3124,7 +3027,7 @@ enhance_weapon_skill()
         }
 
         win = create_nhwindow(NHW_MENU);
-        start_menu_ex(win, GHMENU_STYLE_SKILLS);
+        start_menu_style(win, GHMENU_STYLE_SKILLS);
 
         /* start with a legend if any entries will be annotated
            with "*" or "#" below */
@@ -3485,10 +3388,10 @@ enhance_weapon_skill()
                     }
                     else if (i == P_MARTIAL_ARTS || i == P_TWO_HANDED_WEAPON)
                     {
-                        int tohitbonus = weapon_skill_hit_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE);
-                        int dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE);
-                        int multihitpct = i == P_TWO_HANDED_WEAPON ? two_handed_weapon_multishot_percentage_chance(limited_skill_level(i, FALSE, FALSE)) 
-                            : martial_arts_multishot_percentage_chance(limited_skill_level(i, FALSE, FALSE));
+                        int tohitbonus = weapon_skill_hit_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                        int dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                        int multihitpct = i == P_TWO_HANDED_WEAPON ? two_handed_weapon_multishot_percentage_chance(limited_skill_level(i, FALSE, FALSE, FALSE))
+                            : martial_arts_multishot_percentage_chance(limited_skill_level(i, FALSE, FALSE, FALSE));
                         char hbuf[BUFSZ];
                         char dbuf[BUFSZ];
                         char mbuf[BUFSZ];
@@ -3507,10 +3410,10 @@ enhance_weapon_skill()
 
                         if (can_advance(i, speedy) || could_advance(i))
                         {
-                            int tohitbonus2 = weapon_skill_hit_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE);
-                            int dmgbonus2 = weapon_skill_dmg_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE);
-                            int multihitpct2 = i == P_TWO_HANDED_WEAPON ? two_handed_weapon_multishot_percentage_chance(limited_skill_level(i, TRUE, FALSE)) 
-                                : martial_arts_multishot_percentage_chance(limited_skill_level(i, TRUE, FALSE));// min(P_MAX_SKILL_LEVEL(i), P_SKILL_LEVEL(i) + 1));
+                            int tohitbonus2 = weapon_skill_hit_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                            int dmgbonus2 = weapon_skill_dmg_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                            int multihitpct2 = i == P_TWO_HANDED_WEAPON ? two_handed_weapon_multishot_percentage_chance(limited_skill_level(i, TRUE, FALSE, FALSE))
+                                : martial_arts_multishot_percentage_chance(limited_skill_level(i, TRUE, FALSE, FALSE));// min(P_MAX_SKILL_LEVEL(i), P_SKILL_LEVEL(i) + 1));
                             char hbuf2[BUFSZ] = "";
                             char dbuf2[BUFSZ] = "";
                             char mbuf2[BUFSZ] = "";
@@ -3540,8 +3443,8 @@ enhance_weapon_skill()
                         switch (i)
                         {
                         case P_DIGGING:
-                            tohitbonus = weapon_skill_hit_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE);
-                            dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE);
+                            tohitbonus = weapon_skill_hit_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                            dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
                             criticalhitpct = digging_skill_speed_bonus(P_SKILL_LEVEL(i));
                             addplus = TRUE;
                             break;
@@ -3552,9 +3455,9 @@ enhance_weapon_skill()
                             addplus = TRUE;
                             break;
                         default:
-                            tohitbonus = weapon_skill_hit_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE);
-                            dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE);
-                            criticalhitpct = get_skill_critical_strike_chance(i, FALSE, FALSE, 0, FALSE, FALSE);
+                            tohitbonus = weapon_skill_hit_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                            dmgbonus = weapon_skill_dmg_bonus((struct obj*)0, i, FALSE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                            criticalhitpct = get_skill_critical_strike_chance(i, FALSE, FALSE, 0, FALSE, FALSE, FALSE);
                             break;
                         }
                         char hbuf[BUFSZ];
@@ -3564,7 +3467,7 @@ enhance_weapon_skill()
                         {
                             Sprintf(hbuf, "--");
                             Sprintf(dbuf, "--");
-                            criticalhitpct = get_skill_critical_strike_chance(P_MARTIAL_ARTS, FALSE, FALSE, 0, FALSE, FALSE);
+                            criticalhitpct = get_skill_critical_strike_chance(P_MARTIAL_ARTS, FALSE, FALSE, 0, FALSE, FALSE, FALSE);
                         }
                         else
                         {
@@ -3584,8 +3487,8 @@ enhance_weapon_skill()
                             switch (i)
                             {
                             case P_DIGGING:
-                                tohitbonus2 = weapon_skill_hit_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE);
-                                dmgbonus2 = weapon_skill_dmg_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE);
+                                tohitbonus2 = weapon_skill_hit_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                                dmgbonus2 = weapon_skill_dmg_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
                                 criticalhitpct2 = digging_skill_speed_bonus(nextlevel);
                                 addplus2 = TRUE;
                                 break;
@@ -3596,9 +3499,9 @@ enhance_weapon_skill()
                                 addplus2 = TRUE;
                                 break;
                             default:
-                                tohitbonus2 = weapon_skill_hit_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE);
-                                dmgbonus2 = weapon_skill_dmg_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE);
-                                criticalhitpct2 = get_skill_critical_strike_chance(i, TRUE, FALSE, 0, FALSE, FALSE);
+                                tohitbonus2 = weapon_skill_hit_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                                dmgbonus2 = weapon_skill_dmg_bonus((struct obj*)0, i, TRUE, FALSE, FALSE, 0, FALSE, FALSE, FALSE, FALSE);
+                                criticalhitpct2 = get_skill_critical_strike_chance(i, TRUE, FALSE, 0, FALSE, FALSE, FALSE);
                                 break;
                             }
 
@@ -3609,7 +3512,7 @@ enhance_weapon_skill()
                             {
                                 Sprintf(hbuf2, "--");
                                 Sprintf(dbuf2, "--");
-                                criticalhitpct2 = get_skill_critical_strike_chance(P_MARTIAL_ARTS, TRUE, FALSE, 0, FALSE, FALSE);
+                                criticalhitpct2 = get_skill_critical_strike_chance(P_MARTIAL_ARTS, TRUE, FALSE, 0, FALSE, FALSE, FALSE);
                             }
                             else
                             {
@@ -3711,7 +3614,7 @@ enhance_weapon_skill()
 }
 
 void
-update_can_advance_any_skill()
+update_can_advance_any_skill(void)
 {
     int i = 0;
     /* check for more skills able to advance, if so then .. */
@@ -3734,8 +3637,7 @@ update_can_advance_any_skill()
  * function may be called with with P_NONE.  Used in pray.c as well as below.
  */
 void
-unrestrict_weapon_skill(skill)
-enum p_skills skill;
+unrestrict_weapon_skill(enum p_skills skill)
 {
     if (skill < P_NUM_SKILLS) 
     {
@@ -3753,8 +3655,7 @@ enum p_skills skill;
 }
 
 void
-add_weapon_skill_maximum_by_one(skill)
-enum p_skills skill;
+add_weapon_skill_maximum_by_one(enum p_skills skill)
 {
     if (skill < P_NUM_SKILLS && P_MAX_SKILL_LEVEL(skill) < P_GRAND_MASTER)
     {
@@ -3768,9 +3669,7 @@ enum p_skills skill;
 }
 
 void
-use_skill(skill, degree)
-int skill;
-int degree;
+use_skill(int skill, int degree)
 {
     boolean advance_before;
 
@@ -3789,9 +3688,12 @@ int degree;
     }
 }
 
+/*
+ * Parameters:
+ *   n: number of slots to gain; normally one
+ */
 void
-add_weapon_skill(n)
-int n; /* number of slots to gain; normally one */
+add_weapon_skill(int n)
 {
     int i, before, after;
 
@@ -3812,9 +3714,12 @@ int n; /* number of slots to gain; normally one */
     update_can_advance_any_skill();
 }
 
+/*
+ * Parameters:
+ *   n: number of slots to lose; normally one
+ */
 void
-lose_weapon_skill(n)
-int n; /* number of slots to lose; normally one */
+lose_weapon_skill(int n)
 {
     int skill;
     boolean shield_or_dodge_lost = FALSE;
@@ -3852,8 +3757,7 @@ int n; /* number of slots to lose; normally one */
 }
 
 enum p_skills
-weapon_skill_type(obj)
-struct obj *obj;
+weapon_skill_type(struct obj *obj)
 {
     if (!obj || (is_gloves(obj) && (obj->owornmask & W_ARMG)))
         return (P_SKILL_LEVEL(P_MARTIAL_ARTS) >= P_UNSKILLED && P_SKILL_LEVEL(P_BARE_HANDED_COMBAT) >= P_GRAND_MASTER  ? P_MARTIAL_ARTS : P_BARE_HANDED_COMBAT); /* Not using a weapon */
@@ -3869,7 +3773,7 @@ struct obj *obj;
 }
 
 enum p_skills
-uwep_skill_type()
+uwep_skill_type(void)
 {
     //if (u.twoweap)
     //    return P_DUAL_WEAPON_COMBAT;
@@ -3877,23 +3781,23 @@ uwep_skill_type()
 }
 
 /*
+ * Parameters:
+ *   apply_extra_bonuses: 1 = normal bonus and extra bonuses, 2 = Just the extra bonus
+ */
+/*
  * Return hit bonus/penalty based on skill of weapon.
  * Treat restricted weapons as unskilled.
  */
 int
-weapon_skill_hit_bonus(weapon, use_this_skill, nextlevel, limit_by_twoweap, apply_extra_bonuses, use_this_level, use_adjusted_sklvl, being_thrown)
-struct obj *weapon;
-int use_this_skill, use_this_level;
-boolean nextlevel, limit_by_twoweap, use_adjusted_sklvl, being_thrown;
-uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the extra bonus */
+weapon_skill_hit_bonus(struct obj *weapon, int use_this_skill, boolean nextlevel, boolean limit_by_twoweap, uchar apply_extra_bonuses, int use_this_level, boolean use_adjusted_sklvl, boolean being_thrown, boolean assume_worn, boolean check_poly)
 {
     int bonus = 0;
     static const char bad_skill[] = "weapon_skill_hit_bonus: bad skill %d";
     boolean apply_two_weapon_bonus = apply_extra_bonuses && (u.twoweap && (!weapon || (weapon && !bimanual(weapon) && (weapon == uwep || weapon == uarms))));
     boolean apply_two_handed_weapon_bonus = apply_extra_bonuses && weapon && bimanual(weapon) && is_weapon(weapon) && !is_launcher(weapon);
     boolean apply_thrown_weapon_bonus = apply_extra_bonuses && being_thrown;
-    boolean Is_worn_gauntlets = (weapon && is_gloves(weapon) && (weapon->owornmask & W_ARMG));
-    boolean Is_worn_boots = (weapon && is_boots(weapon) && (weapon->owornmask & W_ARMF));
+    boolean Is_worn_gauntlets = (weapon && is_gloves(weapon) && (assume_worn || (weapon->owornmask & W_ARMG)));
+    boolean Is_worn_boots = (weapon && is_boots(weapon) && (assume_worn || (weapon->owornmask & W_ARMF)));
     int wep_type = weapon_skill_type(weapon);
     int type = apply_extra_bonuses == 2 ? P_NONE : use_this_skill > P_NONE ? use_this_skill : wep_type;
     boolean apply_martial_arts_bonus = type == P_MARTIAL_ARTS && ((!weapon/* && (!uarmg || (uarmg && !is_metallic(uarmg)))*/) || (Is_worn_gauntlets/* && !is_metallic(weapon)*/) || Is_worn_boots);
@@ -3904,7 +3808,7 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
         if (type == P_NONE || type == P_MARTIAL_ARTS)
             type2 = P_BARE_HANDED_COMBAT;
 
-        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type2, nextlevel, limit_by_twoweap) : limited_skill_level(type2, nextlevel, limit_by_twoweap); //min(P_MAX_SKILL_LEVEL(type2), P_SKILL_LEVEL(type2) + (nextlevel ? 1 : 0));
+        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type2, nextlevel, limit_by_twoweap, check_poly) : limited_skill_level(type2, nextlevel, limit_by_twoweap, check_poly); //min(P_MAX_SKILL_LEVEL(type2), P_SKILL_LEVEL(type2) + (nextlevel ? 1 : 0));
 
         bonus += 3 * max(skill_level - 1, 0);
         /* unskilled: -1, basic: +0, skilled: +1, expert: +2 */
@@ -3927,7 +3831,7 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
     }
     else if (type <= P_LAST_WEAPON || type == P_SHIELD || type == P_DIGGING)
     {
-        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap) : limited_skill_level(type, nextlevel, limit_by_twoweap); //min(P_MAX_SKILL_LEVEL(type), P_SKILL_LEVEL(type) + (nextlevel ? 1 : 0));
+        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly) : limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly); //min(P_MAX_SKILL_LEVEL(type), P_SKILL_LEVEL(type) + (nextlevel ? 1 : 0));
         switch (skill_level)
         {
         default:
@@ -3955,7 +3859,7 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
     } 
     else if (type == P_THROWN_WEAPON)
     {
-        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap) : limited_skill_level(type, nextlevel, limit_by_twoweap); //min(P_MAX_SKILL_LEVEL(type), P_SKILL_LEVEL(type) + (nextlevel ? 1 : 0));
+        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly) : limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly); //min(P_MAX_SKILL_LEVEL(type), P_SKILL_LEVEL(type) + (nextlevel ? 1 : 0));
         switch (skill_level)
         {
         default:
@@ -4046,7 +3950,7 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
     /* Two-weapon fighting */
     if (type == P_DUAL_WEAPON_COMBAT || (!use_this_skill && apply_two_weapon_bonus))
     {
-        int skill = min(P_MAX_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT), use_this_level > 0 ? use_this_level : P_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT) + (nextlevel ? 1 : 0));
+        int skill = min(P_MAX_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT), use_this_level > 0 ? use_this_level : effective_twoweap_skill_level(check_poly) + (nextlevel ? 1 : 0));
         int wep_skill = min(P_MAX_SKILL_LEVEL(wep_type), use_this_level > 0 ? use_this_level : P_SKILL_LEVEL(wep_type) + (nextlevel ? 1 : 0));
         if (wep_type != P_NONE && wep_skill < skill && type != P_DUAL_WEAPON_COMBAT)
             skill = wep_skill;
@@ -4080,7 +3984,7 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
     /* Martial arts */
     if ((!use_this_skill && apply_martial_arts_bonus) || type == P_MARTIAL_ARTS)
     {
-        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap) : limited_skill_level(type, nextlevel, limit_by_twoweap); // min(P_MAX_SKILL_LEVEL(P_MARTIAL_ARTS), P_SKILL_LEVEL(P_MARTIAL_ARTS) + (nextlevel ? 1 : 0));
+        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly) : limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly); // min(P_MAX_SKILL_LEVEL(P_MARTIAL_ARTS), P_SKILL_LEVEL(P_MARTIAL_ARTS) + (nextlevel ? 1 : 0));
         bonus += 4 * max(skill_level - 1, 0); /* unskilled => 0 */
         /* unskilled: +0, basic: +2, skilled: +4, expert: +6 */
         /* total with expert in bare-handed combat: */
@@ -4098,22 +4002,22 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
 }
 
 /*
+ * Parameters:
+ *   apply_extra_bonuses: 1 = normal bonus and extra bonuses, 2 = Just the extra bonus
+ */
+/*
  * Return damage bonus/penalty based on skill of weapon.
  * Treat restricted weapons as unskilled.
  */
 int
-weapon_skill_dmg_bonus(weapon, use_this_skill, nextlevel, limit_by_twoweap, apply_extra_bonuses, use_this_level, use_adjusted_sklvl, being_thrown)
-struct obj *weapon;
-int use_this_skill, use_this_level;
-boolean nextlevel, limit_by_twoweap, use_adjusted_sklvl, being_thrown;
-uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the extra bonus */
+weapon_skill_dmg_bonus(struct obj *weapon, int use_this_skill, boolean nextlevel, boolean limit_by_twoweap, uchar apply_extra_bonuses, int use_this_level, boolean use_adjusted_sklvl, boolean being_thrown, boolean assume_worn, boolean check_poly)
 {
     int bonus = 0;
     boolean apply_two_weapon_bonus = apply_extra_bonuses && (u.twoweap && (!weapon || (weapon && !bimanual(weapon) && (weapon == uwep || weapon == uarms))));
     boolean apply_two_handed_weapon_bonus = apply_extra_bonuses && weapon && bimanual(weapon) && is_weapon(weapon) && !is_launcher(weapon);
     boolean apply_thrown_weapon_bonus = apply_extra_bonuses && being_thrown;
-    boolean Is_worn_gauntlets = (weapon && is_gloves(weapon) && (weapon->owornmask & W_ARMG));
-    boolean Is_worn_boots = (weapon && is_boots(weapon) && (weapon->owornmask & W_ARMF));
+    boolean Is_worn_gauntlets = (weapon && is_gloves(weapon) && (assume_worn || (weapon->owornmask & W_ARMG)));
+    boolean Is_worn_boots = (weapon && is_boots(weapon) && (assume_worn || (weapon->owornmask & W_ARMF)));
     int wep_type = weapon_skill_type(weapon);
     int type = apply_extra_bonuses == 2 ? P_NONE : use_this_skill > P_NONE ? use_this_skill : wep_type;
     boolean apply_martial_arts_bonus = type == P_MARTIAL_ARTS && ((!weapon/* && (!uarmg || (uarmg && !is_metallic(uarmg)))*/) || (Is_worn_gauntlets/* && !is_metallic(weapon)*/) || Is_worn_boots);
@@ -4124,7 +4028,7 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
         if (type == P_NONE || type == P_MARTIAL_ARTS)
             type2 = P_BARE_HANDED_COMBAT;
 
-        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type2, nextlevel, limit_by_twoweap) : limited_skill_level(type2, nextlevel, limit_by_twoweap);  //min(P_MAX_SKILL_LEVEL(type2), P_SKILL_LEVEL(type2) + (nextlevel ? 1 : 0));
+        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type2, nextlevel, limit_by_twoweap, check_poly) : limited_skill_level(type2, nextlevel, limit_by_twoweap, check_poly);  //min(P_MAX_SKILL_LEVEL(type2), P_SKILL_LEVEL(type2) + (nextlevel ? 1 : 0));
 
         bonus += 2 * max(skill_level - 1, 0); /* unskilled => 0 */
         /*
@@ -4146,7 +4050,7 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
     } 
     else if (type <= P_LAST_WEAPON || type == P_SHIELD || type == P_DIGGING)
     {
-        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap) : limited_skill_level(type, nextlevel, limit_by_twoweap); //min(P_MAX_SKILL_LEVEL(type), P_SKILL_LEVEL(type) + (nextlevel ? 1 : 0));
+        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly) : limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly); //min(P_MAX_SKILL_LEVEL(type), P_SKILL_LEVEL(type) + (nextlevel ? 1 : 0));
         switch (skill_level)
         {
         default:
@@ -4175,7 +4079,7 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
     } 
     else if (type == P_THROWN_WEAPON)
     {
-        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap) : limited_skill_level(type, nextlevel, limit_by_twoweap); //min(P_MAX_SKILL_LEVEL(type), P_SKILL_LEVEL(type) + (nextlevel ? 1 : 0));
+        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly) : limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly); //min(P_MAX_SKILL_LEVEL(type), P_SKILL_LEVEL(type) + (nextlevel ? 1 : 0));
         switch (skill_level)
         {
         default:
@@ -4263,7 +4167,7 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
 
     if ((!use_this_skill && apply_two_weapon_bonus) || type == P_DUAL_WEAPON_COMBAT)
     {
-        int skill = min(P_MAX_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT), use_this_level > 0 ? use_this_level : P_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT) + (nextlevel ? 1 : 0));
+        int skill = min(P_MAX_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT), use_this_level > 0 ? use_this_level : effective_twoweap_skill_level(check_poly) + (nextlevel ? 1 : 0));
         int wep_skill = min(P_MAX_SKILL_LEVEL(wep_type), use_this_level > 0 ? use_this_level : P_SKILL_LEVEL(wep_type) + (nextlevel ? 1 : 0));
         if (wep_type != P_NONE && wep_skill < skill && type != P_DUAL_WEAPON_COMBAT)
             skill = wep_skill;
@@ -4294,7 +4198,7 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
 
     if ((!use_this_skill && apply_martial_arts_bonus) || type == P_MARTIAL_ARTS)
     {
-        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap) : limited_skill_level(type, nextlevel, limit_by_twoweap);  //min(P_MAX_SKILL_LEVEL(P_MARTIAL_ARTS), P_SKILL_LEVEL(P_MARTIAL_ARTS) + (nextlevel ? 1 : 0));
+        int skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly) : limited_skill_level(type, nextlevel, limit_by_twoweap, check_poly);  //min(P_MAX_SKILL_LEVEL(P_MARTIAL_ARTS), P_SKILL_LEVEL(P_MARTIAL_ARTS) + (nextlevel ? 1 : 0));
         bonus += 3 * max(skill_level - 1, 0); /* unskilled => 0 */
         /* unskilled: +0, basic: +2, skilled: +4, expert: +6 */
         /* total with expert in bare-handed combat: */
@@ -4312,57 +4216,49 @@ uchar apply_extra_bonuses; /* 1 = normal bonus and extra bonuses, 2 = Just the e
 }
 
 int
-dodge_skill_ac_bonus(skill_level)
-int skill_level;
+dodge_skill_ac_bonus(int skill_level)
 {
     return 3 * max(0, skill_level - 1);
 }
 
 int
-shield_skill_ac_bonus(skill_level)
-int skill_level;
+shield_skill_ac_bonus(int skill_level)
 {
     return 5 * max(0, skill_level - 1);
 }
 
 int
-shield_skill_mc_bonus(skill_level)
-int skill_level;
+shield_skill_mc_bonus(int skill_level)
 {
     return 1 * max(0, skill_level - 1);
 }
 
 int
-digging_skill_speed_bonus(skill_level)
-int skill_level;
+digging_skill_speed_bonus(int skill_level)
 {
     return 50 * (max(0, skill_level - 1));
 }
 
 int
-whip_skill_weapon_disarm_bonus(lvl)
-int lvl;
+whip_skill_weapon_disarm_bonus(int lvl)
 {
     return 2 * max(0, lvl - 1);
 }
 
 int
-spear_skill_jousting_bonus(lvl)
-int lvl;
+spear_skill_jousting_bonus(int lvl)
 {
     return 10 * max(0, lvl - 1);
 }
 
 int
-riding_skill_jousting_bonus(lvl)
-int lvl;
+riding_skill_jousting_bonus(int lvl)
 {
     return 10 * max(0, lvl - 1);
 }
 
 int
-wand_skill_hit_bonus(skill_level)
-int skill_level;
+wand_skill_hit_bonus(int skill_level)
 {
     int hit_bon = 0;
 
@@ -4393,8 +4289,7 @@ int skill_level;
 }
 
 int
-riding_skill_hit_bonus(skill_level)
-int skill_level;
+riding_skill_hit_bonus(int skill_level)
 {
     int bonus = 0;
     switch (skill_level)
@@ -4423,8 +4318,7 @@ int skill_level;
 }
 
 int
-riding_skill_dmg_bonus(skill_level)
-int skill_level;
+riding_skill_dmg_bonus(int skill_level)
 {
     int bonus = 0;
     switch (skill_level)
@@ -4452,8 +4346,7 @@ int skill_level;
 }
 
 int
-riding_skill_saddling_bonus(skill_level)
-int skill_level;
+riding_skill_saddling_bonus(int skill_level)
 {
     int chance = 0;
     switch (skill_level)
@@ -4483,8 +4376,7 @@ int skill_level;
 }
 
 int
-riding_skill_mount_bonus(skill_level)
-int skill_level;
+riding_skill_mount_bonus(int skill_level)
 {
     int bonus = 0;
     switch (skill_level)
@@ -4521,9 +4413,7 @@ int skill_level;
  * maximums.
  */
 void
-skill_init(class_skill_initial, class_skill_max)
-const struct def_skill *class_skill_initial;
-const struct def_skill* class_skill_max;
+skill_init(const struct def_skill *class_skill_initial, const struct def_skill *class_skill_max)
 {
     struct obj *obj;
     int sklvl, skill;
@@ -4596,19 +4486,17 @@ const struct def_skill* class_skill_max;
 }
 
 void
-setmnotwielded(mon, obj)
-register struct monst *mon;
-register struct obj *obj;
+setmnotwielded(struct monst *mon, struct obj *obj)
 {
     if (!mon || !obj)
         return;
 
-    if ((artifact_light(obj) || has_obj_mythic_magical_light(obj) || obj_shines_magical_light(obj)) && obj->lamplit) {
+    if ((artifact_light(obj) || has_obj_mythic_magical_light(obj) || obj_shines_magical_light(obj)) && is_obj_lamplit(obj)) {
         debugprint("setmnotwielded");
         end_burn(obj, FALSE);
         if (canseemon(mon))
-            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s in %s %s %s shining.", The(xname(obj)),
-                  s_suffix(mon_nam(mon)), mbodypart(mon, HAND),
+            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s in %s %s shining.", The(xname(obj)),
+                  mon_nam_possessive(mon, mbodypart(mon, HAND)),
                   otense(obj, "stop"));
     }
     if (MON_WEP(mon) == obj)
@@ -4618,16 +4506,13 @@ register struct obj *obj;
 }
 
 int
-get_skill_critical_strike_chance(skill_type, nextlevel, limit_by_twoweap, use_this_level, use_adjusted_sklvl, being_thrown)
-enum p_skills skill_type;
-boolean nextlevel, limit_by_twoweap, use_adjusted_sklvl, being_thrown;
-int use_this_level;
+get_skill_critical_strike_chance(enum p_skills skill_type, boolean nextlevel, boolean limit_by_twoweap, int use_this_level, boolean use_adjusted_sklvl, boolean being_thrown, boolean check_poly)
 {
     /* Note that P_NONE returns also 0 */
     if (skill_type <= P_NONE || skill_type >= P_NUM_SKILLS)
         return 0;
 
-    enum skill_levels skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(skill_type, nextlevel, limit_by_twoweap) :  limited_skill_level(skill_type, nextlevel, limit_by_twoweap);  //min(P_MAX_SKILL_LEVEL(skill_type), P_SKILL_LEVEL(skill_type) + (nextlevel ? 1 : 0));
+    enum skill_levels skill_level = use_this_level > 0 ? use_this_level : use_adjusted_sklvl ? adjusted_limited_skill_level(skill_type, nextlevel, limit_by_twoweap, check_poly) :  limited_skill_level(skill_type, nextlevel, limit_by_twoweap, check_poly);  //min(P_MAX_SKILL_LEVEL(skill_type), P_SKILL_LEVEL(skill_type) + (nextlevel ? 1 : 0));
     int adj_skill_level = (int)skill_level + (being_thrown ? max(-1, P_SKILL_LEVEL(P_THROWN_WEAPON) - 2) : 0);
     int res = 0;
 
@@ -4666,7 +4551,7 @@ int use_this_level;
         {
         case P_ISRESTRICTED:
         case P_UNSKILLED:
-            res = get_skill_critical_strike_chance(P_BARE_HANDED_COMBAT, nextlevel, limit_by_twoweap, use_this_level, use_adjusted_sklvl, being_thrown);
+            res = get_skill_critical_strike_chance(P_BARE_HANDED_COMBAT, nextlevel, limit_by_twoweap, use_this_level, use_adjusted_sklvl, being_thrown, check_poly);
             break;
         case P_BASIC:
             res = 60;
@@ -4737,8 +4622,7 @@ int use_this_level;
 }
 
 double
-get_wand_skill_damage_multiplier(skill_level)
-int skill_level;
+get_wand_skill_damage_multiplier(int skill_level)
 {
     double res = 0.5;
 
@@ -4770,8 +4654,7 @@ int skill_level;
 }
 
 double
-get_wand_exceptionality_damage_multiplier(exceptionality)
-uchar exceptionality;
+get_wand_exceptionality_damage_multiplier(uchar exceptionality)
 {
     if (exceptionality <= EXCEPTIONALITY_NORMAL || exceptionality >= MAX_EXCEPTIONALITY_TYPES)
         return 1.0;
@@ -4784,8 +4667,7 @@ uchar exceptionality;
 }
 
 int
-get_exceptionality_multiplier(exceptionality)
-uchar exceptionality;
+get_exceptionality_multiplier(uchar exceptionality)
 {
     if (exceptionality <= EXCEPTIONALITY_NORMAL || exceptionality >= MAX_EXCEPTIONALITY_TYPES)
         return 1;
@@ -4799,9 +4681,7 @@ uchar exceptionality;
 }
 
 void
-print_weapon_style_string(buf, is_left_arm)
-char* buf;
-boolean is_left_arm;
+print_weapon_style_string(char *buf, boolean is_left_arm)
 {
     if (!buf)
         return;
@@ -4898,8 +4778,7 @@ boolean is_left_arm;
 }
 
 void
-print_quivered_weapon_style_string(buf)
-char* buf;
+print_quivered_weapon_style_string(char *buf)
 {
     if (uquiver)
     {
@@ -4929,9 +4808,79 @@ char* buf;
         Strcpy(buf, "-");
 }
 
+/* what print_weapon_style_string() codes mean, without the "2h" prefix */
+static const struct weapon_style_key {
+    const char *code, *text;
+} weapon_style_keys[] = {
+    { "-", "bare hands" },
+    { "g", "gloved bare hands" },
+    { "mg", "weapon gloves" },
+    { "c", "corpse" },
+    { "!", "potion" },
+    { "*", "other item" },
+    { "R", "launcher with matching ammo quivered" },
+    { "Re", "launcher with the wrong ammo quivered" },
+    { "R0", "launcher with nothing quivered" },
+    { "A", "ammo held in hand" },
+    { "T", "throwing weapon" },
+    { "P", "polearm" },
+    { "M", "melee weapon" },
+    { "MT", "melee weapon that can be thrown" },
+    { "MD", "melee weapon that digs" },
+    { "MTD", "melee weapon that can be thrown and digs" },
+    { "D", "digging tool" },
+    { "S", "shield" },
+    { "MS", "melee weapon that is also a shield" },
+};
+
+/* AI snapshot: explain the weapon style codes now on the status line */
+void
+dump_weapon_style_key_ai(void)
+{
+    char buf[BUFSZ * 2], code[BUFSZ];
+    const char *p;
+    int hand, k;
+    boolean any = FALSE, unknown = FALSE;
+
+    Strcpy(buf, "W = weapon style, right hand then /left hand. Here:");
+    for (hand = 0; hand < 2 && !unknown; hand++)
+    {
+        print_weapon_style_string(code, hand == 1);
+        if (!*code)
+            continue;
+        p = !strncmp(code, "2h", 2) ? code + 2 : code;
+        for (k = 0; k < SIZE(weapon_style_keys); k++)
+        {
+            if (!strcmp(p, weapon_style_keys[k].code))
+                break;
+        }
+        if (k == SIZE(weapon_style_keys))
+        {
+            unknown = TRUE;
+            break;
+        }
+        Sprintf(eos(buf), "%s %s%s = %s%s", any ? ";" : "",
+                hand == 1 ? "/" : "", code, p != code ? "two-handed " : "",
+                weapon_style_keys[k].text);
+        any = TRUE;
+    }
+
+    if (unknown || !any)
+        Strcpy(buf,
+               "W = weapon style, right hand then /left hand: - bare hands, g"
+               " gloved bare hands, mg weapon gloves, M melee weapon, T"
+               " throwing weapon, MT melee weapon that can be thrown, P"
+               " polearm, D digging tool, MD melee weapon that digs, A ammo"
+               " held in hand, R launcher with matching ammo quivered (Re"
+               " wrong ammo, R0 no ammo), S shield, 2h prefix two-handed, c"
+               " corpse, ! potion, * other item.");
+    else
+        Strcat(buf, ".");
+    putstr(0, ATR_NONE, buf);
+}
+
 int
-exceptionality_digging_speed_bonus(obj)
-struct obj* obj;
+exceptionality_digging_speed_bonus(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -4940,8 +4889,7 @@ struct obj* obj;
 }
 
 int
-exceptionality_weapon_disarm_bonus(obj)
-struct obj* obj;
+exceptionality_weapon_disarm_bonus(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -4950,14 +4898,18 @@ struct obj* obj;
 }
 
 void
-dump_skills(VOID_ARGS)
+dump_skills(void)
 {
     int i;
-    char buf[BUFSZ];
+    char buf[BUFSZ * 2];
     char skillnamebufC[BUFSZ];
     char skilllevelbuf[BUFSZ];
     char skillmaxbuf[BUFSZ];
+    char skillnextbuf[BUFSZ];
     putstr(0, ATR_HEADING, program_state.gameover ? "Final Skills:" : "Current Skills:");
+    if (iflags.dumping_ai_snapshot)
+        putstr(0, ATR_NONE,
+            "Skills this character currently cannot train are not listed; using them gives no training.");
 
     int skill_cnt = 0;
     for (i = 1; i < P_NUM_SKILLS; i++)
@@ -4981,15 +4933,69 @@ dump_skills(VOID_ARGS)
         (void)skill_level_name(i, skillmaxbuf, TRUE);
 
         Sprintf(buf, "  %-34s  %s / %s", skillnamebufC, skilllevelbuf, skillmaxbuf);
+        if (iflags.dumping_ai_snapshot)
+        {
+            int lvl = P_SKILL_LEVEL(i);
+
+            if (lvl >= P_MAX_SKILL_LEVEL(i))
+                Strcat(buf, "; at maximum");
+            else
+            {
+                /* lvl < maximum <= P_GRAND_MASTER, so lvl + 1 is in range */
+                int xl_needed = urole.skill_advance_levels[i][lvl + 1];
+                int slots = slots_required(i);
+                int needed = practice_needed_to_advance(i, lvl);
+
+                (void) skill_level_name(i, skillnextbuf, 2);
+                if (can_advance(i, FALSE))
+                    Sprintf(eos(buf), "; CAN ADVANCE NOW to %s, costs %d slot%s",
+                            skillnextbuf, slots, plur(slots));
+                else if (u.skills_advanced >= P_SKILL_LIMIT)
+                    Strcat(buf, "; cannot advance, general advancement limit reached");
+                else if (could_advance(i))
+                    Sprintf(eos(buf), "; NOT YET, short of slots: %s costs %d slot%s, %d available",
+                            skillnextbuf, slots, plur(slots), u.weapon_slots);
+                else if (P_NONTRAINABLE(i) && xl_needed <= 0)
+                    Sprintf(eos(buf), "; NOT YET: %s is not reached by training, costs %d slot%s",
+                            skillnextbuf, slots, plur(slots));
+                else
+                {
+                    /* can_advance() accepts either route */
+                    int remaining = needed - (int) P_ADVANCE(i);
+
+                    Sprintf(eos(buf), "; NOT YET: %s needs", skillnextbuf);
+                    if (!P_NONTRAINABLE(i))
+                    {
+                        Sprintf(eos(buf), " training %d/%d", (int) P_ADVANCE(i), needed);
+                        if (remaining > 0)
+                            Sprintf(eos(buf), " (%d more)", remaining);
+                    }
+                    if (xl_needed > 0)
+                        Sprintf(eos(buf), "%s experience level %d/%d",
+                                !P_NONTRAINABLE(i) ? " or" : "", (int) u.ulevel, xl_needed);
+                    Sprintf(eos(buf), ", costs %d slot%s", slots, plur(slots));
+                }
+            }
+        }
         putstr(0, ATR_TABLE_ROW | (skill_idx == 1 ? ATR_START_TABLE : 0) | (skill_idx == skill_cnt ? ATR_END_TABLE : 0), buf);
     }
     Sprintf(buf, "You %s %d skill slot%s available", program_state.gameover ? "had" : "have", u.weapon_slots, plur(u.weapon_slots));
     putstr(0, ATR_PARAGRAPH_LINE, buf);
+    if (iflags.dumping_ai_snapshot && !P_RESTRICTED(P_BARE_HANDED_COMBAT)
+        && !P_RESTRICTED(P_MARTIAL_ARTS))
+    {
+        boolean trains_martial = adjusted_skill_level(P_BARE_HANDED_COMBAT) >= P_GRAND_MASTER;
+
+        Sprintf(buf, "Unarmed hits currently train: %s (they train Martial"
+                " arts only once effective Bare handed combat is Grand Master;"
+                " kicks always train Martial arts).",
+                trains_martial ? "Martial arts" : "Bare handed combat");
+        putstr(0, ATR_PARAGRAPH_LINE, buf);
+    }
 }
 
 short
-get_obj_wsdice(obj)
-struct obj* obj;
+get_obj_wsdice(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -5003,8 +5009,7 @@ struct obj* obj;
 }
 
 short
-get_obj_wsdam(obj)
-struct obj* obj;
+get_obj_wsdam(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -5018,8 +5023,7 @@ struct obj* obj;
 }
 
 short
-get_obj_wsdmgplus(obj)
-struct obj* obj;
+get_obj_wsdmgplus(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -5033,8 +5037,7 @@ struct obj* obj;
 }
 
 short
-get_obj_wldice(obj)
-struct obj* obj;
+get_obj_wldice(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -5048,8 +5051,7 @@ struct obj* obj;
 }
 
 short
-get_obj_wldam(obj)
-struct obj* obj;
+get_obj_wldam(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -5063,8 +5065,7 @@ struct obj* obj;
 }
 
 short
-get_obj_wldmgplus(obj)
-struct obj* obj;
+get_obj_wldmgplus(struct obj *obj)
 {
     if (!obj)
         return 0;

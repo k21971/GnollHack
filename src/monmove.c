@@ -11,22 +11,21 @@
 
 extern boolean notonhead;
 
-STATIC_DCL void FDECL(watch_on_duty, (struct monst *));
-STATIC_DCL int FDECL(disturb, (struct monst *));
-STATIC_DCL void FDECL(release_hero, (struct monst *));
-STATIC_DCL void FDECL(distfleeck, (struct monst *, int *, int *, int *));
-STATIC_DCL int FDECL(m_arrival, (struct monst *));
-STATIC_DCL boolean FDECL(stuff_prevents_passage, (struct monst *));
-STATIC_DCL int FDECL(vamp_shift, (struct monst *, struct permonst *, BOOLEAN_P));
+static void watch_on_duty(struct monst *);
+static int disturb(struct monst *);
+static void release_hero(struct monst *);
+static void distfleeck(struct monst *, int *, int *, int *);
+static int m_arrival(struct monst *);
+static boolean stuff_prevents_passage(struct monst *);
+static int vamp_shift(struct monst *, struct permonst *, boolean);
 
 #define mon_wants_to_pick_up_obj(m, o) \
-    ((m) && mon_can_move(m) && !(m)->issummoned && mon_can_reach_floor(m) && !onnopickup((m)->mx, (m)->my, m) \
-     && !((o) && couldsee((m)->mx, (m)->my) && (o)->was_thrown))
+    ((m) && mon_can_move(m) && !is_mon_issummoned((m)) && mon_can_reach_floor(m) && !onnopickup((m)->mx, (m)->my, m) \
+     && !((o) && couldsee((m)->mx, (m)->my) && is_obj_was_thrown((o))))
 
 /* True if mtmp died */
 boolean
-mb_trapped(mtmp)
-struct monst *mtmp;
+mb_trapped(struct monst *mtmp)
 {
     boolean spef_on = FALSE;
     if (cansee(mtmp->mx, mtmp->my) && !Unaware)
@@ -67,8 +66,7 @@ struct monst *mtmp;
 }
 
 boolean
-check_mon_wants_to_attack_target(mtmp, mtarg)
-struct monst* mtmp, * mtarg;
+check_mon_wants_to_attack_target(struct monst *mtmp, struct monst *mtarg)
 {
     if (!mtmp || !mtarg)
         return FALSE;
@@ -158,11 +156,13 @@ struct monst* mtmp, * mtarg;
     return !haspassive || resistspassive || (self_strong_enough && target_weak && has_enough_hp && !is_insta_kill);
 }
 
+/*
+ * Parameters:
+ *   for_unlocking: true => credit card ok, false => not ok
+ */
 /* check whether a monster is carrying a locking/unlocking tool */
 boolean
-monhaskey(mon, for_unlocking)
-struct monst *mon;
-boolean for_unlocking; /* true => credit card ok, false => not ok */
+monhaskey(struct monst *mon, boolean for_unlocking)
 {
     if (for_unlocking && m_carrying(mon, CREDIT_CARD))
         return TRUE;
@@ -170,12 +170,7 @@ boolean for_unlocking; /* true => credit card ok, false => not ok */
 }
 
 void
-mon_yells(mon, shout, verb, adverb, usethe, isangry)
-struct monst *mon;
-const char *shout;
-const char* verb;
-const char* adverb;
-boolean usethe, isangry;
+mon_yells(struct monst *mon, const char *shout, const char *verb, const char *adverb, boolean usethe, boolean isangry)
 {
     if (Deaf)
     {
@@ -211,8 +206,7 @@ boolean usethe, isangry;
 
 
 void
-check_mon_talk(mon)
-struct monst* mon;
+check_mon_talk(struct monst *mon)
 {
     if (!mon || DEADMONSTER(mon) || !mon_can_move(mon) || is_tame(mon) || is_fleeing(mon))
         return;
@@ -251,11 +245,11 @@ struct monst* mon;
             { 
                 /* Normal peaceful monster talk */
                 if(is_peaceful(mon) && (special_talk || (!is_undead(mon->data) && !is_demon(mon->data) && !In_endgame(&u.uz) && !Is_sanctum(&u.uz)
-                    && !mon->isshk && !mon->isgd && !mon->ispriest && !mon->issmith && !mon->isnpc && !is_watch(mon->data) && !is_mercenary(mon->data)
+                    && !is_mon_isshk(mon) && !is_mon_isgd(mon) && !is_mon_ispriest(mon) && !is_mon_issmith(mon) && !is_mon_isnpc(mon) && !is_watch(mon->data) && !is_mercenary(mon->data)
                     && !is_lord(mon->data) && !is_prince(mon->data) && mon->m_lev < 10
-                    && !(mon->iswiz || is_medusa(mon->data) || (mon->data->geno & G_UNIQ) != 0
+                    && !(is_mon_iswiz(mon) || is_medusa(mon->data) || (mon->data->geno & G_UNIQ) != 0
                         || mon->data->msound == MS_NEMESIS || mon->data->msound == MS_LEADER || mon->data->msound == MS_ORACLE
-                        || mon->data->msound == MS_GUARDIAN || mon->data->msound == MS_BRIBE
+                        || mon->data->msound == MS_GUARDIAN || is_mon_quest_companion(mon) || mon->data->msound == MS_BRIBE
                         || mon->data == &mons[PM_VLAD_THE_IMPALER] || mon->data == &mons[PM_ALEAX]
                         || (mon->data == &mons[PM_ORACLE]))))
                     )
@@ -341,9 +335,8 @@ struct monst* mon;
 }
 
 
-STATIC_OVL void
-watch_on_duty(mtmp)
-register struct monst *mtmp;
+static void
+watch_on_duty(struct monst *mtmp)
 {
     int x, y;
 
@@ -376,8 +369,7 @@ register struct monst *mtmp;
 }
 
 int
-dochugw(mtmp)
-register struct monst *mtmp;
+dochugw(struct monst *mtmp)
 {
     int x = mtmp->mx, y = mtmp->my;
 
@@ -415,19 +407,17 @@ register struct monst *mtmp;
 }
 
 boolean
-onscary(x, y, mtmp)
-int x, y;
-struct monst *mtmp;
+onscary(int x, int y, struct monst *mtmp)
 {
     /* creatures who are directly resistant to magical scaring:
      * Rodney, lawful minions, Angels, the Riders, shopkeepers
      * inside their own shop, priests inside their own temple */
-    if (mtmp->iswiz || is_lminion(mtmp) || mtmp->data == &mons[PM_ANGEL] || (mtmp->data->geno & G_UNIQ)
+    if (is_mon_iswiz(mtmp) || is_lminion(mtmp) || mtmp->data == &mons[PM_ANGEL] || (mtmp->data->geno & G_UNIQ)
         || is_rider(mtmp->data)
-        || (mtmp->isshk && inhishop(mtmp))
-        || (mtmp->ispriest && inhistemple(mtmp))
-        || (mtmp->issmith && inhissmithy(mtmp))
-        || (mtmp->isnpc && in_his_npc_room(mtmp))
+        || (is_mon_isshk(mtmp) && inhishop(mtmp))
+        || (is_mon_ispriest(mtmp) && inhistemple(mtmp))
+        || (is_mon_issmith(mtmp) && inhissmithy(mtmp))
+        || (is_mon_isnpc(mtmp) && in_his_npc_room(mtmp))
         )
         return FALSE;
 
@@ -463,7 +453,7 @@ struct monst *mtmp;
     boolean res = (sengr_at(Elbereth_word, x, y, TRUE)
             && ((u.ux == x && u.uy == y)
                 || (Displaced && mtmp->mux == x && mtmp->muy == y))
-            && !(mtmp->isshk || mtmp->isgd || is_blinded(mtmp)
+            && !(is_mon_isshk(mtmp) || is_mon_isgd(mtmp) || is_blinded(mtmp)
                  || is_peaceful(mtmp) || mtmp->data->mlet == S_HUMAN
                  || ignores_Elbereth(mtmp->data)
                  || Inhell || In_endgame(&u.uz)));
@@ -472,24 +462,20 @@ struct monst *mtmp;
 }
 
 boolean
-onnopickup(x, y, mtmp)
-int x, y;
-struct monst* mtmp;
+onnopickup(int x, int y, struct monst *mtmp)
 {
     if (onscary(x, y, mtmp))
         return TRUE;
 
     return (((sengr_at(Gilthoniel_word, x, y, TRUE) && !Inhell) || (sengr_at(Morgoth_word, x, y, TRUE) && Inhell))
-        && !(mtmp->isshk || mtmp->isgd || mtmp->iswiz)
+        && !(is_mon_isshk(mtmp) || is_mon_isgd(mtmp) || is_mon_iswiz(mtmp))
         );
 }
 
 
 /* regenerate lost hit points */
 void
-monster_regeneration_and_timeout(mon, digest_meal)
-struct monst *mon;
-boolean digest_meal;
+monster_regeneration_and_timeout(struct monst *mon, boolean digest_meal)
 {
     int roundstofull = 
         has_divine_regeneration(mon) ? max(1, min(mon->mhpmax / 16, 10)) :
@@ -638,9 +624,8 @@ boolean digest_meal;
  * Possibly awaken the given monster.  Return a 1 if the monster has been
  * jolted awake.
  */
-STATIC_OVL int
-disturb(mtmp)
-register struct monst *mtmp;
+static int
+disturb(struct monst *mtmp)
 {
     /*
      * + Ettins are hard to surprise.
@@ -666,7 +651,7 @@ register struct monst *mtmp;
             || (mtmp->data->mlet == S_DOG || mtmp->data->mlet == S_HUMAN)
             || (!rn2(7) && M_AP_TYPE(mtmp) != M_AP_FURNITURE
                 && M_AP_TYPE(mtmp) != M_AP_OBJECT))) {
-        mtmp->msleeping = 0;
+        set_mon_msleeping(mtmp, 0);
         refresh_m_tile_gui_info(mtmp, TRUE);
         return 1;
     }
@@ -674,9 +659,8 @@ register struct monst *mtmp;
 }
 
 /* ungrab/expel held/swallowed hero */
-STATIC_OVL void
-release_hero(mon)
-struct monst *mon;
+static void
+release_hero(struct monst *mon)
 {
     if (mon == u.ustuck) {
         if (u.uswallow) {
@@ -689,8 +673,8 @@ struct monst *mon;
 }
 
 #define flees_light(mon) ((mon)->data == &mons[PM_GREMLIN]     \
-                          && ((uwep && (artifact_light(uwep) || obj_shines_magical_light(uwep) || has_obj_mythic_magical_light(uwep)) && uwep->lamplit) \
-                           || (uarms && (artifact_light(uarms) || obj_shines_magical_light(uarms) || has_obj_mythic_magical_light(uarms)) && uarms->lamplit)))
+                          && ((uwep && (artifact_light(uwep) || obj_shines_magical_light(uwep) || has_obj_mythic_magical_light(uwep)) && is_obj_lamplit(uwep)) \
+                           || (uarms && (artifact_light(uarms) || obj_shines_magical_light(uarms) || has_obj_mythic_magical_light(uarms)) && is_obj_lamplit(uarms))))
 
 /* we could include this in the above macro, but probably overkill/overhead */
 /*      && (!(which_armor((mon), W_ARMC) != 0                               */
@@ -700,11 +684,7 @@ struct monst *mon;
  * if first, only adds fleetime if monster isn't already fleeing
  * if fleemsg, prints a message about new flight, otherwise, caller should */
 void
-monflee(mtmp, fleetime, first, fleemsg)
-struct monst *mtmp;
-int fleetime;
-boolean first;
-boolean fleemsg;
+monflee(struct monst *mtmp, int fleetime, boolean first, boolean fleemsg)
 {
     if (!mtmp)
         return;
@@ -716,12 +696,12 @@ boolean fleemsg;
     if (mtmp == u.ustuck)
         release_hero(mtmp); /* expels/unstuck */
 
-    if (!first || !mtmp->mflee)
+    if (!first || !is_mon_mflee(mtmp))
     {
         /* don't lose untimed scare */
         if (!fleetime)
             mtmp->mflee_timer = 0;
-        else if (!mtmp->mflee || mtmp->mflee_timer)
+        else if (!is_mon_mflee(mtmp) || mtmp->mflee_timer)
         {
             fleetime += (int) mtmp->mflee_timer;
             /* ensure monster flees long enough to visibly stop fighting */
@@ -741,7 +721,7 @@ boolean fleemsg;
             {
                 if(is_sleeping(mtmp) && !is_paralyzed(mtmp))
                     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s seems to flinch.", Adjmonnam(mtmp, "sleeping"));
-                else if (is_paralyzed(mtmp) && mtmp->mcanmove)
+                else if (is_paralyzed(mtmp) && is_mon_mcanmove(mtmp))
                     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s seems to flinch.", Adjmonnam(mtmp, "paralyzed"));
                 else
                     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s seems to flinch.", Adjmonnam(mtmp, "immobile"));
@@ -755,7 +735,7 @@ boolean fleemsg;
             } else
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s turns to flee.", Monnam(mtmp));
         }
-        mtmp->mflee = 1;
+        set_mon_mflee(mtmp, 1);
     }
     /* ignore recently-stepped spaces when made to flee */
     memset(mtmp->mtrack, 0, sizeof(mtmp->mtrack));
@@ -763,9 +743,7 @@ boolean fleemsg;
 
 
 void
-make_mon_fearful(mtmp, fleetime)
-struct monst* mtmp;
-int fleetime;
+make_mon_fearful(struct monst *mtmp, int fleetime)
 {
     /* shouldn't happen; maybe warrants impossible()? */
     if (DEADMONSTER(mtmp))
@@ -790,10 +768,8 @@ int fleetime;
 
 
 
-STATIC_OVL void
-distfleeck(mtmp, inrange, nearby, scared)
-register struct monst *mtmp;
-int *inrange, *nearby, *scared;
+static void
+distfleeck(struct monst *mtmp, int *inrange, int *nearby, int *scared)
 {
     int seescaryx, seescaryy;
     boolean sawscary = FALSE, bravegremlin = (rn2(5) == 0);
@@ -831,9 +807,8 @@ int *inrange, *nearby, *scared;
 
 /* perform a special one-time action for a monster; returns -1 if nothing
    special happened, 0 if monster uses up its turn, 1 if monster is killed */
-STATIC_OVL int
-m_arrival(mon)
-struct monst *mon;
+static int
+m_arrival(struct monst *mon)
 {
     mon->mstrategy &= ~STRAT_ARRIVE; /* always reset */
 
@@ -845,11 +820,10 @@ struct monst *mon;
  * code. --KAA
  */
 int
-dochug(mtmp)
-register struct monst *mtmp;
+dochug(struct monst *mtmp)
 {
-    register struct permonst *mdat;
-    register int tmp = 0;
+    struct permonst *mdat;
+    int tmp = 0;
     int inrange, nearby, scared;
 
     /*  Pre-movement adjustments
@@ -883,7 +857,7 @@ register struct monst *mtmp;
     }
 
     /* there is a chance we will wake it */
-    if ((mtmp->msleeping && !disturb(mtmp)) || !mon_can_move(mtmp))
+    if ((is_mon_msleeping(mtmp) && !disturb(mtmp)) || !mon_can_move(mtmp))
     {
         if (Hallucination)
             newsym(mtmp->mx, mtmp->my);
@@ -898,8 +872,8 @@ register struct monst *mtmp;
         wipe_engr_at(mtmp->mx, mtmp->my, 1, FALSE);
 
     /* some monsters teleport */
-    if (is_fleeing(mtmp) && !rn2(40) && has_teleportation(mtmp) && !mtmp->iswiz
-        && !level.flags.noteleport)
+    if (is_fleeing(mtmp) && !rn2(40) && has_teleportation(mtmp) && !is_mon_iswiz(mtmp)
+        && !is_levflag_noteleport(&level.flags))
     {
         (void) rloc2(mtmp, TRUE, TRUE);
         check_boss_fight(mtmp);
@@ -917,13 +891,19 @@ register struct monst *mtmp;
     /* fleeing monsters might regain courage */
     if (is_fleeing(mtmp) && !mtmp->mflee_timer && mtmp->mhp == mtmp->mhpmax
         && !rn2(25))
-        mtmp->mflee = 0;
+        set_mon_mflee(mtmp, 0);
 
     /* cease conflict-induced swallow/grab if conflict has ended */
     if (mtmp == u.ustuck && is_peaceful(mtmp) && !is_confused(mtmp) && !is_crazed(mtmp) && !Conflict)
     {
         release_hero(mtmp);
         return 0; /* uses up monster's turn */
+    }
+
+    /* release grab if grabber is no longer adjacent (sanity check) */
+    if (mtmp == u.ustuck && !u.uswallow && distu(mtmp->mx, mtmp->my) > 2)
+    {
+        unstuck(mtmp);
     }
 
     set_apparxy(mtmp);
@@ -979,7 +959,7 @@ register struct monst *mtmp;
                 /* Why?  For the same reason in real demon talk */
                 play_simple_monster_sound(mtmp, MONSTER_SOUND_TYPE_GET_ANGRY);
                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s gets angry!", Amonnam(mtmp));
-                mtmp->mpeaceful = 0;
+                set_mon_mpeaceful(mtmp, 0);
                 newsym(mtmp->mx, mtmp->my);
                 set_mhostility(mtmp);
                 update_game_music();
@@ -1019,7 +999,7 @@ register struct monst *mtmp;
         else if (!u.uinvulnerable && !Invulnerable && !Mind_shielding) 
         {
             play_sfx_sound(SFX_WAVE_OF_PSYCHIC_ENERGY);
-            register boolean m_sen = sensemon(mtmp);
+            boolean m_sen = sensemon(mtmp);
             if (m_sen || ((Blind_telepat || Unblind_telepat) && rn2(2)) || !rn2(10)) 
             {
                 pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "It locks on to your %s!",
@@ -1056,9 +1036,9 @@ register struct monst *mtmp;
                     monkilled(m2, "", AD_DRIN, 0);
                 else
                 {
-                    if (m2->msleeping)
+                    if (is_mon_msleeping(m2))
                     {
-                        m2->msleeping = 0;
+                        set_mon_msleeping(m2, 0);
                         refresh_m_tile_gui_info(mtmp, TRUE);
                     }
                 }
@@ -1086,7 +1066,7 @@ register struct monst *mtmp;
         mw_tmp = MON_WEP(mtmp);
         if (!(scared && mw_tmp && is_pick(mw_tmp))
             && mtmp->weapon_strategy == NEED_WEAPON
-            && !(mtmp->mtrapped && !nearby && select_rwep(mtmp))) 
+            && !(is_mon_mtrapped(mtmp) && !nearby && select_rwep(mtmp))) 
         {
             mtmp->weapon_strategy = NEED_HTH_WEAPON;
             if (mon_wield_item(mtmp, FALSE, u.ux, u.uy) != 0)
@@ -1101,7 +1081,7 @@ register struct monst *mtmp;
         || (is_invisible(mtmp) && !rn2(3))
         || (mdat->mlet == S_LEPRECHAUN && !findgold(invent)
             && (findgold(mtmp->minvent) || rn2(2)))
-        || (is_wanderer(mdat) && !rn2(4)) || ((Conflict || is_crazed(mtmp)) && !mtmp->iswiz)
+        || (is_wanderer(mdat) && !rn2(4)) || ((Conflict || is_crazed(mtmp)) && !is_mon_iswiz(mtmp))
         || (is_blinded(mtmp) && !rn2(4)) || is_peaceful(mtmp))
     {
         /* Possibly cast an undirected spell if not attacking you */
@@ -1138,7 +1118,7 @@ register struct monst *mtmp;
         case 0: /* no movement, but it can still attack you */
         case 3: /* absolutely no movement */
             /* vault guard might have vanished */
-            if (mtmp->isgd && (DEADMONSTER(mtmp) || mtmp->mx == 0))
+            if (is_mon_isgd(mtmp) && (DEADMONSTER(mtmp) || mtmp->mx == 0))
                 return 1; /* behave as if it died */
             /* During hallucination, monster appearance should
              * still change - even if it doesn't move.
@@ -1187,8 +1167,8 @@ register struct monst *mtmp;
                 return 1; /* monster died (e.g. exploded) */
         }
 
-        if (mtmp->wormno)
-            wormhitu(mtmp);
+        //if (mtmp->wormno)
+        //    wormhitu(mtmp);
     }
 
     /* talking for normal monsters */
@@ -1217,17 +1197,16 @@ register struct monst *mtmp;
 
 
 void
-check_boss_fight(mtmp)
-struct monst* mtmp;
+check_boss_fight(struct monst *mtmp)
 {
     if (!mtmp)
         return;
 
     /* Trigger a boss fight if you can see the monster */
-    if ((windowprocs.wincap2 & WC2_SCREEN_TEXT) && (is_boss_monster(mtmp->data) || is_level_boss(mtmp)) && !mtmp->boss_fight_started && !Hallucination
-        && !DEADMONSTER(mtmp) && !is_peaceful(mtmp) && canspotmon(mtmp) && couldsee(mtmp->mx, mtmp->my) && !(mtmp->mstrategy & STRAT_WAITFORU) && !mtmp->msleeping && !is_cloned_wizard(mtmp))
+    if ((windowprocs.wincap2 & WC2_SCREEN_TEXT) && (is_boss_monster(mtmp->data) || is_level_boss(mtmp)) && !is_mon_boss_fight_started(mtmp) && !Hallucination
+        && !DEADMONSTER(mtmp) && !is_peaceful(mtmp) && canspotmon(mtmp) && couldsee(mtmp->mx, mtmp->my) && !(mtmp->mstrategy & STRAT_WAITFORU) && !is_mon_msleeping(mtmp) && !is_cloned_wizard(mtmp))
     {
-        mtmp->boss_fight_started = 1;
+        set_mon_boss_fight_started(mtmp, 1);
         newsym(mtmp->mx, mtmp->my);
         flush_screen(1);
         cliparound(mtmp->mx, mtmp->my, 2);
@@ -1242,7 +1221,7 @@ struct monst* mtmp;
         && !DEADMONSTER(mtmp) && !is_peaceful(mtmp) && canspotmon(mtmp) && couldsee(mtmp->mx, mtmp->my))
     {
         mtmp->mon_flags |= MON_FLAGS_VORPAL_WARNING_GIVEN;
-        MON_WEP(mtmp)->dknown = 1;
+        set_obj_dknown(MON_WEP(mtmp), 1);
         play_sfx_sound(SFX_WARNING);
         int multicolors[3] = { CLR_MSG_WARNING, NO_COLOR, CLR_MSG_GOD };
         pline_multi_ex(ATR_NONE, CLR_MSG_HIGHLIGHT, no_multiattrs, multicolors, "%s - %s is wielding %s.", "WARNING", Monnam(mtmp), thecxname(MON_WEP(mtmp)));
@@ -1250,7 +1229,7 @@ struct monst* mtmp;
 }
 
 void
-check_seen_bosses(VOID_ARGS)
+check_seen_bosses(void)
 {
     struct monst* mtmp;
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
@@ -1259,18 +1238,17 @@ check_seen_bosses(VOID_ARGS)
 }
 
 
-STATIC_VAR NEARDATA const char practical[] = { WEAPON_CLASS, ARMOR_CLASS,
+static NEARDATA const char practical[] = { WEAPON_CLASS, ARMOR_CLASS,
                                            GEM_CLASS, FOOD_CLASS, MISCELLANEOUS_CLASS, 0 };
-STATIC_VAR NEARDATA const char magical[] = { AMULET_CLASS, POTION_CLASS,
+static NEARDATA const char magical[] = { AMULET_CLASS, POTION_CLASS,
                                          SCROLL_CLASS, WAND_CLASS,
                                          RING_CLASS,   SPBOOK_CLASS, MISCELLANEOUS_CLASS, 0 };
-STATIC_VAR NEARDATA const char indigestion[] = { BALL_CLASS, ROCK_CLASS, 0 };
-STATIC_VAR NEARDATA const char boulder_class[] = { ROCK_CLASS, 0 };
-STATIC_VAR NEARDATA const char gem_class[] = { GEM_CLASS, 0 };
+static NEARDATA const char indigestion[] = { BALL_CLASS, ROCK_CLASS, 0 };
+static NEARDATA const char boulder_class[] = { ROCK_CLASS, 0 };
+static NEARDATA const char gem_class[] = { GEM_CLASS, 0 };
 
 boolean
-itsstuck(mtmp)
-register struct monst *mtmp;
+itsstuck(struct monst *mtmp)
 {
     if (sticks(youmonst.data) && mtmp == u.ustuck && !u.uswallow) {
         pline("%s cannot escape from you!", Monnam(mtmp));
@@ -1280,6 +1258,11 @@ register struct monst *mtmp;
 }
 
 /*
+ * Parameters:
+ *   poss: coord poss[9]
+ *   info: int64_t info[9]
+ */
+/*
  * should_displace()
  *
  * Displacement of another monster is a last resort and only
@@ -1287,17 +1270,12 @@ register struct monst *mtmp;
  * those should be used instead. This function does that evaluation.
  */
 boolean
-should_displace(mtmp, poss, info, cnt, gx, gy)
-struct monst *mtmp;
-coord *poss; /* coord poss[9] */
-int64_t *info;  /* int64_t info[9] */
-int cnt;
-xchar gx, gy;
+should_displace(struct monst *mtmp, coord *poss, int64_t *info, int cnt, xchar gx, xchar gy)
 {
     int shortest_with_displacing = -1;
     int shortest_without_displacing = -1;
     int count_without_displacing = 0;
-    register int i, nx, ny;
+    int i, nx, ny;
     int ndist;
 
     for (i = 0; i < cnt; i++) {
@@ -1324,9 +1302,7 @@ xchar gx, gy;
 }
 
 boolean
-m_digweapon_check(mtmp, nix, niy)
-struct monst *mtmp;
-xchar nix,niy;
+m_digweapon_check(struct monst *mtmp, xchar nix, xchar niy)
 {
     boolean can_tunnel = 0;
     struct obj *mw_tmp = MON_WEP(mtmp);
@@ -1362,14 +1338,13 @@ xchar nix,niy;
  * 3: did not move, and can't do anything else either.
  */
 int
-m_move(mtmp, after)
-register struct monst *mtmp;
-register int after;
+m_move(struct monst *mtmp, int after)
 {
     if (!mtmp)
-        return 3;
+        return M_MOVE_NOMOVE_NO_ATTACK;
 
-    register int appr;
+    boolean leader_returning = FALSE;
+    int doapproach;
     xchar gx, gy, nix, niy, chcnt;
     int chi; /* could be schar except for stupid Sun-2 compiler */
     boolean likegold = 0, likegems = 0, likeobjs = 0, likemagic = 0,
@@ -1382,22 +1357,22 @@ register int after;
     boolean sawmon = canspotmon(mtmp); /* before it moved */
     struct permonst *ptr;
     struct monst *mtoo;
-    schar mmoved = 0; /* not strictly nec.: chi >= 0 will do */
+    schar mmoved = M_MOVE_NOMOVE_CAN_ATTACK; /* not strictly nec.: chi >= 0 will do */
     int64_t info[9];
     int64_t flag;
     int omx = mtmp->mx, omy = mtmp->my;
 
-    if (mtmp->mtrapped)
+    if (is_mon_mtrapped(mtmp))
     {
         int i = mintrap(mtmp);
 
         if (i >= 2)
         {
             newsym(mtmp->mx, mtmp->my);
-            return 2;
+            return M_MOVE_DIED;
         } /* it died */
         if (i == 1)
-            return 0; /* still in trap, so didn't move */
+            return M_MOVE_NOMOVE_CAN_ATTACK; /* still in trap, so didn't move */
     }
     ptr = mtmp->data; /* mintrap() can change mtmp->data -dlc */
 
@@ -1406,11 +1381,12 @@ register int after;
         mtmp->meating--;
         if (mtmp->meating <= 0)
             finish_meating(mtmp);
-        return 3; /* still eating */
+        return M_MOVE_NOMOVE_NO_ATTACK; /* still eating */
     }
 
-    if (hides_under(ptr) && OBJ_AT(mtmp->mx, mtmp->my) && rn2(10))
-        return 0; /* do not leave hiding place */
+    if (hides_under(ptr) && OBJ_AT(mtmp->mx, mtmp->my)
+        && is_mon_mundetected(mtmp) && rn2(10))
+        return M_MOVE_NOMOVE_CAN_ATTACK; /* do not leave hiding place */
 
     set_apparxy(mtmp);
     /* where does mtmp think you are? */
@@ -1421,7 +1397,7 @@ register int after;
         can_tunnel = tunnels(ptr);
 
     can_open = can_operate_objects(ptr);
-    can_unlock = ((can_open && monhaskey(mtmp, TRUE)) || mtmp->iswiz || is_rider(ptr));
+    can_unlock = ((can_open && monhaskey(mtmp, TRUE)) || is_mon_iswiz(mtmp) || is_rider(ptr));
     doorbuster = is_giant(ptr);
 
     if (mtmp->wormno)
@@ -1436,25 +1412,27 @@ register int after;
     }
 
     /* likewise for shopkeeper */
-    if (mtmp->isshk) 
+    if (is_mon_isshk(mtmp)) 
     {
         mmoved = shk_move(mtmp);
         if (mmoved == -2)
-            return 2;
+            return M_MOVE_DIED;
+        if (mmoved == M_MOVE_NOMOVE_NO_ATTACK)
+            goto endmov; /* attacked the hero from its own move routine */
         if (mmoved >= 0)
             goto postmov;
-        mmoved = 0; /* follow player outside shop */
+        mmoved = M_MOVE_NOMOVE_CAN_ATTACK; /* follow player outside shop */
     }
 
     /* and for the guard */
-    if (mtmp->isgd) 
+    if (is_mon_isgd(mtmp)) 
     {
         mmoved = gd_move(mtmp);
         if (mmoved == -2)
-            return 2;
+            return M_MOVE_DIED;
         if (mmoved >= 0)
             goto postmov;
-        mmoved = 0;
+        mmoved = M_MOVE_NOMOVE_CAN_ATTACK;
     }
 
     /* and the acquisitive monsters get special treatment */
@@ -1475,42 +1453,48 @@ register int after;
             bhitpos.y = ty;
             notonhead = (intruder->mx != tx || intruder->my != ty);
             if (mattackm(mtmp, intruder) == 2)
-                return 2;
-            mmoved = 1;
+                return M_MOVE_DIED;
+            mmoved = M_MOVE_MOVED_CAN_ATTACK;
         } else
-            mmoved = 0;
+            mmoved = M_MOVE_NOMOVE_CAN_ATTACK;
         goto postmov;
     }
 
     /* and for the priest */
-    if (mtmp->ispriest) 
+    if (is_mon_ispriest(mtmp)) 
     {
         mmoved = pri_move(mtmp);
         if (mmoved == -2)
-            return 2;
+            return M_MOVE_DIED;
+        if (mmoved == M_MOVE_NOMOVE_NO_ATTACK)
+            goto endmov; /* attacked the hero from its own move routine */
         if (mmoved >= 0)
             goto postmov;
-        mmoved = 0;
+        mmoved = M_MOVE_NOMOVE_CAN_ATTACK;
     }
 
-    if (mtmp->issmith)
+    if (is_mon_issmith(mtmp))
     {
         mmoved = smith_move(mtmp);
         if (mmoved == -2)
-            return 2;
+            return M_MOVE_DIED;
+        if (mmoved == M_MOVE_NOMOVE_NO_ATTACK)
+            goto endmov; /* attacked the hero from its own move routine */
         if (mmoved >= 0)
             goto postmov;
-        mmoved = 0;
+        mmoved = M_MOVE_NOMOVE_CAN_ATTACK;
     }
 
-    if (mtmp->isnpc)
+    if (is_mon_isnpc(mtmp))
     {
         mmoved = npc_move(mtmp);
         if (mmoved == -2)
-            return 2;
+            return M_MOVE_DIED;
+        if (mmoved == M_MOVE_NOMOVE_NO_ATTACK)
+            goto endmov; /* attacked the hero from its own move routine */
         if (mmoved >= 0)
             goto postmov;
-        mmoved = 0;
+        mmoved = M_MOVE_NOMOVE_CAN_ATTACK;
     }
 
 
@@ -1519,7 +1503,7 @@ register int after;
         if (!Deaf && canseemon(mtmp))
             verbalize_talk1("I'm late!");
         mongone(mtmp);
-        return 2;
+        return M_MOVE_DIED;
     }
 
     /* teleport if that lies in our nature */
@@ -1533,47 +1517,58 @@ register int after;
         else
             mnexto2(mtmp, TRUE);
 
-        mmoved = 1;
+        mmoved = M_MOVE_MOVED_CAN_ATTACK;
         goto postmov;
     }
 
  not_special:
     if (u.uswallow && !is_fleeing(mtmp) && u.ustuck != mtmp)
-        return 1;
+        return M_MOVE_MOVED_CAN_ATTACK;
     omx = mtmp->mx;
     omy = mtmp->my;
     gx = mtmp->mux;
     gy = mtmp->muy;
-    appr = is_fleeing(mtmp) ? -1 : 1;
+    doapproach = is_fleeing(mtmp) ? -1 : 1;
+
+    if (mtmp->m_id == quest_status.leader_m_id && !(mtmp->mstrategy & STRAT_CLOSE) && is_peaceful(mtmp))
+    {
+        if (isok(context.leader_start_x, context.leader_start_y))
+        {
+            gx = context.leader_start_x;
+            gy = context.leader_start_y;
+            doapproach = 1;
+            leader_returning = TRUE;
+        }
+    }
 
     if (is_confused(mtmp) || is_stunned(mtmp) || (u.uswallow && mtmp == u.ustuck))
     {
-        appr = 0;
+        doapproach = 0;
     } 
-    else 
+    else if (!leader_returning)
     {
         struct obj *lepgold, *ygold;
         boolean should_see = (couldsee(omx, omy)
-                              && (levl[gx][gy].lit || !levl[omx][omy].lit)
+                              && (is_levl_lit(&levl[gx][gy]) || !is_levl_lit(&levl[omx][omy]))
                               && (dist2(omx, omy, gx, gy) <= 36));
 
         if ((should_see && m_cannotsenseu(mtmp) && rn2(11))
             || is_obj_mappear(&youmonst,STRANGE_OBJECT)
             || (is_obj_mappear(&youmonst,GOLD_PIECE) && !likes_gold(ptr))
-            || (is_peaceful(mtmp) && !mtmp->isshk) /* allow shks to follow */
+            || (is_peaceful(mtmp) && !is_mon_isshk(mtmp) && !leader_returning) /* allow shks and returning leader to follow */
             || ((mtmp->mnum == PM_STALKER || ptr->mlet == S_BAT
                  || ptr->mlet == S_LIGHT) && !rn2(3)))
-            appr = 0;
+            doapproach = 0;
 
-        if (mtmp->mnum == PM_LEPRECHAUN && (appr == 1)
+        if (mtmp->mnum == PM_LEPRECHAUN && (doapproach == 1)
             && ((lepgold = findgold(mtmp->minvent))
                 && (lepgold->quan
                     > ((ygold = findgold(invent)) ? ygold->quan : 0L))))
-            appr = -1;
+            doapproach = -1;
 
         if (!should_see && can_track(ptr)) 
         {
-            register coord *cp;
+            coord *cp;
 
             cp = gettrack(omx, omy);
             if (cp)
@@ -1584,14 +1579,14 @@ register int after;
         }
     }
 
-    register int pctload = 0;
+    int pctload = 0;
 
-    if ((!is_peaceful(mtmp) || !rn2(10)) && (!Is_really_rogue_level(&u.uz)))
+    if ((!is_peaceful(mtmp) || !rn2(10)) && !leader_returning && !Is_really_rogue_level(&u.uz))
     {
         int throwrange = throws_rocks(youmonst.data) ? 20 : ACURRSTR / 2 + 1;
         boolean in_line = (lined_up(mtmp, FALSE, 0, FALSE, throwrange) && (distmin(mtmp->mx, mtmp->my, mtmp->mux, mtmp->muy) <= throwrange));
 
-        if (appr != 1 || !in_line) 
+        if (doapproach != 1 || !in_line) 
         {
             /* Monsters in combat won't pick stuff up, avoiding the
              * situation where you toss arrows at it and it has nothing
@@ -1614,10 +1609,11 @@ register int after;
 
 #define SQSRCHRADIUS 5
 
+    if (!leader_returning)
     {
-        register int minr = SQSRCHRADIUS; /* not too far away */
-        register struct obj *otmp;
-        register int xx, yy;
+        int minr = SQSRCHRADIUS; /* not too far away */
+        struct obj *otmp;
+        int xx, yy;
         int oomx, oomy, lmx, lmy;
 
         /* cut down the search radius if it thinks character is closer. */
@@ -1631,7 +1627,7 @@ register int after;
 
         if ((likegold || likegems || likeobjs || likemagic || likerock
              || conceals) && mon_can_reach_floor(mtmp) && (!*in_rooms(omx, omy, SHOPBASE)
-                              || (!rn2(25) && !mtmp->isshk)))
+                              || (!rn2(25) && !is_mon_isshk(mtmp) && !leader_returning)))
         {
  look_for_obj:
             oomx = min(COLNO - 1, omx + minr);
@@ -1658,8 +1654,8 @@ register int after;
                        underneath an immobile or hidden monster;
                        paralysis victims excluded */
                     if ((mtoo = m_at(xx, yy)) != 0
-                        && (mtoo->msleeping || mtoo->mundetected
-                            || (mtoo->mappearance && !mtoo->iswiz)
+                        && (is_mon_msleeping(mtoo) || is_mon_mundetected(mtoo)
+                            || (M_AP_TYPE(mtoo) != M_AP_NOTHING && !is_mon_iswiz(mtoo))
                             || !mtoo->data->mmove))
                         continue;
                     /* the mfndpos() test for whether to allow a move to a
@@ -1702,8 +1698,9 @@ register int after;
                             lmy = max(0, omy - minr);
                             gx = otmp->ox;
                             gy = otmp->oy;
-                            if (gx == omx && gy == omy) {
-                                mmoved = 3; /* actually unnecessary */
+                            if (gx == omx && gy == omy) 
+                            {
+                                mmoved = M_MOVE_NOMOVE_NO_ATTACK; /* actually unnecessary */
                                 goto postmov;
                             }
                         }
@@ -1719,14 +1716,14 @@ register int after;
             goto look_for_obj;
         }
 
-        if (minr < SQSRCHRADIUS && appr == -1) 
+        if (minr < SQSRCHRADIUS && doapproach == -1) 
         {
             if (distmin(omx, omy, mtmp->mux, mtmp->muy) <= 3) 
             {
                 gx = mtmp->mux;
                 gy = mtmp->muy;
             } else
-                appr = 1;
+                doapproach = 1;
         }
     }
 
@@ -1749,7 +1746,7 @@ register int after;
     if (is_minion(ptr) || is_rider(ptr))
         flag |= ALLOW_SANCT;
     /* unicorn may not be able to avoid hero on a noteleport level */
-    if (is_unicorn(ptr) && !level.flags.noteleport)
+    if (is_unicorn(ptr) && !is_levflag_noteleport(&level.flags))
         flag |= NOTONL;
     if (passes_walls(ptr))
         flag |= (ALLOW_WALL | ALLOW_ROCK);
@@ -1772,10 +1769,10 @@ register int after;
     if (doorbuster)
         flag |= BUSTDOOR;
     {
-        register int i, j, nx, ny, nearer;
+        int i, j, nx, ny, nearer;
         int jcnt, cnt;
         int ndist, nidist;
-        register coord *mtrk;
+        coord *mtrk;
         coord poss[9];
 
         cnt = mfndpos(mtmp, poss, info, flag);
@@ -1784,10 +1781,10 @@ register int after;
         chi = -1;
         nidist = dist2(nix, niy, gx, gy);
         /* allow monsters be shortsighted on some levels for balance */
-        if (!is_peaceful(mtmp) && level.flags.shortsighted
-            && nidist > (couldsee(nix, niy) ? 144 : 36) && appr == 1)
-            appr = 0;
-        if (is_unicorn(ptr) && level.flags.noteleport)
+        if (!is_peaceful(mtmp) && is_levflag_shortsighted(&level.flags)
+            && nidist > (couldsee(nix, niy) ? 144 : 36) && doapproach == 1)
+            doapproach = 0;
+        if (is_unicorn(ptr) && is_levflag_noteleport(&level.flags))
         {
             /* on noteleport levels, perhaps we cannot avoid hero */
             for (i = 0; i < cnt; i++)
@@ -1806,7 +1803,7 @@ register int after;
             if (MON_AT(nx, ny) && (info[i] & ALLOW_MDISP)
                 && !(info[i] & ALLOW_M) && !better_with_displacing)
                 continue;
-            if (appr != 0) {
+            if (doapproach != 0) {
                 mtrk = &mtmp->mtrack[0];
                 for (j = 0; j < jcnt; mtrk++, j++)
                     if (nx == mtrk->x && ny == mtrk->y)
@@ -1816,14 +1813,14 @@ register int after;
 
             nearer = ((ndist = dist2(nx, ny, gx, gy)) < nidist);
 
-            if ((appr == 1 && nearer) || (appr == -1 && !nearer)
-                || (!appr && !rn2(++chcnt)) || !mmoved) 
+            if ((doapproach == 1 && nearer) || (doapproach == -1 && !nearer)
+                || (!doapproach && !rn2(++chcnt)) || !mmoved) 
             {
                 nix = nx;
                 niy = ny;
                 nidist = ndist;
                 chi = i;
-                mmoved = 1;
+                mmoved = M_MOVE_MOVED_CAN_ATTACK;
             }
  nxti:
             ;
@@ -1832,13 +1829,13 @@ register int after;
 
     if (mmoved)
     {
-        register int j;
+        int j;
 
-        if (mmoved == 1 && (u.ux != nix || u.uy != niy) && itsstuck(mtmp))
-            return 3;
+        if (mmoved == M_MOVE_MOVED_CAN_ATTACK && (u.ux != nix || u.uy != niy) && itsstuck(mtmp))
+            return M_MOVE_NOMOVE_NO_ATTACK;
 
-        if (mmoved == 1 && m_digweapon_check(mtmp, nix,niy))
-            return 3;
+        if (mmoved == M_MOVE_MOVED_CAN_ATTACK && m_digweapon_check(mtmp, nix,niy))
+            return M_MOVE_NOMOVE_NO_ATTACK;
 
         /* If ALLOW_U is set, either it's trying to attack you, or it
          * thinks it is.  In either case, attack this spot in preference to
@@ -1861,7 +1858,7 @@ register int after;
         {
             mtmp->mux = u.ux;
             mtmp->muy = u.uy;
-            return 0;
+            return M_MOVE_NOMOVE_CAN_ATTACK;
         }
         /* The monster may attack another based on 1 of 2 conditions:
          * 1 - It may be confused.
@@ -1883,7 +1880,7 @@ register int after;
                 mstatus = mattackm(mtmp, mtmp2);
 
                 if (mstatus & MM_AGR_DIED) /* aggressor died */
-                    return 2;
+                    return M_MOVE_DIED;
 
                 if ((mstatus & MM_HIT) && !(mstatus & MM_DEF_DIED) && rn2(4)
                     && check_mon_wants_to_attack_target(mtmp2, mtmp)
@@ -1895,10 +1892,10 @@ register int after;
                     notonhead = 0;
                     mstatus = mattackm(mtmp2, mtmp); /* return attack */
                     if (mstatus & MM_DEF_DIED)
-                        return 2;
+                        return M_MOVE_DIED;
                 }
             }
-            return 3;
+            return M_MOVE_NOMOVE_NO_ATTACK;
         }
 
         if ((info[chi] & ALLOW_MDISP)) 
@@ -1909,18 +1906,20 @@ register int after;
             mtmp2 = m_at(nix, niy);
             mstatus = mdisplacem(mtmp, mtmp2, FALSE);
             if ((mstatus & MM_AGR_DIED) || (mstatus & MM_DEF_DIED))
-                return 2;
+                return M_MOVE_DIED;
             if (mstatus & MM_HIT)
-                return 1;
-            return 3;
+                return M_MOVE_MOVED_CAN_ATTACK;
+            return M_MOVE_NOMOVE_NO_ATTACK;
         }
 
         if (!m_in_out_region(mtmp, nix, niy))
-            return 3;
+            return M_MOVE_NOMOVE_NO_ATTACK;
 
-        debugprint("m_move: mnum=%d, omx=%d, omy=%d, nix=%d, niy=%d", mtmp->mnum, omx, omy, nix, niy);
-        remove_monster(omx, omy);
+        debugprint("m_move: mnum=%d, mx=%d, my=%d, omx=%d, omy=%d, nix=%d, niy=%d", mtmp->mnum, mtmp->mx, mtmp->my, omx, omy, nix, niy);
+        remove_monster(mtmp->mx, mtmp->my); // omx, omy);
         place_monster(mtmp, nix, niy);
+        if (mtmp->wormno)
+            worm_move(mtmp);
         play_movement_sound(mtmp, CLIMBING_TYPE_NONE);
         update_m_facing(mtmp, nix - omx, FALSE);
 
@@ -1928,27 +1927,24 @@ register int after;
             mtmp->mtrack[j] = mtmp->mtrack[j - 1];
         mtmp->mtrack[0].x = omx;
         mtmp->mtrack[0].y = omy;
-        /* Place a segment at the old position. */
-        if (mtmp->wormno)
-            worm_move(mtmp);
     }
     else
     {
         if (is_unicorn(ptr) && rn2(2) && !tele_restrict(mtmp)) 
         {
             (void)rloc2(mtmp, TRUE, TRUE);
-            return 1;
+            return M_MOVE_MOVED_CAN_ATTACK;
         }
         if (mtmp->wormno)
             worm_nomove(mtmp);
     }
 
  postmov:
-    if (mmoved == 1 || mmoved == 3) 
+    if (mmoved == M_MOVE_MOVED_CAN_ATTACK || mmoved == M_MOVE_NOMOVE_NO_ATTACK)
     {
         boolean canseeit = cansee(mtmp->mx, mtmp->my);
 
-        if (mmoved == 1) 
+        if (mmoved == M_MOVE_MOVED_CAN_ATTACK)
         {
             /* normal monster move will already have <nix,niy>,
                but pet dog_move() with 'goto postmov' won't */
@@ -1994,14 +1990,15 @@ register int after;
             {
                 if (mtmp->mx)
                     newsym(mtmp->mx, mtmp->my);
-                return 2; /* it died */
+                return M_MOVE_DIED; /* it died */
             }
             ptr = mtmp->data; /* in case mintrap() caused polymorph */
 
             /* open a door, or crash through it, if 'mtmp' can */
             if (IS_DOOR(levl[mtmp->mx][mtmp->my].typ)
                 && !passes_walls(ptr) /* doesn't need to open doors */
-                && !can_tunnel) {     /* taken care of below */
+                && !can_tunnel) 
+            {     /* taken care of below */
                 struct rm *here = &levl[mtmp->mx][mtmp->my];
                 boolean btrapped = (here->doormask & D_TRAPPED) != 0,
                         observeit = canseeit && canspotmon(mtmp);
@@ -2042,7 +2039,7 @@ register int after;
                         unblock_vision_and_hearing_at_point(mtmp->mx, mtmp->my); /* vision */
                         newsym(mtmp->mx, mtmp->my);
                         if (mb_trapped(mtmp))
-                            return 2;
+                            return M_MOVE_DIED;
                     }
                     else
                     {
@@ -2079,7 +2076,7 @@ register int after;
                         unblock_vision_and_hearing_at_point(mtmp->mx, mtmp->my); /* vision */
                         newsym(mtmp->mx, mtmp->my);
                         if (mb_trapped(mtmp))
-                            return 2;
+                            return M_MOVE_DIED;
                     } 
                     else 
                     {
@@ -2104,7 +2101,7 @@ register int after;
                     boolean door_intact = TRUE;
                     /* mfndpos guarantees this must be a doorbuster */
                     if (btrapped) 
-{
+                    {
                         here->doormask &= ~D_TRAPPED;
                         if (is_door_destroyed_by_booby_trap_at_ptr(here))
                         {
@@ -2119,7 +2116,7 @@ register int after;
                         {
                             if (*in_rooms(mtmp->mx, mtmp->my, SHOPBASE))
                                 add_damage(mtmp->mx, mtmp->my, 0L);
-                            return 2;
+                            return M_MOVE_DIED;
                         }
                     }
 
@@ -2165,7 +2162,7 @@ register int after;
                     if (canseemon(mtmp))
                         pline("%s eats through the iron bars.", Monnam(mtmp));
                     dissolve_bars(mtmp->mx, mtmp->my);
-                    return 3;
+                    return M_MOVE_NOMOVE_NO_ATTACK;
                 }
                 else if (flags.verbose && canseemon(mtmp))
                     Norep("%s %s %s the iron bars.", Monnam(mtmp),
@@ -2176,7 +2173,7 @@ register int after;
 
             /* possibly dig */
             if (can_tunnel && mdig_tunnel(mtmp))
-                return 2; /* mon died (position already updated) */
+                return M_MOVE_DIED; /* mon died (position already updated) */
 
             /* set also in domove(), hack.c */
             if (u.uswallow && mtmp == u.ustuck
@@ -2195,8 +2192,8 @@ register int after;
 
         struct obj* objhere = o_at(mtmp->mx, mtmp->my);
         if (OBJ_AT(mtmp->mx, mtmp->my) && mon_wants_to_pick_up_obj(mtmp, objhere))
-            //mon_can_move(mtmp) && !mtmp->issummoned && mon_can_reach_floor(mtmp) && !onnopickup(mtmp->mx, mtmp->my, mtmp)
-            //&& !(couldsee(mtmp->mx, mtmp->my) && objhere && objhere->was_thrown)) //Do not pick up ammo or other stuff that the player shoots / throws (this checks just the first item, but that's probably good enough)
+            //mon_can_move(mtmp) && !is_mon_issummoned(mtmp) && mon_can_reach_floor(mtmp) && !onnopickup(mtmp->mx, mtmp->my, mtmp)
+            //&& !(couldsee(mtmp->mx, mtmp->my) && objhere && is_obj_was_thrown(objhere))) //Do not pick up ammo or other stuff that the player shoots / throws (this checks just the first item, but that's probably good enough)
         {
             /* recompute the likes tests, in case we polymorphed
              * or if the "likegold" case got taken above */
@@ -2219,14 +2216,14 @@ register int after;
             if (metallivorous(ptr)) 
             {
                 if (meatmetal(mtmp) == 2)
-                    return 2; /* it died */
+                    return M_MOVE_DIED; /* it died */
             }
 
             /* Maybe a rock mole just ate some metal object */
             if (lithovorous(ptr))
             {
                 if (meatrock(mtmp) == 2)
-                    return 2; /* it died */
+                    return M_MOVE_DIED; /* it died */
             }
 
             if (g_at(mtmp->mx, mtmp->my) && likegold)
@@ -2236,7 +2233,7 @@ register int after;
             if (slurps_items(ptr)) 
             {
                 if (meatobj(mtmp) == 2)
-                    return 2; /* it died */
+                    return M_MOVE_DIED; /* it died */
             }
 
             if (!*in_rooms(mtmp->mx, mtmp->my, SHOPBASE) || !rn2(25)) 
@@ -2254,7 +2251,7 @@ register int after;
                 if (uses_items)
                     picked |= mpickstuff(mtmp, (char *) 0);
                 if (picked)
-                    mmoved = 3;
+                    mmoved = M_MOVE_NOMOVE_NO_ATTACK;
             }
 
             if (is_invisible(mtmp)) 
@@ -2270,24 +2267,32 @@ register int after;
             /* Always set--or reset--mundetected if it's already hidden
                (just in case the object it was hiding under went away);
                usually set mundetected unless monster can't move.  */
-            if (mtmp->mundetected
+            if (is_mon_mundetected(mtmp)
                 || (mon_can_move(mtmp) && rn2(5)))
                 (void) hideunder(mtmp);
             newsym(mtmp->mx, mtmp->my);
         }
 
-        if (mtmp->isshk) 
+        if (is_mon_isshk(mtmp)) 
         {
             after_shk_move(mtmp);
         }
+
+        if (leader_returning && mtmp->mx == context.leader_start_x && mtmp->my == context.leader_start_y)
+        {
+            mtmp->mstrategy |= STRAT_CLOSE;
+        }
     }
-    check_boss_fight(mtmp);
+
+ endmov:
+    if (mmoved != M_MOVE_DIED)
+        check_boss_fight(mtmp);
+
     return mmoved;
 }
 
 void
-dissolve_bars(x, y)
-register int x, y;
+dissolve_bars(int x, int y)
 {
     boolean floor_is_room = (Is_special(&u.uz) || *in_rooms(x, y, 0));
     levl[x][y].typ = levl[x][y].floortyp ? levl[x][y].floortyp : floor_is_room ? ROOM : CORR;
@@ -2299,16 +2304,14 @@ register int x, y;
 }
 
 boolean
-closed_door(x, y)
-register int x, y;
+closed_door(int x, int y)
 {
     return (boolean) (IS_DOOR(levl[x][y].typ)
                       && (levl[x][y].doormask & (D_LOCKED | D_CLOSED)));
 }
 
 boolean
-accessible(x, y)
-register int x, y;
+accessible(int x, int y)
 {
     int levtyp = levl[x][y].typ;
 
@@ -2321,11 +2324,10 @@ register int x, y;
 
 /* decide where the monster thinks you are standing */
 void
-set_apparxy(mtmp)
-register struct monst *mtmp;
+set_apparxy(struct monst *mtmp)
 {
     boolean notseen, gotu;
-    register int disp, mx = mtmp->mux, my = mtmp->muy;
+    int disp, mx = mtmp->mux, my = mtmp->muy;
     int64_t umoney = money_cnt(invent);
 
     /*
@@ -2369,7 +2371,7 @@ register struct monst *mtmp;
 
     if (!gotu) 
     {
-        register int try_cnt = 0;
+        int try_cnt = 0;
 
         do 
         {
@@ -2406,14 +2408,12 @@ register struct monst *mtmp;
  * location however.
  */
 boolean
-undesirable_disp(mtmp, x, y)
-struct monst *mtmp;
-xchar x, y;
+undesirable_disp(struct monst *mtmp, xchar x, xchar y)
 {
     if (!mtmp)
         return TRUE;
 
-    boolean is_pet = (mtmp && is_tame(mtmp) && !mtmp->isminion);
+    boolean is_pet = (mtmp && is_tame(mtmp) && !is_mon_isminion(mtmp));
     struct trap *trap = t_at(x, y);
 
     if (is_pet) {
@@ -2437,9 +2437,8 @@ xchar x, y;
  * Inventory prevents passage under door.
  * Used by can_ooze() and can_fog().
  */
-STATIC_OVL boolean
-stuff_prevents_passage(mtmp)
-struct monst *mtmp;
+static boolean
+stuff_prevents_passage(struct monst *mtmp)
 {
     struct obj *chain, *obj;
 
@@ -2482,8 +2481,7 @@ struct monst *mtmp;
 }
 
 boolean
-can_ooze(mtmp)
-struct monst *mtmp;
+can_ooze(struct monst *mtmp)
 {
     if (!amorphous(mtmp->data) || stuff_prevents_passage(mtmp))
         return FALSE;
@@ -2492,8 +2490,7 @@ struct monst *mtmp;
 
 /* monster can change form into a fog if necessary */
 boolean
-can_fog(mtmp)
-struct monst *mtmp;
+can_fog(struct monst *mtmp)
 {
     if (!(mvitals[PM_FOG_CLOUD].mvflags & MV_GENOCIDED) && is_vampshifter(mtmp)
         && !Protection_from_shape_changers && !stuff_prevents_passage(mtmp))
@@ -2501,11 +2498,8 @@ struct monst *mtmp;
     return FALSE;
 }
 
-STATIC_OVL int
-vamp_shift(mon, ptr, domsg)
-struct monst *mon;
-struct permonst *ptr;
-boolean domsg;
+static int
+vamp_shift(struct monst *mon, struct permonst *ptr, boolean domsg)
 {
     if (!mon)
         return 0;
@@ -2537,12 +2531,7 @@ boolean domsg;
 }
 
 boolean
-m_findtravelpath(mon, mode, mon_dx_ptr, mon_dy_ptr, allowflags)
-struct monst* mon;
-int mode;
-xchar* mon_dx_ptr;
-xchar* mon_dy_ptr;
-int64_t allowflags;
+m_findtravelpath(struct monst *mon, int mode, xchar *mon_dx_ptr, xchar *mon_dy_ptr, int64_t allowflags)
 {
     if (!mon || !mon_dx_ptr || !mon_dy_ptr)
         return FALSE;
@@ -2813,11 +2802,7 @@ found:
 }
 
 boolean
-m_test_move(mon, mx, my, dx, dy, mode, allowflags)
-struct monst* mon;
-xchar mx, my, dx, dy;
-int mode;
-int64_t allowflags;
+m_test_move(struct monst *mon, xchar mx, xchar my, xchar dx, xchar dy, int mode, int64_t allowflags)
 {
     coord poss[9];
     int64_t info[9];

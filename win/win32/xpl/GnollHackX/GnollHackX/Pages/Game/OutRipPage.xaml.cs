@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -20,21 +20,24 @@ using Xamarin.Essentials;
 namespace GnollHackX.Pages.Game
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
-    public partial class OutRipPage : ContentPage, ISpecialKeyPressHandlingPage
+    public partial class OutRipPage : CustomModalPage, ISpecialKeyPressHandlingPage
     {
         GamePage _gamePage;
-        GHWindow _window;
+        GHPublishedWindow _window;
         int _glyph;
         bool _playingReplay = false;
 
-        public OutRipPage(GamePage gamePage, GHWindow window, GHOutRipInfo outripinfo)
+        public OutRipPage(GamePage gamePage, GHPublishedWindow window, GHOutRipInfo outripinfo)
         {
             InitializeComponent();
-            On<iOS>().SetUseSafeArea(true);
-            UIUtils.AdjustRootLayout(RootGrid);
-            UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
-            UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
+//#if GNH_MAUI
+//            SafeAreaEdges = SafeAreaEdges.All;
+//#else
+//            On<iOS>().SetUseSafeArea(true);
+//#endif
+            //UIUtils.AdjustRootLayout(RootGrid);
+            //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
+            //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
 
             _gamePage = gamePage;
             _window = window;
@@ -59,12 +62,19 @@ namespace GnollHackX.Pages.Game
         private async void TapGestureRecognizer_Tapped(object sender, EventArgs e)
 #endif
         {
-            if(!_playingReplay && !_tapHide)
+            try
             {
-                _tapHide = true;
-                OutRipGrid.IsEnabled = false;
-                await GHApp.PopModalPageAsync();
-                _gamePage.GenericButton_Clicked(sender, e, GHConstants.CancelChar);
+                if(!_playingReplay && !_tapHide && GHApp.PageFromTopOfModalNavigationStack() == this)
+                {
+                    _tapHide = true;
+                    OutRipGrid.IsEnabled = false;
+                    await GHApp.PopModalPageAsync();
+                    _gamePage.GenericButton_Clicked(sender, e, GHConstants.CancelChar);
+                }
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
             }
         }
 
@@ -76,7 +86,7 @@ namespace GnollHackX.Pages.Game
                 {
                     try
                     {
-                        if (!_playingReplay && !_tapHide)
+                        if (!_playingReplay && !_tapHide && GHApp.PageFromTopOfModalNavigationStack() == this)
                         {
                             _tapHide = true;
                             OutRipGrid.IsEnabled = false;
@@ -86,7 +96,7 @@ namespace GnollHackX.Pages.Game
                     }
                     catch (Exception ex)
                     {
-                        GHApp.MaybeWriteGHLog(ex.Message);
+                        GHApp.ReportCaughtException(ex);
                     }
                 });
             }

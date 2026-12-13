@@ -1,0 +1,130 @@
+# EditorConfig: https://editorconfig.org
+root = true
+
+# Defaults for all files
+[*]
+indent_style = space
+indent_size = 4
+charset = utf-8
+trim_trailing_whitespace = false
+insert_final_newline = true
+
+# Visual Studio Solution Files: tabs + BOM + CRLF (VS serializer convention)
+[*.sln]
+indent_style = tab
+charset = utf-8-bom
+end_of_line = crlf
+
+# MSBuild Project Files: 2 spaces (industry standard)
+[*.{csproj,vbproj,vcxproj,vcxproj.filters,proj,projitems,shproj,nativeproj}]
+indent_size = 2
+
+# VS C++ Project Files: keep BOM (VS serializer writes BOM)
+[*.{vcxproj,vcxproj.filters}]
+charset = utf-8-bom
+
+# MSBuild Props & Targets: 2 spaces
+[*.{props,targets}]
+indent_size = 2
+
+# XAML files: 4 spaces (match existing codebase convention)
+[*.xaml]
+indent_size = 4
+
+# XML, config, manifests, and resource files: 2 spaces
+[*.{xml,config,manifest,nuspec,resx,ruleset,vsixmanifest,vsct,appxmanifest}]
+indent_size = 2
+
+# Apple property lists and privacy manifests: 4 spaces
+[*.{plist,xcprivacy}]
+indent_size = 4
+
+# JSON: 2 spaces
+[*.{json,sjson}]
+indent_size = 2
+
+# YAML: 2 spaces (tabs are forbidden in YAML spec)
+[*.{yaml,yml}]
+indent_size = 2
+
+# C/C++ source, headers, Lex/Yacc: strict Allman style, 4 spaces, 120 cols
+[*.{c,h,cpp,hpp,l,y}]
+indent_size = 4
+max_line_length = 120
+
+# Game data text files: must not have a BOM
+[dat/*.txt]
+charset = utf-8
+
+# Shell scripts: must use LF (Unix interpreters require it)
+[*.sh]
+end_of_line = lf
+
+# Windows batch files: must use CRLF
+[*.{bat,cmd}]
+end_of_line = crlf
+
+# C# and VB.NET
+[*.{cs,vb}]
+tab_width = 4
+
+#### C# formatting ####
+csharp_indent_labels = one_less_than_current
+csharp_using_directive_placement = outside_namespace:silent
+csharp_prefer_simple_using_statement = true:suggestion
+csharp_prefer_braces = true:silent
+csharp_style_namespace_declarations = block_scoped:silent
+csharp_style_prefer_method_group_conversion = true:silent
+csharp_style_prefer_top_level_statements = true:silent
+csharp_style_prefer_primary_constructors = true:suggestion
+csharp_prefer_system_threading_lock = true:suggestion
+csharp_style_expression_bodied_methods = false:silent
+
+#### .NET style ####
+dotnet_style_operator_placement_when_wrapping = beginning_of_line
+
+#### Naming styles ####
+
+# Naming rules
+
+dotnet_naming_rule.interface_should_be_begins_with_i.severity = suggestion
+dotnet_naming_rule.interface_should_be_begins_with_i.symbols = interface
+dotnet_naming_rule.interface_should_be_begins_with_i.style = begins_with_i
+
+dotnet_naming_rule.types_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.types_should_be_pascal_case.symbols = types
+dotnet_naming_rule.types_should_be_pascal_case.style = pascal_case
+
+dotnet_naming_rule.non_field_members_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.non_field_members_should_be_pascal_case.symbols = non_field_members
+dotnet_naming_rule.non_field_members_should_be_pascal_case.style = pascal_case
+
+# Symbol specifications
+
+dotnet_naming_symbols.interface.applicable_kinds = interface
+dotnet_naming_symbols.interface.applicable_accessibilities = public, internal, private, protected, protected_internal, private_protected
+dotnet_naming_symbols.interface.required_modifiers =
+
+dotnet_naming_symbols.types.applicable_kinds = class, struct, interface, enum
+dotnet_naming_symbols.types.applicable_accessibilities = public, internal, private, protected, protected_internal, private_protected
+dotnet_naming_symbols.types.required_modifiers =
+
+dotnet_naming_symbols.non_field_members.applicable_kinds = property, event, method
+dotnet_naming_symbols.non_field_members.applicable_accessibilities = public, internal, private, protected, protected_internal, private_protected
+dotnet_naming_symbols.non_field_members.required_modifiers =
+
+# Naming styles
+
+dotnet_naming_style.begins_with_i.required_prefix = I
+dotnet_naming_style.begins_with_i.required_suffix =
+dotnet_naming_style.begins_with_i.word_separator =
+dotnet_naming_style.begins_with_i.capitalization = pascal_case
+
+dotnet_naming_style.pascal_case.required_prefix =
+dotnet_naming_style.pascal_case.required_suffix =
+dotnet_naming_style.pascal_case.word_separator =
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+
+# Makefiles: recipes must start with a tab
+[*.mk]
+indent_style = tab

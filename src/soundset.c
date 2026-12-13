@@ -12,7 +12,7 @@
 #define SSF_SILENCE_SOURCE 0x4 /* emits silence rather than sound */
 
 NEARDATA struct soundsource_t* sound_base = 0;
-STATIC_DCL void FDECL(set_hearing_array, (int, int, double, int));
+static void set_hearing_array(int, int, double, int);
 
 NEARDATA const struct ghsound_eventmapping ghsound2event[MAX_GHSOUNDS] = {
     { SOUND_BANK_NONE, "", 0.0f },
@@ -400,7 +400,7 @@ NEARDATA const struct ghsound_eventmapping ghsound2event[MAX_GHSOUNDS] = {
     { SOUND_BANK_MASTER, "event:/SFX/Level/Temple/Someone Praising God", 0.3f },
     { SOUND_BANK_MASTER, "event:/SFX/Level/Temple/Someone Beseeching", 0.3f },
     { SOUND_BANK_MASTER, "event:/SFX/Level/Temple/Animal Carcass Being Offered", 0.3f },
-    { SOUND_BANK_MASTER, "event:/SFX/Level/Temple/Plea For Donations", 0.3f },
+    { SOUND_BANK_MASTER, "event:/SFX/Level/Temple/Pea for Donations", 0.3f },
 
     { SOUND_BANK_MASTER, "event:/SFX/Level/Smithy/Iron Being Forged", 0.3f },
     { SOUND_BANK_MASTER, "event:/SFX/Level/Smithy/Loud Clanging", 1.0f },
@@ -1331,10 +1331,10 @@ NEARDATA const struct ghsound_eventmapping ghsound2event[MAX_GHSOUNDS] = {
     { SOUND_BANK_MASTER, "event:/Monster/Goblin/Female/Who", 1.0f },
     { SOUND_BANK_MASTER, "event:/Monster/Goblin/Female/Chat", 1.0f },
 
-    { SOUND_BANK_MASTER, "event:/Monster/Hoboblin/Male/Who", 1.0f },
-    { SOUND_BANK_MASTER, "event:/Monster/Hoboblin/Male/Chat", 1.0f },
-    { SOUND_BANK_MASTER, "event:/Monster/Hoboblin/Female/Who", 1.0f },
-    { SOUND_BANK_MASTER, "event:/Monster/Hoboblin/Female/Chat", 1.0f },
+    { SOUND_BANK_MASTER, "event:/Monster/Hobgoblin/Male/Who", 1.0f },
+    { SOUND_BANK_MASTER, "event:/Monster/Hobgoblin/Male/Chat", 1.0f },
+    { SOUND_BANK_MASTER, "event:/Monster/Hobgoblin/Female/Who", 1.0f },
+    { SOUND_BANK_MASTER, "event:/Monster/Hobgoblin/Female/Chat", 1.0f },
 
     { SOUND_BANK_MASTER, "event:/Monster/Goblin King/Male/Who", 1.0f },
     { SOUND_BANK_MASTER, "event:/Monster/Goblin King/Male/Chat", 1.0f },
@@ -1498,7 +1498,7 @@ NEARDATA const struct ghsound_eventmapping ghsound2event[MAX_GHSOUNDS] = {
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Undead/Candles/More Candles", 1.0f },
 
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Male/General/Thank You Scum", 1.0f },
-    { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Male/General/Thank You for Your Contribution", 1.0f },
+    { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Male/General/Thank You for Contribution", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Male/General/Out of My Way Scum", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Male/General/Get Your Junk Out of My Wall", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Male/General/I Was Looking for Someone Else", 1.0f },
@@ -1523,7 +1523,7 @@ NEARDATA const struct ghsound_eventmapping ghsound2event[MAX_GHSOUNDS] = {
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Male/General/Welcome Back to My Store", 1.0f },
 
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Female/General/Thank You Scum", 1.0f },
-    { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Female/General/Thank You for Your Contribution", 1.0f },
+    { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Female/General/Thank You for Contribution", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Female/General/Out of My Way Scum", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Female/General/Get Your Junk Out of My Wall", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Female/General/I Was Looking for Someone Else", 1.0f },
@@ -1548,7 +1548,7 @@ NEARDATA const struct ghsound_eventmapping ghsound2event[MAX_GHSOUNDS] = {
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Female/General/Welcome Back to My Store", 1.0f },
 
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Undead/General/Thank You Scum", 1.0f },
-    { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Undead/General/Thank You for Your Contribution", 1.0f },
+    { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Undead/General/Thank You for Contribution", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Undead/General/Out of My Way Scum", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Undead/General/Get Your Junk Out of My Wall", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Undead/General/I Was Looking for Someone Else", 1.0f },
@@ -2178,7 +2178,7 @@ NEARDATA const struct ghsound_eventmapping ghsound2event[MAX_GHSOUNDS] = {
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Modron/Candles/More Candles", 1.0f },
 
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Modron/General/Thank You Scum", 1.0f },
-    { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Modron/General/Thank You for Your Contribution", 1.0f },
+    { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Modron/General/Thank You for Contribution", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Modron/General/Out of My Way Scum", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Modron/General/Get Your Junk Out of My Wall", 1.0f },
     { SOUND_BANK_MASTER, "event:/Voice Acting/Shopkeeper/Modron/General/I Was Looking for Someone Else", 1.0f },
@@ -16494,7 +16494,7 @@ struct container_soundset_definition container_soundsets[MAX_CONTAINER_SOUNDSETS
 
 
 void
-update_game_music(VOID_ARGS)
+update_game_music(void)
 {
     struct ghsound_music_info musicinfo = { 0 };
     musicinfo.volume = 1.0f;
@@ -16529,7 +16529,7 @@ update_game_music(VOID_ARGS)
 }
 
 void
-play_level_ambient_sounds(VOID_ARGS)
+play_level_ambient_sounds(void)
 {
     struct ghsound_level_ambient_info lainfo = { 0 };
     lainfo.volume = 1.0f;
@@ -16563,7 +16563,7 @@ play_level_ambient_sounds(VOID_ARGS)
 }
 
 void
-play_environment_ambient_sounds(VOID_ARGS)
+play_environment_ambient_sounds(void)
 {
     struct ghsound_environment_ambient_info eainfo = { 0 };
     eainfo.volume = 1.0f;
@@ -16585,9 +16585,7 @@ play_environment_ambient_sounds(VOID_ARGS)
 }
 
 enum floor_surface_types
-get_floor_surface_type(x, y, is_underwater)
-int x, y;
-boolean is_underwater;
+get_floor_surface_type(int x, int y, boolean is_underwater)
 {
     if (!isok(x, y))
         return FLOOR_SURFACE_NONE;
@@ -16605,9 +16603,7 @@ boolean is_underwater;
 }
 
 void
-play_movement_sound(mtmp, climbingid)
-struct monst* mtmp;
-enum climbing_types climbingid;
+play_movement_sound(struct monst *mtmp, enum climbing_types climbingid)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -16648,7 +16644,7 @@ enum climbing_types climbingid;
             passingid = LOCATION_PASSING_TYPE_WATERWALKING;
         else if (!Swimming && floorid == FLOOR_SURFACE_LIQUID)
             passingid = LOCATION_PASSING_TYPE_SUBMERGED;
-        else if (Passes_walls && IS_ROCK(levl[u.ux][u.uy].typ))
+        else if (Passwall && IS_ROCK(levl[u.ux][u.uy].typ))
             passingid = LOCATION_PASSING_TYPE_THROUGH_SOLID_WALLS;
 
         treadingid = Stealth ? FLOOR_TREADING_TYPE_STEALTH : FLOOR_TREADING_TYPE_NORMAL;
@@ -16676,7 +16672,7 @@ enum climbing_types climbingid;
                 //                volume = object_soundsets[oss].sounds[sound_type].volume;
             }
         }
-        else if (is_floater(mtmp->data) || Levitation)
+        else if (is_floater(mtmp->data) || Levitating)
         {
             sound_type = OBJECT_SOUND_TYPE_LEVITATION;
             struct obj* otmp = what_gives(LEVITATION, FALSE);
@@ -16832,9 +16828,7 @@ enum climbing_types climbingid;
 }
 
 void
-play_simple_object_sound(obj, sound_type)
-struct obj* obj;
-enum object_sound_types sound_type;
+play_simple_object_sound(struct obj *obj, enum object_sound_types sound_type)
 {
     /* Do not use for hit sounds */
     if (!iflags.using_gui_sounds || Deaf)
@@ -16883,10 +16877,7 @@ enum object_sound_types sound_type;
 }
 
 void
-play_simple_object_sound_at_location(obj, x, y, sound_type)
-struct obj* obj;
-int x, y;
-enum object_sound_types sound_type;
+play_simple_object_sound_at_location(struct obj *obj, int x, int y, enum object_sound_types sound_type)
 {
     /* Do not use for hit sounds */
     if (!iflags.using_gui_sounds || Deaf)
@@ -16927,11 +16918,7 @@ enum object_sound_types sound_type;
 }
 
 void
-set_simple_object_sound_id_and_volume(oss, sound_type, sound_id_ptr, volume_ptr)
-enum object_soundset_types oss;
-enum object_sound_types sound_type;
-enum ghsound_types* sound_id_ptr;
-float* volume_ptr;
+set_simple_object_sound_id_and_volume(enum object_soundset_types oss, enum object_sound_types sound_type, enum ghsound_types *sound_id_ptr, float *volume_ptr)
 {
     if (!sound_id_ptr || !volume_ptr)
         return;
@@ -16961,9 +16948,7 @@ float* volume_ptr;
 
 
 void
-play_simple_container_sound(obj, sound_type)
-struct obj* obj;
-enum container_sound_types sound_type;
+play_simple_container_sound(struct obj *obj, enum container_sound_types sound_type)
 {
     /* Do not use for hit sounds */
 
@@ -16980,10 +16965,7 @@ enum container_sound_types sound_type;
 }
 
 void
-play_simple_container_sound_at_location(obj, x, y, sound_type)
-struct obj* obj;
-int x, y;
-enum container_sound_types sound_type;
+play_simple_container_sound_at_location(struct obj *obj, int x, int y, enum container_sound_types sound_type)
 {
     /* Do not use for hit sounds */
     if (!iflags.using_gui_sounds || Deaf)
@@ -17024,11 +17006,7 @@ enum container_sound_types sound_type;
 }
 
 void
-set_simple_container_sound_id_and_volume(oss, sound_type, sound_id_ptr, volume_ptr)
-enum object_soundset_types oss;
-enum container_sound_types sound_type;
-enum ghsound_types* sound_id_ptr;
-float* volume_ptr;
+set_simple_container_sound_id_and_volume(enum object_soundset_types oss, enum container_sound_types sound_type, enum ghsound_types *sound_id_ptr, float *volume_ptr)
 {
     if (!sound_id_ptr || !volume_ptr)
         return;
@@ -17058,11 +17036,7 @@ float* volume_ptr;
 
 
 void
-set_simple_location_sound_id_and_volume(lss, sound_type, sound_id_ptr, volume_ptr)
-enum location_soundset_types lss;
-enum location_sound_types sound_type;
-enum ghsound_types* sound_id_ptr;
-float* volume_ptr;
+set_simple_location_sound_id_and_volume(enum location_soundset_types lss, enum location_sound_types sound_type, enum ghsound_types *sound_id_ptr, float *volume_ptr)
 {
     if (!sound_id_ptr || !volume_ptr)
         return;
@@ -17093,11 +17067,7 @@ float* volume_ptr;
 
 
 void
-set_simple_player_sound_id_and_volume(pss, sound_type, sound_id_ptr, volume_ptr)
-enum player_soundset_types pss;
-enum monster_sound_types sound_type;
-enum ghsound_types* sound_id_ptr;
-float* volume_ptr;
+set_simple_player_sound_id_and_volume(enum player_soundset_types pss, enum monster_sound_types sound_type, enum ghsound_types *sound_id_ptr, float *volume_ptr)
 {
     if (!sound_id_ptr || !volume_ptr)
         return;
@@ -17126,11 +17096,7 @@ float* volume_ptr;
 }
 
 void
-set_simple_player_voice_id_and_volume(pss, sound_type, sound_id_ptr, volume_ptr)
-enum player_soundset_types pss;
-enum player_voice_types sound_type;
-enum ghsound_types* sound_id_ptr;
-float* volume_ptr;
+set_simple_player_voice_id_and_volume(enum player_soundset_types pss, enum player_voice_types sound_type, enum ghsound_types *sound_id_ptr, float *volume_ptr)
 {
     if (!sound_id_ptr || !volume_ptr)
         return;
@@ -17159,11 +17125,7 @@ float* volume_ptr;
 }
 
 void
-set_simple_monster_sound_id_and_volume(mss, sound_type, sound_id_ptr, volume_ptr)
-enum monster_soundset_types mss;
-enum monster_sound_types sound_type;
-enum ghsound_types* sound_id_ptr;
-float* volume_ptr;
+set_simple_monster_sound_id_and_volume(enum monster_soundset_types mss, enum monster_sound_types sound_type, enum ghsound_types *sound_id_ptr, float *volume_ptr)
 {
     if (!sound_id_ptr || !volume_ptr)
         return;
@@ -17192,8 +17154,7 @@ float* volume_ptr;
 }
 
 enum ghsound_types
-get_monster_ambient_sound_id(mss)
-enum monster_soundset_types mss;
+get_monster_ambient_sound_id(enum monster_soundset_types mss)
 {
     enum ghsound_types sound_id = GHSOUND_NONE;
     float volume = 0.0f;
@@ -17203,8 +17164,7 @@ enum monster_soundset_types mss;
 }
 
 float
-get_monster_ambient_sound_volume(mss)
-enum monster_soundset_types mss;
+get_monster_ambient_sound_volume(enum monster_soundset_types mss)
 {
     enum ghsound_types sound_id = GHSOUND_NONE;
     float volume = 0.0f;
@@ -17215,11 +17175,7 @@ enum monster_soundset_types mss;
 
 
 void
-play_object_floor_sound_at_location(obj, sound_type, x, y, is_underwater)
-struct obj* obj;
-enum object_sound_types sound_type;
-int x, y;
-boolean is_underwater;
+play_object_floor_sound_at_location(struct obj *obj, enum object_sound_types sound_type, int x, int y, boolean is_underwater)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -17271,10 +17227,7 @@ boolean is_underwater;
 
 
 void
-play_object_floor_sound(obj, sound_type, is_underwater)
-struct obj* obj;
-enum object_sound_types sound_type;
-boolean is_underwater;
+play_object_floor_sound(struct obj *obj, enum object_sound_types sound_type, boolean is_underwater)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -17293,9 +17246,7 @@ boolean is_underwater;
 }
 
 void
-play_object_container_in_sound(obj, container)
-struct obj* obj;
-struct obj* container;
+play_object_container_in_sound(struct obj *obj, struct obj *container)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -17339,9 +17290,7 @@ struct obj* container;
 
 
 void
-play_simple_location_sound(x, y, sound_type)
-xchar x, y;
-enum location_sound_types sound_type;
+play_simple_location_sound(xchar x, xchar y, enum location_sound_types sound_type)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -17392,16 +17341,13 @@ enum location_sound_types sound_type;
 }
 
 void
-play_simple_player_sound(sound_type)
-enum monster_sound_types sound_type;
+play_simple_player_sound(enum monster_sound_types sound_type)
 {
     play_simple_player_sound_with_flags(sound_type, 0UL);
 }
 
 void
-play_simple_player_sound_with_flags(sound_type, play_flags)
-enum monster_sound_types sound_type;
-unsigned int play_flags;
+play_simple_player_sound_with_flags(enum monster_sound_types sound_type, unsigned int play_flags)
 {
     /* Do not use for hit sounds */
     if (!iflags.using_gui_sounds || Deaf)
@@ -17447,12 +17393,7 @@ unsigned int play_flags;
 }
 
 void
-play_player_line_indexed_sound(sound_type, line_id, play_group, sfx_sound_type, pflags)
-enum monster_sound_types sound_type;
-int line_id;
-enum sound_play_groups play_group;
-enum immediate_sound_types sfx_sound_type;
-unsigned int pflags;
+play_player_line_indexed_sound(enum monster_sound_types sound_type, int line_id, enum sound_play_groups play_group, enum immediate_sound_types sfx_sound_type, unsigned int pflags)
 {
     /* Do not use for hit sounds */
     if (!iflags.using_gui_sounds || Deaf)
@@ -17504,16 +17445,14 @@ unsigned int pflags;
 
 
 void
-play_player_ouch_sound(line_id)
-enum monster_ouch_sounds line_id;
+play_player_ouch_sound(enum monster_ouch_sounds line_id)
 {
     play_player_line_indexed_sound(MONSTER_SOUND_TYPE_OUCH, line_id, SOUND_PLAY_GROUP_NORMAL, IMMEDIATE_SOUND_SFX, 0UL);
 }
 
 
 void
-play_simple_player_voice(sound_type)
-enum player_voice_types sound_type;
+play_simple_player_voice(enum player_voice_types sound_type)
 {
     /* Do not use for hit sounds */
     if (!iflags.using_gui_sounds || Deaf)
@@ -17550,18 +17489,13 @@ enum player_voice_types sound_type;
 }
 
 void
-play_simple_monster_sound(mon, sound_type)
-struct monst* mon;
-enum monster_sound_types sound_type;
+play_simple_monster_sound(struct monst *mon, enum monster_sound_types sound_type)
 {
     play_simple_monster_sound_with_flags(mon, sound_type, PLAY_FLAGS_NO_PLAY_IF_ALREADY_PLAYING_OR_QUEUED);
 }
 
 void
-play_simple_monster_sound_with_flags(mon, sound_type, play_flags)
-struct monst* mon;
-enum monster_sound_types sound_type;
-unsigned int play_flags;
+play_simple_monster_sound_with_flags(struct monst *mon, enum monster_sound_types sound_type, unsigned int play_flags)
 {
     /* Do not use for hit sounds */
     if (!iflags.using_gui_sounds || Deaf)
@@ -17632,11 +17566,7 @@ unsigned int play_flags;
 }
 
 void
-play_monster_simple_weapon_sound(magr, attack_number, weapon, sound_type)
-struct monst* magr;
-int attack_number;
-struct obj* weapon;
-enum object_sound_types sound_type;
+play_monster_simple_weapon_sound(struct monst *magr, int attack_number, struct obj *weapon, enum object_sound_types sound_type)
 {
     /* Do not use for hit sounds */
     if (!iflags.using_gui_sounds || Deaf)
@@ -17704,19 +17634,13 @@ enum object_sound_types sound_type;
 }
 
 void
-play_monster_attack_sound(mtmp, attack_number, sound_type)
-struct monst* mtmp;
-int attack_number;
-enum object_sound_types sound_type;
+play_monster_attack_sound(struct monst *mtmp, int attack_number, enum object_sound_types sound_type)
 {
     play_monster_simple_weapon_sound(mtmp, attack_number, (struct obj*)0, sound_type);
 }
 
 void
-play_monster_attack_floor_sound(mtmp, attack_number, sound_type)
-struct monst* mtmp;
-int attack_number;
-enum object_sound_types sound_type;
+play_monster_attack_floor_sound(struct monst *mtmp, int attack_number, enum object_sound_types sound_type)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -17768,10 +17692,7 @@ enum object_sound_types sound_type;
 }
 
 void
-get_hit_location(surface_type, surface_source_ptr, defx_ptr, defy_ptr)
-enum hit_surface_source_types surface_type;
-anything* surface_source_ptr;
-xchar* defx_ptr, * defy_ptr;
+get_hit_location(enum hit_surface_source_types surface_type, anything *surface_source_ptr, xchar *defx_ptr, xchar *defy_ptr)
 {
     if (!surface_source_ptr || !defx_ptr || !defy_ptr)
         return;
@@ -17848,9 +17769,7 @@ xchar* defx_ptr, * defy_ptr;
 
 
 enum hit_surface_types
-get_hit_surface_type(surface_type, surface_source_ptr)
-enum hit_surface_source_types surface_type;
-anything* surface_source_ptr;
+get_hit_surface_type(enum hit_surface_source_types surface_type, anything *surface_source_ptr)
 {
     enum hit_surface_types surfaceid = HIT_SURFACE_NONE;
     enum obj_material_types surface_material = MAT_NONE;
@@ -17906,15 +17825,12 @@ anything* surface_source_ptr;
     return surfaceid;
 }
 
+/*
+ * Parameters:
+ *   attack_number: attack_number == NATTK indicates kicking
+ */
 void
-play_monster_weapon_hit_sound(magr, surface_type, surface_source_ptr, attack_number, weapon, damage, thrown)
-struct monst* magr;
-enum hit_surface_source_types surface_type;
-anything* surface_source_ptr;
-int attack_number; /* attack_number == NATTK indicates kicking */
-struct obj* weapon;
-double damage;
-enum hmon_atkmode_types thrown;
+play_monster_weapon_hit_sound(struct monst *magr, enum hit_surface_source_types surface_type, anything *surface_source_ptr, int attack_number, struct obj *weapon, double damage, enum hmon_atkmode_types thrown)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -17930,16 +17846,12 @@ enum hmon_atkmode_types thrown;
     play_monster_weapon_hit_sound_at_location(magr, surface_type, surface_source_ptr, attack_number, weapon, damage, thrown, defx, defy);
 }
 
+/*
+ * Parameters:
+ *   attack_number: attack_number == NATTK indicates kicking
+ */
 void
-play_monster_weapon_hit_sound_at_location(magr, surface_type, surface_source_ptr, attack_number, weapon, damage, thrown, x, y)
-struct monst* magr;
-enum hit_surface_source_types surface_type;
-anything* surface_source_ptr;
-int attack_number; /* attack_number == NATTK indicates kicking */
-struct obj* weapon;
-double damage;
-enum hmon_atkmode_types thrown;
-xchar x, y;
+play_monster_weapon_hit_sound_at_location(struct monst *magr, enum hit_surface_source_types surface_type, anything *surface_source_ptr, int attack_number, struct obj *weapon, double damage, enum hmon_atkmode_types thrown, xchar x, xchar y)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -18005,12 +17917,7 @@ xchar x, y;
 }
 
 void
-play_object_hit_sound(obj, surface_type, surface_source_ptr, damage, thrown)
-struct obj* obj;
-enum hit_surface_source_types surface_type;
-anything* surface_source_ptr;
-double damage;
-enum hmon_atkmode_types thrown;
+play_object_hit_sound(struct obj *obj, enum hit_surface_source_types surface_type, anything *surface_source_ptr, double damage, enum hmon_atkmode_types thrown)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -18027,13 +17934,7 @@ enum hmon_atkmode_types thrown;
 }
 
 void
-play_object_hit_sound_at_location(obj, surface_type, surface_source_ptr, damage, thrown, x, y)
-struct obj* obj;
-enum hit_surface_source_types surface_type;
-anything* surface_source_ptr;
-double damage;
-enum hmon_atkmode_types thrown;
-xchar x, y;
+play_object_hit_sound_at_location(struct obj *obj, enum hit_surface_source_types surface_type, anything *surface_source_ptr, double damage, enum hmon_atkmode_types thrown, xchar x, xchar y)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -18090,16 +17991,13 @@ xchar x, y;
 }
 
 void
-play_sfx_sound(sfx_sound_id)
-enum sfx_sound_types sfx_sound_id;
+play_sfx_sound(enum sfx_sound_types sfx_sound_id)
 {
     play_sfx_sound_with_flags(sfx_sound_id, 0UL);
 }
 
 void
-play_sfx_sound_with_flags(sfx_sound_id, play_flags)
-enum sfx_sound_types sfx_sound_id;
-unsigned int play_flags;
+play_sfx_sound_with_flags(enum sfx_sound_types sfx_sound_id, unsigned int play_flags)
 {
     if (!iflags.using_gui_sounds)
         return;
@@ -18128,8 +18026,7 @@ unsigned int play_flags;
 }
 
 void
-play_ui_sound(ui_sound_id)
-enum ui_sound_types ui_sound_id;
+play_ui_sound(enum ui_sound_types ui_sound_id)
 {
     if (!iflags.using_gui_sounds)
         return;
@@ -18151,18 +18048,13 @@ enum ui_sound_types ui_sound_id;
 }
 
 void
-play_sfx_sound_at_location(sfx_sound_id, x, y)
-enum sfx_sound_types sfx_sound_id;
-int x, y;
+play_sfx_sound_at_location(enum sfx_sound_types sfx_sound_id, int x, int y)
 {
     play_sfx_sound_at_location_with_minimum_volume(sfx_sound_id, x, y, 0.0);
 }
 
 void
-play_sfx_sound_at_location_with_minimum_volume(sfx_sound_id, x, y, min_volume_d)
-enum sfx_sound_types sfx_sound_id;
-int x, y;
-double min_volume_d;
+play_sfx_sound_at_location_with_minimum_volume(enum sfx_sound_types sfx_sound_id, int x, int y, double min_volume_d)
 {
     if (!iflags.using_gui_sounds)
         return;
@@ -18199,19 +18091,14 @@ double min_volume_d;
 
 
 void
-play_immediate_instrument_sound(instrument_soundset_id, instrument_sound_type)
-enum object_instrument_soundset_types instrument_soundset_id;
-enum instrument_sound_types instrument_sound_type;
+play_immediate_instrument_sound(enum object_instrument_soundset_types instrument_soundset_id, enum instrument_sound_types instrument_sound_type)
 {
     play_immediate_instrument_sound_at_location(instrument_soundset_id, instrument_sound_type, u.ux, u.uy);
 }
 
 
 void
-play_immediate_instrument_sound_at_location(instrument_soundset_id, instrument_sound_type, x, y)
-enum object_instrument_soundset_types instrument_soundset_id;
-enum instrument_sound_types instrument_sound_type;
-int x, y;
+play_immediate_instrument_sound_at_location(enum object_instrument_soundset_types instrument_soundset_id, enum instrument_sound_types instrument_sound_type, int x, int y)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -18240,10 +18127,7 @@ int x, y;
 }
 
 void
-play_immediate_ray_sound_at_location(ray_soundset_id, ray_sound_type, x, y)
-int ray_soundset_id;
-enum ray_sound_types ray_sound_type;
-int x, y;
+play_immediate_ray_sound_at_location(int ray_soundset_id, enum ray_sound_types ray_sound_type, int x, int y)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -18272,9 +18156,7 @@ int x, y;
 }
 
 void
-start_ambient_ray_sound_at_location(ray_type, x, y)
-int ray_type;
-int x, y;
+start_ambient_ray_sound_at_location(int ray_type, int x, int y)
 {
     int typ = ray_type;
     if (ray_soundsets[typ].sounds[RAY_SOUND_TYPE_AMBIENT].ghsound == GHSOUND_NONE || ray_soundsets[typ].sounds[RAY_SOUND_TYPE_AMBIENT].ghsound == MAX_GHSOUNDS)
@@ -18292,9 +18174,7 @@ int x, y;
 }
 
 void
-update_ambient_ray_sound_to_location(ray_type, x, y)
-int ray_type;
-int x, y;
+update_ambient_ray_sound_to_location(int ray_type, int x, int y)
 {
     int typ = ray_type;
     if (ray_soundsets[typ].sounds[RAY_SOUND_TYPE_AMBIENT].ghsound == GHSOUND_NONE || ray_soundsets[typ].sounds[RAY_SOUND_TYPE_AMBIENT].ghsound == MAX_GHSOUNDS)
@@ -18311,8 +18191,7 @@ int x, y;
 }
 
 void
-stop_ambient_ray_sound(ray_type)
-int ray_type;
+stop_ambient_ray_sound(int ray_type)
 {
     int typ = ray_type;
 
@@ -18326,9 +18205,7 @@ int ray_type;
 }
 
 void
-start_occupation_ambient_sound(object_soundset_id, occupation_type)
-enum object_soundset_types object_soundset_id;
-enum object_occupation_types occupation_type;
+start_occupation_ambient_sound(enum object_soundset_types object_soundset_id, enum object_occupation_types occupation_type)
 {
     if (occupation_soundset_definitions[object_soundsets[object_soundset_id].occupation_soundsets[occupation_type]].sounds[OCCUPATION_SOUND_TYPE_AMBIENT].ghsound == GHSOUND_NONE
         || occupation_soundset_definitions[object_soundsets[object_soundset_id].occupation_soundsets[occupation_type]].sounds[OCCUPATION_SOUND_TYPE_AMBIENT].ghsound == MAX_GHSOUNDS)
@@ -18342,9 +18219,7 @@ enum object_occupation_types occupation_type;
 }
 
 void
-stop_occupation_ambient_sound(object_soundset_id, occupation_type)
-enum object_soundset_types object_soundset_id;
-enum object_occupation_types occupation_type;
+stop_occupation_ambient_sound(enum object_soundset_types object_soundset_id, enum object_occupation_types occupation_type)
 {
     if (occupation_soundset_definitions[object_soundsets[object_soundset_id].occupation_soundsets[occupation_type]].sounds[OCCUPATION_SOUND_TYPE_AMBIENT].ghsound == GHSOUND_NONE
         || occupation_soundset_definitions[object_soundsets[object_soundset_id].occupation_soundsets[occupation_type]].sounds[OCCUPATION_SOUND_TYPE_AMBIENT].ghsound == MAX_GHSOUNDS)
@@ -18357,10 +18232,7 @@ enum object_occupation_types occupation_type;
 }
 
 void
-play_occupation_immediate_sound(object_soundset_id, occupation_type, sound_type)
-enum object_soundset_types object_soundset_id;
-enum object_occupation_types occupation_type;
-enum occupation_sound_types sound_type;
+play_occupation_immediate_sound(enum object_soundset_types object_soundset_id, enum object_occupation_types occupation_type, enum occupation_sound_types sound_type)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -18377,11 +18249,7 @@ enum occupation_sound_types sound_type;
 }
 
 void
-play_occupation_immediate_sound_at_location(object_soundset_id, occupation_type, sound_type, x, y)
-enum object_soundset_types object_soundset_id;
-enum object_occupation_types occupation_type;
-enum occupation_sound_types sound_type;
-int x, y;
+play_occupation_immediate_sound_at_location(enum object_soundset_types object_soundset_id, enum object_occupation_types occupation_type, enum occupation_sound_types sound_type, int x, int y)
 {
     if (!iflags.using_gui_sounds || Deaf)
         return;
@@ -18400,7 +18268,7 @@ int x, y;
 }
 
 enum player_soundset_types
-get_player_soundset(VOID_ARGS)
+get_player_soundset(void)
 {
     if (Upolyd)
     {
@@ -18475,16 +18343,19 @@ get_player_soundset(VOID_ARGS)
 }
 
 void
-dosetsoundvolume(VOID_ARGS)
+dosetsoundvolume(void)
 {
     adjust_ghsound_general_volumes();
 }
 
-STATIC_VAR float prev_hearing_array[COLNO][ROWNO];
+static float prev_hearing_array[COLNO][ROWNO];
 
+/*
+ * Parameters:
+ *   mode: 0 = normal, 1 = clear
+ */
 void
-update_hearing_array(mode)
-int mode; /* 0 = normal, 1 = clear */
+update_hearing_array(int mode)
 {
     /* Clear array*/
     memset(hearing_array, 0, sizeof(hearing_array));
@@ -18664,11 +18535,8 @@ int mode; /* 0 = normal, 1 = clear */
 
 }
 
-STATIC_OVL
-void set_hearing_array(x, y, prev_hearing, radius)
-int x, y;
-double prev_hearing;
-int radius;
+static
+void set_hearing_array(int x, int y, double prev_hearing, int radius)
 {
     float multiplier = 1.0f;
     if (radius <= 0)
@@ -18729,7 +18597,7 @@ int radius;
 }
 
 void
-update_ambient_sounds()
+update_ambient_sounds(void)
 {
     struct soundsource_t* curr;
     for (curr = sound_base; curr; curr = curr->next)
@@ -18752,7 +18620,7 @@ update_ambient_sounds()
             }
 
             if (curr->id.a_obj)
-                lit = curr->id.a_obj->lamplit;
+                lit = is_obj_lamplit(curr->id.a_obj);
         }
         else if (curr->type == SOUNDSOURCE_MONSTER)
         {
@@ -18770,7 +18638,7 @@ update_ambient_sounds()
             curr->y = curr->id.a_coord.y;
 
             if (isok(curr->id.a_coord.x, curr->id.a_coord.y))
-                lit = levl[curr->id.a_coord.x][curr->id.a_coord.y].lamplit;
+                lit = is_levl_lamplit(&levl[curr->id.a_coord.x][curr->id.a_coord.y]);
         }
         else if (curr->type == SOUNDSOURCE_REGION)
         {
@@ -18810,27 +18678,26 @@ update_ambient_sounds()
 }
 
 void
-update_hearing_array_and_ambient_sounds()
+update_hearing_array_and_ambient_sounds(void)
 {
     update_hearing_array(0);
     update_ambient_sounds();
 }
 
 void
-clear_hearing_array_and_ambient_sounds()
+clear_hearing_array_and_ambient_sounds(void)
 {
     update_hearing_array(1);
     update_ambient_sounds();
 }
 
-int get_max_hearing_distance()
+int get_max_hearing_distance(void)
 {
     return (u.uswallow ? 1 : Underwater ? 2 : MAX_HEARING_DISTANCE);
 }
 
 void
-update_hearing_array_and_ambient_sounds_if_point_within_hearing_range(px, py)
-int px, py;
+update_hearing_array_and_ambient_sounds_if_point_within_hearing_range(int px, int py)
 {
     int max_hear_dist = get_max_hearing_distance();
     if (abs(u.ux - px) <= max_hear_dist && abs(u.uy - py) <= max_hear_dist)
@@ -18838,16 +18705,14 @@ int px, py;
 }
 
 void
-unblock_vision_and_hearing_at_point(x, y)
-int x, y;
+unblock_vision_and_hearing_at_point(int x, int y)
 {
     unblock_point(x, y);
     update_hearing_array_and_ambient_sounds_if_point_within_hearing_range(x, y);
 }
 
 void
-block_vision_and_hearing_at_point(x, y)
-int x, y;
+block_vision_and_hearing_at_point(int x, int y)
 {
     block_point(x, y);
     update_hearing_array_and_ambient_sounds_if_point_within_hearing_range(x, y);
@@ -18879,19 +18744,13 @@ int x, y;
  * across saves and restores.
  */
 
-STATIC_DCL void FDECL(write_soundsource, (int, sound_source*));
-STATIC_DCL int FDECL(maybe_write_soundsource, (int, int, BOOLEAN_P));
+static void write_soundsource(int, sound_source*);
+static int maybe_write_soundsource(int, int, boolean);
 
 
 /* Create a new sound source.  */
 void
-new_sound_source(x, y, ghsound, volume, type, subtype, id)
-xchar x, y;
-enum ghsound_types ghsound;
-double volume;
-enum soundsource_types type;
-enum soundsource_ambient_subtypes subtype;
-anything* id;
+new_sound_source(xchar x, xchar y, enum ghsound_types ghsound, double volume, enum soundsource_types type, enum soundsource_ambient_subtypes subtype, anything *id)
 {
     sound_source* ss;
     double absvolume = volume > 0.0 ? volume : -volume;
@@ -18925,9 +18784,7 @@ anything* id;
  * to an object at a time.
  */
 void
-del_sound_source(type, id)
-enum soundsource_types type;
-anything* id;
+del_sound_source(enum soundsource_types type, anything *id)
 {
     sound_source* curr, * prev;
     anything tmp_id;
@@ -18959,7 +18816,7 @@ anything* id;
 
     for (prev = 0, curr = sound_base; curr; prev = curr, curr = curr->next)
     {
-        if (curr->type != type)
+        if (curr->type != (int32_t)type)
             continue;
 
         if ((type == SOUNDSOURCE_LOCATION && curr->id.a_coord.x == tmp_id.a_coord.x && curr->id.a_coord.y == tmp_id.a_coord.y)
@@ -18986,8 +18843,7 @@ anything* id;
 
 /* Save all sound sources of the given volume. */
 void
-save_sound_sources(fd, mode, volume)
-int fd, mode, volume;
+save_sound_sources(int fd, int mode, int volume)
 {
     int count, actual, is_global;
     sound_source** prev, * curr;
@@ -19052,7 +18908,7 @@ int fd, mode, volume;
 }
 
 void
-reset_sound_sources(VOID_ARGS)
+reset_sound_sources(void)
 {
     sound_source *curr, *next_source;
 
@@ -19072,8 +18928,7 @@ reset_sound_sources(VOID_ARGS)
  * pointers.
  */
 void
-restore_sound_sources(fd)
-int fd;
+restore_sound_sources(int fd)
 {
     int count;
     sound_source* ss;
@@ -19094,11 +18949,7 @@ int fd;
 
 /* to support '#stats' wizard-mode command */
 void
-sound_stats(hdrfmt, hdrbuf, count, size)
-const char* hdrfmt;
-char* hdrbuf;
-int64_t* count;
-size_t* size;
+sound_stats(const char *hdrfmt, char *hdrbuf, int64_t *count, size_t *size)
 {
     sound_source* ss;
 
@@ -19110,60 +18961,114 @@ size_t* size;
     }
 }
 
-/* Relink all sounds that are so marked. */
+/*
+ * Relink all sounds that are so marked.
+ *
+ * A sound source whose object, monster, or region cannot be found refers
+ * to something that is not in the save file at all, so there is nothing
+ * to relink it to.  Such a source is dropped with an impossible() rather
+ * than kept with a NULL pointer, which would crash later when the list
+ * is traversed (e.g. in maybe_write_soundsource).
+ */
 void
-relink_sound_sources(ghostly)
-boolean ghostly;
+relink_sound_sources(boolean ghostly)
 {
-    char which;
     unsigned nid;
-    sound_source* ss;
+    sound_source *ss, *prev, *next_ss;
+    boolean drop_it;
 
-    for (ss = sound_base; ss; ss = ss->next)
+    for (prev = 0, ss = sound_base; ss; ss = next_ss)
     {
+        next_ss = ss->next; /* in case ss is removed */
+        drop_it = FALSE;
+
         if (ss->flags & SSF_NEEDS_FIXUP)
         {
-            if (ss->type == SOUNDSOURCE_OBJECT || ss->type == SOUNDSOURCE_MONSTER || ss->type == SOUNDSOURCE_LOCATION || ss->type == SOUNDSOURCE_REGION)
+            if (ss->type == SOUNDSOURCE_OBJECT || ss->type == SOUNDSOURCE_MONSTER)
             {
-                if (ghostly && ss->type != SOUNDSOURCE_LOCATION && ss->type != SOUNDSOURCE_REGION)
+                nid = 0;
+                if (ghostly)
                 {
                     if (!lookup_id_mapping(ss->id.a_uint, &nid))
-                        impossible("relink_sound_sources: no id mapping");
+                    {
+                        impossible("relink_sound_sources: no id mapping for %c_id %u (ghostly=%d)",
+                            ss->type == SOUNDSOURCE_OBJECT ? 'o' : 'm', ss->id.a_uint, (int) ghostly);
+                        drop_it = TRUE;
+                    }
                 }
                 else
                     nid = ss->id.a_uint;
 
-                if (ss->type == SOUNDSOURCE_OBJECT)
+                if (!drop_it)
                 {
-                    which = 'o';
-                    ss->id.a_obj = find_oid(nid);
-                }
-                else if (ss->type == SOUNDSOURCE_MONSTER)
-                {
-                    which = 'm';
-                    ss->id.a_monst = find_mid(nid, FM_EVERYWHERE);
-                }
-                else if (ss->type == SOUNDSOURCE_LOCATION)
-                {
-                    which = 'l';
-                    ss->id = zeroany;
-                    ss->id.a_coord.x = ss->x;
-                    ss->id.a_coord.y = ss->y;
-                }
-                else if (ss->type == SOUNDSOURCE_REGION)
-                {
-                    which = 'r';
-                    ss->id.a_nhregion = find_rid(nid);
-                }
+                    if (ss->type == SOUNDSOURCE_OBJECT)
+                    {
+                        ss->id.a_obj = find_oid(nid);
+                        if (!ss->id.a_obj)
+                        {
+                            impossible("relink_sound_sources: cant find o_id %u (ghostly=%d)", nid, (int) ghostly);
+                            drop_it = TRUE;
+                        }
+                    }
+                    else
+                    {
+                        ss->id.a_monst = find_mid(nid, FM_EVERYWHERE);
+                        if (!ss->id.a_monst)
+                        {
+                            impossible("relink_sound_sources: cant find m_id %u (ghostly=%d)", nid, (int) ghostly);
+                            drop_it = TRUE;
+                        }
+                    }
 
-                if (!ss->id.a_monst)
-                    impossible("relink_sound_sources: cant find %c_id %d", which, nid);
+                    if (!drop_it)
+                        ss->flags &= ~SSF_NEEDS_FIXUP;
+                }
+            }
+            else if (ss->type == SOUNDSOURCE_LOCATION)
+            {
+                /* locations use coordinates, no lookup needed */
+                ss->id = zeroany;
+                ss->id.a_coord.x = ss->x;
+                ss->id.a_coord.y = ss->y;
+                ss->flags &= ~SSF_NEEDS_FIXUP;
+            }
+            else if (ss->type == SOUNDSOURCE_REGION)
+            {
+                /* regions don't go through ghostly id mapping */
+                nid = ss->id.a_uint;
+                ss->id.a_nhregion = find_rid(nid);
+                if (!ss->id.a_nhregion)
+                {
+                    impossible("relink_sound_sources: cant find r_id %u (ghostly=%d)", nid, (int) ghostly);
+                    drop_it = TRUE;
+                }
+                else
+                    ss->flags &= ~SSF_NEEDS_FIXUP;
             }
             else
-                impossible("relink_sound_sources: bad type (%d)", ss->type);
-
-            ss->flags &= ~SSF_NEEDS_FIXUP;
+            {
+                if (restoring)
+                {
+                    set_panic_handling(3, TRUE);
+                    panic("relink_sound_sources: bad type (%d, ghostly=%d)", ss->type, (int) ghostly);
+                    return;
+                }
+                impossible("relink_sound_sources: bad type (%d, ghostly=%d)", ss->type, (int) ghostly);
+                drop_it = TRUE;
+            }
         }
+
+        if (drop_it)
+        {
+            if (prev)
+                prev->next = ss->next;
+            else
+                sound_base = ss->next;
+            free((genericptr_t) ss);
+            /* prev stays the same */
+        }
+        else
+            prev = ss;
     }
 }
 
@@ -19172,10 +19077,8 @@ boolean ghostly;
  * sources that would be written.  If write_it is true, actually write
  * the sound source out.
  */
-STATIC_OVL int
-maybe_write_soundsource(fd, volume, write_it)
-int fd, volume;
-boolean write_it;
+static int
+maybe_write_soundsource(int fd, int volume, boolean write_it)
 {
     int count = 0, is_global;
     sound_source* ss;
@@ -19188,13 +19091,19 @@ boolean write_it;
             continue;
         }
 
+        /* TRUE if the attached object or monster could not be found again by
+           relink_sound_sources() after a restore, in which case writing this
+           sound source would only produce an unrelinkable orphan */
+        boolean is_attach_invalid = FALSE;
         switch (ss->type)
         {
         case SOUNDSOURCE_OBJECT:
-            is_global = !obj_is_local(ss->id.a_obj);
+            is_attach_invalid = obj_attach_invalid(ss->id.a_obj, "maybe_write_soundsource", !write_it);
+            is_global = !is_attach_invalid && !obj_is_local(ss->id.a_obj);
             break;
         case SOUNDSOURCE_MONSTER:
-            is_global = !mon_is_local_mx(ss->id.a_monst);
+            is_attach_invalid = mon_attach_invalid(ss->id.a_monst, "maybe_write_soundsource", !write_it);
+            is_global = !is_attach_invalid && !mon_is_local_mx(ss->id.a_monst);
             break;
         case SOUNDSOURCE_LOCATION:
             is_global = 0; /* always local */
@@ -19207,6 +19116,9 @@ boolean write_it;
             impossible("maybe_write_soundsource: bad type (%d) [volume=%d]", ss->type, volume);
             break;
         }
+
+        if (is_attach_invalid)
+            continue;
 
         /* if global and not doing local, or vice versa, count it */
         if (is_global ^ (volume == RANGE_LEVEL))
@@ -19221,7 +19133,7 @@ boolean write_it;
 }
 
 void
-sound_sources_sanity_check()
+sound_sources_sanity_check(void)
 {
     sound_source* ss;
     struct monst* mtmp;
@@ -19290,10 +19202,8 @@ sound_sources_sanity_check()
 }
 
 /* Write a sound source structure to disk. */
-STATIC_OVL void
-write_soundsource(fd, ss)
-int fd;
-sound_source* ss;
+static void
+write_soundsource(int fd, sound_source *ss)
 {
     anything arg_save;
     struct obj* otmp;
@@ -19356,8 +19266,7 @@ sound_source* ss;
 
 /* Change sound source's ID from src to dest. */
 void
-obj_move_sound_source(src, dest)
-struct obj* src, * dest;
+obj_move_sound_source(struct obj *src, struct obj *dest)
 {
     sound_source* ss;
 
@@ -19367,13 +19276,13 @@ struct obj* src, * dest;
             ss->id.a_obj = dest;
     }
 
-    src->makingsound = 0;
-    dest->makingsound = 1;
+    set_obj_makingsound(src, 0);
+    set_obj_makingsound(dest, 1);
 }
 
 /* return true if there exist any sound sources */
 boolean
-any_sound_source()
+any_sound_source(void)
 {
     return (boolean)(sound_base != (sound_source*)0);
 }
@@ -19383,8 +19292,7 @@ any_sound_source()
  * only for burning sound sources.
  */
 void
-snuff_sound_source(x, y)
-int x, y;
+snuff_sound_source(int x, int y)
 {
     sound_source* ss;
     struct obj* obj;
@@ -19411,9 +19319,9 @@ int x, y;
         }
         else if (ss->type == SOUNDSOURCE_LOCATION && ss->x == x && ss->y == y)
         {
-            if (levl[x][y].makingsound)
+            if (is_levl_makingsound(&levl[x][y]))
             {
-                levl[x][y].makingsound = 0;
+                set_levl_makingsound(&levl[x][y], 0);
                 del_sound_source(SOUNDSOURCE_LOCATION, xy_to_any(x, y));
                 newsym(x, y);
                 return;
@@ -19425,8 +19333,7 @@ int x, y;
 
 /* copy the sound source(s) attached to src, and attach it/them to dest */
 void
-obj_split_sound_source(src, dest)
-struct obj* src, * dest;
+obj_split_sound_source(struct obj *src, struct obj *dest)
 {
     sound_source* ss, * new_ss;
 
@@ -19443,15 +19350,14 @@ struct obj* src, * dest;
             new_ss->id.a_obj = dest;
             new_ss->next = sound_base;
             sound_base = new_ss;
-            dest->makingsound = 1; /* now an active sound source */
+            set_obj_makingsound(dest, 1); /* now an active sound source */
         }
 }
 
 /* sound source `src' has been folded into sound source `dest';
    used for merging lit candles and adding candle(s) to lit candelabrum */
 void
-obj_merge_sound_sources(src, dest)
-struct obj* src, * dest;
+obj_merge_sound_sources(struct obj *src, struct obj *dest)
 {
     sound_source* ss;
 
@@ -19472,9 +19378,7 @@ struct obj* src, * dest;
 
 /* sound source `obj' is being made brighter or dimmer */
 void
-obj_adjust_sound_volume(obj, new_volume)
-struct obj* obj;
-double new_volume;
+obj_adjust_sound_volume(struct obj *obj, double new_volume)
 {
     sound_source* ss;
 
@@ -19489,14 +19393,12 @@ double new_volume;
 }
 
 void
-begin_sound(obj, already_making_noise)
-struct obj* obj;
-boolean already_making_noise;
+begin_sound(struct obj *obj, boolean already_making_noise)
 {
     int64_t turns = 0;
     boolean do_timer = TRUE;
 
-    obj->makingsound = 1;
+    set_obj_makingsound(obj, 1);
     do_timer = FALSE;
     turns = 0;
 
@@ -19504,14 +19406,14 @@ boolean already_making_noise;
     {
         if (start_timer(turns, TIMER_OBJECT, MAKE_SOUND_OBJECT, obj_to_any(obj)))
         {
-            obj->makingsound = 1;
+            set_obj_makingsound(obj, 1);
             obj->age -= turns; /* Needs own timer, otherwise possible conflict with light sources */
             if (carried(obj) && !already_making_noise)
                 update_inventory();
         }
         else
         {
-            obj->makingsound = 0;
+            set_obj_makingsound(obj, 0);
         }
     }
     else
@@ -19520,7 +19422,7 @@ boolean already_making_noise;
             update_inventory();
     }
 
-    if (obj->makingsound && !already_making_noise)
+    if (is_obj_makingsound(obj) && !already_making_noise)
     {
         xchar x, y;
         enum object_soundset_types objsoundset = objects[obj->otyp].oc_soundset;
@@ -19541,11 +19443,9 @@ boolean already_making_noise;
  * light source.
  */
 void
-end_sound(obj, timer_attached)
-struct obj* obj;
-boolean timer_attached;
+end_sound(struct obj *obj, boolean timer_attached)
 {
-    if (!obj->makingsound)
+    if (!is_obj_makingsound(obj))
     {
         impossible("end_sound: obj %s not making sound", xname(obj));
         return;
@@ -19559,7 +19459,7 @@ boolean timer_attached;
     {
         /* [DS] Cleanup explicitly, since timer cleanup won't happen */
         del_sound_source(SOUNDSOURCE_OBJECT, obj_to_any(obj));
-        obj->makingsound = 0;
+        set_obj_makingsound(obj, 0);
         if (obj->where == OBJ_INVENT)
             update_inventory();
     }
@@ -19568,15 +19468,13 @@ boolean timer_attached;
 }
 
 boolean
-obj_has_sound_source(obj)
-struct obj* obj;
+obj_has_sound_source(struct obj *obj)
 {
-    return (obj->makingsound == TRUE);
+    return is_obj_makingsound(obj);
 }
 
 enum ghsound_types
-obj_ambient_sound(obj)
-struct obj* obj;
+obj_ambient_sound(struct obj *obj)
 {
     if (!obj || objects[obj->otyp].oc_soundset == OBJECT_SOUNDSET_NONE)
         return GHSOUND_NONE;
@@ -19590,8 +19488,7 @@ struct obj* obj;
 }
 
 double
-obj_ambient_sound_volume(obj)
-struct obj* obj;
+obj_ambient_sound_volume(struct obj *obj)
 {
     if (!obj || objects[obj->otyp].oc_soundset == OBJECT_SOUNDSET_NONE)
         return 0.0;
@@ -19605,10 +19502,7 @@ struct obj* obj;
 }
 
 enum ghsound_types
-get_location_ambient_sound_type(x, y, volume_ptr, subtype_ptr)
-xchar x, y;
-double* volume_ptr;
-enum soundsource_ambient_subtypes* subtype_ptr;
+get_location_ambient_sound_type(xchar x, xchar y, double *volume_ptr, enum soundsource_ambient_subtypes *subtype_ptr)
 {
     if (!isok(x, y))
         return GHSOUND_NONE;
@@ -19634,8 +19528,7 @@ enum soundsource_ambient_subtypes* subtype_ptr;
 }
 
 enum ghsound_types
-get_dungeon_music(dnum)
-int dnum;
+get_dungeon_music(int dnum)
 {
     enum ghsound_types res = GHSOUND_NONE;
 
@@ -19648,7 +19541,7 @@ int dnum;
     else if (dnum == sokoban_dnum)
         res = GHSOUND_SOKOBAN_MUSIC_NORMAL;
     else if (dnum == quest_dnum)
-        res = u.uevent.qcompleted ? GHSOUND_QUEST_MUSIC_COMPLETED : GHSOUND_QUEST_MUSIC_NORMAL;
+        res = is_uevent_qcompleted() ? GHSOUND_QUEST_MUSIC_COMPLETED : GHSOUND_QUEST_MUSIC_NORMAL;
     else if (dnum == gehennom_dnum)
         res = GHSOUND_GEHENNOM_MUSIC_NORMAL;
     else if (dnum == tower_dnum)
@@ -19668,8 +19561,7 @@ int dnum;
 }
 
 enum ghsound_types
-get_level_music(dlvl)
-struct d_level* dlvl;
+get_level_music(struct d_level *dlvl)
 {
     if (!dlvl)
         return GHSOUND_NONE;
@@ -19715,15 +19607,14 @@ struct d_level* dlvl;
 }
 
 enum ghsound_types
-get_room_music(room)
-struct mkroom* room;
+get_room_music(struct mkroom *room)
 {
     enum roomtype_types rtype = room->orig_rtype;
     enum ghsound_types res = get_level_music(&u.uz);
 
     if (rtype >= SHOPBASE)
     {
-        if (room->resident && room->resident->isshk && has_eshk(room->resident))
+        if (room->resident && is_mon_isshk(room->resident) && has_eshk(room->resident))
         {
             if (is_peaceful(room->resident))
             {
@@ -19939,8 +19830,7 @@ struct mkroom* room;
 
 
 enum ghsound_types
-get_level_ambient_sounds(dlvl)
-struct d_level* dlvl;
+get_level_ambient_sounds(struct d_level *dlvl)
 {
     if (!dlvl)
         return GHSOUND_NONE;
@@ -19956,8 +19846,7 @@ struct d_level* dlvl;
 }
 
 enum ghsound_types
-get_room_ambient_sounds(room)
-struct mkroom* room;
+get_room_ambient_sounds(struct mkroom *room)
 {
     enum roomtype_types rtype = room->orig_rtype;
     enum ghsound_types res = get_level_ambient_sounds(&u.uz);
@@ -20041,7 +19930,7 @@ struct mkroom* room;
 }
 
 enum ghsound_types
-get_environment_ambient_sounds(VOID_ARGS)
+get_environment_ambient_sounds(void)
 {
     enum ghsound_types res = GHSOUND_NONE;
 
@@ -20049,7 +19938,7 @@ get_environment_ambient_sounds(VOID_ARGS)
         return GHSOUND_DEAF_AMBIENT;
     else if (u.uswallow && u.ustuck)
     {
-        int soundset = u.ustuck->female ? u.ustuck->data->female_soundset : u.ustuck->data->soundset;
+        int soundset = is_mon_female(u.ustuck) ? u.ustuck->data->female_soundset : u.ustuck->data->soundset;
         return monster_soundsets[soundset].sounds[MONSTER_SOUND_TYPE_SWALLOW_AMBIENT].ghsound;
     }
     else if (Underwater)
@@ -20061,9 +19950,7 @@ get_environment_ambient_sounds(VOID_ARGS)
 }
 
 void
-get_god_indices(godindex_ptr, titleandgodindex_ptr)
-int* godindex_ptr;
-int* titleandgodindex_ptr;
+get_god_indices(int *godindex_ptr, int *titleandgodindex_ptr)
 {
     if (!godindex_ptr || !titleandgodindex_ptr)
         return;
@@ -20392,7 +20279,7 @@ int* titleandgodindex_ptr;
 }
 
 void
-play_intro_text(VOID_ARGS)
+play_intro_text(void)
 {
     int godindex = 7;
     int titleandgodindex = 9;
@@ -20413,10 +20300,7 @@ play_intro_text(VOID_ARGS)
 }
 
 void
-play_voice_com_pager(mon, msgnum, via_pline)
-struct monst* mon;
-int msgnum;
-boolean via_pline;
+play_voice_com_pager(struct monst *mon, int msgnum, boolean via_pline)
 {
     if (!iflags.using_gui_sounds)
         return;
@@ -20466,10 +20350,7 @@ boolean via_pline;
 }
 
 void
-play_voice_quest_pager(mon, msgnum, via_pline)
-struct monst* mon;
-int msgnum;
-boolean via_pline;
+play_voice_quest_pager(struct monst *mon, int msgnum, boolean via_pline)
 {
     if (!iflags.using_gui_sounds)
         return;
@@ -20491,7 +20372,7 @@ boolean via_pline;
     info.parameter_names[4] = "TitleIndex";
     info.parameter_values[4] = (float)xlev_to_rank(u.ulevel);
     info.parameter_names[5] = "GenderIndex";
-    info.parameter_values[5] = mon ? (float)mon->female : 0;
+    info.parameter_values[5] = mon ? (float)is_mon_female(mon) : 0;
     info.parameter_names[6] = "YourGenderIndex";
     info.parameter_values[6] = (float)flags.female;
     info.parameter_names[7] = "YouBlind";
@@ -20517,7 +20398,7 @@ boolean via_pline;
 }
 
 void
-stop_all_immediate_sounds()
+stop_all_immediate_sounds(void)
 {
     struct stop_all_info info = { 0 };
     info.stop_flags = STOP_SOUNDS_FLAGS_IMMEDIATE_ALL;
@@ -20525,7 +20406,7 @@ stop_all_immediate_sounds()
 }
 
 void
-stop_all_long_immediate_sounds()
+stop_all_long_immediate_sounds(void)
 {
     struct stop_all_info info = { 0 };
     info.stop_flags = STOP_SOUNDS_FLAGS_IMMEDIATE_LONG;
@@ -20533,22 +20414,22 @@ stop_all_long_immediate_sounds()
 }
 
 void
-stop_all_dialogue_of_mon_on_mobile(mon)
+stop_all_dialogue_of_mon_on_mobile(
 #ifdef GNH_MOBILE
-struct monst* mon;
-{
-    stop_all_dialogue_of_mon(mon);
-}
+    struct monst *mon)
 #else
-struct monst* mon UNUSED;
-{
-    //Nothing
-}
+    struct monst *mon UNUSED)
 #endif
+{
+#ifdef GNH_MOBILE
+    stop_all_dialogue_of_mon(mon);
+#else
+    //Nothing
+#endif
+}
 
 void
-stop_all_dialogue_of_mon(mon)
-struct monst* mon;
+stop_all_dialogue_of_mon(struct monst *mon)
 {
     if (!mon)
         return;
@@ -20560,9 +20441,7 @@ struct monst* mon;
 }
 
 void
-play_voice_shopkeeper_welcome(shkp, rt)
-struct monst* shkp;
-int rt;
+play_voice_shopkeeper_welcome(struct monst *shkp, int rt)
 {
     if (!iflags.using_gui_sounds || !shkp || !has_eshk(shkp) || Deaf)
         return;
@@ -20574,7 +20453,7 @@ int rt;
     struct ghsound_immediate_info info = { 0 };
     if (eshkp->visitct == 0)
     {
-        info.ghsound = is_modron(shkp->data) ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WELCOME : is_undead(shkp->data) || is_demon(shkp->data) ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WELCOME : shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WELCOME : GHSOUND_VOICE_SHOPKEEPER_MALE_WELCOME;
+        info.ghsound = is_modron(shkp->data) ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WELCOME : is_undead(shkp->data) || is_demon(shkp->data) ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WELCOME : is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WELCOME : GHSOUND_VOICE_SHOPKEEPER_MALE_WELCOME;
         info.parameter_names[0] = "RoleIndex";
         info.parameter_values[0] = (float)yourrole;
         info.parameter_names[1] = "ShopType";
@@ -20583,7 +20462,7 @@ int rt;
     }
     else
     {
-        info.ghsound = is_modron(shkp->data) ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WELCOME_BACK : is_undead(shkp->data) || is_demon(shkp->data) ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WELCOME_BACK : shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WELCOME_BACK : GHSOUND_VOICE_SHOPKEEPER_MALE_WELCOME_BACK;
+        info.ghsound = is_modron(shkp->data) ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WELCOME_BACK : is_undead(shkp->data) || is_demon(shkp->data) ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WELCOME_BACK : is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WELCOME_BACK : GHSOUND_VOICE_SHOPKEEPER_MALE_WELCOME_BACK;
         info.parameter_names[0] = "RoleIndex";
         info.parameter_values[0] = (float)yourrole;
         info.parameter_names[1] = (char*)0;
@@ -20611,9 +20490,7 @@ int rt;
 
 
 void
-play_voice_shopkeeper_simple_line(shkp, line_idx)
-struct monst* shkp;
-enum shopkeeper_lines line_idx;
+play_voice_shopkeeper_simple_line(struct monst *shkp, enum shopkeeper_lines line_idx)
 {
     if (!iflags.using_gui_sounds || !shkp || (!has_eshk(shkp) && line_idx != SHOPKEEPER_LINE_SEEN_UNTENDED_SHOPS) || line_idx == SHOPKEEPER_LINE_NONE || Deaf)
         return;
@@ -20632,73 +20509,73 @@ enum shopkeeper_lines line_idx;
     case SHOPKEEPER_LINE_THANK_YOU_SHOPPING_IN_MY_STORE:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_THANK_YOU_SHOPPING_IN_MY_STORE : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_THANK_YOU_SHOPPING_IN_MY_STORE :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_THANK_YOU_SHOPPING_IN_MY_STORE :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_THANK_YOU_SHOPPING_IN_MY_STORE :
             GHSOUND_VOICE_SHOPKEEPER_MALE_THANK_YOU_SHOPPING_IN_MY_STORE;
         break;
     case SHOPKEEPER_LINE_INVISIBLE_CUSTOMERS_NOT_WELCOME:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_INVISIBLE_CUSTOMERS_NOT_WELCOME : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_INVISIBLE_CUSTOMERS_NOT_WELCOME :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_INVISIBLE_CUSTOMERS_NOT_WELCOME :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_INVISIBLE_CUSTOMERS_NOT_WELCOME :
             GHSOUND_VOICE_SHOPKEEPER_MALE_INVISIBLE_CUSTOMERS_NOT_WELCOME;
         break;
     case SHOPKEEPER_LINE_DROP_THAT_NOW:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_DROP_THAT_NOW : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_DROP_THAT_NOW :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DROP_THAT_NOW :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DROP_THAT_NOW :
             GHSOUND_VOICE_SHOPKEEPER_MALE_DROP_THAT_NOW;
         break;
     case SHOPKEEPER_LINE_CURSING_SHOPLIFTERS:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_CURSING_SHOPLIFTERS : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_CURSING_SHOPLIFTERS :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_CURSING_SHOPLIFTERS :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_CURSING_SHOPLIFTERS :
             GHSOUND_VOICE_SHOPKEEPER_MALE_CURSING_SHOPLIFTERS;
         break;
     case SHOPKEEPER_LINE_STAY_AWAY_FROM_THOSE:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_STAY_AWAY_FROM_THOSE : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_STAY_AWAY_FROM_THOSE :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_STAY_AWAY_FROM_THOSE :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_STAY_AWAY_FROM_THOSE :
             GHSOUND_VOICE_SHOPKEEPER_MALE_STAY_AWAY_FROM_THOSE;
         break;
     case SHOPKEEPER_LINE_STAY_AWAY_FROM_THAT:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_STAY_AWAY_FROM_THAT : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_STAY_AWAY_FROM_THAT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_STAY_AWAY_FROM_THAT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_STAY_AWAY_FROM_THAT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_STAY_AWAY_FROM_THAT;
         break;
     case SHOPKEEPER_LINE_ID_HANG_ONTO_THAT:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_ID_HANG_ONTO_THAT : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_ID_HANG_ONTO_THAT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_ID_HANG_ONTO_THAT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_ID_HANG_ONTO_THAT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_ID_HANG_ONTO_THAT;
         break;
     case SHOPKEEPER_LINE_I_WONT_STOCK_THAT:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_I_WONT_STOCK_THAT : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_I_WONT_STOCK_THAT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_I_WONT_STOCK_THAT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_I_WONT_STOCK_THAT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_I_WONT_STOCK_THAT;
         break;
     case SHOPKEEPER_LINE_THANK_YOU_SCUM:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_THANK_YOU_SCUM : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_THANK_YOU_SCUM :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_THANK_YOU_SCUM :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_THANK_YOU_SCUM :
             GHSOUND_VOICE_SHOPKEEPER_MALE_THANK_YOU_SCUM;
         break;
     case SHOPKEEPER_LINE_OUT_OF_MY_WAY_SCUM:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_OUT_OF_MY_WAY_SCUM : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_OUT_OF_MY_WAY_SCUM :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_OUT_OF_MY_WAY_SCUM :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_OUT_OF_MY_WAY_SCUM :
             GHSOUND_VOICE_SHOPKEEPER_MALE_OUT_OF_MY_WAY_SCUM;
         break;
     case SHOPKEEPER_LINE_GET_YOUR_JUNK_OUT_OF_MY_WALL:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_GET_YOUR_JUNK_OUT_OF_MY_WALL : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_GET_YOUR_JUNK_OUT_OF_MY_WALL :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_GET_YOUR_JUNK_OUT_OF_MY_WALL :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_GET_YOUR_JUNK_OUT_OF_MY_WALL :
             GHSOUND_VOICE_SHOPKEEPER_MALE_GET_YOUR_JUNK_OUT_OF_MY_WALL;
         break;
     case SHOPKEEPER_LINE_I_WAS_LOOKING_FOR_SOMEONE_ELSE:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_I_WAS_LOOKING_FOR_SOMEONE_ELSE :
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_I_WAS_LOOKING_FOR_SOMEONE_ELSE :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_I_WAS_LOOKING_FOR_SOMEONE_ELSE :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_I_WAS_LOOKING_FOR_SOMEONE_ELSE :
             GHSOUND_VOICE_SHOPKEEPER_MALE_I_WAS_LOOKING_FOR_SOMEONE_ELSE;
         info.parameter_names[0] = "RoleIndex";
         info.parameter_values[0] = (float)yourrole;
@@ -20707,7 +20584,7 @@ enum shopkeeper_lines line_idx;
     case SHOPKEEPER_LINE_DIDNT_YOU_FORGET_TO_PAY:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_DIDNT_YOU_FORGET_TO_PAY : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_DIDNT_YOU_FORGET_TO_PAY :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DIDNT_YOU_FORGET_TO_PAY :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DIDNT_YOU_FORGET_TO_PAY :
             GHSOUND_VOICE_SHOPKEEPER_MALE_DIDNT_YOU_FORGET_TO_PAY;
         info.parameter_names[0] = "RoleIndex";
         info.parameter_values[0] = (float)yourrole;
@@ -20716,121 +20593,121 @@ enum shopkeeper_lines line_idx;
     case SHOPKEEPER_LINE_ADVENTURER_DIDNT_YOU_FORGET_TO_PAY:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_ADVENTURER_DIDNT_YOU_FORGET_TO_PAY : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_ADVENTURER_DIDNT_YOU_FORGET_TO_PAY :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_ADVENTURER_DIDNT_YOU_FORGET_TO_PAY :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_ADVENTURER_DIDNT_YOU_FORGET_TO_PAY :
             GHSOUND_VOICE_SHOPKEEPER_MALE_ADVENTURER_DIDNT_YOU_FORGET_TO_PAY;
         break;
     case SHOPKEEPER_LINE_BE_CAREFUL_SIR_FALL_THROUGH_THE_FLOOR:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_BE_CAREFUL_SIR_FALL_THROUGH_THE_FLOOR : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_BE_CAREFUL_SIR_FALL_THROUGH_THE_FLOOR :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BE_CAREFUL_SIR_FALL_THROUGH_THE_FLOOR :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BE_CAREFUL_SIR_FALL_THROUGH_THE_FLOOR :
             GHSOUND_VOICE_SHOPKEEPER_MALE_BE_CAREFUL_SIR_FALL_THROUGH_THE_FLOOR;
         break;
     case SHOPKEEPER_LINE_BE_CAREFUL_MADAM_FALL_THROUGH_THE_FLOOR:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_BE_CAREFUL_MADAM_FALL_THROUGH_THE_FLOOR : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_BE_CAREFUL_MADAM_FALL_THROUGH_THE_FLOOR :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BE_CAREFUL_MADAM_FALL_THROUGH_THE_FLOOR :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BE_CAREFUL_MADAM_FALL_THROUGH_THE_FLOOR :
             GHSOUND_VOICE_SHOPKEEPER_MALE_BE_CAREFUL_MADAM_FALL_THROUGH_THE_FLOOR;
         break;
     case SHOPKEEPER_LINE_SIR_DO_NOT_DAMAGE_FLOOR:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_SIR_DO_NOT_DAMAGE_FLOOR : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_SIR_DO_NOT_DAMAGE_FLOOR :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_SIR_DO_NOT_DAMAGE_FLOOR :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_SIR_DO_NOT_DAMAGE_FLOOR :
             GHSOUND_VOICE_SHOPKEEPER_MALE_SIR_DO_NOT_DAMAGE_FLOOR;
         break;
     case SHOPKEEPER_LINE_MADAM_DO_NOT_DAMAGE_FLOOR:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_MADAM_DO_NOT_DAMAGE_FLOOR : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_MADAM_DO_NOT_DAMAGE_FLOOR :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_MADAM_DO_NOT_DAMAGE_FLOOR :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_MADAM_DO_NOT_DAMAGE_FLOOR :
             GHSOUND_VOICE_SHOPKEEPER_MALE_MADAM_DO_NOT_DAMAGE_FLOOR;
         break;
     case SHOPKEEPER_LINE_PLEASE_PAY_BEFORE_LEAVING:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_PLEASE_PAY_BEFORE_LEAVING : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_PLEASE_PAY_BEFORE_LEAVING :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PLEASE_PAY_BEFORE_LEAVING :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PLEASE_PAY_BEFORE_LEAVING :
             GHSOUND_VOICE_SHOPKEEPER_MALE_PLEASE_PAY_BEFORE_LEAVING;
         break;
     case SHOPKEEPER_LINE_DONT_YOU_LEAVE_BEFORE_PAYING:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_DONT_YOU_LEAVE_BEFORE_PAYING : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_DONT_YOU_LEAVE_BEFORE_PAYING :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DONT_YOU_LEAVE_BEFORE_PAYING :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DONT_YOU_LEAVE_BEFORE_PAYING :
             GHSOUND_VOICE_SHOPKEEPER_MALE_DONT_YOU_LEAVE_BEFORE_PAYING;
         break;
     case SHOPKEEPER_LINE_YOU_DARE_TO_RETURN_TO_MY_STORE:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_YOU_DARE_TO_RETURN_TO_MY_STORE :
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_YOU_DARE_TO_RETURN_TO_MY_STORE :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_DARE_TO_RETURN_TO_MY_STORE :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_DARE_TO_RETURN_TO_MY_STORE :
             GHSOUND_VOICE_SHOPKEEPER_MALE_YOU_DARE_TO_RETURN_TO_MY_STORE;
         break;
     case SHOPKEEPER_LINE_OH_YES_YOULL_PAY:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_OH_YES_YOULL_PAY : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_OH_YES_YOULL_PAY :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_OH_YES_YOULL_PAY :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_OH_YES_YOULL_PAY :
             GHSOUND_VOICE_SHOPKEEPER_MALE_OH_YES_YOULL_PAY;
         break;
     case SHOPKEEPER_LINE_DIDNT_YOU_FORGET_TO_PAY2:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_DIDNT_YOU_FORGET_TO_PAY2 : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_DIDNT_YOU_FORGET_TO_PAY2 :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DIDNT_YOU_FORGET_TO_PAY2 :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DIDNT_YOU_FORGET_TO_PAY2 :
             GHSOUND_VOICE_SHOPKEEPER_MALE_DIDNT_YOU_FORGET_TO_PAY2;
         break;
     case SHOPKEEPER_LINE_WHOA:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WHOA : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WHOA :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WHOA :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WHOA :
             GHSOUND_VOICE_SHOPKEEPER_MALE_WHOA;
         break;
     case SHOPKEEPER_LINE_WATCH_IT:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WATCH_IT : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WATCH_IT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WATCH_IT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WATCH_IT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_WATCH_IT;
         break;
     case SHOPKEEPER_LINE_HEY:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_HEY : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_HEY :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_HEY :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_HEY :
             GHSOUND_VOICE_SHOPKEEPER_MALE_HEY;
         break;
     case SHOPKEEPER_LINE_AHEM:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_AHEM : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_AHEM :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_AHEM :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_AHEM :
             GHSOUND_VOICE_SHOPKEEPER_MALE_AHEM;
         break;
     case SHOPKEEPER_LINE_YOU_OWE_ME_SOME_GOLD:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_YOU_OWE_ME_SOME_GOLD : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_YOU_OWE_ME_SOME_GOLD :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_OWE_ME_SOME_GOLD :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_OWE_ME_SOME_GOLD :
             GHSOUND_VOICE_SHOPKEEPER_MALE_YOU_OWE_ME_SOME_GOLD;
         break;
     case SHOPKEEPER_LINE_YOU_OWE_ME_SOME_ADDITIONAL_GOLD:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_YOU_OWE_ME_SOME_ADDITIONAL_GOLD :
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_YOU_OWE_ME_SOME_ADDITIONAL_GOLD :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_OWE_ME_SOME_ADDITIONAL_GOLD :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_OWE_ME_SOME_ADDITIONAL_GOLD :
             GHSOUND_VOICE_SHOPKEEPER_MALE_YOU_OWE_ME_SOME_ADDITIONAL_GOLD;
         break;
     case SHOPKEEPER_LINE_THAT_WILL_COST_YOU_SOME_GOLD:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_THAT_WILL_COST_YOU_SOME_GOLD : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_THAT_WILL_COST_YOU_SOME_GOLD :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_THAT_WILL_COST_YOU_SOME_GOLD :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_THAT_WILL_COST_YOU_SOME_GOLD :
             GHSOUND_VOICE_SHOPKEEPER_MALE_THAT_WILL_COST_YOU_SOME_GOLD;
         break;
     case SHOPKEEPER_LINE_EMPTYING_THAT_WILL_COST_YOU_SOME_GOLD:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_EMPTYING_THAT_WILL_COST_YOU_SOME_GOLD : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_EMPTYING_THAT_WILL_COST_YOU_SOME_GOLD :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_EMPTYING_THAT_WILL_COST_YOU_SOME_GOLD :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_EMPTYING_THAT_WILL_COST_YOU_SOME_GOLD :
             GHSOUND_VOICE_SHOPKEEPER_MALE_EMPTYING_THAT_WILL_COST_YOU_SOME_GOLD;
         break;
     case SHOPKEEPER_LINE_USAGE_FEE_SOME_GOLD:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_USAGE_FEE_SOME_GOLD : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_USAGE_FEE_SOME_GOLD :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_USAGE_FEE_SOME_GOLD :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_USAGE_FEE_SOME_GOLD :
             GHSOUND_VOICE_SHOPKEEPER_MALE_USAGE_FEE_SOME_GOLD;
         break;
     case SHOPKEEPER_LINE_WELCOME_TO_MY_STORE:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WELCOME_TO_MY_STORE_SHORT : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WELCOME_TO_MY_STORE_SHORT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WELCOME_TO_MY_STORE_SHORT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WELCOME_TO_MY_STORE_SHORT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_WELCOME_TO_MY_STORE_SHORT;
         info.parameter_names[0] = "ShopType";
         info.parameter_values[0] = max(0, (float)(ESHK(shkp)->shoptype - SHOPBASE));
@@ -20839,134 +20716,134 @@ enum shopkeeper_lines line_idx;
     case SHOPKEEPER_LINE_WELCOME_BACK_TO_MY_STORE:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WELCOME_BACK_TO_MY_STORE_SHORT : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WELCOME_BACK_TO_MY_STORE_SHORT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WELCOME_BACK_TO_MY_STORE_SHORT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WELCOME_BACK_TO_MY_STORE_SHORT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_WELCOME_BACK_TO_MY_STORE_SHORT;
         break;
     case SHOPKEEPER_LINE_YOU_DID_LOT_OF_DAMAGE:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_YOU_DID_LOT_OF_DAMAGE_SIMPLE : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_YOU_DID_LOT_OF_DAMAGE_SIMPLE :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_DID_LOT_OF_DAMAGE_SIMPLE :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_DID_LOT_OF_DAMAGE_SIMPLE :
             GHSOUND_VOICE_SHOPKEEPER_MALE_YOU_DID_LOT_OF_DAMAGE_SIMPLE;
         break;
     case SHOPKEEPER_LINE_CLOSE_SESAME:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_CLOSE_SESAME : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_CLOSE_SESAME :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_CLOSE_SESAME :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_CLOSE_SESAME :
             GHSOUND_VOICE_SHOPKEEPER_MALE_CLOSE_SESAME;
         special_minimum_volume = 0.0f;
         break;
     case SHOPKEEPER_LINE_YOU_NEED_TO_PAY_LOT_OF_GOLD:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_YOU_NEED_TO_PAY_LOT_OF_GOLD : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_YOU_NEED_TO_PAY_LOT_OF_GOLD :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_NEED_TO_PAY_LOT_OF_GOLD :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_NEED_TO_PAY_LOT_OF_GOLD :
             GHSOUND_VOICE_SHOPKEEPER_MALE_YOU_NEED_TO_PAY_LOT_OF_GOLD;
         break;
     case SHOPKEEPER_LINE_DAMN_IT:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_DAMN_IT : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_DAMN_IT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DAMN_IT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DAMN_IT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_DAMN_IT;
         break;
     case SHOPKEEPER_LINE_CURSED_THIEF:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_CURSED_THIEF : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_CURSED_THIEF :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_CURSED_THIEF :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_CURSED_THIEF :
             GHSOUND_VOICE_SHOPKEEPER_MALE_CURSED_THIEF;
         break;
     case SHOPKEEPER_LINE_CURSED_VANDAL:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_CURSED_VANDAL : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_CURSED_VANDAL :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_CURSED_VANDAL :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_CURSED_VANDAL :
             GHSOUND_VOICE_SHOPKEEPER_MALE_CURSED_VANDAL;
         break;
     case SHOPKEEPER_LINE_YOU_THIEF:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_YOU_THIEF : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_YOU_THIEF :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_THIEF :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_THIEF :
             GHSOUND_VOICE_SHOPKEEPER_MALE_YOU_THIEF;
         break;
     case SHOPKEEPER_LINE_THIEF:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_THIEF : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_THIEF :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_THIEF :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_THIEF :
             GHSOUND_VOICE_SHOPKEEPER_MALE_THIEF;
         break;
     case SHOPKEEPER_LINE_YOU_DARE_TO_RETURN:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_YOU_DARE_TO_RETURN : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_YOU_DARE_TO_RETURN :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_DARE_TO_RETURN :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_DARE_TO_RETURN :
             GHSOUND_VOICE_SHOPKEEPER_MALE_YOU_DARE_TO_RETURN;
         break;
     case SHOPKEEPER_LINE_PAY_GOLD_IN_COMPENSATION:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_PAY_GOLD_IN_COMPENSATION : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_PAY_GOLD_IN_COMPENSATION :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PAY_GOLD_IN_COMPENSATION :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PAY_GOLD_IN_COMPENSATION :
             GHSOUND_VOICE_SHOPKEEPER_MALE_PAY_GOLD_IN_COMPENSATION;
         break;
     case SHOPKEEPER_LINE_DISLIKE_NON_PAYING_CUSTOMERS:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_DISLIKE_NON_PAYING_CUSTOMERS :
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_DISLIKE_NON_PAYING_CUSTOMERS :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DISLIKE_NON_PAYING_CUSTOMERS :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DISLIKE_NON_PAYING_CUSTOMERS :
             GHSOUND_VOICE_SHOPKEEPER_MALE_DISLIKE_NON_PAYING_CUSTOMERS;
         break;
     case SHOPKEEPER_LINE_DISLIKE_RUDE_CUSTOMERS:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_DISLIKE_RUDE_CUSTOMERS : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_DISLIKE_RUDE_CUSTOMERS :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DISLIKE_RUDE_CUSTOMERS :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_DISLIKE_RUDE_CUSTOMERS :
             GHSOUND_VOICE_SHOPKEEPER_MALE_DISLIKE_RUDE_CUSTOMERS;
         break;
     case SHOPKEEPER_LINE_WAS_ROBBED:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WAS_ROBBED : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WAS_ROBBED :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WAS_ROBBED :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WAS_ROBBED :
             GHSOUND_VOICE_SHOPKEEPER_MALE_WAS_ROBBED;
         break;
     case SHOPKEEPER_LINE_OWE_SOME_GOLD:
         if (flags.female)
             info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_MADAM_OWE_SOME_GOLD : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_MADAM_OWE_SOME_GOLD :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_MADAM_OWE_SOME_GOLD :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_MADAM_OWE_SOME_GOLD :
             GHSOUND_VOICE_SHOPKEEPER_MALE_MADAM_OWE_SOME_GOLD;
         else
             info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_SIR_OWE_SOME_GOLD : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_SIR_OWE_SOME_GOLD :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_SIR_OWE_SOME_GOLD :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_SIR_OWE_SOME_GOLD :
             GHSOUND_VOICE_SHOPKEEPER_MALE_SIR_OWE_SOME_GOLD;
         break;
     case SHOPKEEPER_LINE_USING_OUTSTANDING_CREDIT:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_USING_OUTSTANDING_CREDIT : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_USING_OUTSTANDING_CREDIT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_USING_OUTSTANDING_CREDIT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_USING_OUTSTANDING_CREDIT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_USING_OUTSTANDING_CREDIT;
         break;
     case SHOPKEEPER_LINE_BUSINESS_IS_BAD:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_BUSINESS_IS_BAD :
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_BUSINESS_IS_BAD :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BUSINESS_IS_BAD :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BUSINESS_IS_BAD :
             GHSOUND_VOICE_SHOPKEEPER_MALE_BUSINESS_IS_BAD;
         break;
     case SHOPKEEPER_LINE_BUSINESS_IS_GOOD:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_BUSINESS_IS_GOOD :
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_BUSINESS_IS_GOOD :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BUSINESS_IS_GOOD :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BUSINESS_IS_GOOD :
             GHSOUND_VOICE_SHOPKEEPER_MALE_BUSINESS_IS_GOOD;
         break;
     case SHOPKEEPER_LINE_PROBLEM_WITH_SHOPLIFTERS:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_PROBLEM_WITH_SHOPLIFTERS : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_PROBLEM_WITH_SHOPLIFTERS :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PROBLEM_WITH_SHOPLIFTERS :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PROBLEM_WITH_SHOPLIFTERS :
             GHSOUND_VOICE_SHOPKEEPER_MALE_PROBLEM_WITH_SHOPLIFTERS;
         break;
     case SHOPKEEPER_LINE_IM_THE_SHOPKEEPER:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_IM_THE_SHOPKEEPER : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_IM_THE_SHOPKEEPER :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_IM_THE_SHOPKEEPER :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_IM_THE_SHOPKEEPER :
             GHSOUND_VOICE_SHOPKEEPER_MALE_IM_THE_SHOPKEEPER;
         break;
     case SHOPKEEPER_LINE_I_RUN_THIS_STORE:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_I_RUN_THIS_STORE : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_I_RUN_THIS_STORE :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_I_RUN_THIS_STORE :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_I_RUN_THIS_STORE :
             GHSOUND_VOICE_SHOPKEEPER_MALE_I_RUN_THIS_STORE;
         info.parameter_names[0] = "ShopType";
         info.parameter_values[0] = max(0, (float)(ESHK(shkp)->shoptype - SHOPBASE));
@@ -20975,49 +20852,49 @@ enum shopkeeper_lines line_idx;
     case SHOPKEEPER_LINE_THATS_A_DEAL:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_THATS_A_DEAL : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_THATS_A_DEAL :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_THATS_A_DEAL :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_THATS_A_DEAL :
             GHSOUND_VOICE_SHOPKEEPER_MALE_THATS_A_DEAL;
         break;
     case SHOPKEEPER_LINE_ON_SECOND_THOUGHT:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_ON_SECOND_THOUGHT :
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_ON_SECOND_THOUGHT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_ON_SECOND_THOUGHT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_ON_SECOND_THOUGHT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_ON_SECOND_THOUGHT;
         break;
     case SHOPKEEPER_LINE_YOUR_BILL_COMES_TO_THIS_AMOUNT:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_YOUR_BILL_COMES_TO_THIS_AMOUNT : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_YOUR_BILL_COMES_TO_THIS_AMOUNT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOUR_BILL_COMES_TO_THIS_AMOUNT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOUR_BILL_COMES_TO_THIS_AMOUNT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_YOUR_BILL_COMES_TO_THIS_AMOUNT;
         break;
     case SHOPKEEPER_LINE_BURN_IT_BOUGHT_IT:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_BURN_IT_BOUGHT_IT : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_BURN_IT_BOUGHT_IT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BURN_IT_BOUGHT_IT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BURN_IT_BOUGHT_IT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_BURN_IT_BOUGHT_IT;
         break;
     case SHOPKEEPER_LINE_BURN_THEM_BOUGHT_THEM:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_BURN_THEM_BOUGHT_THEM : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_BURN_THEM_BOUGHT_THEM :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BURN_THEM_BOUGHT_THEM :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_BURN_THEM_BOUGHT_THEM :
             GHSOUND_VOICE_SHOPKEEPER_MALE_BURN_THEM_BOUGHT_THEM;
         break;
     case SHOPKEEPER_LINE_USE_IT_BOUGHT_IT:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_USE_IT_BOUGHT_IT : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_USE_IT_BOUGHT_IT :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_USE_IT_BOUGHT_IT :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_USE_IT_BOUGHT_IT :
             GHSOUND_VOICE_SHOPKEEPER_MALE_USE_IT_BOUGHT_IT;
         break;
     case SHOPKEEPER_LINE_USE_THEM_BOUGHT_THEM:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_USE_THEM_BOUGHT_THEM : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_USE_THEM_BOUGHT_THEM :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_USE_THEM_BOUGHT_THEM :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_USE_THEM_BOUGHT_THEM :
             GHSOUND_VOICE_SHOPKEEPER_MALE_USE_THEM_BOUGHT_THEM;
         break;
     case SHOPKEEPER_LINE_SEEN_UNTENDED_SHOPS:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_SEEN_UNTENDED_SHOPS : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_SEEN_UNTENDED_SHOPS :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_SEEN_UNTENDED_SHOPS :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_SEEN_UNTENDED_SHOPS :
             GHSOUND_VOICE_SHOPKEEPER_MALE_SEEN_UNTENDED_SHOPS;
         break;
     case SHOPKEEPER_LINE_YOU_TIN_IT_YOU_BOUGHT_IT:
@@ -21032,7 +20909,7 @@ enum shopkeeper_lines line_idx;
         int dif = line_idx - SHOPKEEPER_LINE_YOU_TIN_IT_YOU_BOUGHT_IT;
         info.ghsound = is_modron_shk ? dif + GHSOUND_VOICE_SHOPKEEPER_MODRON_YOU_TIN_IT_YOU_BOUGHT_IT : 
             is_undead_shk ? dif + GHSOUND_VOICE_SHOPKEEPER_UNDEAD_YOU_TIN_IT_YOU_BOUGHT_IT :
-            shkp->female ? dif + GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_TIN_IT_YOU_BOUGHT_IT :
+            is_mon_female(shkp) ? dif + GHSOUND_VOICE_SHOPKEEPER_FEMALE_YOU_TIN_IT_YOU_BOUGHT_IT :
             dif + GHSOUND_VOICE_SHOPKEEPER_MALE_YOU_TIN_IT_YOU_BOUGHT_IT;
         break;
     }
@@ -21066,11 +20943,7 @@ enum shopkeeper_lines line_idx;
 
 
 void
-play_voice_shopkeeper_leave_pick_outside(shkp, tool_str, cnt, is_angry)
-struct monst* shkp;
-const char* tool_str;
-int cnt;
-boolean is_angry;
+play_voice_shopkeeper_leave_pick_outside(struct monst *shkp, const char *tool_str, int cnt, boolean is_angry)
 {
     if (!iflags.using_gui_sounds || !shkp || !has_eshk(shkp) || Deaf)
         return;
@@ -21084,12 +20957,12 @@ boolean is_angry;
     if (is_angry)
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_LEAVE_STUFF_OUTSIDE : 
         is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_LEAVE_STUFF_OUTSIDE :
-        shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_LEAVE_STUFF_OUTSIDE :
+        is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_LEAVE_STUFF_OUTSIDE :
         GHSOUND_VOICE_SHOPKEEPER_MALE_LEAVE_STUFF_OUTSIDE;
     else
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WILL_YOU_PLEASE_LEAVE_STUFF_OUTSIDE : 
         is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WILL_YOU_PLEASE_LEAVE_STUFF_OUTSIDE :
-        shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WILL_YOU_PLEASE_LEAVE_STUFF_OUTSIDE :
+        is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WILL_YOU_PLEASE_LEAVE_STUFF_OUTSIDE :
         GHSOUND_VOICE_SHOPKEEPER_MALE_WILL_YOU_PLEASE_LEAVE_STUFF_OUTSIDE;
 
     if (!strcmp(tool_str, "pick") || !strcmp(tool_str, "pick-axe"))
@@ -21140,10 +21013,7 @@ boolean is_angry;
 }
 
 void
-play_voice_shopkeeper_cad_line(shkp, line_id, cad_str)
-struct monst* shkp;
-enum shopkeeper_cad_lines line_id;
-const char* cad_str;
+play_voice_shopkeeper_cad_line(struct monst *shkp, enum shopkeeper_cad_lines line_id, const char *cad_str)
 {
     if (!iflags.using_gui_sounds || !shkp || !has_eshk(shkp) || Deaf || line_id == SHOPKEEPER_CAD_LINE_NONE)
         return;
@@ -21161,19 +21031,19 @@ const char* cad_str;
     case SHOPKEEPER_CAD_LINE_YOU_SNEAKY:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_SNEAKY : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_SNEAKY :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_SNEAKY :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_SNEAKY :
             GHSOUND_VOICE_SHOPKEEPER_MALE_SNEAKY;
         break;
     case SHOPKEEPER_CAD_LINE_NO_FREE_LIBRARY:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_NO_FREE_LIBRARY : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_NO_FREE_LIBRARY :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_NO_FREE_LIBRARY :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_NO_FREE_LIBRARY :
             GHSOUND_VOICE_SHOPKEEPER_MALE_NO_FREE_LIBRARY;
         break;
     case SHOPKEEPER_CAD_LINE_LOT_OF_DAMAGE:
         info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_LOT_OF_DAMAGE : 
             is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_LOT_OF_DAMAGE :
-            shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_LOT_OF_DAMAGE :
+            is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_LOT_OF_DAMAGE :
             GHSOUND_VOICE_SHOPKEEPER_MALE_LOT_OF_DAMAGE;
         break;
     default:
@@ -21227,9 +21097,7 @@ const char* cad_str;
 
 
 void
-play_voice_shopkeeper_candelabrum_candles(shkp, candelabrum)
-struct monst* shkp;
-struct obj* candelabrum;
+play_voice_shopkeeper_candelabrum_candles(struct monst *shkp, struct obj *candelabrum)
 {
     if (!iflags.using_gui_sounds || !shkp || !has_eshk(shkp) || !candelabrum || Deaf)
         return;
@@ -21240,7 +21108,7 @@ struct obj* candelabrum;
     struct ghsound_immediate_info info = { 0 };
     int howmanymore = (7 - candelabrum->special_quality);
 
-    info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_MORE_CANDLES : is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_MORE_CANDLES : shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_MORE_CANDLES : GHSOUND_VOICE_SHOPKEEPER_MALE_MORE_CANDLES;
+    info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_MORE_CANDLES : is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_MORE_CANDLES : is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_MORE_CANDLES : GHSOUND_VOICE_SHOPKEEPER_MALE_MORE_CANDLES;
 
     info.parameter_names[0] = "HowManyIndex";
     info.parameter_values[0] = (float)howmanymore;
@@ -21269,9 +21137,7 @@ struct obj* candelabrum;
 
 
 void
-play_voice_shopkeeper_izchak_talks(shkp, line_idx)
-struct monst* shkp;
-int line_idx;
+play_voice_shopkeeper_izchak_talks(struct monst *shkp, int line_idx)
 {
     if (!iflags.using_gui_sounds || !shkp || !has_eshk(shkp) || Deaf)
         return;
@@ -21281,7 +21147,7 @@ int line_idx;
 
     struct ghsound_immediate_info info = { 0 };
 
-    info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_IZCHAK_TALKS : is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_IZCHAK_TALKS : shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_IZCHAK_TALKS : GHSOUND_VOICE_SHOPKEEPER_MALE_IZCHAK_TALKS;
+    info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_IZCHAK_TALKS : is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_IZCHAK_TALKS : is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_IZCHAK_TALKS : GHSOUND_VOICE_SHOPKEEPER_MALE_IZCHAK_TALKS;
 
     info.parameter_names[0] = "LineIndex";
     info.parameter_values[0] = (float)line_idx;
@@ -21310,10 +21176,7 @@ int line_idx;
 
 
 void
-play_voice_shopkeeper_for_you(shkp, honorific_idx, base_line_idx, quan)
-struct monst* shkp;
-int honorific_idx, base_line_idx;
-int64_t quan;
+play_voice_shopkeeper_for_you(struct monst *shkp, int honorific_idx, int base_line_idx, int64_t quan)
 {
     if (!iflags.using_gui_sounds || !shkp || !has_eshk(shkp) || Deaf)
         return;
@@ -21324,14 +21187,14 @@ int64_t quan;
 
     if (ANGRY(shkp))
     {
-        info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_FOR_YOU_ANGRY : is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_FOR_YOU_ANGRY : shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_FOR_YOU_ANGRY : GHSOUND_VOICE_SHOPKEEPER_MALE_FOR_YOU_ANGRY;
+        info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_FOR_YOU_ANGRY : is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_FOR_YOU_ANGRY : is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_FOR_YOU_ANGRY : GHSOUND_VOICE_SHOPKEEPER_MALE_FOR_YOU_ANGRY;
         info.parameter_names[0] = "ItemPriceDescriptionIndex";
         info.parameter_values[0] = (float)(base_line_idx + (quan > 1) * 8);
         info.parameter_names[1] = (char*)0;
     }
     else
     {
-        info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_FOR_YOU_PEACEFUL : is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_FOR_YOU_PEACEFUL : shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_FOR_YOU_PEACEFUL : GHSOUND_VOICE_SHOPKEEPER_MALE_FOR_YOU_PEACEFUL;
+        info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_FOR_YOU_PEACEFUL : is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_FOR_YOU_PEACEFUL : is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_FOR_YOU_PEACEFUL : GHSOUND_VOICE_SHOPKEEPER_MALE_FOR_YOU_PEACEFUL;
         info.parameter_names[0] = "GenderIndex";
         info.parameter_values[0] = (float)(!humanoid(youmonst.data) ? 2 : flags.female);
         info.parameter_names[1] = "HonorificIndex";
@@ -21364,9 +21227,7 @@ int64_t quan;
 
 
 void
-play_voice_shopkeeper_pay_before_buying(shkp, obj_quan, save_quan)
-struct monst* shkp;
-int64_t obj_quan, save_quan;
+play_voice_shopkeeper_pay_before_buying(struct monst *shkp, int64_t obj_quan, int64_t save_quan)
 {
     if (!iflags.using_gui_sounds || !shkp || !has_eshk(shkp) || Deaf)
         return;
@@ -21384,14 +21245,14 @@ int64_t obj_quan, save_quan;
             {
                 info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THESE : 
                     is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THESE :
-                    shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THESE :
+                    is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THESE :
                     GHSOUND_VOICE_SHOPKEEPER_MALE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THESE;
             }
             else
             {
                 info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THIS_ONE : 
                     is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THIS_ONE :
-                    shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THIS_ONE :
+                    is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THIS_ONE :
                     GHSOUND_VOICE_SHOPKEEPER_MALE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THIS_ONE;
             }
         }
@@ -21401,14 +21262,14 @@ int64_t obj_quan, save_quan;
             {
                 info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THESE :
                     is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THESE :
-                    shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THESE :
+                    is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THESE :
                     GHSOUND_VOICE_SHOPKEEPER_MALE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THESE;
             }
             else
             {
                 info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THIS_ONE : 
                     is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THIS_ONE :
-                    shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THIS_ONE :
+                    is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THIS_ONE :
                     GHSOUND_VOICE_SHOPKEEPER_MALE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THIS_ONE;
             }
         }
@@ -21421,14 +21282,14 @@ int64_t obj_quan, save_quan;
             {
                 info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_PLEASE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THESE : 
                     is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_PLEASE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THESE :
-                    shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PLEASE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THESE :
+                    is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PLEASE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THESE :
                     GHSOUND_VOICE_SHOPKEEPER_MALE_PLEASE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THESE;
             }
             else
             {
                 info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_PLEASE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THIS_ONE :
                     is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_PLEASE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THIS_ONE :
-                    shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PLEASE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THIS_ONE :
+                    is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PLEASE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THIS_ONE :
                     GHSOUND_VOICE_SHOPKEEPER_MALE_PLEASE_PAY_FOR_OTHER_ITEMS_BEFORE_BUYING_THIS_ONE;
             }
         }
@@ -21438,14 +21299,14 @@ int64_t obj_quan, save_quan;
             {
                 info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_PLEASE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THESE :
                     is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_PLEASE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THESE :
-                    shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PLEASE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THESE :
+                    is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PLEASE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THESE :
                     GHSOUND_VOICE_SHOPKEEPER_MALE_PLEASE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THESE;
             }
             else
             {
                 info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_PLEASE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THIS_ONE : 
                     is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_PLEASE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THIS_ONE :
-                    shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PLEASE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THIS_ONE :
+                    is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_PLEASE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THIS_ONE :
                     GHSOUND_VOICE_SHOPKEEPER_MALE_PLEASE_PAY_FOR_OTHER_ITEM_BEFORE_BUYING_THIS_ONE;
             }
         }
@@ -21474,11 +21335,7 @@ int64_t obj_quan, save_quan;
 
 
 void
-play_voice_shopkeeper_how_dare_you_damage(shkp, style, dmg_str, is_shop)
-struct monst* shkp;
-uchar style;
-const char* dmg_str;
-boolean is_shop;
+play_voice_shopkeeper_how_dare_you_damage(struct monst *shkp, uchar style, const char *dmg_str, boolean is_shop)
 {
     if (!iflags.using_gui_sounds || !shkp || !has_eshk(shkp) || Deaf)
         return;
@@ -21495,14 +21352,14 @@ boolean is_shop;
         {
             info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WHO_DARED_DAMAGE_SHOP : 
                 is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WHO_DARED_DAMAGE_SHOP :
-                shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WHO_DARED_DAMAGE_SHOP :
+                is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WHO_DARED_DAMAGE_SHOP :
                 GHSOUND_VOICE_SHOPKEEPER_MALE_WHO_DARED_DAMAGE_SHOP;
         }
         else
         {
             info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_WHO_DARED_DAMAGE_DOOR : 
                 is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_WHO_DARED_DAMAGE_DOOR :
-                shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WHO_DARED_DAMAGE_DOOR :
+                is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_WHO_DARED_DAMAGE_DOOR :
                 GHSOUND_VOICE_SHOPKEEPER_MALE_WHO_DARED_DAMAGE_DOOR;
         }
     }
@@ -21512,14 +21369,14 @@ boolean is_shop;
         {
             info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_HOW_DARE_YOU_DAMAGE_SHOP : 
                 is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_HOW_DARE_YOU_DAMAGE_SHOP :
-                shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_HOW_DARE_YOU_DAMAGE_SHOP :
+                is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_HOW_DARE_YOU_DAMAGE_SHOP :
                 GHSOUND_VOICE_SHOPKEEPER_MALE_HOW_DARE_YOU_DAMAGE_SHOP;
         }
         else
         {
             info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_HOW_DARE_YOU_DAMAGE_DOOR : 
                 is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_HOW_DARE_YOU_DAMAGE_DOOR :
-                shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_HOW_DARE_YOU_DAMAGE_DOOR :
+                is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_HOW_DARE_YOU_DAMAGE_DOOR :
                 GHSOUND_VOICE_SHOPKEEPER_MALE_HOW_DARE_YOU_DAMAGE_DOOR;
         }
     }
@@ -21578,10 +21435,7 @@ boolean is_shop;
 }
 
 void
-play_voice_shopkeeper_costly_alteration(shkp, otmp, alteration_type)
-struct monst* shkp;
-struct obj* otmp;
-enum cost_alteration_types alteration_type;
+play_voice_shopkeeper_costly_alteration(struct monst *shkp, struct obj *otmp, enum cost_alteration_types alteration_type)
 {
     if (!iflags.using_gui_sounds || !shkp || !has_eshk(shkp) || Deaf || !otmp)
         return;
@@ -21593,7 +21447,7 @@ enum cost_alteration_types alteration_type;
 
     info.ghsound = is_modron_shk ? GHSOUND_VOICE_SHOPKEEPER_MODRON_COSTLY_ALTERATION : 
         is_undead_shk ? GHSOUND_VOICE_SHOPKEEPER_UNDEAD_COSTLY_ALTERATION :
-        shkp->female ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_COSTLY_ALTERATION :
+        is_mon_female(shkp) ? GHSOUND_VOICE_SHOPKEEPER_FEMALE_COSTLY_ALTERATION :
         GHSOUND_VOICE_SHOPKEEPER_MALE_COSTLY_ALTERATION;
     info.parameter_names[0] = "IsMany";
     info.parameter_values[0] = (float)(otmp->quan > 1);
@@ -21622,8 +21476,7 @@ enum cost_alteration_types alteration_type;
 }
 
 void
-play_voice_quest_leader_whoareyou(mtmp)
-struct monst* mtmp;
+play_voice_quest_leader_whoareyou(struct monst *mtmp)
 {
     if (!iflags.using_gui_sounds || !mtmp || Deaf)
         return;
@@ -21658,9 +21511,7 @@ struct monst* mtmp;
 
 /* cuss_id = 0 is aspirations on your ancestry or something general; positive integers indicate lines from pager */
 void
-play_voice_monster_cuss(mtmp, cuss_id)
-struct monst* mtmp;
-int cuss_id;
+play_voice_monster_cuss(struct monst *mtmp, int cuss_id)
 {
     if (!iflags.using_gui_sounds || !mtmp || Deaf)
         return;
@@ -21697,9 +21548,7 @@ int cuss_id;
 
 /* cuss_id = 0 is aspirations on your ancestry or something general; positive integers indicate lines from pager */
 void
-play_voice_monster_cuss_with_god_name(mtmp, cuss_id)
-struct monst* mtmp;
-int cuss_id;
+play_voice_monster_cuss_with_god_name(struct monst *mtmp, int cuss_id)
 {
     if (!iflags.using_gui_sounds || !mtmp || Deaf)
         return;
@@ -21742,9 +21591,7 @@ int cuss_id;
 }
 
 void
-play_voice_monster_advice(mtmp, has_advice)
-struct monst* mtmp;
-boolean has_advice;
+play_voice_monster_advice(struct monst *mtmp, boolean has_advice)
 {
     if (!iflags.using_gui_sounds || !mtmp || Deaf)
         return;
@@ -21756,7 +21603,7 @@ boolean has_advice;
     set_simple_monster_sound_id_and_volume(mss, MONSTER_SOUND_TYPE_ADVICE, &soundid, &volume);
     info.ghsound = soundid;
     info.parameter_names[0] = "LineIndex";
-    info.parameter_values[0] = (float)(has_advice ? (mtmp->told_rumor ? ADVICE_LET_ME_THINK : ADVICE_YES_HERES_A_PIECE_OF_ADVICE) : (mtmp->told_rumor ? ADVICE_NO_FURTHER_ADVICE : ADVICE_NO_USEFUL_ADVICE));
+    info.parameter_values[0] = (float)(has_advice ? (is_mon_told_rumor(mtmp) ? ADVICE_LET_ME_THINK : ADVICE_YES_HERES_A_PIECE_OF_ADVICE) : (is_mon_told_rumor(mtmp) ? ADVICE_NO_FURTHER_ADVICE : ADVICE_NO_USEFUL_ADVICE));
     info.parameter_names[1] = (char*)0;
 
     volume *= 1.5;
@@ -21779,9 +21626,7 @@ boolean has_advice;
 }
 
 void
-play_voice_wizard_of_yendor_cuss(mtmp, malediction_id, insult_id)
-struct monst* mtmp;
-int malediction_id, insult_id;
+play_voice_wizard_of_yendor_cuss(struct monst *mtmp, int malediction_id, int insult_id)
 {
     if (!iflags.using_gui_sounds || !mtmp || Deaf)
         return;
@@ -21818,9 +21663,7 @@ int malediction_id, insult_id;
 
 
 void
-play_voice_wizard_of_yendor_simple_line(mtmp, line_id)
-struct monst* mtmp;
-enum wizard_of_yendor_simple_lines line_id;
+play_voice_wizard_of_yendor_simple_line(struct monst *mtmp, enum wizard_of_yendor_simple_lines line_id)
 {
     if (!iflags.using_gui_sounds || !mtmp || Deaf)
         return;
@@ -21883,42 +21726,20 @@ enum wizard_of_yendor_simple_lines line_id;
 }
 
 void
-play_monster_line_indexed_sound(mtmp, sound_id, line_id, play_group, sfx_sound_type, minimum_volume, pflags)
-struct monst* mtmp;
-enum monster_sound_types sound_id;
-int line_id;
-enum sound_play_groups play_group;
-enum immediate_sound_types sfx_sound_type;
-double minimum_volume;
-unsigned int pflags;
+play_monster_line_indexed_sound(struct monst *mtmp, enum monster_sound_types sound_id, int line_id, enum sound_play_groups play_group, enum immediate_sound_types sfx_sound_type, double minimum_volume, unsigned int pflags)
 {
     play_monster_simply_indexed_sound(mtmp, sound_id, line_id, play_group, sfx_sound_type, minimum_volume, "LineIndex", pflags);
 }
 
 void
-play_monster_msg_indexed_sound(mtmp, sound_id, line_id, play_group, sfx_sound_type, minimum_volume, pflags)
-struct monst* mtmp;
-enum monster_sound_types sound_id;
-int line_id;
-enum sound_play_groups play_group;
-enum immediate_sound_types sfx_sound_type;
-double minimum_volume;
-unsigned int pflags;
+play_monster_msg_indexed_sound(struct monst *mtmp, enum monster_sound_types sound_id, int line_id, enum sound_play_groups play_group, enum immediate_sound_types sfx_sound_type, double minimum_volume, unsigned int pflags)
 {
     play_monster_simply_indexed_sound(mtmp, sound_id, line_id, play_group, sfx_sound_type, minimum_volume, "MsgIndex", pflags);
 }
 
 
 void
-play_monster_simply_indexed_sound(mtmp, sound_id, line_id, play_group, sfx_sound_type, minimum_volume, index_name, pflags)
-struct monst* mtmp;
-enum monster_sound_types sound_id;
-int line_id;
-enum sound_play_groups play_group;
-enum immediate_sound_types sfx_sound_type;
-double minimum_volume;
-const char* index_name;
-unsigned int pflags;
+play_monster_simply_indexed_sound(struct monst *mtmp, enum monster_sound_types sound_id, int line_id, enum sound_play_groups play_group, enum immediate_sound_types sfx_sound_type, double minimum_volume, const char *index_name, unsigned int pflags)
 {
     if (!iflags.using_gui_sounds || !mtmp || Deaf)
         return;
@@ -21952,85 +21773,62 @@ unsigned int pflags;
 }
 
 void
-play_monster_standard_dialogue_line(mtmp, line_id)
-struct monst* mtmp;
-enum monster_standard_dialogue_lines line_id;
+play_monster_standard_dialogue_line(struct monst *mtmp, enum monster_standard_dialogue_lines line_id)
 {
     play_monster_line_indexed_sound(mtmp, MONSTER_SOUND_TYPE_STANDARD_DIALOGUE_LINE, line_id, SOUND_PLAY_GROUP_LONG, IMMEDIATE_SOUND_DIALOGUE, 0.15f, 0UL);
 }
 
 void
-play_monster_item_trading_line(mtmp, line_id)
-struct monst* mtmp;
-enum monster_item_trading_lines line_id;
+play_monster_item_trading_line(struct monst *mtmp, enum monster_item_trading_lines line_id)
 {
     play_monster_line_indexed_sound(mtmp, MONSTER_SOUND_TYPE_ITEM_TRADING, line_id, SOUND_PLAY_GROUP_LONG, IMMEDIATE_SOUND_DIALOGUE, 0.15f, 0UL);
 }
 
 
 void
-play_monster_special_dialogue_line(mtmp, line_id)
-struct monst* mtmp;
-int line_id;
+play_monster_special_dialogue_line(struct monst *mtmp, int line_id)
 {
     play_monster_special_dialogue_line_with_flags(mtmp, line_id, 0U);
 }
 
 void
-play_monster_special_dialogue_line_with_flags(mtmp, line_id, pflags)
-struct monst* mtmp;
-int line_id;
-unsigned int pflags;
+play_monster_special_dialogue_line_with_flags(struct monst *mtmp, int line_id, unsigned int pflags)
 {
     play_monster_msg_indexed_sound(mtmp, MONSTER_SOUND_TYPE_SPECIAL_DIALOGUE_LINE, line_id, SOUND_PLAY_GROUP_LONG, IMMEDIATE_SOUND_DIALOGUE, 0.15f, pflags);
 }
 
 void
-play_monster_standard_sound(mtmp, line_id)
-struct monst* mtmp;
-enum monster_standard_sounds line_id;
+play_monster_standard_sound(struct monst *mtmp, enum monster_standard_sounds line_id)
 {
     play_monster_line_indexed_sound(mtmp, MONSTER_SOUND_TYPE_STANDARD_SOUND, line_id, SOUND_PLAY_GROUP_NORMAL, IMMEDIATE_SOUND_SFX, 0.0f, 0UL);
 }
 
 void
-play_monster_special_sound(mtmp, line_id)
-struct monst* mtmp;
-int line_id;
+play_monster_special_sound(struct monst *mtmp, int line_id)
 {
     play_monster_special_sound_with_flags(mtmp, line_id, 0U);
 }
 
 void
-play_monster_special_sound_with_flags(mtmp, line_id, pflags)
-struct monst* mtmp;
-int line_id;
-unsigned int pflags;
+play_monster_special_sound_with_flags(struct monst *mtmp, int line_id, unsigned int pflags)
 {
     play_monster_msg_indexed_sound(mtmp, MONSTER_SOUND_TYPE_SPECIAL_SOUND, line_id, SOUND_PLAY_GROUP_NORMAL, IMMEDIATE_SOUND_SFX, 0.0f, pflags);
 }
 
 void
-play_monster_ouch_sound(mtmp, line_id)
-struct monst* mtmp;
-enum monster_ouch_sounds line_id;
+play_monster_ouch_sound(struct monst *mtmp, enum monster_ouch_sounds line_id)
 {
     play_monster_line_indexed_sound(mtmp, MONSTER_SOUND_TYPE_OUCH, line_id, SOUND_PLAY_GROUP_NORMAL, IMMEDIATE_SOUND_SFX, 0.0f, 0UL);
 }
 
 void
-play_monster_who_sound(mtmp, line_id)
-struct monst* mtmp;
-enum monster_who_sounds line_id;
+play_monster_who_sound(struct monst *mtmp, enum monster_who_sounds line_id)
 {
     play_monster_line_indexed_sound(mtmp, MONSTER_SOUND_TYPE_WHO, line_id, SOUND_PLAY_GROUP_LONG, IMMEDIATE_SOUND_SFX, 0.0f, 0UL);
 }
 
 void
-play_monster_switchable_who_sound(mtmp, who_line_id, standard_line_id)
-struct monst* mtmp;
-enum monster_who_sounds who_line_id;
-enum monster_standard_dialogue_lines standard_line_id;
+play_monster_switchable_who_sound(struct monst *mtmp, enum monster_who_sounds who_line_id, enum monster_standard_dialogue_lines standard_line_id)
 {
     enum ghsound_types soundid = GHSOUND_NONE;
     float volume = 1.0f;
@@ -22049,72 +21847,57 @@ enum monster_standard_dialogue_lines standard_line_id;
 }
 
 void
-play_monster_happy_sound(mtmp, line_id)
-struct monst* mtmp;
-enum monster_happy_sounds line_id;
+play_monster_happy_sound(struct monst *mtmp, enum monster_happy_sounds line_id)
 {
     play_monster_line_indexed_sound(mtmp, MONSTER_SOUND_TYPE_HAPPY, line_id, SOUND_PLAY_GROUP_NORMAL, IMMEDIATE_SOUND_SFX, 0.0f, 0UL);
 }
 
 void
-play_monster_unhappy_sound(mtmp, line_id)
-struct monst* mtmp;
-enum monster_unhappy_sounds line_id;
+play_monster_unhappy_sound(struct monst *mtmp, enum monster_unhappy_sounds line_id)
 {
     play_monster_line_indexed_sound(mtmp, MONSTER_SOUND_TYPE_UNHAPPY, line_id, SOUND_PLAY_GROUP_NORMAL, IMMEDIATE_SOUND_SFX, 0.0f, 0UL);
 }
 
 void
-play_monster_flounder_sound(mtmp, line_id)
-struct monst* mtmp;
-enum monster_flounder_sounds line_id;
+play_monster_flounder_sound(struct monst *mtmp, enum monster_flounder_sounds line_id)
 {
     play_monster_line_indexed_sound(mtmp, MONSTER_SOUND_TYPE_FLOUNDER, line_id, SOUND_PLAY_GROUP_NORMAL, IMMEDIATE_SOUND_SFX, 0.0f, 0UL);
 }
 
 void
-play_monster_pissed_sound(mtmp, line_id)
-struct monst* mtmp;
-enum monster_pissed_sounds line_id;
+play_monster_pissed_sound(struct monst *mtmp, enum monster_pissed_sounds line_id)
 {
     play_monster_line_indexed_sound(mtmp, MONSTER_SOUND_TYPE_PISSED, line_id, SOUND_PLAY_GROUP_LONG, IMMEDIATE_SOUND_DIALOGUE, 0.0f, PLAY_FLAGS_NO_PLAY_IF_ALREADY_PLAYING_OR_QUEUED);
 }
 
 void
-play_monster_chat_sound(mtmp, line_id)
-struct monst* mtmp;
-int line_id;
+play_monster_chat_sound(struct monst *mtmp, int line_id)
 {
     play_monster_line_indexed_sound(mtmp, MONSTER_SOUND_TYPE_CHAT, line_id, SOUND_PLAY_GROUP_LONG, IMMEDIATE_SOUND_DIALOGUE, 0.0f, 0UL);
 }
 
 void
-play_player_flounder_sound(line_id)
-enum monster_flounder_sounds line_id;
+play_player_flounder_sound(enum monster_flounder_sounds line_id)
 {
     play_player_line_indexed_sound(MONSTER_SOUND_TYPE_FLOUNDER, line_id, SOUND_PLAY_GROUP_NORMAL, IMMEDIATE_SOUND_SFX, 0UL);
 }
 
 void
-play_player_pissed_sound(line_id)
-enum monster_pissed_sounds line_id;
+play_player_pissed_sound(enum monster_pissed_sounds line_id)
 {
     play_player_line_indexed_sound(MONSTER_SOUND_TYPE_PISSED, line_id, SOUND_PLAY_GROUP_LONG, IMMEDIATE_SOUND_DIALOGUE, PLAY_FLAGS_NO_PLAY_IF_ALREADY_PLAYING_OR_QUEUED);
 }
 
 
 enum monster_soundset_types
-get_monster_soundset(mtmp)
-struct monst* mtmp;
+get_monster_soundset(struct monst *mtmp)
 {
     int dummy = 0;
     return get_monster_soundset_with_subtype(mtmp, &dummy);
 }
 
 enum monster_soundset_types
-get_monster_soundset_with_subtype(mtmp, subtyp_ptr)
-struct monst* mtmp;
-int* subtyp_ptr;
+get_monster_soundset_with_subtype(struct monst *mtmp, int *subtyp_ptr)
 {
     if (subtyp_ptr)
         *subtyp_ptr = NO_SOUNDSET_SUBTYPE;
@@ -22123,13 +21906,13 @@ int* subtyp_ptr;
         return MONSTER_SOUNDSET_NONE;
 
     boolean isyou = (mtmp == &youmonst);
-    boolean isfemale = isyou ? flags.female : mtmp->female;
+    boolean isfemale = isyou ? flags.female : is_mon_female(mtmp);
 
-    if (mtmp->issmith)
+    if (is_mon_issmith(mtmp))
         return is_modron(mtmp->data) ? MONSTER_SOUNDSET_SMITH_MODRON : is_gnoll(mtmp->data) ? MONSTER_SOUNDSET_SMITH_FLIND : is_undead(mtmp->data) ? MONSTER_SOUNDSET_SMITH_UNDEAD : isfemale ? MONSTER_SOUNDSET_SMITH_FEMALE : MONSTER_SOUNDSET_SMITH_MALE;
-    else if (mtmp->isshk)
+    else if (is_mon_isshk(mtmp))
         return is_modron(mtmp->data) ? MONSTER_SOUNDSET_SHOPKEEPER_MODRON : is_undead(mtmp->data) ? MONSTER_SOUNDSET_SHOPKEEPER_UNDEAD : isfemale ? MONSTER_SOUNDSET_SHOPKEEPER_FEMALE : MONSTER_SOUNDSET_SHOPKEEPER_MALE;
-    else if (mtmp->isnpc && has_enpc(mtmp))
+    else if (is_mon_isnpc(mtmp) && has_enpc(mtmp))
     {
         switch (ENPC(mtmp)->npc_typ)
         {
@@ -22169,9 +21952,9 @@ int* subtyp_ptr;
 
         return isfemale ? mtmp->data->female_soundset : mtmp->data->soundset;
     }
-    else if ((mtmp->mnum == PM_ALIGNED_PRIEST || mtmp->mnum == PM_HIGH_PRIEST || (is_human(mtmp->data) && mtmp->ispriest)) && mon_aligntyp(mtmp) == A_NONE)
+    else if ((mtmp->mnum == PM_ALIGNED_PRIEST || mtmp->mnum == PM_HIGH_PRIEST || (is_human(mtmp->data) && is_mon_ispriest(mtmp))) && mon_aligntyp(mtmp) == A_NONE)
         return isfemale ? MONSTER_SOUNDSET_PRIESTESS_OF_MOLOCH : MONSTER_SOUNDSET_PRIEST_OF_MOLOCH;
-    else if (is_human(mtmp->data) && mtmp->ispriest)
+    else if (is_human(mtmp->data) && is_mon_ispriest(mtmp))
         return isfemale ? MONSTER_SOUNDSET_ALIGNED_PRIESTESS : MONSTER_SOUNDSET_ALIGNED_PRIEST;
     else if ((mtmp->mnum == PM_ANGEL) && mon_aligntyp(mtmp) == A_NONE)
         return isfemale ? MONSTER_SOUNDSET_HUMANLIKE_DEMONESS : MONSTER_SOUNDSET_HUMANLIKE_DEMON;
@@ -22185,11 +21968,7 @@ int* subtyp_ptr;
 }
 
 void
-play_hermit_dialogue_line(mtmp, soundid, soundindextype, lineid)
-struct monst* mtmp;
-enum ghsound_types soundid;
-uchar soundindextype;
-int lineid;
+play_hermit_dialogue_line(struct monst *mtmp, enum ghsound_types soundid, uchar soundindextype, int lineid)
 {
     if (!iflags.using_gui_sounds || !mtmp || Deaf)
         return;
@@ -22235,9 +22014,7 @@ int lineid;
 }
 
 void
-play_voice_god_simple_line_at(x, y, line_id)
-xchar x, y;
-enum god_simple_lines line_id;
+play_voice_god_simple_line_at(xchar x, xchar y, enum god_simple_lines line_id)
 {
     if (!iflags.using_gui_sounds)
         return;
@@ -22256,9 +22033,7 @@ enum god_simple_lines line_id;
 }
 
 void
-play_voice_god_simple_line_by_align(godalign, line_id)
-aligntyp godalign;
-enum god_simple_lines line_id;
+play_voice_god_simple_line_by_align(aligntyp godalign, enum god_simple_lines line_id)
 {
     /* You will hear the god even if you are deaf */
     if (!iflags.using_gui_sounds)
@@ -22283,9 +22058,7 @@ enum god_simple_lines line_id;
 }
 
 void
-play_voice_oracle_major_consultation(mtmp, line_idx)
-struct monst* mtmp;
-int line_idx;
+play_voice_oracle_major_consultation(struct monst *mtmp, int line_idx)
 {
     if (!iflags.using_gui_sounds || !mtmp || Deaf)
         return;

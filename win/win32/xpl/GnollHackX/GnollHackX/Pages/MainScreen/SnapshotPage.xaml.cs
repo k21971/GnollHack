@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -24,22 +24,26 @@ using Xamarin.Essentials;
 namespace GnollHackX.Pages.MainScreen
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
-    public partial class SnapshotPage : ContentPage, ICloseablePage
+    public partial class SnapshotPage : CustomModalPage, ICloseablePage, IGHGamepadHandlingPage, IMessagePopupPage, IGHGamepadPopupPage
     {
         public SnapshotPage()
         {
             InitializeComponent();
-            On<iOS>().SetUseSafeArea(true);
-            UIUtils.AdjustRootLayout(RootGrid);
-            UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
-            UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
+//#if GNH_MAUI
+//            SafeAreaEdges = SafeAreaEdges.All;
+//#else
+//            On<iOS>().SetUseSafeArea(true);
+//#endif
+            //UIUtils.AdjustRootLayout(RootGrid);
+            //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
+            //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
             if (GHApp.DarkMode)
             {
                 lblHeader.TextColor = GHColors.White;
                 lblSubtitle.TextColor = GHColors.White;
                 EmptyLabel.TextColor = GHColors.White;
             }
+            InitializeGamepadNavigation();
         }
 
         List<GHSnapshot> _snapshots = new List<GHSnapshot>();
@@ -92,7 +96,8 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     i++;
                     RowImageButton rib = new RowImageButton();
-                    if(GHApp.Glyph2Tile != null && GHApp._tileMap[0] != null && snap.gnh_compatibility <= GHApp.GHVersionNumber)
+                    if(GHApp.Glyph2Tile != null && GHApp._tileMap[0] != null 
+                        && (snap.gnh_version < GHApp.GHVersionNumber ? snap.gnh_version >= GHApp.GHVersionCompatibility : snap.gnh_version > GHApp.GHVersionNumber ? GHApp.GHVersionNumber >= snap.gnh_compatibility : true))
                     {
                         GlyphImageSource gis = new GlyphImageSource();
                         gis.Glyph = snap.gui_glyph;
@@ -125,14 +130,16 @@ namespace GnollHackX.Pages.MainScreen
                     rib.IsSubLbl4Visible = true;
                     rib.ImgWidth = 80;
                     rib.ImgHeight = 80;
+                    rib.Padding = new Thickness(6);
                     rib.GridWidth = 480;
-                    rib.GridHeight = 200;
+                    rib.GridHeight = 280;
 #if GNH_MAUI
                     rib.MaximumWidthRequest = 480;
+                    rib.MaximumHeightRequest = 280;
 #else
                     rib.WidthRequest = 480;
+                    rib.HeightRequest = 280;
 #endif
-                    rib.HeightRequest = 200;
                     rib.GridMargin = new Thickness(rib.ImgWidth / 15, 0);
                     rib.BtnCommand = i;
                     rib.BtnClicked += SnapshotButton_Clicked;
@@ -143,9 +150,23 @@ namespace GnollHackX.Pages.MainScreen
             else
                 EmptyLabel.IsVisible = true;
 
+            RefillGamepadNavigation();
         }
 
         private async void SnapshotButton_Clicked(object sender, EventArgs e)
+        {
+            try
+            {
+                await SnapshotButton_ClickedAsync(sender, e);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                SnapshotLayout.IsEnabled = true;
+            }
+        }
+
+        private async Task SnapshotButton_ClickedAsync(object sender, EventArgs e)
         {
             SnapshotLayout.IsEnabled = false;
             RowImageButton ghbutton = sender as RowImageButton;
@@ -172,7 +193,7 @@ namespace GnollHackX.Pages.MainScreen
                         if (dispfilepage.ReadFile(out errormsg))
                             await GHApp.PushModalPageAsync(dispfilepage);
                         else
-                            await GHApp.DisplayMessageBox(this, "Error Reading Snapshot", "Error reading snapshot at " + usedFilePath + ": " + errormsg, "OK");
+                            await AppUtils.DisplayMessageBox(this, "Error Reading Snapshot", "Error reading snapshot at " + usedFilePath + ": " + errormsg, "OK");
                     }
                 }
             }
@@ -181,7 +202,14 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void Button_Clicked(object sender, EventArgs e)
         {
-            await ClosePageAsync(true);
+            try
+            {
+                await ClosePageAsync(true);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         private async Task ClosePageAsync(bool playClickedSound)
@@ -189,7 +217,7 @@ namespace GnollHackX.Pages.MainScreen
             CloseButton.IsEnabled = false;
             _backPressed = true;
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 
@@ -201,12 +229,14 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     try
                     {
-                        if (CloseButton.IsEnabled)
+                        if (MessagePopup.IsPopupOpen)
+                            MessagePopup.ClosePopup();
+                        else if (CloseButton.IsEnabled)
                             await ClosePageAsync(true);
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(ex);
+                        GHApp.ReportCaughtException(ex);
                     }
 
                 });
@@ -236,6 +266,11 @@ namespace GnollHackX.Pages.MainScreen
         private bool _backPressed = false;
         private async Task<bool> BackButtonPressed(object sender, EventArgs e)
         {
+            if (MessagePopup.IsPopupOpen)
+            {
+                MessagePopup.ClosePopup();
+                return false;
+            }
             if (!_backPressed)
             {
                 await ClosePageAsync(false);
@@ -255,5 +290,69 @@ namespace GnollHackX.Pages.MainScreen
         //{
         //    return true;
         //}
+
+        /* The XAML does not hook ContentPage_Appearing and ContentPage_Disappearing */
+        protected override void OnAppearing()
+        {
+            base.OnAppearing();
+            _gamepadNavigator.Attach();
+        }
+
+        protected override void OnDisappearing()
+        {
+            base.OnDisappearing();
+            _gamepadNavigator.Detach();
+        }
+
+        /* Gamepad focus: the snapshot rows, then Close; the rows are added once the snapshots are loaded, the first
+           row taking the focus. B closes the page as Escape does. */
+        private readonly GHGamepadPageNavigator _gamepadNavigator = new GHGamepadPageNavigator();
+
+        private void InitializeGamepadNavigation()
+        {
+            GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
+            main.AddButton(CloseButton);
+            main.ScrollView = GHGamepadPageNavigator.FindScrollViewAncestor(SnapshotLayout);
+            main.Back = () =>
+            {
+                ClosePage();
+                return true;
+            };
+        }
+
+        private void RefillGamepadNavigation()
+        {
+            GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
+            main.Clear();
+            main.AddRowButtons(SnapshotLayout);
+            main.AddButton(CloseButton);
+            if (main.Focus.FocusIndex < 0)
+                main.FocusInitial();
+            _gamepadNavigator.RefreshVisuals();
+        }
+
+        public bool HandleGamepadButton(GHGamepadButtonEvent e)
+        {
+            return _gamepadNavigator.HandleButton(e);
+        }
+
+        public void UpdateGamepadSticks(GHGamepadSticks sticks, double dtSeconds)
+        {
+            _gamepadNavigator.UpdateSticks(sticks, dtSeconds);
+        }
+
+        public bool SendGamepadButtonToPopup(GHGamepadButtonEvent e) => MessagePopup.HandleGamepadButton(e);
+
+        public bool IsPopupOpen => MessagePopup.IsPopupOpen;
+        public void ClosePopup() => MessagePopup.ClosePopup();
+        public bool SendKeyToPopup(int key, bool isCtrl, bool isMeta) => MessagePopup.SendKeyToPopup(key, isCtrl, isMeta);
+        public bool SendSpecialKeyToPopup(GHSpecialKey spkey, bool isCtrl, bool isMeta, bool isShift) => MessagePopup.SendSpecialKeyToPopup(spkey, isCtrl, isMeta, isShift);
+        public Task<bool> ShowMessagePopupAsync(string title, string message, string okButtonText, string cancelButtonText = null,
+#if GNH_MAUI
+            Microsoft.Maui.Graphics.Color titleColor = null, bool acceptEnterSpaceForOkCancel = false
+#else
+            Color? titleColor = null, bool acceptEnterSpaceForOkCancel = false
+#endif
+            ) => MessagePopup.ShowMessagePopupAsync(title, message, okButtonText, cancelButtonText, titleColor, acceptEnterSpaceForOkCancel);
     }
 }

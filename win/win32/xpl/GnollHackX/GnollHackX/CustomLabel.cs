@@ -1,4 +1,4 @@
-﻿using SkiaSharp;
+using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -798,6 +798,19 @@ namespace GnollHackX
             return (double)skwidth / scale;
         }
 
+        /* Requests the size of Text wrapped at maxWidth, with room for the outline and for layout rounding, which
+           could otherwise wrap the text once more at the arranged width */
+        public void SizeToText(double maxWidth)
+        {
+            float scale = GHApp.DisplayDensity;
+            if (scale <= 0)
+                return;
+            TextAreaSize textAreaSize = CalculateTextAreaSize((float)maxWidth * scale);
+            double slack = OutlineWidth + 2.0;
+            WidthRequest = Math.Min(maxWidth, Math.Ceiling(textAreaSize.Width / scale) + slack);
+            HeightRequest = Math.Ceiling(textAreaSize.Height / scale) + slack;
+        }
+
         private ConcurrentDictionary<long, TouchEntry> TouchDictionary = new ConcurrentDictionary<long, TouchEntry>();
 
         private float _interlockedTextScrollOffset = 0;
@@ -846,7 +859,7 @@ namespace GnollHackX
                                 {
                                     _timer.Interval = TimeSpan.FromSeconds(1.0 / UIUtils.GetGeneralAnimationFrequency());
                                     _timer.IsRepeating = true;
-                                    _timer.Tick += (s, e) => { MainThread.BeginInvokeOnMainThread(() => { UpdateLabelScroll(); }); };
+                                    _timer.Tick += (s, e) => { UpdateLabelScroll(); };
                                     _timer.Start();
                                 }
                             }
@@ -858,7 +871,7 @@ namespace GnollHackX
                             StopTimer = false;
                             Device.StartTimer(TimeSpan.FromSeconds(1.0 / UIUtils.GetGeneralAnimationFrequency()), () =>
                             {
-                                MainThread.BeginInvokeOnMainThread(() => { UpdateLabelScroll(); });
+                                UpdateLabelScroll();
                                 return !StopTimer;
                             });
 #endif
@@ -929,6 +942,15 @@ namespace GnollHackX
 
         private void Base_Touch(object sender, SKTouchEventArgs e)
         {
+#if GNH_AVALONIA
+            /* ACM delivers the mouse wheel as a touch action, in WinUI's MouseWheelDelta units */
+            if (e != null && e.ActionType == SKTouchAction.WheelChanged)
+            {
+                MouseWheel?.Invoke(this, new GHMouseWheelEventArgs(e.WheelDelta));
+                e.Handled = true;
+                return;
+            }
+#endif
             float textHeight = TextHeight;
             float canvasheight = InterlockedCanvasHeight;
             if (canvasheight == 0f)
@@ -1310,6 +1332,76 @@ namespace GnollHackX
             }
         }
 
+        /* Scrolls a scrollable label by dips, positive toward the end of the text, clamped to the text as the
+           mouse wheel clamps it; stops a fling or spring-back in progress. Returns true if the text moved. */
+        public bool ScrollBy(float dips)
+        {
+            if (!IsScrollable || dips == 0f)
+                return false;
+            float canvasheight = InterlockedCanvasHeight;
+            if (canvasheight <= 0f)
+                return false;
+            float pixelsPerDip = Height > 0 ? canvasheight / (float)Height : GHApp.DisplayDensity;
+            bool moved;
+            lock (_textScrollLock)
+            {
+                float bottomScrollLimit = Math.Min(0, canvasheight - TextHeight);
+                float oldoffset = _textScrollOffset;
+                _textScrollOffset -= dips * pixelsPerDip;
+                if (_textScrollOffset > 0)
+                    _textScrollOffset = 0;
+                else if (_textScrollOffset < bottomScrollLimit)
+                    _textScrollOffset = bottomScrollLimit;
+                _textScrollSpeed = 0;
+                if (TextScrollSpeedOn)
+                    TextScrollSpeedOn = false;
+                InterlockedTextScrollOffset = _textScrollOffset;
+                moved = _textScrollOffset != oldoffset;
+            }
+            if (moved)
+                InvalidateSurface();
+            return moved;
+        }
+
+        /* Scrolls by most of the label's height; direction -1 toward the start, +1 toward the end */
+        public bool ScrollPage(int direction)
+        {
+            if (direction == 0 || Height <= 0)
+                return false;
+            return ScrollBy((direction > 0 ? 1f : -1f) * (float)Height * PageScrollFraction);
+        }
+
+        private const float PageScrollFraction = 0.9f;
+
+        /* Scrolls a scrollable label to the start (direction -1) or the end (+1) of the text; stops a fling or
+           spring-back in progress. Returns true if the text moved. */
+        public bool ScrollToEdge(int direction)
+        {
+            if (!IsScrollable || direction == 0)
+                return false;
+            float canvasheight = InterlockedCanvasHeight;
+            if (canvasheight <= 0f)
+                return false;
+            bool moved;
+            lock (_textScrollLock)
+            {
+                float bottomScrollLimit = Math.Min(0, canvasheight - TextHeight);
+                float oldoffset = _textScrollOffset;
+                _textScrollOffset = direction < 0 ? 0 : bottomScrollLimit;
+                _textScrollSpeed = 0;
+                if (TextScrollSpeedOn)
+                    TextScrollSpeedOn = false;
+                InterlockedTextScrollOffset = _textScrollOffset;
+                moved = _textScrollOffset != oldoffset;
+            }
+            /* An explicit jump wins over the initial roll-down of the first paint */
+            bool rollDownPending = CalculateInitialYPos;
+            CalculateInitialYPos = false;
+            if (moved || rollDownPending)
+                InvalidateSurface();
+            return moved;
+        }
+
         //private void Base_SizeChanged(object sender, EventArgs e)
         //{
         //    if(_currentWidth > 0 && _currentHeight > 0)
@@ -1355,7 +1447,8 @@ namespace GnollHackX
     }
 
 #if GNH_MAUI
-    internal class AutoSizeSKCanvasViewHandler : SKCanvasViewHandler
+#if GNH_AVALONIA
+    internal class AutoSizeSKCanvasViewHandler : GnollHackM.GHAvaloniaCanvasViewHandler
     {
         public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
         {
@@ -1366,5 +1459,28 @@ namespace GnollHackX
                 return custom;
         }
     }
+#else
+    internal class AutoSizeSKCanvasViewHandler : SKCanvasViewHandler
+    {
+        public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
+        {
+            var custom = (this.VirtualView as CustomLabel).CustomMeasureSize(widthConstraint, heightConstraint);
+#if WINDOWS
+            /* WinUI measures a child only when its parent's measure pass calls Measure on it. A canvas left
+               unmeasured stays flagged for measuring and ignores every later change to its requested size. */
+            Size measured = base.GetDesiredSize(widthConstraint, heightConstraint);
+            if (custom == Size.Zero)
+                return measured;
+            else
+                return custom;
+#else
+            if (custom == Size.Zero)
+                return base.GetDesiredSize(widthConstraint, heightConstraint);
+            else
+                return custom;
+#endif
+        }
+    }
+#endif
 #endif
 }

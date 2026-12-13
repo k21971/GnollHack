@@ -471,14 +471,6 @@ typedef signed char schar;
 typedef unsigned char uchar;
 #endif
 
-/*
- * Various structures have the option of using bitfields to save space.
- * If your C compiler handles bitfields well (e.g., it can initialize structs
- * containing bitfields), you can define BITFIELDS.  Otherwise, the game will
- * allocate a separate character for each bitfield.  (The bitfields used never
- * have more than 7 bits, and most are only 1 bit.)
- */
-#define BITFIELDS /* Good bitfield handling */ /* Implementation of bitfields may vary across compilers and platforms, and may not be a reliable choice for GnollHack */
 
 /* #define STRNCMPI */ /* compiler/library has the strncmpi function */
 
@@ -605,6 +597,10 @@ typedef unsigned char uchar;
 #define SNAPJSON_FILE        "/tmp/gnollhack.%n.%d.%D.json"
 #endif
 
+#ifndef AI_FILE
+#define AI_FILE        "/tmp/gnollhack.%n.%d.%D.ai.txt"
+#endif
+
 #ifndef DUMPLOG_MSG_COUNT
 #define DUMPLOG_MSG_COUNT   50
 #endif
@@ -646,10 +642,43 @@ typedef unsigned char uchar;
 #define SNAPHTML_FILE        "/tmp/gnollhack.%n.%d.%D.html"
 #endif
 
+#ifndef AIHTML_FILE
+#define AIHTML_FILE        "/tmp/gnollhack.%n.%d.%D.ai.html"
+#endif
+
 #endif /* DUMPHTML */
 
 #endif /* DUMPLOG || DUMPHTML */
 
+ /* Buffer size: must be at least as large as the biggest consumer */
+#define AI_SNAPSHOT_MESSAGE_COUNT 100
+
+/* Version of the AI snapshot's text format, printed at the top of the
+   snapshot.  Increase it whenever a reader of the flattened text could tell
+   the difference: a line added, removed, moved or reworded. */
+#define AI_SNAPSHOT_FORMAT_VERSION 18
+
+/* AI snapshot map layout.  dump_map_ai() (detect.c) prefixes every map row
+   with a right aligned row number gutter, and dump_map_legend_ai() (pager.c)
+   describes that layout to the reader, so both must agree on this. */
+#define MAP_AI_GUTTER_WIDTH 4   /* strlen("%2d: "), fits " 0: " and "20: " */
+
+/* AI snapshot pet statistics.  dump_pet_statistics() (do.c) prints a full
+   monsterdescription screen per pet, roughly 30-45 lines each, and the client
+   truncates the snapshot at 60,000 characters, so an unbounded pet list could
+   push the discoveries list and the dungeon overview off the end.  Every pet
+   still appears in the roll call; this caps only the statistics blocks. */
+#define AI_SNAPSHOT_MAX_PET_STATS 6
+
+#ifndef DUMPLOG_MSG_COUNT
+#define SAVED_PLINE_COUNT AI_SNAPSHOT_MESSAGE_COUNT
+#else
+#if AI_SNAPSHOT_MESSAGE_COUNT > DUMPLOG_MSG_COUNT
+#define SAVED_PLINE_COUNT AI_SNAPSHOT_MESSAGE_COUNT
+#else
+#define SAVED_PLINE_COUNT DUMPLOG_MSG_COUNT
+#endif
+#endif
 
 #define USE_ISAAC64 /* Use cross-plattform, bundled RNG */
 

@@ -36,7 +36,7 @@ static void mswin_apply_window_style_all();
 // returns strdup() created pointer - callee assumes the ownership
 
 HWND
-mswin_init_main_window()
+mswin_init_main_window(void)
 {
     static int run_once = 0;
     HWND ret;
@@ -93,7 +93,7 @@ mswin_init_main_window()
 }
 
 void
-register_main_window_class()
+register_main_window_class(void)
 {
     WNDCLASS wcex;
 
@@ -545,7 +545,7 @@ MainWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
         } else {
             /* prompt user for action */
             switch (NHMessageBox(hWnd, TEXT("Save?"),
-                                 MB_YESNOCANCEL | MB_ICONQUESTION)) {
+                    MB_YESNO | MB_ICONQUESTION)) {
             case IDYES:
 #ifdef SAFERHANGUP
                 /* destroy popup window - it has its own loop and we need to
@@ -557,13 +557,13 @@ MainWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam)
                 /* tell GnollHack core that "hangup" is requested */
                 hangup(1);
 #else
-                NHEVENT_KBD('y');
+                //NHEVENT_KBD('y');
                 dosave();
 #endif
                 break;
             case IDNO:
-                NHEVENT_KBD('q');
-                done(QUIT);
+                //NHEVENT_KBD('q');
+                //done(QUIT);
                 break;
             case IDCANCEL:
                 break;
@@ -935,7 +935,7 @@ onWMCommand(HWND hWnd, WPARAM wParam, LPARAM lParam)
         {
             uchar search_char = 0;
             const char* search_text = 0;
-            int (*search_func)(VOID_ARGS) = 0;
+            int (*search_func)(void) = 0;
 
             switch (wmId)
             {
@@ -1281,7 +1281,7 @@ About(HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam)
 }
 
 void
-mswin_menu_check_intf_mode()
+mswin_menu_check_intf_mode(void)
 {
     HMENU hMenu = GetMenu(GetNHApp()->hMainWnd);
 
@@ -1414,7 +1414,7 @@ mswin_apply_window_style(HWND hwnd) {
 }
 
 void
-mswin_apply_window_style_all() {
+mswin_apply_window_style_all(void) {
     int i;
     for (i = 0; i < MAXWINDOWS; i++) {
         if (IsWindow(GetNHApp()->windowlist[i].win)
@@ -1427,7 +1427,7 @@ mswin_apply_window_style_all() {
 
 // returns strdup() created pointer - callee assumes the ownership
 char *
-nh_compose_ascii_screenshot()
+nh_compose_ascii_screenshot(void)
 {
     char *retval;
     PMSNHMsgGetText text;

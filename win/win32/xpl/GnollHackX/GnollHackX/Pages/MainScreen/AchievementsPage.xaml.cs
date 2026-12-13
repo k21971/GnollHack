@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -21,36 +21,48 @@ using Xamarin.Essentials;
 namespace GnollHackX.Pages.MainScreen
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
-    public partial class AchievementsPage : ContentPage, IKeyPressHandlingPage, ISpecialKeyPressHandlingPage
+    public partial class AchievementsPage : CustomModalPage, IKeyPressHandlingPage, ISpecialKeyPressHandlingPage, IGHGamepadHandlingPage
     {
         public AchievementsPage()
         {
             InitializeComponent();
-            On<iOS>().SetUseSafeArea(true);
-            UIUtils.AdjustRootLayout(RootGrid);
-            UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
-            UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
+//#if GNH_MAUI
+//            SafeAreaEdges = SafeAreaEdges.All;
+//#else
+//            On<iOS>().SetUseSafeArea(true);
+//#endif
+            //UIUtils.AdjustRootLayout(RootGrid);
+            //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
+            //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
             if (GHApp.DarkMode)
             {
                 lblHeader.TextColor = GHColors.White;
                 lblSubtitle.TextColor = GHColors.White;
                 lblSubtitle2.TextColor = GHColors.White;
                 EmptyLabel.TextColor = GHColors.White;
-#if GNH_MAUI
-                TierFrame.Stroke = GHColors.TitleGoldColor;
-#else
-                TierFrame.BorderColor = GHColors.TitleGoldColor;
-#endif
+                TierFrame.BackgroundColor = GHColors.MsgBoxDarkModeBkgColor;
+//#if GNH_MAUI
+//                TierFrame.Stroke = GHColors.TitleGoldColor;
+//#else
+//                TierFrame.BorderColor = GHColors.TitleGoldColor;
+//#endif
             }
             lblSubtitle.TextColor = GHApp.DarkMode ? GHColors.TitleGoldColor : GHColors.DarkGreen;
             lblSubtitle2.TextColor = GHApp.DarkMode ? GHColors.LightYellow : GHColors.SemiDarkGreen;
             //TierTitleLabel.TextColor = GHColors.TitleGoldColor;
             //TierSubNameLabel.TextColor = GHColors.LightYellow;
+            InitializeGamepadNavigation();
         }
         private async void Button_Clicked(object sender, EventArgs e)
         {
-            await ClosePageAsync(true);
+            try
+            {
+                await ClosePageAsync(true);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         private async Task ClosePageAsync(bool playClickedSound)
@@ -58,7 +70,7 @@ namespace GnollHackX.Pages.MainScreen
             CloseButton.IsEnabled = false;
             _backPressed = true;
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 
@@ -75,7 +87,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(ex);
+                        GHApp.ReportCaughtException(ex);
                     }
 
                 });
@@ -170,14 +182,16 @@ namespace GnollHackX.Pages.MainScreen
                     rib.IsSubLblVisible = true;
                     rib.ImgWidth = 80;
                     rib.ImgHeight = 80;
+                    rib.Padding = new Thickness(6);
                     rib.GridWidth = 480;
                     rib.GridHeight = 80;
 #if GNH_MAUI
                     rib.MaximumWidthRequest = 480;
+                    rib.MaximumHeightRequest = 80;
 #else
                     rib.WidthRequest = 480;
-#endif
                     rib.HeightRequest = 80;
+#endif
                     rib.GridMargin = new Thickness(rib.ImgWidth / 15, 0);
                     rib.BtnCommand = i;
                     rib.BtnClicked += AchievementButton_Clicked;
@@ -186,21 +200,31 @@ namespace GnollHackX.Pages.MainScreen
             }
             else
                 EmptyLabel.IsVisible = true;
+
+            RefillGamepadNavigation();
         }
 
         private async void AchievementButton_Clicked(object sender, EventArgs e)
         {
-            RowImageButton rib = sender as RowImageButton;
-            if (rib != null)
+            try
             {
-                await OpenAchievementDetailsPage(rib.BtnCommand);
+                RowImageButton rib = sender as RowImageButton;
+                if (rib != null)
+                {
+                    await OpenAchievementDetailsPage(rib.BtnCommand);
+                }
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                AchievementLayout.IsEnabled = true;
             }
         }
 
         private async Task OpenAchievementDetailsPage(int categoryId)
         {
             AchievementLayout.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             var dispAchievementPage = new AchievementsDisplayPage();
             dispAchievementPage.ReadAchievementCategory(categoryId);
             await GHApp.PushModalPageAsync(dispAchievementPage);
@@ -210,7 +234,7 @@ namespace GnollHackX.Pages.MainScreen
         private void TierOkButton_Clicked(object sender, EventArgs e)
         {
             TierOkButton.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             TierGrid.IsVisible = false;
             TierOkButton.IsEnabled = true;
         }
@@ -231,35 +255,42 @@ namespace GnollHackX.Pages.MainScreen
             bool handled = false;
             try
             {
-                MainThread.BeginInvokeOnMainThread(async () =>
+                /* handled is read as soon as this method returns, so the match is resolved
+                   synchronously here; the dispatched lambda yields at its first await */
+                int pendingCategoryId = 0;
+                foreach (var child in AchievementLayout.Children)
                 {
-                    try
+                    var rib = child as RowImageButton;
+                    if (rib != null)
                     {
-                        foreach (var child in AchievementLayout.Children)
+                        if (!string.IsNullOrEmpty(rib.LblText))
                         {
-                            var rib = child as RowImageButton;
-                            if (rib != null)
+
+                            char upperLetter = char.ToUpper(rib.LblText[0]);
+                            char lowerLetter = char.ToLower(rib.LblText[0]);
+                            if (key == upperLetter || key == lowerLetter)
                             {
-                                if (!string.IsNullOrEmpty(rib.LblText))
-                                {
-                                    
-                                    char upperLetter = char.ToUpper(rib.LblText[0]);
-                                    char lowerLetter = char.ToLower(rib.LblText[0]);
-                                    if (key == upperLetter || key == lowerLetter)
-                                    {
-                                        await OpenAchievementDetailsPage(rib.BtnCommand);
-                                        handled = true;
-                                        break;
-                                    }
-                                }
+                                pendingCategoryId = rib.BtnCommand;
+                                handled = true;
+                                break;
                             }
                         }
                     }
-                    catch (Exception ex)
+                }
+                if (handled)
+                {
+                    MainThread.BeginInvokeOnMainThread(async () =>
                     {
-                        System.Diagnostics.Debug.WriteLine(ex);
-                    }
-                });
+                        try
+                        {
+                            await OpenAchievementDetailsPage(pendingCategoryId);
+                        }
+                        catch (Exception ex)
+                        {
+                            GHApp.ReportCaughtException(ex);
+                        }
+                    });
+                }
             }
             catch (Exception ex)
             {
@@ -281,6 +312,61 @@ namespace GnollHackX.Pages.MainScreen
                 return true;
             }
             return false;
+        }
+
+        /* The XAML does not hook ContentPage_Appearing and ContentPage_Disappearing */
+        protected override void OnAppearing()
+        {
+            base.OnAppearing();
+            _gamepadNavigator.Attach();
+        }
+
+        protected override void OnDisappearing()
+        {
+            base.OnDisappearing();
+            _gamepadNavigator.Detach();
+        }
+
+        /* Gamepad focus: the category rows, then Close; the rows are added once the achievements are read, the first
+           row taking the focus. The new rank popup has its OK button. B closes the popup or the page as Escape
+           does. */
+        private readonly GHGamepadPageNavigator _gamepadNavigator = new GHGamepadPageNavigator();
+
+        private void InitializeGamepadNavigation()
+        {
+            GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
+            main.AddButton(CloseButton);
+            main.ScrollView = GHGamepadPageNavigator.FindScrollViewAncestor(AchievementLayout);
+            main.Back = () =>
+            {
+                ClosePage();
+                return true;
+            };
+
+            GHGamepadPageNavigator.Layer layer = _gamepadNavigator.AddOverlay(() => TierGrid.IsVisible);
+            layer.AddButton(TierOkButton);
+            layer.Back = () => HandleSpecialKeyPress(GHSpecialKey.Escape, false, false, false);
+        }
+
+        private void RefillGamepadNavigation()
+        {
+            GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
+            main.Clear();
+            main.AddRowButtons(AchievementLayout);
+            main.AddButton(CloseButton);
+            if (main.Focus.FocusIndex < 0)
+                main.FocusInitial();
+            _gamepadNavigator.RefreshVisuals();
+        }
+
+        public bool HandleGamepadButton(GHGamepadButtonEvent e)
+        {
+            return _gamepadNavigator.HandleButton(e);
+        }
+
+        public void UpdateGamepadSticks(GHGamepadSticks sticks, double dtSeconds)
+        {
+            _gamepadNavigator.UpdateSticks(sticks, dtSeconds);
         }
     }
 }

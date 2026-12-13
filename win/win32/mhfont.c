@@ -171,7 +171,7 @@ mswin_get_font(int win_type, int attr, HDC hdc, BOOL replace)
         break;
 
     case NHW_TEXT:
-        font_size = iflags.wc_fontsiz_menu;
+        font_size = iflags.wc_fontsiz_text;
         lgfnt.lfHeight = -font_size * GetDeviceCaps(hdc, LOGPIXELSY) / 72;   // height of font
         lgfnt.lfWidth = 0;       // average character width
         lgfnt.lfEscapement = 0;  // angle of escapement
@@ -233,7 +233,7 @@ mswin_get_font(int win_type, int attr, HDC hdc, BOOL replace)
 }
 
 UINT
-mswin_charset()
+mswin_charset(void)
 {
     CHARSETINFO cis;
     /* if (SYMHANDLING(H_IBM))
@@ -257,7 +257,7 @@ void __cdecl font_table_cleanup(void)
 }
 
 void
-init_resource_fonts()
+init_resource_fonts(void)
 {
     /* Install font from resource */
     HINSTANCE hResInstance = (HINSTANCE)GetModuleHandle(NULL);

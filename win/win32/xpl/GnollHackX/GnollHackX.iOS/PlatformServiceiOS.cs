@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -10,6 +10,7 @@ using Xamarin.Essentials;
 #endif
 using System.Runtime.InteropServices;
 using GnollHackX;
+using GnollHackX.Performance;
 
 using Foundation;
 using UIKit;
@@ -133,6 +134,12 @@ namespace GnollHackX.iOS
             }
         }
 
+        /* No per-process exit records on this platform */
+        public GHPreviousProcessExit GetPreviousProcessExit()
+        {
+            return null;
+        }
+
         public ulong GetDeviceFreeDiskSpaceInBytes()
         {
             try
@@ -210,12 +217,20 @@ namespace GnollHackX.iOS
 
         public void SetStatusBarHidden(bool ishidden)
         {
+#if GNH_MAUI
+            GnollHackM.Platforms.iOS.StatusBarVisibility.SetHidden(ishidden);
+#else
             UIApplication.SharedApplication.StatusBarHidden = ishidden;
+#endif
         }
 
         public bool GetStatusBarHidden()
         {
+#if GNH_MAUI
+            return GnollHackM.Platforms.iOS.StatusBarVisibility.IsHidden();
+#else
             return UIApplication.SharedApplication.StatusBarHidden;
+#endif
         }
 
         public float GetAnimatorDurationScaleSetting()
@@ -264,7 +279,7 @@ namespace GnollHackX.iOS
                 {
                     if (IsiOS14_0)
                     {
-                        UIWindow window = UIApplication.SharedApplication?.Delegate?.GetWindow();
+                        UIWindow window = GetKeyWindow();
                         if (window != null)
                         {
                             UIWindowScene windowscene = window.WindowScene;
@@ -283,9 +298,29 @@ namespace GnollHackX.iOS
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine(ex.Message);
-                //await page.DisplayAlert("App Review Exception", "Exception occurred in App Review: " + ex.Message, "OK");
+                //await page.DisplayAlertAsync("App Review Exception", "Exception occurred in App Review: " + ex.Message, "OK");
             }
             await System.Threading.Tasks.Task.Delay(50);
+        }
+
+        /* Key window of the connected window scene; UIApplicationDelegate.Window is null under the scene life cycle */
+        private static UIWindow GetKeyWindow()
+        {
+            if (UIDevice.CurrentDevice.CheckSystemVersion(13, 0))
+            {
+                foreach (UIScene scene in UIApplication.SharedApplication.ConnectedScenes)
+                {
+                    if (scene is UIWindowScene windowScene)
+                    {
+                        foreach (UIWindow w in windowScene.Windows)
+                        {
+                            if (w.IsKeyWindow)
+                                return w;
+                        }
+                    }
+                }
+            }
+            return UIApplication.SharedApplication.KeyWindow;
         }
 
         public string GetBaseUrl()
@@ -338,9 +373,54 @@ namespace GnollHackX.iOS
 
         }
 
+        // WORKAROUND(WA-IOS-0003): Mac iPad app window loses key status after modal navigation
+        public void EnsureWindowFocus()
+        {
+            /* On Mac ("Designed for iPad"), the window can lose active status
+             * after modal page navigation, causing buttons to not respond
+             * to clicks. MakeKeyAndVisible handles UIKit-level window key
+             * status; NSApplication.activateIgnoringOtherApps handles the
+             * macOS-level app activation (making the app frontmost).
+             * No-op on actual iOS devices. */
+            try
+            {
+                if (NSProcessInfo.ProcessInfo?.IsiOSApplicationOnMac == true)
+                {
+                    UIApplication.SharedApplication?.KeyWindow?.MakeKeyAndVisible();
+
+                    /* Activate at the macOS level via NSApplication ObjC runtime */
+                    IntPtr nsAppClass = ObjCRuntime.Class.GetHandle("NSApplication");
+                    if (nsAppClass != IntPtr.Zero)
+                    {
+                        IntPtr sharedApp = intptr_objc_msgSend(
+                            nsAppClass, ObjCRuntime.Selector.GetHandle("sharedApplication"));
+                        if (sharedApp != IntPtr.Zero)
+                        {
+                            void_objc_msgSend_bool(
+                                sharedApp, ObjCRuntime.Selector.GetHandle("activateIgnoringOtherApps:"), true);
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        [System.Runtime.InteropServices.DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
+        private static extern IntPtr intptr_objc_msgSend(IntPtr receiver, IntPtr selector);
+
+        [System.Runtime.InteropServices.DllImport("/usr/lib/libobjc.dylib", EntryPoint = "objc_msgSend")]
+        private static extern void void_objc_msgSend_bool(IntPtr receiver, IntPtr selector, bool arg1);
+
         public void HideKeyboard()
         {
             UIApplication.SharedApplication.KeyWindow.EndEditing(true);
+        }
+
+        public void SetAdjustResize(bool adjustResize)
+        {
+
         }
 
         public void HideOsNavigationBar()
@@ -360,6 +440,280 @@ namespace GnollHackX.iOS
         public bool GetKeyboardConnected()
         {
             return GCKeyboard.CoalescedKeyboard != null;
+        }
+
+        /* NSProcessInfo thermal state (Fair maps to Light, Serious to Moderate) and
+           low power mode; charging from UIDevice battery state. iOS exposes no
+           battery temperature or headroom. */
+        public GHThermalReading GetThermalReading()
+        {
+            GHThermalReading r = GHThermalProbe.Unknown;
+            string thermalDetail = "thermalstate=n/a";
+            string batteryDetail = "battery=n/a";
+            try
+            {
+                NSProcessInfo info = NSProcessInfo.ProcessInfo;
+                if (info != null)
+                {
+                    try
+                    {
+                        NSProcessInfoThermalState state = info.ThermalState;
+                        switch (state)
+                        {
+                            case NSProcessInfoThermalState.Nominal:
+                                r.Status = GHThermalStatus.Nominal;
+                                break;
+                            case NSProcessInfoThermalState.Fair:
+                                r.Status = GHThermalStatus.Light;
+                                break;
+                            case NSProcessInfoThermalState.Serious:
+                                r.Status = GHThermalStatus.Moderate;
+                                break;
+                            case NSProcessInfoThermalState.Critical:
+                                r.Status = GHThermalStatus.Critical;
+                                break;
+                            default:
+                                r.Status = GHThermalStatus.Unknown;
+                                break;
+                        }
+                        thermalDetail = "thermalstate=" + ((int)state).ToString();
+                    }
+                    catch
+                    {
+                        r.Status = GHThermalStatus.Unknown;
+                    }
+
+                    try
+                    {
+                        r.IsLowPower = info.LowPowerModeEnabled;
+                    }
+                    catch
+                    {
+                        r.IsLowPower = false;
+                    }
+                }
+
+                try
+                {
+                    UIDevice device = UIDevice.CurrentDevice;
+                    if (device != null)
+                    {
+                        if (!device.BatteryMonitoringEnabled)
+                            device.BatteryMonitoringEnabled = true;
+                        UIDeviceBatteryState batteryState = device.BatteryState;
+                        r.IsCharging = batteryState == UIDeviceBatteryState.Charging || batteryState == UIDeviceBatteryState.Full;
+                        r.PowerStateKnown = batteryState != UIDeviceBatteryState.Unknown;
+                        batteryDetail = "battery=" + ((int)batteryState).ToString();
+                    }
+                }
+                catch
+                {
+                    r.IsCharging = false;
+                }
+
+                r.Detail = thermalDetail + " " + batteryDetail + " lowpower=" + (r.IsLowPower ? "on" : "off");
+            }
+            catch
+            {
+                r.Detail = null;
+            }
+            r.TimestampTicks = DateTime.UtcNow.Ticks;
+            return r;
+        }
+
+        public bool SetSustainedPerformanceMode(bool enabled)
+        {
+            return false;
+        }
+
+        /* Background load: own CPU over the wall time since the previous call (NaN on
+           the first call), the process's memory headroom from os_proc_available_memory
+           (iOS 13+; AvailableMemoryPct stays NaN, since this is not system memory), and
+           the memory warning count. Own CPU comes from Process.TotalProcessorTime, or
+           from getrusage where that throws; the source is fixed on the first call. */
+        [DllImport("/usr/lib/libSystem.dylib")]
+        private static extern UIntPtr os_proc_available_memory();
+
+        [DllImport("/usr/lib/libSystem.dylib")]
+        private static extern int getrusage(int who, long[] usage);
+
+        [DllImport("/usr/lib/libSystem.dylib")]
+        private static extern int sysctlbyname([MarshalAs(UnmanagedType.LPStr)] string name, byte[] oldp, ref UIntPtr oldlenp, IntPtr newp, UIntPtr newlen);
+
+        private const int RUSAGE_SELF = 0;
+        private const int OwnCpuSourceUnknown = 0;
+        private const int OwnCpuSourceProcess = 1;
+        private const int OwnCpuSourceRusage = 2;
+        private const int OwnCpuSourceNone = 3;
+
+        private readonly object _loadSampleLock = new object();
+        private readonly long[] _rusageBuffer = new long[18];   /* struct rusage, 144 bytes */
+        private System.Diagnostics.Process _loadProcess = null;
+        private int _ownCpuSource = OwnCpuSourceUnknown;
+        private bool _availableMemoryUnsupported = false;
+        private long _loadLastCpuTicks = -1;
+        private long _loadLastTimestamp = 0;
+
+        private bool TryReadProcessCpuTicks(out long cpuTicks)
+        {
+            cpuTicks = 0;
+            try
+            {
+                if (_loadProcess == null)
+                    _loadProcess = System.Diagnostics.Process.GetCurrentProcess();
+                _loadProcess.Refresh();
+#pragma warning disable CA1416 // Not supported on iOS in some runtimes; guarded
+                cpuTicks = _loadProcess.TotalProcessorTime.Ticks;
+#pragma warning restore CA1416
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /* User + system time from getrusage; timeval is { long tv_sec; int tv_usec; } */
+        private bool TryReadRusageCpuTicks(out long cpuTicks)
+        {
+            cpuTicks = 0;
+            try
+            {
+                if (getrusage(RUSAGE_SELF, _rusageBuffer) != 0)
+                    return false;
+                long userUsec = _rusageBuffer[0] * 1000000L + (int)(_rusageBuffer[1] & 0xFFFFFFFFL);
+                long systemUsec = _rusageBuffer[2] * 1000000L + (int)(_rusageBuffer[3] & 0xFFFFFFFFL);
+                cpuTicks = (userUsec + systemUsec) * 10L;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private bool TryReadOwnCpuTicks(out long cpuTicks)
+        {
+            cpuTicks = 0;
+            if (_ownCpuSource == OwnCpuSourceUnknown)
+            {
+                if (TryReadProcessCpuTicks(out cpuTicks))
+                    _ownCpuSource = OwnCpuSourceProcess;
+                else if (TryReadRusageCpuTicks(out cpuTicks))
+                    _ownCpuSource = OwnCpuSourceRusage;
+                else
+                    _ownCpuSource = OwnCpuSourceNone;
+                return _ownCpuSource != OwnCpuSourceNone;
+            }
+            if (_ownCpuSource == OwnCpuSourceProcess)
+                return TryReadProcessCpuTicks(out cpuTicks);
+            if (_ownCpuSource == OwnCpuSourceRusage)
+                return TryReadRusageCpuTicks(out cpuTicks);
+            return false;
+        }
+
+        public bool TryGetSystemLoadSample(ref GHSystemLoadSample sample)
+        {
+            lock (_loadSampleLock)
+            {
+                try
+                {
+                    bool any = false;
+                    long nowTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
+                    long cpuTicks;
+                    if (TryReadOwnCpuTicks(out cpuTicks))
+                    {
+                        if (_loadLastCpuTicks >= 0 && nowTimestamp > _loadLastTimestamp)
+                        {
+                            double wallTicks = (nowTimestamp - _loadLastTimestamp) * (double)TimeSpan.TicksPerSecond / System.Diagnostics.Stopwatch.Frequency;
+                            double capacity = wallTicks * Math.Max(1, Environment.ProcessorCount);
+                            if (capacity > 0)
+                                sample.OwnCpuPct = (float)Math.Min(100.0, Math.Max(0.0, (cpuTicks - _loadLastCpuTicks) * 100.0 / capacity));
+                        }
+                        _loadLastCpuTicks = cpuTicks;
+                        _loadLastTimestamp = nowTimestamp;
+                        any = true;
+                    }
+
+                    if (!_availableMemoryUnsupported)
+                    {
+                        try
+                        {
+                            ulong available = os_proc_available_memory().ToUInt64();
+                            if (available > 0)
+                            {
+                                sample.AvailableMemoryMB = (long)(available / (1024UL * 1024UL));
+                                any = true;
+                            }
+                        }
+                        catch
+                        {
+                            _availableMemoryUnsupported = true;
+                        }
+                    }
+
+                    sample.MemoryPressureEvents = System.Threading.Interlocked.CompareExchange(ref GHApp.MemoryPressureEventCount, 0, 0);
+                    sample.TimestampTicks = DateTime.UtcNow.Ticks;
+                    return any;
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+        }
+
+        public bool TryCollectProcessInterval(bool begin, List<GHProcessLoad> rows, out float otherGpuPct)
+        {
+            otherGpuPct = float.NaN;
+            return false;
+        }
+
+        private static string ReadSysctlString(string name)
+        {
+            try
+            {
+                UIntPtr length = UIntPtr.Zero;
+                if (sysctlbyname(name, null, ref length, IntPtr.Zero, UIntPtr.Zero) != 0)
+                    return null;
+                ulong size = length.ToUInt64();
+                if (size == 0 || size > 4096)
+                    return null;
+                byte[] buffer = new byte[size];
+                if (sysctlbyname(name, buffer, ref length, IntPtr.Zero, UIntPtr.Zero) != 0)
+                    return null;
+                int count = (int)Math.Min(length.ToUInt64(), (ulong)buffer.Length);
+                while (count > 0 && buffer[count - 1] == 0)
+                    count--;
+                return System.Text.Encoding.UTF8.GetString(buffer, 0, count);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static void PutFingerprint(Dictionary<string, string> fingerprint, string key, string value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                fingerprint[key] = value.Trim();
+        }
+
+        public void AddEnvironmentFingerprint(Dictionary<string, string> fingerprint, bool refresh)
+        {
+            if (fingerprint == null)
+                return;
+            PutFingerprint(fingerprint, "os.build", ReadSysctlString("kern.osversion"));
+            PutFingerprint(fingerprint, "hardware.logicalProcessors", GHEnvironmentFingerprint.FormatValue(Environment.ProcessorCount));
+            try
+            {
+                ulong totalMem = GetDeviceMemoryInBytes();
+                if (totalMem > 0)
+                    PutFingerprint(fingerprint, "hardware.memoryGB", (totalMem / (1024.0 * 1024.0 * 1024.0)).ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            catch
+            {
+            }
         }
     }
 }

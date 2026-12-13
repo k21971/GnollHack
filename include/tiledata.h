@@ -86,6 +86,12 @@ enum game_cursor_types
     MAX_CURSORS
 };
 
+/* update_cursor() cursor_flags */
+#define CURSOR_FLAGS_NONE               0x00
+#define CURSOR_FLAGS_FORCE_PAINT        0x01 /* flags.force_paint_at_cursor */
+#define CURSOR_FLAGS_TARGETING_AREA     0x02 /* getpos() is aiming an area of effect */
+#define CURSOR_FLAGS_HOVER_ENABLED      0x04 /* getpos() accepts cursor moves from a hovering pointer */
+
 struct game_cursor_definition {
     const char* name;
     short /*enum replacement_types*/ replacement;
@@ -217,7 +223,7 @@ enum game_command_tile_types
     FORGET_SPELL_COMMAND_TILE,
     CANCEL_COMMAND_TILE,
     OK_COMMAND_TILE,
-    RESERVED_COMMAND_TILE_9,
+    EFFECTS_COMMAND_TILE,
     RESERVED_COMMAND_TILE_10,
     RESERVED_COMMAND_TILE_11,
     RESERVED_COMMAND_TILE_12,
@@ -255,6 +261,7 @@ enum game_ui_status_mark_types
     STATUS_MARK_TOWNGUARD_HOSTILE,
     STATUS_MARK_EATING,
     STATUS_MARK_FROZEN,
+    STATUS_MARK_HIGH_LEVEL,
     MAX_STATUS_MARKS
 };
 

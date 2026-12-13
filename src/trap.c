@@ -10,46 +10,46 @@
 
 extern const char *const destroy_strings[][3]; /* from zap.c */
 
-STATIC_DCL boolean FDECL(keep_saddle_with_steedcorpse, (unsigned, struct obj *,
-                                                        struct obj *));
-STATIC_DCL struct obj *FDECL(t_missile, (int, struct trap *));
-STATIC_DCL char *FDECL(trapnote, (struct trap *, BOOLEAN_P));
-STATIC_DCL int FDECL(steedintrap, (struct trap *, struct obj *));
-STATIC_DCL void FDECL(launch_drop_spot, (struct obj *, XCHAR_P, XCHAR_P));
-STATIC_DCL int FDECL(mkroll_launch, (struct trap *, XCHAR_P, XCHAR_P,
-                                     SHORT_P, int64_t));
-STATIC_DCL boolean FDECL(isclearpath, (coord *, int, SCHAR_P, SCHAR_P));
-STATIC_DCL void FDECL(dofiretrap, (struct obj *, int));
-STATIC_DCL void NDECL(domagictrap);
-STATIC_DCL boolean FDECL(emergency_disrobe, (boolean *));
-STATIC_DCL void FDECL(move_into_trap, (struct trap *));
-STATIC_DCL int FDECL(try_disarm, (struct trap *, BOOLEAN_P));
-STATIC_DCL void FDECL(reward_untrap, (struct trap *, struct monst *));
-STATIC_DCL int FDECL(disarm_holdingtrap, (struct trap *));
-STATIC_DCL int FDECL(disarm_magical_trap, (struct trap*));
-STATIC_DCL int FDECL(disarm_landmine, (struct trap *));
-STATIC_DCL int FDECL(disarm_squeaky_board, (struct trap *));
-STATIC_DCL int FDECL(disarm_shooting_trap, (struct trap *, int));
-STATIC_DCL void FDECL(clear_conjoined_pits, (struct trap *));
-STATIC_DCL boolean FDECL(adj_nonconjoined_pit, (struct trap *));
-STATIC_DCL int FDECL(try_lift, (struct monst *, struct trap *, int,
-                                BOOLEAN_P));
-STATIC_DCL int FDECL(help_monster_out, (struct monst *, struct trap *));
+static boolean keep_saddle_with_steedcorpse(unsigned, struct obj *,
+                                                        struct obj *);
+static struct obj *t_missile(int, struct trap *);
+static char *trapnote(struct trap *, boolean);
+static int steedintrap(struct trap *, struct obj *);
+static void launch_drop_spot(struct obj *, xchar, xchar);
+static int mkroll_launch(struct trap *, xchar, xchar,
+                                     short, int64_t);
+static boolean isclearpath(coord *, int, schar, schar);
+static void dofiretrap(struct obj *, int);
+static void domagictrap(void);
+static boolean emergency_disrobe(boolean *);
+static void move_into_trap(struct trap *);
+static int try_disarm(struct trap *, boolean);
+static void reward_untrap(struct trap *, struct monst *);
+static int disarm_holdingtrap(struct trap *);
+static int disarm_magical_trap(struct trap*);
+static int disarm_landmine(struct trap *);
+static int disarm_squeaky_board(struct trap *);
+static int disarm_shooting_trap(struct trap *, int);
+static void clear_conjoined_pits(struct trap *);
+static boolean adj_nonconjoined_pit(struct trap *);
+static int try_lift(struct monst *, struct trap *, int,
+                                boolean);
+static int help_monster_out(struct monst *, struct trap *);
 #if 0
-STATIC_DCL void FDECL(join_adjacent_pits, (struct trap *));
+static void join_adjacent_pits(struct trap *);
 #endif
-STATIC_DCL boolean FDECL(thitm, (int, struct monst *, struct obj *, int,
-                                 BOOLEAN_P));
-STATIC_DCL void NDECL(maybe_finish_sokoban);
+static boolean thitm(int, struct monst *, struct obj *, int,
+                                 boolean);
+static void maybe_finish_sokoban(void);
 
 /* mintrap() should take a flags argument, but for time being we use this */
-STATIC_VAR int force_mintrap = 0;
+static int force_mintrap = 0;
 
-STATIC_VAR const char *const a_your[2] = { "a", "your" };
-STATIC_VAR const char *const A_Your[2] = { "A", "Your" };
-STATIC_VAR const char tower_of_flame[] = "tower of flame";
-STATIC_VAR const char *const A_gush_of_water_hits = "A gush of water hits";
-STATIC_VAR const char *const blindgas[6] = { "humid",   "odorless",
+static const char *const a_your[2] = { "a", "your" };
+static const char *const A_Your[2] = { "A", "Your" };
+static const char tower_of_flame[] = "tower of flame";
+static const char *const A_gush_of_water_hits = "A gush of water hits";
+static const char *const blindgas[6] = { "humid",   "odorless",
                                              "pungent", "chilling",
                                              "acrid",   "biting" };
 
@@ -90,8 +90,7 @@ const struct trap_type_definition trap_type_definitions[TRAPNUM] = {
 /* called when you're hit by fire (dofiretrap,buzz,zapyourself,explode);
    returns TRUE if hit on torso */
 boolean
-burnarmor(victim)
-struct monst *victim;
+burnarmor(struct monst *victim)
 {
     struct obj *item;
     char buf[BUFSZ];
@@ -186,11 +185,7 @@ struct monst *victim;
  * Returns an erosion return value (ER_*)
  */
 int
-erode_obj(otmp, ostr, type, ef_flags)
-register struct obj *otmp;
-const char *ostr;
-int type;
-int ef_flags;
+erode_obj(struct obj *otmp, const char *ostr, int type, int ef_flags)
 {
     static NEARDATA const char
         *const action[] = { "smoulder", "rust", "rot", "corrode" },
@@ -252,7 +247,7 @@ int ef_flags;
     if (visobj && !(uvictim || vismon) && !strncmpi(ostr, "the ", 4))
         ostr += 4;
 
-    if (check_grease && otmp->greased)
+    if (check_grease && is_obj_greased(otmp))
     {
         grease_protect(otmp, ostr, victim);
         return ER_GREASED;
@@ -261,31 +256,31 @@ int ef_flags;
     {
         return ER_NOTHING;
     } 
-    else if (!vulnerable || (otmp->oerodeproof && otmp->rknown))
+    else if (!vulnerable || (is_obj_oerodeproof(otmp) && is_obj_rknown(otmp)))
     {
         if (flags.verbose && print && (uvictim || vismon))
-            pline("%s %s %s not affected by %s.",
-                  uvictim ? "Your" : s_suffix(Monnam(victim)),
-                  ostr, vtense(ostr, "are"), bythe[type]);
+            pline("%s %s not affected by %s.",
+                  uvictim ? Name_possessive2("your", ostr) : Monnam_possessive(victim, ostr),
+                  vtense(ostr, "are"), bythe[type]);
         return ER_NOTHING;
     }
-    else if (otmp->oerodeproof || (otmp->blessed && !rnl(4)) || is_obj_protected_by_property(otmp, victim, adtyp))
+    else if (is_obj_oerodeproof(otmp) || (is_obj_blessed(otmp) && !rnl(4)) || is_obj_protected_by_property(otmp, victim, adtyp))
     {
-        if (flags.verbose && (print || otmp->oerodeproof)
+        if (flags.verbose && (print || is_obj_oerodeproof(otmp))
             && (uvictim || vismon || visobj))
-            pline("Somehow, %s %s %s not affected by the %s.",
-                  uvictim ? "your"
-                          : !vismon ? "the" /* visobj */
-                                    : s_suffix(mon_nam(victim)),
-                  ostr, vtense(ostr, "are"), bythe[type]);
+            pline("Somehow, %s %s not affected by the %s.",
+                  uvictim ? name_possessive("your", ostr)
+                  : vismon ? mon_nam_possessive(victim, ostr)
+                  : the(ostr),
+                  vtense(ostr, "are"), bythe[type]);
         /* We assume here that if the object is protected because it
          * is blessed, it still shows some minor signs of wear, and
          * the hero can distinguish this from an object that is
          * actually proof against damage.
          */
-        if (otmp->oerodeproof)
+        if (is_obj_oerodeproof(otmp))
         {
-            otmp->rknown = TRUE;
+            set_obj_rknown(otmp, TRUE);
             if (victim == &youmonst)
                 update_inventory();
         }
@@ -302,11 +297,12 @@ int ef_flags;
         if (uvictim || vismon || visobj)
         {
             play_simple_object_sound(otmp, obj_erode_sounds[type]);
-            pline_ex(ATR_NONE, uvictim ? CLR_MSG_NEGATIVE : NO_COLOR, "%s %s %s%s!",
-                uvictim ? "Your"
-                : !vismon ? "The" /* visobj */
-                : s_suffix(Monnam(victim)),
-                ostr, vtense(ostr, action[type]), adverb);
+            pline_ex(ATR_NONE, uvictim ? CLR_MSG_NEGATIVE : NO_COLOR,
+                "%s %s%s!",
+                uvictim ? Name_possessive2("your", ostr)
+                : vismon ? Monnam_possessive(victim, ostr)
+                : The(ostr),
+                vtense(ostr, action[type]), adverb);
         }
 
         if (ef_flags & EF_PAY)
@@ -327,11 +323,12 @@ int ef_flags;
         if (uvictim || vismon || visobj)
         {
             play_simple_object_sound(otmp, obj_erode_sounds[type]);
-            pline_ex(ATR_NONE, uvictim ? CLR_MSG_NEGATIVE : NO_COLOR, "%s %s %s away!",
-                uvictim ? "Your"
-                : !vismon ? "The" /* visobj */
-                : s_suffix(Monnam(victim)),
-                ostr, vtense(ostr, action[type]));
+            pline_ex(ATR_NONE, uvictim ? CLR_MSG_NEGATIVE : NO_COLOR,
+                "%s %s away!",
+                uvictim ? Name_possessive2("your", ostr)
+                : vismon ? Monnam_possessive(victim, ostr)
+                : The(ostr),
+                vtense(ostr, action[type]));
         }
 
         if (ef_flags & EF_PAY)
@@ -354,10 +351,11 @@ int ef_flags;
             if (uvictim)
                 Your_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s %s completely %s.",
                      ostr, vtense(ostr, Blind ? "feel" : "look"), msg[type]);
-            else if (vismon || visobj)
-                pline("%s %s %s completely %s.",
-                      !vismon ? "The" : s_suffix(Monnam(victim)),
-                      ostr, vtense(ostr, "look"), msg[type]);
+            else if (vismon || visobj) {
+                pline("%s %s completely %s.",
+                        !vismon ? The(ostr) : Monnam_possessive(victim, ostr),
+                        vtense(ostr, "look"), msg[type]);
+            }
         }
         return ER_NOTHING;
     }
@@ -367,10 +365,7 @@ int ef_flags;
  * wears off.
  */
 boolean
-grease_protect(otmp, ostr, victim)
-register struct obj *otmp;
-const char *ostr;
-struct monst *victim;
+grease_protect(struct obj *otmp, const char *ostr, struct monst *victim)
 {
     static const char txt[] = "protected by the layer of grease!";
     boolean vismon = victim && (victim != &youmonst) && canseemon(victim);
@@ -385,7 +380,7 @@ struct monst *victim;
         pline("%s %s", Yobjnam2(otmp, "are"), txt);
     }
     if (!rn2(2)) {
-        otmp->greased = 0;
+        set_obj_greased(otmp, 0);
         if (carried(otmp)) {
             pline_The("grease dissolves.");
             update_inventory();
@@ -396,9 +391,7 @@ struct monst *victim;
 }
 
 struct trap *
-maketrap(x, y, typ, permonstid, mkflags)
-int x, y, typ, permonstid;
-uint64_t mkflags;
+maketrap(int x, int y, int typ, int permonstid, uint64_t mkflags)
 {
     static union vlaunchinfo zero_vl;
     boolean oldplace;
@@ -529,9 +522,9 @@ uint64_t mkflags;
             ltype = CORR, lsubtype = get_initial_location_subtype(CORR);
         else if (IS_WALL_OR_SDOOR(lev->typ))
         {
-            ltype = level.flags.is_maze_lev
+            ltype = is_levflag_is_maze_lev(&level.flags)
                 ? ROOM
-                : level.flags.is_cavernous_lev ? CORR : DOOR;
+                : is_levflag_is_cavernous_lev(&level.flags) ? CORR : DOOR;
 
             lsubtype = get_initial_location_subtype(ltype);
         }
@@ -553,9 +546,12 @@ uint64_t mkflags;
     return ttmp;
 }
 
+/*
+ * Parameters:
+ *   td: td == TRUE : trap door or hole
+ */
 void
-fall_through(td)
-boolean td; /* td == TRUE : trap door or hole */
+fall_through(boolean td)
 {
     d_level dtmp;
     char msgbuf[BUFSZ] = "";
@@ -564,7 +560,7 @@ boolean td; /* td == TRUE : trap door or hole */
 
     /* we'll fall even while levitating in Sokoban; otherwise, if we
        won't fall and won't be told that we aren't falling, give up now */
-    if (Blind && Levitation && !Sokoban)
+    if (Blind && Levitating && !Sokoban)
         return;
 
     bottom = dunlevs_in_dungeon(&u.uz);
@@ -597,10 +593,10 @@ boolean td; /* td == TRUE : trap door or hole */
 
     if (Sokoban && Can_fall_thru(&u.uz))
         ; /* KMH -- You can't escape the Sokoban level traps */
-    else if (Levitation || u.ustuck
-             || (!Can_fall_thru(&u.uz) && !levl[u.ux][u.uy].candig) || Flying
+    else if (Levitating || u.ustuck
+             || (!Can_fall_thru(&u.uz) && !is_levl_candig(&levl[u.ux][u.uy])) || Flying
              || is_clinger(youmonst.data)
-             || (Inhell && !u.uevent.invoked && newlevel == bottom)) {
+             || (Inhell && !is_uevent_invoked() && newlevel == bottom)) {
         dont_fall = "don't fall in.";
     } else if (youmonst.data->msize >= MZ_HUGE) {
         dont_fall = "don't fit through.";
@@ -666,11 +662,7 @@ boolean td; /* td == TRUE : trap door or hole */
  *       shop status--it's not worth the hassle.]
  */
 struct monst *
-animate_statue(statue, x, y, cause, fail_reason)
-struct obj *statue;
-xchar x, y;
-int cause;
-int *fail_reason;
+animate_statue(struct obj *statue, xchar x, xchar y, int cause, int *fail_reason)
 {
     int mnum = statue->corpsenm;
     struct permonst *mptr = &mons[mnum];
@@ -678,13 +670,14 @@ int *fail_reason;
     struct obj *item;
     coord cc;
     boolean historic = (Role_if(PM_ARCHAEOLOGIST) && statue->special_quality == SPEQUAL_STATUE_HISTORIC),
-            golem_xform = FALSE, use_saved_traits;
+            golem_xform = FALSE, use_saved_traits = FALSE;
     const char *comes_to_life;
     char statuename[BUFSZ], tmpbuf[BUFSZ];
     static const char historic_statue_is_gone[] =
         "that the historic statue is now gone";
 
-    if (cant_revive(&mnum, TRUE, statue)) 
+    boolean notrevivable = cant_revive(&mnum, TRUE, statue);
+    if (notrevivable)
     {
         /* mnum has changed; we won't be animating this statue as itself */
         if (mnum != PM_DOPPELGANGER)
@@ -711,7 +704,7 @@ int *fail_reason;
         mon = montraits(statue, &cc, (cause == ANIMATE_SPELL), NON_PM, NON_PM, 0UL);
         if (mon && has_edog(mon))
             EDOG(mon)->hungrytime = monstermoves + 500L;
-        if (mon && mon->mtame && !mon->isminion)
+        if (mon && mon->mtame && !is_mon_isminion(mon))
             wary_dog(mon, TRUE);
     }
     else 
@@ -721,8 +714,7 @@ int *fail_reason;
            mptr reflects the original form for use by newcham()) */
         if ((mnum == PM_DOPPELGANGER && mptr != &mons[PM_DOPPELGANGER])
             /* block quest guards from other roles */
-            || (mptr->msound == MS_GUARDIAN
-                && quest_info(MS_GUARDIAN) != mnum)) 
+            || (mptr->msound == MS_GUARDIAN && quest_info(MS_GUARDIAN) != mnum)) 
         {
             mon = makemon(&mons[PM_DOPPELGANGER], x, y,
                           MM_NO_MONSTER_INVENTORY | MM_NOCOUNTBIRTH | MM_ADJACENTOK);
@@ -734,7 +726,7 @@ int *fail_reason;
         else
         {
             boolean isfemale = !!(statue->speflags & SPEFLAGS_FEMALE);
-            boolean ismale = !!(statue->speflags & SPEFLAGS_FEMALE);
+            boolean ismale = !!(statue->speflags & SPEFLAGS_MALE);
 
             uint64_t mkflags = MM_NO_MONSTER_INVENTORY;
             if (isfemale)
@@ -760,19 +752,17 @@ int *fail_reason;
 
     /* a non-montraits() statue might specify gender */
     if (statue->speflags & SPEFLAGS_FEMALE)
-        mon->female = TRUE;
+        set_mon_female(mon, TRUE);
     else if (statue->speflags & SPEFLAGS_MALE)
-        mon->female = FALSE;
+        set_mon_female(mon, FALSE);
 
     /* if statue has been named, give same name to the monster */
-    /* //Applies only to nicknames, other stats are recovered from OMONST -- JG
-    if (has_oname(statue) && !unique_corpstat(mon->data))
+    if (!use_saved_traits && has_oname(statue) && !unique_corpstat(mon->data))
     {
         mon = christen_monst(mon, ONAME(statue));
-        if(statue->nknown)
-            mon->u_know_mname = 1;
+        if(is_obj_nknown(statue))
+            set_mon_u_know_mname(mon, 1);
     }
-    */
     if (has_uoname(statue) && !unique_corpstat(mon->data))
     {
         mon = u_name_monst(mon, UONAME(statue));
@@ -781,14 +771,14 @@ int *fail_reason;
     if (M_AP_TYPE(mon))
         seemimic(mon);
     else
-        mon->mundetected = FALSE;
-    mon->msleeping = 0;
+        set_mon_mundetected(mon, FALSE);
+    set_mon_msleeping(mon, 0);
     if (cause == ANIMATE_NORMAL || cause == ANIMATE_SHATTER)
     {
         /* trap always releases hostile monster */
         mon->mtame = 0; /* (might be petrified pet tossed onto trap) */
-        mon->mpeaceful = 0;
-        mon->ispartymember = FALSE;
+        set_mon_mpeaceful(mon, 0);
+        set_mon_ispartymember(mon, FALSE);
         set_mhostility(mon);
     }
 
@@ -855,7 +845,7 @@ int *fail_reason;
            the object ("the statue comes to life" one above) */
         debugprint_pos();
         if (cause != ANIMATE_NORMAL && costly_spot(x, y)
-            && (carried(statue) ? statue->unpaid : !statue->no_charge)
+            && (carried(statue) ? is_obj_unpaid(statue) : !is_obj_no_charge(statue))
             && (shkp = shop_keeper(*in_rooms(x, y, SHOPBASE))) != 0
             /* avoid charging for Manlobbi's statue of Manlobbi
                if stone-to-flesh is used on petrified shopkeep */
@@ -893,6 +883,11 @@ int *fail_reason;
     if (!ogone)
         delobj(statue);
 
+    if (!notrevivable 
+        && ((mon->data->msound == MS_GUARDIAN && mon->mnum == quest_info(MS_GUARDIAN)) || is_mon_quest_companion(mon)) 
+        && context.quest_guardians_and_companions_killed > 0)
+        context.quest_guardians_and_companions_killed--;
+
     /* avoid hiding under nothing */
     if (x == u.ux && y == u.uy && Upolyd && hides_under(youmonst.data)
         && !OBJ_AT(x, y))
@@ -909,10 +904,7 @@ int *fail_reason;
  * or pick-axe.
  */
 struct monst *
-activate_statue_trap(trap, x, y, shatter)
-struct trap *trap;
-xchar x, y;
-boolean shatter;
+activate_statue_trap(struct trap *trap, xchar x, xchar y, boolean shatter)
 {
     struct monst *mtmp = (struct monst *) 0;
     struct obj *otmp = sobj_at(STATUE, x, y);
@@ -938,10 +930,8 @@ boolean shatter;
     return mtmp;
 }
 
-STATIC_OVL boolean
-keep_saddle_with_steedcorpse(steed_mid, objchn, saddle)
-unsigned steed_mid;
-struct obj *objchn, *saddle;
+static boolean
+keep_saddle_with_steedcorpse(unsigned steed_mid, struct obj *objchn, struct obj *saddle)
 {
     if (!saddle)
         return FALSE;
@@ -972,10 +962,7 @@ struct obj *objchn, *saddle;
 /* monster or you go through and possibly destroy a web.
    return TRUE if could go through. */
 boolean
-mu_maybe_destroy_web(mtmp, domsg, trap)
-struct monst *mtmp;
-boolean domsg;
-struct trap *trap;
+mu_maybe_destroy_web(struct monst *mtmp, boolean domsg, struct trap *trap)
 {
     boolean isyou = (mtmp == &youmonst);
     struct permonst *mptr = mtmp->data;
@@ -1018,15 +1005,13 @@ struct trap *trap;
 }
 
 /* make a single arrow/dart/rock for a trap to shoot or drop */
-STATIC_OVL struct obj *
-t_missile(otyp, trap)
-int otyp;
-struct trap *trap;
+static struct obj *
+t_missile(int otyp, struct trap *trap)
 {
     struct obj *otmp = mksobj_with_flags(otyp, TRUE, FALSE, MKOBJ_TYPE_GENERATED, (struct monst*)0, MAT_NONE, 0L, 0L, MKOBJ_FLAGS_FORCE_BASE_MATERIAL);
 
     otmp->quan = 1L;
-    otmp->opoisoned = 0;
+    set_obj_opoisoned(otmp, 0);
     otmp->elemental_enchantment = 0;
     otmp->mythic_prefix = 0;
     otmp->mythic_suffix = 0;
@@ -1036,9 +1021,7 @@ struct trap *trap;
 }
 
 void
-set_utrap(tim, typ)
-uint64_t tim;
-uchar typ;
+set_utrap(uint64_t tim, uchar typ)
 {
     u.utrap = tim;
     u.utraptype = typ;
@@ -1047,27 +1030,26 @@ uchar typ;
 }
 
 void
-reset_utrap(msg)
-boolean msg;
+reset_utrap(boolean msg)
 {
-    boolean was_Lev = (Levitation != 0), was_Fly = (Flying != 0);
+    boolean was_Lev = (Levitating != 0), was_Fly = (Flying != 0);
 
     set_utrap(0, 0);
 
     if (msg) {
-        if (!was_Lev && Levitation)
+        if (!was_Lev && Levitating)
             float_up();
         if (!was_Fly && Flying)
             You("can fly.");
     }
 }
 
+static boolean recursive_mine = FALSE;
+
 void
-dotrap(trap, trflags)
-register struct trap *trap;
-unsigned short trflags;
+dotrap(struct trap *trap, unsigned short trflags)
 {
-    register int ttype = trap->ttyp;
+    int ttype = trap->ttyp;
     const char* trapdesc = get_trap_explanation(trap);
     struct obj *otmp;
     boolean already_seen = trap->tseen,
@@ -1097,10 +1079,10 @@ unsigned short trflags;
     }
     else if (already_seen && !forcetrap) 
     {
-        if ((Levitation || (Flying && !plunged))
+        if ((Levitating || (Flying && !plunged))
             && (is_pit(ttype) || ttype == HOLE || ttype == BEAR_TRAP))
         {
-            You("%s over %s %s.", Levitation ? "float" : "fly",
+            You("%s over %s %s.", Levitating ? "float" : "fly",
                 a_your[trap->madeby_u],
                 trapdesc);
             return;
@@ -1164,7 +1146,7 @@ unsigned short trflags;
         {
             place_object(otmp, u.ux, u.uy);
             if (!Blind)
-                otmp->dknown = 1;
+                set_obj_dknown(otmp, 1);
             stackobj(otmp);
             newsym(u.ux, u.uy);
         }
@@ -1184,7 +1166,7 @@ unsigned short trflags;
         pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "A little dart shoots out at you!");
         otmp = t_missile(get_shooting_trap_object(trap), trap);
         if (!rn2(6))
-            otmp->opoisoned = 1;
+            set_obj_opoisoned(otmp, 1);
         //oldumort = u.umortality;
 
         if (u.usteed && !rn2(2) && steedintrap(trap, otmp)) 
@@ -1195,7 +1177,7 @@ unsigned short trflags;
         {
             if (otmp)
             {
-                if (otmp->opoisoned)
+                if (is_obj_opoisoned(otmp))
                     poisoned("dart", A_CON, "little dart",
                              /* if damage triggered life-saving,
                                 poison is limited to attrib loss */
@@ -1208,7 +1190,7 @@ unsigned short trflags;
         {
             place_object(otmp, u.ux, u.uy);
             if (!Blind)
-                otmp->dknown = 1;
+                set_obj_dknown(otmp, 1);
             stackobj(otmp);
             newsym(u.ux, u.uy);
         }
@@ -1286,7 +1268,7 @@ unsigned short trflags;
                 }
             }
             if (!Blind)
-                otmp->dknown = 1;
+                set_obj_dknown(otmp, 1);
             stackobj(otmp);
             newsym(u.ux, u.uy); /* map the rock */
 
@@ -1375,8 +1357,8 @@ unsigned short trflags;
         set_utrap((unsigned) rn1(4, 4), TT_BEARTRAP);
         if (u.usteed) 
         {
-            pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s bear trap closes on %s %s!", A_Your[trap->madeby_u],
-                  s_suffix(mon_nam(u.usteed)), mbodypart(u.usteed, FOOT));
+            pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s bear trap closes on %s!", A_Your[trap->madeby_u],
+                  mon_nam_possessive(u.usteed, mbodypart(u.usteed, FOOT)));
             if (thitm(0, u.usteed, (struct obj*)0, dmg, FALSE))
             {
                 special_effect_wait_until_end(0);
@@ -1463,7 +1445,7 @@ unsigned short trflags;
         default:
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s you!", A_gush_of_water_hits);
             for (otmp = invent; otmp; otmp = otmp->nobj)
-                if (otmp->lamplit && otmp != uwep && otmp != uarms)
+                if (is_obj_lamplit(otmp) && otmp != uwep && otmp != uarms)
                     (void) snuff_lit(otmp);
             if (uarmc)
                 (void) water_damage(uarmc, cloak_simple_name(uarmc), TRUE);
@@ -1505,7 +1487,7 @@ unsigned short trflags;
     case PIT:
     case SPIKED_PIT:
         /* KMH -- You can't escape the Sokoban level traps */
-        if (!Sokoban && (Levitation || (Flying && !plunged)))
+        if (!Sokoban && (Levitating || (Flying && !plunged)))
             break;
         feeltrap(trap);
         if (!Sokoban && is_clinger(youmonst.data) && !plunged)
@@ -1703,7 +1685,7 @@ unsigned short trflags;
             else 
             {
                 Sprintf(verbbuf, "%s into",
-                        Levitation ? (const char *) "float"
+                        Levitating ? (const char *) "float"
                                    : locomotion(youmonst.data, "stumble"));
             }
             You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s %s spider web!", verbbuf, a_your[trap->madeby_u]);
@@ -1734,7 +1716,7 @@ unsigned short trflags;
                 /* mintrap currently does not return 2(died) for webs */
                 if (mintrap(u.usteed)) 
                 {
-                    u.usteed->mtrapped = 0;
+                    set_mon_mtrapped(u.usteed, 0);
                     if (strongmonst(u.usteed->data))
                         str = 17;
                 } 
@@ -1832,7 +1814,7 @@ unsigned short trflags;
             /* give Magicbane wielder dose of own medicine */
             if ((uwep && uwep->oartifact && artifact_has_flag(uwep, AF_MAGIC_ABSORBING)) || (uarms && uarms->oartifact && artifact_has_flag(uarms, AF_MAGIC_ABSORBING)))
                 dmgval2 += rnd(4);
-            if (Passes_walls)
+            if (Passwall)
                 dmgval2 = (dmgval2 + 3) / 4;
 
             play_sfx_sound(SFX_FEELING_LETHARGIC);
@@ -1862,7 +1844,7 @@ unsigned short trflags;
                              SUPPRESS_SADDLE, FALSE));
         else
             Sprintf(verbbuf, "%s onto",
-                    Levitation ? (const char *) "float"
+                    Levitating ? (const char *) "float"
                                : locomotion(youmonst.data, "step"));
         You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s a polymorph trap!", verbbuf);
         if (Antimagic_or_resistance || Polymorph_resistance || Unchanging) {
@@ -1920,8 +1902,6 @@ unsigned short trflags;
              * the ground, and you being affected again by the same
              * mine because it hasn't been deleted yet
              */
-            static boolean recursive_mine = FALSE;
-
             if (recursive_mine)
                 break;
             feeltrap(trap);
@@ -2019,10 +1999,8 @@ unsigned short trflags;
     }
 }
 
-STATIC_OVL char *
-trapnote(trap, noprefix)
-struct trap *trap;
-boolean noprefix;
+static char *
+trapnote(struct trap *trap, boolean noprefix)
 {
     static char tnbuf[12];
     const char *tn,
@@ -2039,10 +2017,8 @@ boolean noprefix;
     return tnbuf;
 }
 
-STATIC_OVL int
-steedintrap(trap, otmp)
-struct trap *trap;
-struct obj *otmp;
+static int
+steedintrap(struct trap *trap, struct obj *otmp)
 {
     struct monst *steed = u.usteed;
     int tt;
@@ -2118,7 +2094,7 @@ struct obj *otmp;
         break;
     case POLY_TRAP:
         if (!resists_magic(steed) && !resists_polymorph(steed) && !has_unchanging(steed) && !check_magic_resistance_and_inflict_damage(steed, (struct obj*)0, (struct monst*)0, FALSE, 0, 0, NOTELL)) {
-            (void) newcham(steed, (struct permonst *) 0, 0, FALSE, FALSE);
+            (void) newcham_ex(steed, (struct permonst *) 0, 0, FALSE, FALSE, standard_poly_rnd_duration(), FALSE, FALSE, FALSE, FALSE);
             if (!can_saddle(steed) || !can_ride(steed))
                 dismount_steed(DISMOUNT_POLY);
             else
@@ -2141,8 +2117,7 @@ struct obj *otmp;
 
 /* some actions common to both player and monsters for triggered landmine */
 void
-blow_up_landmine(trap)
-struct trap *trap;
+blow_up_landmine(struct trap *trap)
 {
     int x = trap->tx, y = trap->ty, dbx, dby;
     struct rm *lev = &levl[x][y];
@@ -2187,15 +2162,13 @@ struct trap *trap;
  * prevent them from vanishing if you are killed. They
  * will reappear at the launchplace in bones files.
  */
-STATIC_VAR struct {
+static struct {
     struct obj *obj;
     xchar x, y;
 } launchplace;
 
-STATIC_OVL void
-launch_drop_spot(obj, x, y)
-struct obj *obj;
-xchar x, y;
+static void
+launch_drop_spot(struct obj *obj, xchar x, xchar y)
 {
     if (!obj) {
         launchplace.obj = (struct obj *) 0;
@@ -2209,7 +2182,7 @@ xchar x, y;
 }
 
 boolean
-launch_in_progress()
+launch_in_progress(void)
 {
     if (launchplace.obj)
         return TRUE;
@@ -2217,10 +2190,10 @@ launch_in_progress()
 }
 
 void
-force_launch_placement()
+force_launch_placement(void)
 {
     if (launchplace.obj) {
-        launchplace.obj->otrapped = 0;
+        set_obj_otrapped(launchplace.obj, 0);
         place_object(launchplace.obj, launchplace.x, launchplace.y);
     }
 }
@@ -2233,14 +2206,11 @@ force_launch_placement()
  *        2 if an object was launched, but used up.
  */
 int
-launch_obj(otyp, x1, y1, x2, y2, style)
-short otyp;
-register int x1, y1, x2, y2;
-int style;
+launch_obj(short otyp, int x1, int y1, int x2, int y2, int style)
 {
-    register struct monst *mtmp;
-    register struct obj *otmp, *otmp2;
-    register int dx, dy;
+    struct monst *mtmp;
+    struct obj *otmp, *otmp2;
+    int dx, dy;
     struct obj *singleobj;
     boolean used_up = FALSE;
     boolean otherside = FALSE;
@@ -2270,6 +2240,7 @@ int style;
     if (otmp->quan == 1L) {
         debugprint("launch_obj1");
         obj_extract_self(otmp);
+        maybe_unhide_at(otmp->ox, otmp->oy);
         singleobj = otmp;
         otmp = (struct obj *) 0;
     } else {
@@ -2315,7 +2286,7 @@ int style;
         goto roll;
     case ROLL | LAUNCH_KNOWN:
         /* use otrapped as a flag to ohitmon */
-        singleobj->otrapped = 1;
+        set_obj_otrapped(singleobj, 1);
         style &= ~LAUNCH_KNOWN;
     /* fall through */
     roll:
@@ -2364,7 +2335,7 @@ int style;
                 if (rn2(3)) {
                     if (cansee(bhitpos.x, bhitpos.y))
                         pline("%s snatches the boulder.", Monnam(mtmp));
-                    singleobj->otrapped = 0;
+                    set_obj_otrapped(singleobj, 0);
                     (void) mpickobj(mtmp, singleobj);
                     used_up = TRUE;
                     launch_drop_spot((struct obj *) 0, 0, 0);
@@ -2427,7 +2398,7 @@ int style;
                         deltrap(t);
                         del_engr_at(bhitpos.x, bhitpos.y);
                         place_object(singleobj, bhitpos.x, bhitpos.y);
-                        singleobj->otrapped = 0;
+                        set_obj_otrapped(singleobj, 0);
                         (void)fracture_rock(singleobj, TRUE);
                         (void)scatter(bhitpos.x, bhitpos.y, 4,
                             MAY_DESTROY | MAY_HIT | MAY_FRACTURE
@@ -2451,7 +2422,7 @@ int style;
                         pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Suddenly the rolling boulder disappears!");
                     else
                         You_hear("a rumbling stop abruptly.");
-                    singleobj->otrapped = 0;
+                    set_obj_otrapped(singleobj, 0);
                     if (t->ttyp == TELEP_TRAP)
                         (void) rloco(singleobj);
                     else {
@@ -2505,8 +2476,8 @@ int style;
                 debugprint("launch_obj3");
                 obj_extract_self(otmp2);
                 /* pass off the otrapped flag to the next boulder */
-                otmp2->otrapped = singleobj->otrapped;
-                singleobj->otrapped = 0;
+                set_obj_otrapped(otmp2, is_obj_otrapped(singleobj));
+                set_obj_otrapped(singleobj, 0);
                 place_object(singleobj, bhitpos.x, bhitpos.y);
                 singleobj = otmp2;
                 otmp2 = (struct obj *) 0;
@@ -2545,7 +2516,7 @@ int style;
     }
     launch_drop_spot((struct obj *) 0, 0, 0);
     if (!used_up && singleobj) {
-        singleobj->otrapped = 0;
+        set_obj_otrapped(singleobj, 0);
         place_object(singleobj, x2, y2);
         newsym(x2, y2);
         return 1;
@@ -2554,8 +2525,7 @@ int style;
 }
 
 void
-seetrap(trap)
-struct trap *trap;
+seetrap(struct trap *trap)
 {
     if (!trap->tseen) {
         trap->tseen = 1;
@@ -2565,8 +2535,7 @@ struct trap *trap;
 
 /* like seetrap() but overrides vision */
 void
-feeltrap(trap)
-struct trap *trap;
+feeltrap(struct trap *trap)
 {
     trap->tseen = 1;
     map_trap(trap, 1);
@@ -2574,15 +2543,11 @@ struct trap *trap;
     newsym(trap->tx, trap->ty);
 }
 
-STATIC_OVL int
-mkroll_launch(ttmp, x, y, otyp, ocount)
-struct trap *ttmp;
-xchar x, y;
-short otyp;
-int64_t ocount;
+static int
+mkroll_launch(struct trap *ttmp, xchar x, xchar y, short otyp, int64_t ocount)
 {
     struct obj *otmp;
-    register int tmp;
+    int tmp;
     schar dx, dy;
     int distance;
     coord cc;
@@ -2633,8 +2598,8 @@ int64_t ocount;
         place_object(otmp, cc.x, cc.y);
         if ((objects[otyp].oc_flags5 & O5_TILE_IS_TILESET_DEPENDENT) != 0)
         {
-            otmp->has_special_tileset = 1;
-            otmp->special_tileset = levl[cc.x][cc.y].use_special_tileset ? levl[cc.x][cc.y].special_tileset : get_current_cmap_type_index();
+            set_obj_has_special_tileset(otmp, 1);
+            otmp->special_tileset = is_levl_use_special_tileset(&levl[cc.x][cc.y]) ? levl[cc.x][cc.y].special_tileset : get_current_cmap_type_index();
         }
         stackobj(otmp);
     }
@@ -2649,11 +2614,8 @@ int64_t ocount;
     return 1;
 }
 
-STATIC_OVL boolean
-isclearpath(cc, distance, dx, dy)
-coord *cc;
-int distance;
-schar dx, dy;
+static boolean
+isclearpath(coord *cc, int distance, schar dx, schar dy)
 {
     uchar typ;
     xchar x, y;
@@ -2673,22 +2635,21 @@ schar dx, dy;
 }
 
 int
-mintrap(mtmp)
-register struct monst *mtmp;
+mintrap(struct monst *mtmp)
 {
     if (!mtmp)
         return 0;
 
-    register struct trap *trap = t_at(mtmp->mx, mtmp->my);
+    struct trap *trap = t_at(mtmp->mx, mtmp->my);
     boolean trapkilled = FALSE;
     struct permonst *mptr = mtmp->data;
     struct obj *otmp;
 
     if (!trap)
     {
-        mtmp->mtrapped = 0;      /* perhaps teleported? */
+        set_mon_mtrapped(mtmp, 0);      /* perhaps teleported? */
     } 
-    else if (mtmp->mtrapped)
+    else if (is_mon_mtrapped(mtmp))
     { /* is currently in the trap */
         if (!trap->tseen && cansee(mtmp->mx, mtmp->my) && canseemon(mtmp)
             && (is_pit(trap->ttyp) || trap->ttyp == BEAR_TRAP
@@ -2707,7 +2668,7 @@ register struct monst *mtmp;
             {
                 if (!rn2(2) || has_pitwalk(mtmp->data))
                 {
-                    mtmp->mtrapped = 0;
+                    set_mon_mtrapped(mtmp, 0);
                     if (canseemon(mtmp))
                         pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s rises from the pit...", Monnam(mtmp));
                     fill_pit(mtmp->mx, mtmp->my);
@@ -2715,7 +2676,7 @@ register struct monst *mtmp;
             } 
             else 
             {
-                mtmp->mtrapped = 0;
+                set_mon_mtrapped(mtmp, 0);
             }
         } 
         else if (metallivorous(mptr)) 
@@ -2726,7 +2687,7 @@ register struct monst *mtmp;
                     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s eats a bear trap!", Monnam(mtmp));
                 deltrap(trap);
                 mtmp->meating = 5;
-                mtmp->mtrapped = 0;
+                set_mon_mtrapped(mtmp, 0);
                 refresh_m_tile_gui_info(mtmp, FALSE);
             }
             else if (trap->ttyp == SPIKED_PIT)
@@ -2744,7 +2705,7 @@ register struct monst *mtmp;
     } 
     else
     {
-        register int tt = trap->ttyp;
+        int tt = trap->ttyp;
         boolean in_sight, tear_web, see_it, can_see_trap,
             inescapable = force_mintrap || ((tt == HOLE || tt == PIT)
                                             && Sokoban && !trap->madeby_u && !trap->madeby_mon);
@@ -2816,7 +2777,7 @@ register struct monst *mtmp;
             trap->once = 1;
             otmp = t_missile(get_shooting_trap_object(trap), trap);
             if (!rn2(6))
-                otmp->opoisoned = 1;
+                set_obj_opoisoned(otmp, 1);
             if (in_sight)
                 seetrap(trap);
             if (thitm(7, mtmp, otmp, 0, FALSE))
@@ -2912,7 +2873,7 @@ register struct monst *mtmp;
             if (mptr->msize > MZ_SMALL && !amorphous(mptr) && !(is_flying(mtmp) || is_levitating(mtmp))
                 && !is_whirly(mptr) && !unsolid(mptr))
             {
-                mtmp->mtrapped = 1;
+                set_mon_mtrapped(mtmp, 1);
                 if (in_sight && can_see_trap)
                 {
                     newsym(trap->tx, trap->ty);
@@ -2955,7 +2916,7 @@ register struct monst *mtmp;
                     seetrap(trap);
                 }
             }
-            if (mtmp->mtrapped)
+            if (is_mon_mtrapped(mtmp))
             {
                 trapkilled = thitm(0, mtmp, (struct obj*)0, d(2, 4), FALSE);
                 if (in_sight && trapkilled)
@@ -3060,7 +3021,7 @@ register struct monst *mtmp;
                 if (in_sight)
                     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s!", A_gush_of_water_hits, mon_nam(mtmp));
                 for (otmp = mtmp->minvent; otmp; otmp = otmp->nobj)
-                    if (otmp->lamplit
+                    if (is_obj_lamplit(otmp)
                         && (otmp->owornmask & (W_WEP | W_SWAPWEP)) == 0)
                         (void) snuff_lit(otmp);
                 if ((target = which_armor(mtmp, W_ARMC)) != 0)
@@ -3117,6 +3078,8 @@ register struct monst *mtmp;
 
             if ((in_sight || see_it) && can_see_trap)
                 seetrap(trap);
+
+            mburn_away_slime(mtmp, in_sight);
 
             if (is_mon_immune_to_fire(mtmp)) 
             {
@@ -3218,7 +3181,7 @@ register struct monst *mtmp;
             }
 
             if (!passes_walls(mptr) && !has_pitwalk(mptr))
-                mtmp->mtrapped = 1;
+                set_mon_mtrapped(mtmp, 1);
 
             if (in_sight) 
             {
@@ -3317,7 +3280,7 @@ register struct monst *mtmp;
                 {
                     play_monster_unhappy_sound(mtmp, MONSTER_UNHAPPY_SOUND_HOWL_IN_ANGER);
                     You_hear("the roaring of a confused bear!");
-                    mtmp->mtrapped = 1;
+                    set_mon_mtrapped(mtmp, 1);
                     break;
                 }
                 else if (mptr->mlet == S_GIANT
@@ -3334,7 +3297,7 @@ register struct monst *mtmp;
                           a_your[trap->madeby_u]);
                     seetrap(trap);
                 }
-                mtmp->mtrapped = tear_web ? 0 : 1;
+                set_mon_mtrapped(mtmp, tear_web ? 0 : 1);
                 break;
             /* this list is fairly arbitrary; it deliberately
                excludes wumpus & giant/ettin zombies/mummies */
@@ -3362,7 +3325,7 @@ register struct monst *mtmp;
                 deltrap(trap);
                 newsym(mtmp->mx, mtmp->my);
             }
-            else if (force_mintrap && !mtmp->mtrapped) 
+            else if (force_mintrap && !is_mon_mtrapped(mtmp)) 
             {
                 if (in_sight) 
                 {
@@ -3533,7 +3496,7 @@ register struct monst *mtmp;
             } 
             else if (!check_magic_resistance_and_inflict_damage(mtmp, (struct obj*) 0, (struct monst*)0, FALSE, 0, 0, NOTELL))
             {
-                if (newcham(mtmp, (struct permonst*)0, 0, FALSE, FALSE))
+                if (newcham_ex(mtmp, (struct permonst*)0, 0, FALSE, FALSE, standard_poly_rnd_duration(), FALSE, FALSE, FALSE, FALSE))
                 {
                     play_sfx_sound_at_location(SFX_POLYMORPH_SUCCESS, mtmp->mx, mtmp->my); // Since msg is FALSE in newcham
                     /* we're done with mptr but keep it up to date */
@@ -3578,7 +3541,7 @@ register struct monst *mtmp;
                 seetrap(trap); /* before messages */
                 if (in_sight) 
                 {
-                    char buf[BUFSZ], *p, *monnm = mon_nam(mtmp);
+                    char buf[BUFSZ], *monnm = mon_nam(mtmp);
 
                     if (nolimbs(mtmp->data)
                         || is_flying(mtmp) || is_levitating(mtmp)) 
@@ -3588,11 +3551,9 @@ register struct monst *mtmp;
                     }
                     else 
                     {
-                        Strcpy(buf, s_suffix(monnm));
-                        p = eos(strcat(buf, " "));
-                        Strcpy(p, makeplural(mbodypart(mtmp, FOOT)));
+                        Strcpy(buf, mon_nam_possessive(mtmp, makeplural(mbodypart(mtmp, FOOT))));
                         /* avoid "beneath 'rear paws'" or 'rear hooves' */
-                        (void) strsubst(p, "rear ", "");
+                        (void) strsubst(buf, "rear ", "");
                     }
                     You_see("a strange vibration beneath %s.", buf);
                 }
@@ -3621,13 +3582,12 @@ register struct monst *mtmp;
     }
     if (trapkilled)
         return 2;
-    return mtmp->mtrapped;
+    return is_mon_mtrapped(mtmp);
 }
 
 /* Combine cockatrice checks into single functions to avoid repeating code. */
 void
-instapetrify(str)
-const char *str;
+instapetrify(const char *str)
 {
     if (Stone_resistance)
         return;
@@ -3642,9 +3602,7 @@ const char *str;
 }
 
 void
-minstapetrify(mon, byplayer)
-struct monst *mon;
-boolean byplayer;
+minstapetrify(struct monst *mon, boolean byplayer)
 {
     if (resists_ston(mon))
         return;
@@ -3668,33 +3626,36 @@ boolean byplayer;
         monstone(mon);
 }
 
-void start_delayed_petrification(mtmp, by_you)
-struct monst* mtmp;
-boolean by_you;
+void start_delayed_petrification(struct monst *mtmp, boolean by_you)
 {
-    mtmp->delayed_killer_by_you = by_you;
+    set_mon_delayed_killer_by_you(mtmp, by_you);
 
     int existing_stoning = get_mon_property(mtmp, STONED);
-    (void)set_mon_property_verbosely(mtmp, STONED, existing_stoning == 0 ? 5 : max(1, existing_stoning - 1));
+    (void)set_mon_property_verbosely(mtmp, STONED, existing_stoning == 0 ? DELAYED_PETRIFICATION_TURNS : max(1, existing_stoning - 1));
 
     /* unstoned is checked every round in a delayed fashion */
 }
 
-void start_delayed_sliming(mtmp, by_you)
-struct monst* mtmp;
-boolean by_you;
+void start_delayed_sliming(struct monst *mtmp, struct monst* killer_mon, boolean by_you)
 {
-    mtmp->delayed_killer_by_you = by_you;
+    set_mon_delayed_killer_by_you(mtmp, by_you);
 
     int existing_sliming = get_mon_property(mtmp, SLIMED);
     (void)set_mon_property_verbosely(mtmp, SLIMED, existing_sliming == 0 ? 10 : max(1, existing_sliming - 1));
-
+    if (existing_sliming == 0)
+        mtmp->mon_flags &= ~(MON_FLAGS_SLIMER_PEACEFUL | MON_FLAGS_SLIMER_TAME);
+    if (killer_mon)
+    {
+        if (is_peaceful(killer_mon))
+            mtmp->mon_flags |= MON_FLAGS_SLIMER_PEACEFUL;
+        if (is_tame(killer_mon))
+            mtmp->mon_flags |= MON_FLAGS_SLIMER_TAME;
+    }
 }
 
 
 void
-selftouch(arg)
-const char *arg;
+selftouch(const char *arg)
 {
     char kbuf[BUFSZ];
 
@@ -3721,10 +3682,7 @@ const char *arg;
 }
 
 void
-mselftouch(mon, arg, byplayer)
-struct monst *mon;
-const char *arg;
-boolean byplayer;
+mselftouch(struct monst *mon, const char *arg, boolean byplayer)
 {
     struct obj *mwep = MON_WEP(mon);
 
@@ -3747,7 +3705,7 @@ boolean byplayer;
 
 /* start levitating */
 void
-float_up()
+float_up(void)
 {
     play_movement_sound(&youmonst, CLIMBING_TYPE_STAIRS_UP);
     context.botl = context.botlx = TRUE;
@@ -3819,8 +3777,7 @@ float_up()
 }
 
 void
-fill_pit(x, y)
-int x, y;
+fill_pit(int x, int y)
 {
     struct obj *otmp;
     struct trap *t;
@@ -3833,12 +3790,15 @@ int x, y;
     }
 }
 
+/*
+ * Parameters:
+ *   hmask, emask: might cancel timeout
+ */
 /* stop levitating */
 int
-float_down(hmask, emask)
-int64_t hmask, emask; /* might cancel timeout */
+float_down(int64_t hmask, int64_t emask)
 {
-    register struct trap *trap = (struct trap *) 0;
+    struct trap *trap = (struct trap *) 0;
     d_level current_dungeon_level;
     boolean no_msg = FALSE;
 
@@ -3846,7 +3806,7 @@ int64_t hmask, emask; /* might cancel timeout */
 
     HLevitation &= ~hmask;
     ELevitation &= ~emask;
-    if (Levitation)
+    if (Levitating)
         return 0; /* maybe another ring/potion/boots */
     if (Blocks_Levitation) {
         /* if blocked by terrain, we haven't actually been levitating so
@@ -3999,12 +3959,12 @@ int64_t hmask, emask; /* might cancel timeout */
 
 /* shared code for climbing out of a pit */
 void
-climb_pit()
+climb_pit(void)
 {
     if (!u.utrap || u.utraptype != TT_PIT)
         return;
 
-    if (Passes_walls) {
+    if (Passwall) {
         /* marked as trapped so they can pick things up */
         You("ascend from the pit.");
         reset_utrap(FALSE);
@@ -4026,7 +3986,7 @@ climb_pit()
         reset_utrap(FALSE);
         play_movement_sound(&youmonst, CLIMBING_TYPE_STAIRS_UP);
         You("%s to the edge of the pit.",
-            (Sokoban && Levitation)
+            (Sokoban && Levitating)
                 ? "struggle against the air currents and float"
                 : u.usteed ? "ride" : "crawl");
         fill_pit(u.ux, u.uy);
@@ -4044,10 +4004,13 @@ climb_pit()
     newsym(u.ux, u.uy);
 }
 
-STATIC_OVL void
-dofiretrap(box, dice)
-struct obj *box; /* null for floor trap */
-int dice; /* of d6 */
+/*
+ * Parameters:
+ *   box: null for floor trap
+ *   dice: of d6
+ */
+static void
+dofiretrap(struct obj *box, int dice)
 {
     boolean see_it = !Blind;
     int num, alt;
@@ -4102,7 +4065,7 @@ int dice; /* of d6 */
         if (alt > num)
             num = alt;
 #if 0
-        if (u.mhmax > mons[u.umonnum].mlevel)
+        if (u.mhmax > (int)mons[u.umonnum].mlevel)
         {
             u.basemhmax -= rn2(min(u.mhmax, num + 1));
             updatemaxhp();
@@ -4167,10 +4130,10 @@ int dice; /* of d6 */
         melt_ice(u.ux, u.uy, (char *) 0);
 }
 
-STATIC_OVL void
-domagictrap()
+static void
+domagictrap(void)
 {
-    register int fate = rnd(20);
+    int fate = rnd(20);
 
     /* What happened to the poor sucker? */
 
@@ -4297,7 +4260,7 @@ domagictrap()
                     mtmp = m_at(u.ux + i, u.uy + j);
                     if (mtmp)
                     {
-                        if (tamedog(mtmp, (struct obj*)0, TAMEDOG_NO_FORCED_TAMING, FALSE, 0, FALSE, FALSE))
+                        if (tamedog(mtmp, (struct obj*)0, TAMEDOG_NO_FORCED_TAMING, FALSE, 0, FALSE, FALSE, ""))
                         {
                             if (canseemon(mtmp))
                             {
@@ -4351,10 +4314,7 @@ domagictrap()
  * Return whether the object was destroyed.
  */
 boolean
-fire_damage(obj, force, x, y)
-struct obj *obj;
-boolean force;
-xchar x, y;
+fire_damage(struct obj *obj, boolean force, xchar x, xchar y)
 {
     int chance;
     struct obj *otmp, *ncobj;
@@ -4386,7 +4346,7 @@ xchar x, y;
             break;
         }
         if ((!force && (Luck + 5) > rn2(chance))
-            || (is_flammable(obj) && obj->oerodeproof))
+            || (is_flammable(obj) && is_obj_oerodeproof(obj)))
             return FALSE;
         /* Container is burnt up - dump contents out */
         play_simple_object_sound(obj, OBJECT_SOUND_TYPE_BURNT);
@@ -4477,10 +4437,7 @@ xchar x, y;
  * Return number of objects destroyed. --ALI
  */
 int
-fire_damage_chain(chain, force, here, x, y)
-struct obj *chain;
-boolean force, here;
-xchar x, y;
+fire_damage_chain(struct obj *chain, boolean force, boolean here, xchar x, xchar y)
 {
     struct obj *obj, *nobj;
     int num = 0;
@@ -4498,9 +4455,7 @@ xchar x, y;
 
 /* obj has been thrown or dropped into lava; damage is worse than mere fire */
 boolean
-lava_damage(obj, x, y)
-struct obj *obj;
-xchar x, y;
+lava_damage(struct obj *obj, xchar x, xchar y)
 {
     int otyp = obj->otyp, ocls = obj->oclass;
 
@@ -4518,7 +4473,7 @@ xchar x, y;
         && !oresist_fire(obj)
         /* assumes oerodeproof isn't overloaded for some other purpose on
            non-eroding items */
-        && !obj->oerodeproof
+        && !is_obj_oerodeproof(obj)
         /* fire_damage() knows how to deal with containers and contents */
         && !Has_contents(obj)) {
         if (cansee(x, y)) {
@@ -4548,8 +4503,7 @@ xchar x, y;
 }
 
 void
-acid_damage(obj)
-struct obj *obj;
+acid_damage(struct obj *obj)
 {
     /* Scrolls but not spellbooks can be erased by acid. */
     struct monst *victim;
@@ -4561,7 +4515,7 @@ struct obj *obj;
     victim = carried(obj) ? &youmonst : mcarried(obj) ? obj->ocarry : NULL;
     vismon = victim && (victim != &youmonst) && canseemon(victim);
 
-    if (obj->greased) {
+    if (is_obj_greased(obj)) {
         grease_protect(obj, (char *) 0, victim);
     } else if (obj->oclass == SCROLL_CLASS && obj->otyp != SCR_BLANK_PAPER) {
         if (obj->otyp != SCR_BLANK_PAPER
@@ -4571,13 +4525,13 @@ struct obj *obj;
                 if (victim == &youmonst)
                     pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Your %s.", aobjnam(obj, "fade"));
                 else if (vismon)
-                    pline("%s %s.", s_suffix(Monnam(victim)),
-                          aobjnam(obj, "fade"));
+                    pline("%s %s.", Monnam_possessive_ex(victim, cxname(obj), "carried by"),
+                        otense(obj, "fade"));
             }
         }
         obj->otyp = SCR_BLANK_PAPER;
         obj->special_quality = 0;
-        obj->dknown = 0;
+        set_obj_dknown(obj, 0);
     } else
         erode_obj(obj, (char *) 0, ERODE_CORRODE, EF_GREASE | EF_VERBOSE);
 }
@@ -4585,7 +4539,7 @@ struct obj *obj;
 /* context for water_damage(), managed by water_damage_chain();
    when more than one stack of potions of acid explode while processing
    a chain of objects, use alternate phrasing after the first message */
-STATIC_VAR struct h2o_ctx {
+static struct h2o_ctx {
     int dkn_boom, unk_boom; /* track dknown, !dknown separately */
     boolean ctx_valid;
 } acid_ctx = { 0, 0, FALSE };
@@ -4597,10 +4551,7 @@ STATIC_VAR struct h2o_ctx {
  * Returns an erosion return value (ER_*)
  */
 int
-water_damage(obj, ostr, force)
-struct obj *obj;
-const char *ostr;
-boolean force;
+water_damage(struct obj *obj, const char *ostr, boolean force)
 {
     if (!obj)
         return ER_NOTHING;
@@ -4625,16 +4576,16 @@ boolean force;
         wet_a_towel(obj, rnd(7), TRUE);
         return ER_NOTHING;
     }
-    else if (obj->greased) 
+    else if (is_obj_greased(obj)) 
     {
         if (!rn2(2))
-            obj->greased = 0;
+            set_obj_greased(obj, 0);
         if (carried(obj))
             update_inventory();
         return ER_GREASED;
     }
     else if (Is_container(obj) && !Is_box(obj)
-        && (obj->otyp != OILSKIN_SACK || (obj->cursed && !rn2(3)))) 
+        && (obj->otyp != OILSKIN_SACK || (is_obj_cursed(obj) && !rn2(3)))) 
     {
         if (carried(obj))
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Water gets into your %s!", ostr);
@@ -4678,7 +4629,7 @@ boolean force;
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Your %s %s.", ostr, vtense(ostr, "fade"));
         }
         obj->otyp = SCR_BLANK_PAPER;
-        obj->dknown = 0;
+        set_obj_dknown(obj, 0);
         obj->special_quality = 0;
         if (carried(obj))
             update_inventory();
@@ -4723,7 +4674,7 @@ boolean force;
             obj->material = objects[obj->otyp].oc_material;
             obj->owt = weight(obj);
         }
-        obj->dknown = 0;
+        set_obj_dknown(obj, 0);
         if (carried(obj))
             update_inventory();
         return ER_DAMAGED;
@@ -4736,13 +4687,13 @@ boolean force;
                     exploded = FALSE;
 
             if (Blind && !carried(obj))
-                obj->dknown = 0;
+                set_obj_dknown(obj, 0);
             if (acid_ctx.ctx_valid)
-                exploded = ((obj->dknown ? acid_ctx.dkn_boom
+                exploded = ((is_obj_dknown(obj) ? acid_ctx.dkn_boom
                                          : acid_ctx.unk_boom) > 0);
             /* First message is
              * "a [potion|<color> potion|potion of acid] explodes"
-             * depending on obj->dknown (potion has been seen) and
+             * depending on is_obj_dknown(obj) (potion has been seen) and
              * objects[POT_ACID].oc_name_known (fully discovered),
              * or "some {plural version} explode" when relevant.
              * Second and subsequent messages for same chain and
@@ -4757,7 +4708,7 @@ boolean force;
                             : (one ? "Another" : "More"),
                   bufp, vtense(bufp, "explode"));
             if (acid_ctx.ctx_valid) {
-                if (obj->dknown)
+                if (is_obj_dknown(obj))
                     acid_ctx.dkn_boom++;
                 else
                     acid_ctx.unk_boom++;
@@ -4779,8 +4730,9 @@ boolean force;
                 pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Your %s %s further.", ostr, vtense(ostr, "dilute"));
             }
             obj->otyp = POT_WATER;
-            obj->dknown = 0;
-            obj->blessed = obj->cursed = 0;
+            set_obj_dknown(obj, 0);
+            set_obj_blessed(obj, 0);
+            set_obj_cursed(obj, 0);
             obj->odiluted = 0;
             if (carried(obj))
                 update_inventory();
@@ -4801,9 +4753,9 @@ boolean force;
     }
     else 
     {
-        if (is_poisonable(obj) && obj->opoisoned)
+        if (is_poisonable(obj) && is_obj_opoisoned(obj))
         {
-            obj->opoisoned = 0;
+            set_obj_opoisoned(obj, 0);
             play_sfx_sound_at_location(SFX_POISON_DISSOLVES, x, y);
             pline("The poison on %s dissolves off.", yname(obj));
         }
@@ -4833,9 +4785,7 @@ boolean force;
 }
 
 void
-water_damage_chain(obj, here)
-struct obj *obj;
-boolean here;
+water_damage_chain(struct obj *obj, boolean here)
 {
     struct obj *otmp;
 
@@ -4860,15 +4810,14 @@ boolean here;
  * Returns TRUE if disrobing made player unencumbered enough to
  * crawl out of the current predicament.
  */
-STATIC_OVL boolean
-emergency_disrobe(lostsome)
-boolean *lostsome;
+static boolean
+emergency_disrobe(boolean *lostsome)
 {
     int invc = inv_cnt(TRUE);
 
     while (near_capacity() > (Punished ? UNENCUMBERED : SLT_ENCUMBER)) {
-        register struct obj *obj, *otmp = (struct obj *) 0;
-        register int i;
+        struct obj *obj, *otmp = (struct obj *) 0;
+        int i;
 
         /* Pick a random object */
         if (invc > 0) {
@@ -4880,12 +4829,12 @@ boolean *lostsome;
                  * in removing them + loadstone and other cursed stuff
                  * for obvious reasons.
                  */
-                if (!(((objects[obj->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && obj->cursed) || obj == uamul
+                if (!(((objects[obj->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && is_obj_cursed(obj)) || obj == uamul
                       || obj == uleft || obj == uright || obj == ublindf
                       || obj == uarm || obj == uarmc || obj == uarmg
                       || obj == uarmf || obj == uarmu || obj == uarmo || obj == uarmb
                       || obj == umisc || obj == umisc2 || obj == umisc3 || obj == umisc4 || obj == umisc5
-                      || (obj->cursed && (obj == uarmh || obj == uarms))
+                      || (is_obj_cursed(obj) && (obj == uarmh || obj == uarms))
                       || welded(obj, &youmonst)))
                     otmp = obj;
                 /* reached the mark and found some stuff to drop? */
@@ -4911,11 +4860,18 @@ boolean *lostsome;
 
 /*  return TRUE iff player relocated */
 boolean
-drown()
+drown(void)
 {
     const char *pool_of_water;
     boolean inpool_ok = FALSE, crawl_ok;
     int i, x, y;
+
+    /* no nested drowning while done() uses up a life-saving item */
+    if (program_state.in_lifesaving)
+    {
+        debugprint("drown: skipped during life saving");
+        return FALSE;
+    }
 
     /* happily wading in the same contiguous pool */
     if (u.uinwater && is_pool(u.ux - u.dx, u.uy - u.dy)
@@ -4986,7 +4942,7 @@ drown()
     if ((Teleportation || has_innate_teleportation(youmonst.data)) && !Unaware
         && (Teleport_control || rn2(3) < Luck + 2)) {
         You_ex(ATR_NONE, CLR_MSG_SPELL, "attempt a teleport spell."); /* utcsri!carroll */
-        if (!level.flags.noteleport) {
+        if (!is_levflag_noteleport(&level.flags)) {
             (void) dotele(FALSE);
             if (!is_pool(u.ux, u.uy))
                 return TRUE;
@@ -5072,8 +5028,7 @@ crawl:
 }
 
 void
-drain_en(n)
-int n;
+drain_en(int n)
 {
     int mana_before = u.uen;
     play_sfx_sound(SFX_DRAIN_ENERGY);
@@ -5120,7 +5075,7 @@ int n;
 
 /* disarm a trap */
 int
-dountrap()
+dountrap(void)
 {
     if (near_capacity() >= HVY_ENCUMBER) {
         play_sfx_sound(SFX_GENERAL_TOO_MUCH_ENCUMBRANCE);
@@ -5147,16 +5102,14 @@ dountrap()
 
 /* Did the untrap succeed? */
 int
-succeed_untrap(ttyp, helping_another)
-int ttyp;
-boolean helping_another;
+succeed_untrap(int ttyp, boolean helping_another)
 {
     if (ttyp < 0 || ttyp >= TRAPNUM)
         return FALSE;
 
     //boolean res = FALSE;
     //int probability = 0;
-    int usedskilllevel = max(P_UNSKILLED, min(P_GRAND_MASTER, P_SKILL_LEVEL(P_DISARM_TRAP) + (Enhanced_untrap ? 1 : 0))); /* (Role_if(PM_ROGUE) && u.uhave.questart) */
+    int usedskilllevel = max(P_UNSKILLED, min(P_GRAND_MASTER, P_SKILL_LEVEL(P_DISARM_TRAP) + (Enhanced_untrap ? 1 : 0))); /* (Role_if(PM_ROGUE) && is_uhave_questart()) */
 
     //probability = untrap_probability(ttmp->ttyp, usedskilllevel, &youmonst);
     if (Fumbling & !rn2(2))
@@ -5212,10 +5165,7 @@ boolean helping_another;
 }
 
 int
-trap_difficulty(trap_type, helping_another, mon)
-int trap_type;
-boolean helping_another;
-struct monst* mon;
+trap_difficulty(int trap_type, boolean helping_another, struct monst *mon)
 {
     if (trap_type < 0 || trap_type >= TRAPNUM)
         return NOT_DISARMABLE_TRAP;
@@ -5237,10 +5187,7 @@ struct monst* mon;
 }
 
 int
-untrap_probability(trap_type, skill_level, mon)
-int trap_type;
-int skill_level;
-struct monst* mon;
+untrap_probability(int trap_type, int skill_level, struct monst *mon)
 {
     //int probability = 0;
     //switch (skill_level)
@@ -5435,11 +5382,7 @@ struct monst* mon;
 
 /* Replace trap with object(s).  Helge Hafting */
 void
-cnv_trap_obj(otyp, cnt, ttmp, bury_it, set_found)
-int otyp;
-int cnt;
-struct trap *ttmp;
-boolean bury_it, set_found;
+cnv_trap_obj(int otyp, int cnt, struct trap *ttmp, boolean bury_it, boolean set_found)
 {
     struct obj *otmp = mksobj(otyp, TRUE, FALSE, FALSE);
 
@@ -5447,7 +5390,7 @@ boolean bury_it, set_found;
     otmp->owt = weight(otmp);
     /* Only dart traps are capable of being poisonous */
     if (otyp != DART)
-        otmp->opoisoned = 0;
+        set_obj_opoisoned(otmp, 0);
     if(set_found)
         obj_set_found(otmp);
     place_object(otmp, ttmp->tx, ttmp->ty);
@@ -5472,9 +5415,8 @@ boolean bury_it, set_found;
 }
 
 /* while attempting to disarm an adjacent trap, we've fallen into it */
-STATIC_OVL void
-move_into_trap(ttmp)
-struct trap *ttmp;
+static void
+move_into_trap(struct trap *ttmp)
 {
     int bc = 0;
     xchar x = ttmp->tx, y = ttmp->ty, bx, by, cx, cy;
@@ -5516,10 +5458,8 @@ struct trap *ttmp;
  * 1: tries and fails
  * 2: succeeds
  */
-STATIC_OVL int
-try_disarm(ttmp, force_failure)
-struct trap *ttmp;
-boolean force_failure;
+static int
+try_disarm(struct trap *ttmp, boolean force_failure)
 {
     struct monst *mtmp = m_at(ttmp->tx, ttmp->ty);
     int ttype = ttmp->ttyp;
@@ -5528,7 +5468,7 @@ boolean force_failure;
     boolean holdingtrap = (ttype == BEAR_TRAP || ttype == WEB);
 
     /* Test for monster first, monsters are displayed instead of trap. */
-    if (mtmp && (!mtmp->mtrapped || !holdingtrap)) 
+    if (mtmp && (!is_mon_mtrapped(mtmp) || !holdingtrap)) 
     {
         play_sfx_sound(SFX_SOMETHING_IN_WAY);
         pline("%s is in the way.", Monnam(mtmp));
@@ -5536,7 +5476,7 @@ boolean force_failure;
     }
 
     /* We might be forced to move onto the trap's location. */
-    if (sobj_at(BOULDER, ttmp->tx, ttmp->ty) && !Passes_walls && !under_u) 
+    if (sobj_at(BOULDER, ttmp->tx, ttmp->ty) && !Passwall && !under_u) 
     {
         play_sfx_sound(SFX_SOMETHING_IN_WAY);
         There("is a boulder in your way.");
@@ -5636,17 +5576,15 @@ boolean force_failure;
     return 2;
 }
 
-STATIC_OVL void
-reward_untrap(ttmp, mtmp)
-struct trap *ttmp;
-struct monst *mtmp;
+static void
+reward_untrap(struct trap *ttmp, struct monst *mtmp)
 {
     if (!ttmp->madeby_u) 
     {
         if (rnl(10) < 8 && !is_peaceful(mtmp) && mon_can_move(mtmp) && !mindless(mtmp->data)
             && mtmp->data->mlet != S_HUMAN)
         {
-            mtmp->mpeaceful = 1;
+            set_mon_mpeaceful(mtmp, 1);
             set_mhostility(mtmp); /* reset alignment */
             newsym(mtmp->mx, mtmp->my);
             pline_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s is grateful.", Monnam(mtmp));
@@ -5662,9 +5600,9 @@ struct monst *mtmp;
     }
 }
 
-STATIC_OVL int
-disarm_holdingtrap(ttmp) /* Helge Hafting */
-struct trap *ttmp;
+/* Helge Hafting */
+static int
+disarm_holdingtrap(struct trap* ttmp)
 {
     struct monst *mtmp;
     int fails = try_disarm(ttmp, FALSE);
@@ -5683,7 +5621,7 @@ struct trap *ttmp;
        There's no need for a cockatrice test, only the trap is touched */
     if ((mtmp = m_at(ttmp->tx, ttmp->ty)) != 0) 
     {
-        mtmp->mtrapped = 0;
+        set_mon_mtrapped(mtmp, 0);
         You_ex(ATR_NONE, CLR_MSG_SUCCESS, "remove %s %s from %s.", the_your[ttmp->madeby_u ? 1 : 0],
             (ttmp->ttyp == BEAR_TRAP) ? "bear trap" : "webbing",
             mon_nam(mtmp));
@@ -5711,9 +5649,9 @@ struct trap *ttmp;
     return 1;
 }
 
-STATIC_OVL int
-disarm_magical_trap(ttmp) /* Janne Gustafsson */
-struct trap* ttmp;
+/* Janne Gustafsson */
+static int
+disarm_magical_trap(struct trap* ttmp)
 {
     int fails = try_disarm(ttmp, FALSE);
     if (fails < 2)
@@ -5839,17 +5777,15 @@ struct trap* ttmp;
  */
 /* OBSOLETE - JG */
 const char*
-get_trap_name(trapid)
-int trapid;
+get_trap_name(int trapid)
 {
     return trap_type_definitions[trapid].name;
 }
 
 
-
-STATIC_OVL int
-disarm_landmine(ttmp) /* Helge Hafting */
-struct trap *ttmp;
+/* Helge Hafting */
+static int
+disarm_landmine(struct trap* ttmp)
 {
     int fails = try_disarm(ttmp, FALSE);
     boolean madebyu = ttmp->madeby_u;
@@ -5875,14 +5811,13 @@ struct trap *ttmp;
 
 /* getobj will filter down to cans of grease and known potions of oil */
 #if 0
-STATIC_VAR NEARDATA const char oil[] = { ALL_CLASSES, TOOL_CLASS, POTION_CLASS,
+static NEARDATA const char oil[] = { ALL_CLASSES, TOOL_CLASS, POTION_CLASS,
                                      0 };
 #endif
 
 /* it may not make much sense to use grease on floor boards, but so what? */
-STATIC_OVL int
-disarm_squeaky_board(ttmp)
-struct trap *ttmp;
+static int
+disarm_squeaky_board(struct trap *ttmp)
 {
     int fails;
     boolean madebyu = ttmp->madeby_u;
@@ -5894,8 +5829,8 @@ struct trap *ttmp;
     if (!obj)
         return 0;
 
-    bad_tool = (obj->cursed
-                || ((obj->otyp != POT_OIL || obj->lamplit)
+    bad_tool = (is_obj_cursed(obj)
+                || ((obj->otyp != POT_OIL || is_obj_lamplit(obj))
                     && (obj->otyp != CAN_OF_GREASE || !obj->charges)));
 
     fails = try_disarm(ttmp,  bad_tool);
@@ -5935,10 +5870,8 @@ struct trap *ttmp;
 }
 
 /* removes traps that shoot arrows, darts, etc. */
-STATIC_OVL int
-disarm_shooting_trap(ttmp, otyp)
-struct trap *ttmp;
-int otyp;
+static int
+disarm_shooting_trap(struct trap *ttmp, int otyp)
 {
     int fails = try_disarm(ttmp, FALSE);
     boolean madebyu = ttmp->madeby_u;
@@ -5974,12 +5907,8 @@ int otyp;
 
 /* Is the weight too heavy?
  * Formula as in near_capacity() & check_capacity() */
-STATIC_OVL int
-try_lift(mtmp, ttmp, wt, stuff)
-struct monst *mtmp;
-struct trap *ttmp;
-int wt;
-boolean stuff;
+static int
+try_lift(struct monst *mtmp, struct trap *ttmp, int wt, boolean stuff)
 {
     int wc = weight_cap();
 
@@ -5992,7 +5921,7 @@ boolean stuff;
             && !mindless(mtmp->data) && mtmp->data->mlet != S_HUMAN
             && rnl(10) < 3) 
         {
-            mtmp->mpeaceful = 1;
+            set_mon_mpeaceful(mtmp, 1);
             set_mhostility(mtmp); /* reset alignment */
             newsym(mtmp->mx, mtmp->my);
             pline_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s thinks it was nice of you to try.", Monnam(mtmp));
@@ -6003,10 +5932,8 @@ boolean stuff;
 }
 
 /* Help trapped monster (out of a (spiked) pit) */
-STATIC_OVL int
-help_monster_out(mtmp, ttmp)
-struct monst *mtmp;
-struct trap *ttmp;
+static int
+help_monster_out(struct monst *mtmp, struct trap *ttmp)
 {
     int wt;
     struct obj *otmp;
@@ -6021,7 +5948,7 @@ struct trap *ttmp;
      *
      * Test the monster first - monsters are displayed before traps.
      */
-    if (!mtmp->mtrapped)
+    if (!is_mon_mtrapped(mtmp))
     {
         play_sfx_sound(SFX_GENERAL_CANNOT);
         pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s isn't trapped.", Monnam(mtmp));
@@ -6068,9 +5995,9 @@ struct trap *ttmp;
     {
         play_sfx_sound(SFX_DISARM_TRAP_FAIL);
         You_ex(ATR_NONE, CLR_MSG_FAIL, "try to grab %s, but cannot get a firm grasp.", mon_nam(mtmp));
-        if (mtmp->msleeping)
+        if (is_mon_msleeping(mtmp))
         {
-            mtmp->msleeping = 0;
+            set_mon_msleeping(mtmp, 0);
             refresh_m_tile_gui_info(mtmp, TRUE);
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s awakens.", Monnam(mtmp));
         }
@@ -6080,16 +6007,16 @@ struct trap *ttmp;
     You("reach out your %s and grab %s.", makeplural(body_part(ARM)),
         mon_nam(mtmp));
 
-    if (mtmp->msleeping) 
+    if (is_mon_msleeping(mtmp)) 
     {
-        mtmp->msleeping = 0;
+        set_mon_msleeping(mtmp, 0);
         refresh_m_tile_gui_info(mtmp, TRUE);
         pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s awakens.", Monnam(mtmp));
     }
     else if (mtmp->mfrozen && !rn2(mtmp->mfrozen))
     {
         /* After such manhandling, perhaps the effect wears off */
-        mtmp->mcanmove = 1;
+        set_mon_mcanmove(mtmp, 1);
         mtmp->mfrozen = 0;
         refresh_m_tile_gui_info(mtmp, TRUE);
         pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s stirs.", Monnam(mtmp));
@@ -6108,18 +6035,17 @@ struct trap *ttmp;
 
     play_sfx_sound(SFX_DISARM_TRAP_SUCCESS);
     You_ex(ATR_NONE, CLR_MSG_SUCCESS, "pull %s out of the pit.", mon_nam(mtmp));
-    mtmp->mtrapped = 0;
+    set_mon_mtrapped(mtmp, 0);
     fill_pit(mtmp->mx, mtmp->my);
     reward_untrap(ttmp, mtmp);
     return 1;
 }
 
 int
-untrap(force)
-boolean force;
+untrap(boolean force)
 {
-    register struct obj *otmp;
-    register int x, y;
+    struct obj *otmp;
+    int x, y;
     int ch;
     struct trap *ttmp;
     struct monst *mtmp;
@@ -6130,7 +6056,8 @@ boolean force;
     int boxcnt = 0;
     char the_trap[BUFSZ], qbuf[QBUFSZ];
 
-    if (!getdir((char *) 0))
+    debugprint_pos();
+    if (!getdir((char *) 0, "Untrap", (const char *) 0))
         return 0;
 
     update_u_facing(TRUE);
@@ -6312,7 +6239,7 @@ boolean force;
                 if (Is_box(otmp)) 
                 {
                     (void) safe_qbuf(qbuf, "There is ",
-                        otmp->tknown && otmp->otrapped ? " here.  Investigate the trap further?" : " here.  Check it for traps?", otmp,
+                        is_obj_tknown(otmp) && is_obj_otrapped(otmp) ? " here.  Investigate the trap further?" : " here.  Check it for traps?", otmp,
                                      doname, ansimpleoname, "a box");
 
                     switch (ynq(qbuf)) 
@@ -6443,8 +6370,7 @@ boolean force;
 }
 
 int
-check_all_box_traps(force)
-boolean force;
+check_all_box_traps(boolean force)
 {
     struct obj* otmp;
     int boxcnt = 0;
@@ -6482,10 +6408,10 @@ boolean force;
         if (boxcnt)
         {
             for (otmp = level.objects[u.ux][u.uy]; otmp; otmp = otmp->nexthere)
-                if (Is_box(otmp) && !(otmp->tknown && !otmp->otrapped))
+                if (Is_box(otmp) && !(is_obj_tknown(otmp) && !is_obj_otrapped(otmp)))
                 {
                     (void)safe_qbuf(qbuf, "There is ",
-                        otmp->tknown && otmp->otrapped ? " here.  Investigate the trap further?" : " here.  Check it for traps?", otmp,
+                        is_obj_tknown(otmp) && is_obj_otrapped(otmp) ? " here.  Investigate the trap further?" : " here.  Check it for traps?", otmp,
                         doname, ansimpleoname, "a box");
 
                     switch (ynq(qbuf))
@@ -6518,34 +6444,32 @@ boolean force;
 
 /* Return values 0 = do not take a turn, 1 = take turn, 2 = do not take a turn and stop checking other traps (q pressed) */
 int
-check_box_trap(otmp, force)
-struct obj* otmp;
-boolean force;
+check_box_trap(struct obj *otmp, boolean force)
 {
     boolean confused = (Confusion || Hallucination);
     int ch = 0;
 
-    if (!otmp->tknown)
+    if (!is_obj_tknown(otmp))
     {
         play_simple_player_sound(MONSTER_SOUND_TYPE_SEARCH);
         if (iflags.using_gui_sounds)
             delay_output_milliseconds(10 * ANIMATION_FRAME_INTERVAL);
     }
 
-    if ((otmp->otrapped
-        && (force || otmp->tknown || (!confused
+    if ((is_obj_otrapped(otmp)
+        && (force || is_obj_tknown(otmp) || (!confused
             && rn2(MAXULEV + 1 - u.ulevel) < (MAXULEV / 3))))
         || (!force && confused && !rn2(3)))
     {
         play_sfx_sound(SFX_TRAP_FOUND);
-        if (otmp->tknown)
+        if (is_obj_tknown(otmp))
         {
             pline_ex(ATR_NONE, CLR_MSG_WARNING, "You confirm that there is an elaborately constructed trap on %s.", the(xname(otmp)));
         }
         else
         {
             You_ex(ATR_NONE, CLR_MSG_WARNING, "find a trap on %s!", the(xname(otmp)));
-            otmp->tknown = 1;
+            set_obj_tknown(otmp, 1);
         }
         if (!confused)
             exercise(A_WIS, TRUE);
@@ -6558,7 +6482,7 @@ boolean force;
             return 0;
         }
 
-        if (otmp->otrapped)
+        if (is_obj_otrapped(otmp))
         {
             ch = succeed_untrap(SLP_GAS_TRAP, FALSE);
             //ch = untrap_probability(SLP_GAS_TRAP, P_SKILL_LEVEL(P_DISARM_TRAP), &youmonst); // ACURR(A_DEX) + (Role_if(PM_ROGUE) ? u.ulevel * 3 : u.ulevel);
@@ -6582,7 +6506,7 @@ boolean force;
                 issue_achievement(GUI_ACHIEVEMENT_DISARMED_TRAP);
                 play_sfx_sound(SFX_DISARM_TRAP_SUCCESS);
                 You_ex(ATR_NONE, CLR_MSG_SUCCESS, "disarm it!");
-                otmp->otrapped = 0;
+                set_obj_otrapped(otmp, 0);
                 use_skill(P_DISARM_TRAP, trap_type_definitions[SLP_GAS_TRAP].training);
             }
         }
@@ -6601,12 +6525,14 @@ boolean force;
     return 0;
 }
 
+/*
+ * Parameters:
+ *   noticed: set to true iff hero notices the effect;
+ */
 /* for magic unlocking; returns true if targetted monster (which might
    be hero) gets untrapped; the trap remains intact */
 boolean
-openholdingtrap(mon, noticed)
-struct monst *mon;
-boolean *noticed; /* set to true iff hero notices the effect; */
+openholdingtrap(struct monst *mon, boolean *noticed)
 {                 /* otherwise left with its previous value intact */
     struct trap *t;
     char buf[BUFSZ], whichbuf[20];
@@ -6678,10 +6604,10 @@ boolean *noticed; /* set to true iff hero notices the effect; */
     } 
     else 
     {
-        if (!mon->mtrapped)
+        if (!is_mon_mtrapped(mon))
             return FALSE;
 
-        mon->mtrapped = 0;
+        set_mon_mtrapped(mon, 0);
         if (canspotmon(mon)) 
         {
             *noticed = TRUE;
@@ -6747,12 +6673,14 @@ boolean *noticed; /* set to true iff hero notices the effect; */
     return TRUE;
 }
 
+/*
+ * Parameters:
+ *   noticed: set to true iff hero notices the effect;
+ */
 /* for magic locking; returns true if targetted monster (which might
    be hero) gets hit by a trap (might avoid actually becoming trapped) */
 boolean
-closeholdingtrap(mon, noticed)
-struct monst *mon;
-boolean *noticed; /* set to true iff hero notices the effect; */
+closeholdingtrap(struct monst *mon, boolean *noticed)
 {                 /* otherwise left with its previous value intact */
     struct trap *t;
     unsigned short dotrapflags;
@@ -6783,7 +6711,7 @@ boolean *noticed; /* set to true iff hero notices the effect; */
     }
     else 
     {
-        if (mon->mtrapped)
+        if (is_mon_mtrapped(mon))
             return FALSE; /* already trapped */
         /* you notice it if you see the trap close/tremble/whatever
            or if you sense the monster who becomes trapped */
@@ -6795,13 +6723,14 @@ boolean *noticed; /* set to true iff hero notices the effect; */
     return result;
 }
 
+/*
+ * Parameters:
+ *   noticed: set to true iff hero notices the effect;
+ */
 /* for magic unlocking; returns true if targetted monster (which might
    be hero) gets hit by a trap (target might avoid its effect) */
 boolean
-openfallingtrap(mon, trapdoor_only, noticed)
-struct monst *mon;
-boolean trapdoor_only;
-boolean *noticed; /* set to true iff hero notices the effect; */
+openfallingtrap(struct monst *mon, boolean trapdoor_only, boolean *noticed)
 {                 /* otherwise left with its previous value intact */
     struct trap *t;
     boolean ishero = (mon == &youmonst), result;
@@ -6827,7 +6756,7 @@ boolean *noticed; /* set to true iff hero notices the effect; */
     }
     else
     {
-        if (mon->mtrapped)
+        if (is_mon_mtrapped(mon))
             return FALSE; /* already trapped */
         /* you notice it if you see the trap close/tremble/whatever
            or if you sense the monster who becomes trapped */
@@ -6844,13 +6773,10 @@ boolean *noticed; /* set to true iff hero notices the effect; */
 
 /* only called when the player is doing something to the chest directly */
 boolean
-chest_trap(obj, bodypart, disarm)
-register struct obj *obj;
-register int bodypart;
-boolean disarm;
+chest_trap(struct obj *obj, int bodypart, boolean disarm)
 {
-    register struct obj *otmp = obj, *otmp2;
-    char buf[80];
+    struct obj *otmp = obj, *otmp2;
+    char buf[BUFSZ];
     const char *msg;
     enum sfx_sound_types sfx = 0;
     enum special_effect_types spef = MAX_SPECIAL_EFFECTS;
@@ -6859,8 +6785,8 @@ boolean disarm;
     if (get_obj_location(obj, &cc.x, &cc.y, 0)) /* might be carried */
         obj->ox = cc.x, obj->oy = cc.y;
 
-    otmp->tknown = 1; /* You found it by triggering it! */
-    otmp->otrapped = 0; /* trap is one-shot; clear flag first in case
+    set_obj_tknown(otmp, 1); /* You found it by triggering it! */
+    set_obj_otrapped(otmp, 0); /* trap is one-shot; clear flag first in case
                            chest kills you and ends up in bones file */
     play_sfx_sound(SFX_CHEST_TRAP_TRIGGER);
     You_ex(ATR_NONE, CLR_MSG_WARNING, disarm ? "set it off!" : "trigger a trap!");
@@ -6939,7 +6865,7 @@ boolean disarm;
             struct monst *shkp = 0;
             int64_t loss = 0L;
             boolean costly, insider;
-            register xchar ox = obj->ox, oy = obj->oy;
+            xchar ox = obj->ox, oy = obj->oy;
 
             /* the obj location need not be that of player */
             debugprint_pos();
@@ -6956,28 +6882,44 @@ boolean disarm;
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s!", Tobjnam(obj, "explode"));
             Sprintf(buf, "exploding %s", xname(obj));
 
-            if (costly)
-                loss += stolen_value(obj, ox, oy, is_peaceful(shkp) != 0,
-                                     TRUE);
-            struct obj* curr;
-            while ((curr = obj->cobj) != 0) {
+            struct obj *curr;
+            boolean carried_box = carried(obj);
+
+            /* the contents fly out first, so the box is billed empty below;
+               a carried box's contents are dropped unsold, a floor box's
+               contents are placed and keep their owners */
+            sellobj_state(SELL_DONTSELL);
+            while ((curr = obj->cobj) != 0)
+            {
                 obj_extract_self(curr);
-                if (!dropy(curr))
-                    (void)scatter(curr->ox, curr->oy, 3, VIS_EFFECTS | MAY_HIT | MAY_DESTROY | MAY_FRACTURE, curr);
+                if (carried_box)
+                {
+                    if (dropy(curr))
+                        continue;
+                }
+                else
+                {
+                    place_object(curr, ox, oy);
+                }
+                (void) scatter(curr->ox, curr->oy, 3, VIS_EFFECTS | MAY_HIT | MAY_DESTROY | MAY_FRACTURE, curr);
             }
+            sellobj_state(SELL_NORMAL);
             delete_contents(obj);
+            if (costly)
+                loss += stolen_value(obj, ox, oy, is_peaceful(shkp) != 0, TRUE);
             /* unpunish() in advance if either ball or chain (or both)
                is going to be destroyed */
-            if (Punished && ((uchain->ox == u.ux && uchain->oy == u.uy)
+            if (Punished && ((uchain->ox == ox && uchain->oy == oy)
                              || (uball->where == OBJ_FLOOR
-                                 && uball->ox == u.ux && uball->oy == u.uy)))
+                                 && uball->ox == ox && uball->oy == oy)))
                 unpunish();
 
             debugprint("chest_trap");
-            for (otmp = level.objects[u.ux][u.uy]; otmp; otmp = otmp2)
+            for (otmp = level.objects[ox][oy]; otmp; otmp = otmp2)
             {
                 otmp2 = otmp->nexthere;
-                if (costly)
+                /* the box itself was billed above */
+                if (costly && otmp != obj)
                     loss += stolen_value(otmp, otmp->ox, otmp->oy, is_peaceful(shkp) != 0, TRUE);
                 //context.suppress_container_deletion_warning = 1;
                 delobj(otmp);
@@ -7141,10 +7083,9 @@ boolean disarm;
 }
 
 struct trap *
-t_at(x, y)
-register int x, y;
+t_at(int x, int y)
 {
-    register struct trap *trap = ftrap;
+    struct trap *trap = ftrap;
 
     while (trap) 
     {
@@ -7156,10 +7097,9 @@ register int x, y;
 }
 
 void
-deltrap(trap)
-register struct trap *trap;
+deltrap(struct trap *trap)
 {
-    register struct trap *ttmp;
+    struct trap *ttmp;
 
     clear_conjoined_pits(trap);
     if (trap == ftrap)
@@ -7187,9 +7127,7 @@ register struct trap *trap;
 }
 
 boolean
-conjoined_pits(trap2, trap1, u_entering_trap2)
-struct trap *trap2, *trap1;
-boolean u_entering_trap2;
+conjoined_pits(struct trap *trap2, struct trap *trap1, boolean u_entering_trap2)
 {
     int dx, dy, diridx, adjidx;
 
@@ -7216,9 +7154,8 @@ boolean u_entering_trap2;
     return FALSE;
 }
 
-STATIC_OVL void
-clear_conjoined_pits(trap)
-struct trap *trap;
+static void
+clear_conjoined_pits(struct trap *trap)
 {
     int diridx, adjidx, x, y;
     struct trap *t;
@@ -7246,9 +7183,8 @@ struct trap *trap;
     }
 }
 
-STATIC_OVL boolean
-adj_nonconjoined_pit(adjtrap)
-struct trap *adjtrap;
+static boolean
+adj_nonconjoined_pit(struct trap *adjtrap)
 {
     struct trap *trap_with_u = t_at(u.ux0, u.uy0);
 
@@ -7271,9 +7207,8 @@ struct trap *adjtrap;
  * Mark all neighboring pits as conjoined pits.
  * (currently not called from anywhere)
  */
-STATIC_OVL void
-join_adjacent_pits(trap)
-struct trap *trap;
+static void
+join_adjacent_pits(struct trap *trap)
 {
     struct trap *t;
     int diridx, x, y;
@@ -7301,8 +7236,7 @@ struct trap *trap;
  * Returns TRUE if you escaped a pit and are standing on the precipice.
  */
 boolean
-uteetering_at_seen_pit(trap)
-struct trap *trap;
+uteetering_at_seen_pit(struct trap *trap)
 {
     if (trap && trap->tseen && (!u.utrap || u.utraptype != TT_PIT)
         && is_pit(trap->ttyp))
@@ -7313,8 +7247,7 @@ struct trap *trap;
 
 /* Destroy a trap that emanates from the floor. */
 boolean
-delfloortrap(ttmp)
-register struct trap *ttmp;
+delfloortrap(struct trap *ttmp)
 {
     /* some of these are arbitrary -dlc */
     if (ttmp && ((ttmp->ttyp == SQKY_BOARD) || (ttmp->ttyp == BEAR_TRAP)
@@ -7325,7 +7258,7 @@ register struct trap *ttmp;
                  || (ttmp->ttyp == WEB) || (ttmp->ttyp == MAGIC_TRAP)
                  || (ttmp->ttyp == ANTI_MAGIC_TRAP)))
     {
-        register struct monst *mtmp;
+        struct monst *mtmp;
 
         if (ttmp->tx == u.ux && ttmp->ty == u.uy)
         {
@@ -7334,7 +7267,7 @@ register struct trap *ttmp;
         } 
         else if ((mtmp = m_at(ttmp->tx, ttmp->ty)) != 0)
         {
-            mtmp->mtrapped = 0;
+            set_mon_mtrapped(mtmp, 0);
         }
         deltrap(ttmp);
         return TRUE;
@@ -7344,10 +7277,7 @@ register struct trap *ttmp;
 
 /* used for doors (also tins).  can be used for anything else that opens. */
 void
-b_trapped(item, bodypart, x, y)
-const char *item;
-int bodypart;
-xchar x, y;
+b_trapped(const char *item, int bodypart, xchar x, xchar y)
 {
     int lvl = level_difficulty(),
         dmg = rnd(5 + (lvl < 5 ? lvl : 2 + lvl / 2));
@@ -7368,13 +7298,8 @@ xchar x, y;
 
 /* Monster is hit by trap. */
 /* Note: doesn't work if both obj and d_override are null */
-STATIC_OVL boolean
-thitm(tlev, mon, obj, d_override, nocorpse)
-int tlev;
-struct monst *mon;
-struct obj *obj;
-int d_override;
-boolean nocorpse;
+static boolean
+thitm(int tlev, struct monst *mon, struct obj *obj, int d_override, boolean nocorpse)
 {
     if (!mon)
         return FALSE;
@@ -7458,7 +7383,7 @@ boolean nocorpse;
 }
 
 boolean
-unconscious()
+unconscious(void)
 {
     if (multi >= 0)
         return FALSE;
@@ -7470,11 +7395,11 @@ unconscious()
                               || !strncmp(nomovemsg, "You are consci", 14))));
 }
 
-STATIC_VAR const char lava_killer[] = "molten lava";
+static const char lava_killer[] = "molten lava";
 
 /* Return TRUE if hero changes location */
 boolean
-lava_effects(VOID_ARGS)
+lava_effects(void)
 {
     /* Prevent recursion; one time is enough --JG */
     if (iflags.in_lava_effects)
@@ -7506,7 +7431,7 @@ lava_effects(VOID_ARGS)
         marked_in_use = TRUE;
         for (obj = invent; obj; obj = obj->nobj)
             if (obj_destroyed_in_lava_effects(obj))
-                obj->in_use = 1;
+                set_obj_in_use(obj, 1);
 
         /* Check whether we should burn away boots *first* so we know whether to
          * make the player sink into the lava. Assumption: water walking only
@@ -7580,7 +7505,7 @@ lava_effects(VOID_ARGS)
                 if (usurvive)
                     read_the_ruling_ring(obj);
             }
-            else if (obj->in_use 
+            else if (is_obj_in_use(obj) 
                 && !(obj->item_flags & ITEM_FLAGS_LAVA_EFFECTS_SKIP) /* Avoid double messaging and deallocation for destroyed items */
                     )
             {
@@ -7629,7 +7554,7 @@ lava_effects(VOID_ARGS)
         /* Set in_use to zero in the case something did not get destroyed and you survived */
         for (obj = invent; obj; obj = obj->nobj)
             if (obj_destroyed_in_lava_effects(obj))
-                obj->in_use = 0;
+                set_obj_in_use(obj, 0);
 
         return TRUE;
     } 
@@ -7654,7 +7579,7 @@ burn_stuff:
     if (marked_in_use)
         for (obj = invent; obj; obj = obj->nobj)
             if (obj_destroyed_in_lava_effects(obj))
-                obj->in_use = 0;
+                set_obj_in_use(obj, 0);
 
     destroy_item(SCROLL_CLASS, AD_FIRE);
     destroy_item(SPBOOK_CLASS, AD_FIRE);
@@ -7666,7 +7591,7 @@ burn_stuff:
 
 /* called each turn when trapped in lava */
 void
-sink_into_lava()
+sink_into_lava(void)
 {
     static const char sink_deeper[] = "You sink deeper into the lava.";
 
@@ -7692,7 +7617,7 @@ sink_into_lava()
             /* can only get here via life-saving; try to get away from lava */
             reset_utrap(TRUE);
             /* levitation or flight have become unblocked, otherwise Tport */
-            if (!Levitation && !Flying)
+            if (!Levitating && !Flying)
                 (void) safe_teleds(TRUE, FALSE);
         } else if (!u.umoved) {
             /* can't fully turn into slime while in lava, but might not
@@ -7711,7 +7636,7 @@ sink_into_lava()
 /* called when something has been done (breaking a boulder, for instance)
    which entails a luck penalty if performed on a sokoban level */
 void
-sokoban_guilt()
+sokoban_guilt(void)
 {
     if (Sokoban) {
         change_luck(-1, TRUE);
@@ -7725,8 +7650,8 @@ sokoban_guilt()
 }
 
 /* called when a trap has been deleted or had its ttyp replaced */
-STATIC_OVL void
-maybe_finish_sokoban()
+static void
+maybe_finish_sokoban(void)
 {
     struct trap *t;
 
@@ -7747,7 +7672,7 @@ maybe_finish_sokoban()
                clear the sokoban_rules flag so that luck penalties for
                things like breaking boulders or jumping will no longer
                be given, and restrictions on diagonal moves are lifted */
-            Sokoban = 0; /* clear gl.level.flags.sokoban_rules */
+            set_levflag_sokoban_rules(&level.flags, 0); /* clear sokoban_rules */
             /*
              * TODO: give some feedback about solving the sokoban puzzle
              * (perhaps say "congratulations" in Japanese?).
@@ -7763,8 +7688,7 @@ maybe_finish_sokoban()
 }
 
 const char*
-get_trap_explanation(trap)
-struct trap* trap;
+get_trap_explanation(struct trap *trap)
 {
     if (!Hallucination && trap->tsubtyp && defsyms[trap_to_defsym(trap->ttyp)].variations >= trap->tsubtyp)
     {
@@ -7777,8 +7701,7 @@ struct trap* trap;
 }
 
 int
-get_shooting_trap_object(trap)
-struct trap* trap;
+get_shooting_trap_object(struct trap *trap)
 {
     if (!trap)
         return 0;
@@ -7799,11 +7722,12 @@ struct trap* trap;
 }
 
 void
-reset_traps(VOID_ARGS)
+reset_traps(void)
 {
     memset((genericptr_t)&launchplace, 0, sizeof(launchplace));
     memset((genericptr_t)&acid_ctx, 0, sizeof(acid_ctx));
     force_mintrap = 0;
+    recursive_mine = FALSE;
 }
 
 /*trap.c*/

@@ -13,7 +13,7 @@
 
 /* generic callback function */
 
-typedef boolean FDECL((*callback_proc), (genericptr_t, genericptr_t));
+typedef boolean (*callback_proc)(genericptr_t, genericptr_t);
 
 /*
  * player_flags
@@ -26,6 +26,17 @@ typedef boolean FDECL((*callback_proc), (genericptr_t, genericptr_t));
 #define clear_hero_inside(r) ((r)->player_flags &= ~REG_HERO_INSIDE)
 #define set_heros_fault(r) ((r)->player_flags &= ~REG_NOT_HEROS)
 #define clear_heros_fault(r) ((r)->player_flags |= REG_NOT_HEROS)
+
+/* Gas cloud lifetime at full strength, before it starts to thin out, when the caller gives none */
+#define GAS_CLOUD_DURATION_DICE 1
+#define GAS_CLOUD_DURATION_DIESIZE 3
+#define GAS_CLOUD_DURATION_PLUS 3
+
+/* Stinking cloud damage per turn added if blessed, subtracted if cursed */
+#define STINKING_CLOUD_BUC_DAMAGE_BONUS 4
+
+/* Stinking cloud targeting range in squares when the object gives none */
+#define STINKING_CLOUD_DEFAULT_RANGE 5
 
 enum region_types {
     REGION_GENERAL = 0, /* Normal region */
@@ -72,7 +83,7 @@ struct region_type_definition {
     boolean sensed_by_touching_around;
     boolean blocks_vision;
     xchar is_light_source;
-    enum region_soundset_types soundset;
+    int32_t /* enum region_soundset_types */ soundset;
     uint64_t rt_flags;
 };
 
@@ -117,7 +128,7 @@ typedef struct nhregion {
     int glyph;       /* Which glyph to use if visible */
     anything arg;    /* Optional user argument (Ex: strength of
                         force field, damage of a fire zone, ...*/
-    enum region_types typ;  /* type of the region, normally indicating visible, audible, and game play effects */
+    int32_t /* enum region_types */ typ;  /* type of the region, normally indicating visible, audible, and game play effects */
     int dmg_dice;
     int dmg_diesize;
     int dmg_plus;

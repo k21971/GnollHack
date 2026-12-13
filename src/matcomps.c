@@ -269,7 +269,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    {SPE_POLYMORPH,
+    {SPE_POLYMORPH_OTHER,
         "Chameleon corpse",
         STRANGE_OBJECT,
         12,
@@ -281,6 +281,43 @@ const struct materialcomponentlist matlists[] =
             },
             NO_MATCOMP,
             NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP
+        }
+    },
+
+    { SPE_POLYMORPH_SELF,
+        "Chameleon corpse, spider silk",
+        STRANGE_OBJECT,
+        8,
+        {
+            {
+                {CORPSE, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
+                {PM_CHAMELEON, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE },
+                "chameleon corpse", 1, MATCOMP_NO_FLAGS
+            },
+            {
+                {THREAD_OF_SPIDER_SILK, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
+                NO_MATCOMP_MONSTER_ALTERNATIVES, NO_DESC, 1, MATCOMP_NO_FLAGS
+            },
+            NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP
+        }
+    },
+
+    { SPE_SHAPE_CHANGE,
+        "Chameleon corpse, 2 spider silk",
+        STRANGE_OBJECT,
+        4,
+        {
+            {
+                {CORPSE, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
+                {PM_CHAMELEON, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE, NOT_APPLICABLE },
+                "chameleon corpse", 1, MATCOMP_NO_FLAGS
+            },
+            {
+                {THREAD_OF_SPIDER_SILK, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
+                NO_MATCOMP_MONSTER_ALTERNATIVES, NO_DESC, 2, MATCOMP_NO_FLAGS
+            },
+            NO_MATCOMP,
+            NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP
         }
     },
 
@@ -798,6 +835,23 @@ const struct materialcomponentlist matlists[] =
             },
             NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP
         } 
+    },
+
+    { SPE_DOMINATE_UNDEAD,
+        "Mandrake, wolfsbane",
+        STRANGE_OBJECT,
+        7,
+        {
+            {
+                {MANDRAKE_ROOT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
+                NO_MATCOMP_MONSTER_ALTERNATIVES, NO_DESC, 1, MATCOMP_NO_FLAGS
+            },
+            {
+                {SPRIG_OF_WOLFSBANE, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
+                NO_MATCOMP_MONSTER_ALTERNATIVES, NO_DESC, 1, MATCOMP_NO_FLAGS
+            },
+            NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP
+        }
     },
 
     { SPE_SPHERE_OF_DOMINATION,
@@ -1375,7 +1429,7 @@ const struct materialcomponentlist matlists[] =
     },
 
     { SPE_SUMMON_PHASE_SPIDER,
-        "3 threads of spider silk, mihtril ore",
+        "3 threads of spider silk, mithril ore",
         STRANGE_OBJECT,
         1,
         {
@@ -1497,6 +1551,19 @@ const struct materialcomponentlist matlists[] =
         {
             {
                 {RUBY, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
+                NO_MATCOMP_MONSTER_ALTERNATIVES, NO_DESC, 1, MATCOMP_NOT_CURSED
+            },
+            NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP
+        }
+    },
+
+    { SPE_UNHOLY_MOUNT,
+        "Obsidian",
+        STRANGE_OBJECT,
+        1,
+        {
+            {
+                {OBSIDIAN, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
                 NO_MATCOMP_MONSTER_ALTERNATIVES, NO_DESC, 1, MATCOMP_NOT_CURSED
             },
             NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP
@@ -1795,7 +1862,7 @@ const struct materialcomponentlist matlists[] =
     50,
         {
             {
-                {NUGGET_OF_SILVER_ORE, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
+                {NUGGET_OF_MITHRIL_ORE, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
                 NO_MATCOMP_MONSTER_ALTERNATIVES, NO_DESC, 1, MATCOMP_NO_FLAGS
             },
             {
@@ -2360,6 +2427,34 @@ const struct materialcomponentlist matlists[] =
         {
             {
                 {AMBER, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
+                NO_MATCOMP_MONSTER_ALTERNATIVES, NO_DESC, 1, MATCOMP_NO_FLAGS
+            },
+            NO_MATCOMP,
+            NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP
+        }
+    },
+
+    { SPE_ASTRAL_VISION,
+        "Ruby",
+        STRANGE_OBJECT,
+        3,
+        {
+            {
+                {RUBY, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
+                NO_MATCOMP_MONSTER_ALTERNATIVES, NO_DESC, 1, MATCOMP_NO_FLAGS
+            },
+            NO_MATCOMP,
+            NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP, NO_MATCOMP
+        }
+    },
+
+    { SPE_TRUE_SEEING,
+        "Pearl",
+        STRANGE_OBJECT,
+        8,
+        {
+            {
+                {PEARL, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT},
                 NO_MATCOMP_MONSTER_ALTERNATIVES, NO_DESC, 1, MATCOMP_NO_FLAGS
             },
             NO_MATCOMP,
@@ -3190,7 +3285,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_CREATE_MINOR_MUMMY,
+    { SPE_RAISE_MINOR_MUMMY,
     "Thread of spider silk",
     STRANGE_OBJECT,
     5,
@@ -3217,7 +3312,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_CREATE_GIANT_MUMMY,
+    { SPE_RAISE_GIANT_MUMMY,
     "Spider silk, bat guano",
     STRANGE_OBJECT,
     2,
@@ -3234,7 +3329,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_RAISE_SKELETON,
+    { SPE_CREATE_SKELETON,
         "Bone",
         STRANGE_OBJECT,
         1,
@@ -3248,7 +3343,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_RAISE_GIANT_SKELETON,
+    { SPE_CREATE_GIANT_SKELETON,
         "2 bones",
         STRANGE_OBJECT,
         1,
@@ -3262,7 +3357,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_RAISE_SKELETON_WARRIOR,
+    { SPE_CREATE_SKELETON_WARRIOR,
         "Bone, human skull",
         STRANGE_OBJECT,
         1,
@@ -3279,7 +3374,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_RAISE_SKELETON_LORD,
+    { SPE_CREATE_SKELETON_LORD,
         "2 bones, human skull, jet stone",
         STRANGE_OBJECT,
         2,
@@ -3300,7 +3395,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_RAISE_SKELETON_KING,
+    { SPE_CREATE_SKELETON_KING,
         "Human skull, black opal",
         STRANGE_OBJECT,
         2,
@@ -3317,7 +3412,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_CREATE_DRACOLICH,
+    { SPE_RAISE_DRACOLICH,
     "Black opal, skull, mandrake root",
     STRANGE_OBJECT,
     2,
@@ -3338,10 +3433,10 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_CREATE_ELDER_DRACOLICH,
+    { SPE_RAISE_ELDER_DRACOLICH,
     "Black opal, 4 skulls, 4 mandrake roots",
     STRANGE_OBJECT,
-    2,
+    1,
         {
             {
                 {BLACK_OPAL, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT, STRANGE_OBJECT}, 
@@ -3376,7 +3471,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_MASS_CREATE_MUMMY,
+    { SPE_MASS_RAISE_MUMMY,
     "Spider silk, sporal powder",
     STRANGE_OBJECT,
     1,
@@ -3393,7 +3488,7 @@ const struct materialcomponentlist matlists[] =
         }
     },
 
-    { SPE_MASS_CREATE_DRACOLICH,
+    { SPE_MASS_RAISE_DRACOLICH,
     "Black opal, 2 skulls, 2 mandrake roots",
     STRANGE_OBJECT,
     1,
@@ -3926,7 +4021,7 @@ void matcomps_init();
 
 /* dummy routine used to force linkage */
 void
-matcomps_init()
+matcomps_init(void)
 {
     return;
 }

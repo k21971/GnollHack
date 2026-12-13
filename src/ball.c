@@ -10,12 +10,11 @@
 
 #include "hack.h"
 
-STATIC_DCL int NDECL(bc_order);
-STATIC_DCL void NDECL(litter);
+static int bc_order(void);
+static void litter(void);
 
 void
-ballrelease(showmsg)
-boolean showmsg;
+ballrelease(boolean showmsg)
 {
     if (carried(uball)) {
         if (showmsg)
@@ -39,7 +38,7 @@ boolean showmsg;
 
 /* ball&chain might hit hero when falling through a trap door */
 void
-ballfall()
+ballfall(void)
 {
     boolean gets_hit;
 
@@ -113,7 +112,7 @@ ballfall()
  *  Should not be called while swallowed except on waterlevel.
  */
 void
-placebc()
+placebc(void)
 {
     if (!uchain || !uball) {
         impossible("Where are your ball and chain?");
@@ -139,7 +138,7 @@ placebc()
 }
 
 void
-unplacebc()
+unplacebc(void)
 {
     if (u.uswallow) {
         if (Is_waterlevel(&u.uz)) {
@@ -165,6 +164,7 @@ unplacebc()
         if (Blind && (u.bc_felt & BC_BALL)) /* drop glyph */
             levl[uball->ox][uball->oy].hero_memory_layers.glyph = u.bglyph;
 
+        maybe_unhide_at(uball->ox, uball->oy);
         newsym(uball->ox, uball->oy);
     }
     debugprint("unplacebc4");
@@ -172,6 +172,7 @@ unplacebc()
     if (Blind && (u.bc_felt & BC_CHAIN)) /* drop glyph */
         levl[uchain->ox][uchain->oy].hero_memory_layers.glyph = u.cglyph;
 
+    maybe_unhide_at(uchain->ox, uchain->oy);
     newsym(uchain->ox, uchain->oy);
     u.bc_felt = 0; /* feel nothing */
 }
@@ -180,8 +181,8 @@ unplacebc()
  *  Return the stacking of the hero's ball & chain.  This assumes that the
  *  hero is being punished.
  */
-STATIC_OVL int
-bc_order()
+static int
+bc_order(void)
 {
     struct obj *obj;
 
@@ -207,8 +208,7 @@ bc_order()
  *  Set up the ball and chain variables so that the ball and chain are "felt".
  */
 void
-set_bc(already_blind)
-int already_blind;
+set_bc(int already_blind)
 {
     int ball_on_floor = !carried(uball);
 
@@ -255,6 +255,10 @@ int already_blind;
 }
 
 /*
+ * Parameters:
+ *   ballx, bally, chainx, chainy: only matter !before
+ */
+/*
  *  move_bc()
  *
  *  Move the ball and chain.  This is called twice for every move.  The first
@@ -265,9 +269,7 @@ int already_blind;
  *  Should not be called while swallowed.
  */
 void
-move_bc(before, control, ballx, bally, chainx, chainy)
-int before, control;
-xchar ballx, bally, chainx, chainy; /* only matter !before */
+move_bc(int before, int control, xchar ballx, xchar bally, xchar chainx, xchar chainy)
 {
     if (!uchain || !uball)
         return;
@@ -387,10 +389,12 @@ xchar ballx, bally, chainx, chainy; /* only matter !before */
             }
 
             remove_object(uchain);
+            maybe_unhide_at(uchain->ox, uchain->oy);
             newsym(uchain->ox, uchain->oy);
             if (!carried(uball))
             {
                 remove_object(uball);
+                maybe_unhide_at(uball->ox, uball->oy);
                 newsym(uball->ox, uball->oy);
             }
         }
@@ -450,13 +454,7 @@ xchar ballx, bally, chainx, chainy; /* only matter !before */
  * and chain.
  */
 boolean
-drag_ball(x, y, bc_control, ballx, bally, chainx, chainy, cause_delay,
-          allow_drag)
-xchar x, y;
-int *bc_control;
-xchar *ballx, *bally, *chainx, *chainy;
-boolean *cause_delay;
-boolean allow_drag;
+drag_ball(xchar x, xchar y, int *bc_control, xchar *ballx, xchar *bally, xchar *chainx, xchar *chainy, boolean *cause_delay, boolean allow_drag)
 {
     if (!uball || !uchain)
         return FALSE;
@@ -669,7 +667,7 @@ boolean allow_drag;
              || levl[uball->ox][uball->oy].typ == POOL))
         || ((t = t_at(uchain->ox, uchain->oy))
             && (is_pit(t->ttyp) || is_hole(t->ttyp)))) {
-        if (Levitation) {
+        if (Levitating) {
             You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "a tug from the iron ball.");
             if (t)
                 t->tseen = 1;
@@ -765,8 +763,7 @@ boolean allow_drag;
  *  Should not be called while swallowed.
  */
 void
-drop_ball(x, y)
-xchar x, y;
+drop_ball(xchar x, xchar y)
 {
     if (Blind) {
         /* get the order */
@@ -776,7 +773,7 @@ xchar x, y;
     }
 
     if (x != u.ux || y != u.uy) {
-        STATIC_VAR const char *pullmsg = "The ball pulls you out of the %s!";
+        static const char *pullmsg = "The ball pulls you out of the %s!";
         struct trap *t;
         int64_t side;
 
@@ -814,7 +811,7 @@ xchar x, y;
 
         u.ux0 = u.ux;
         u.uy0 = u.uy;
-        if (!Levitation && !MON_AT(x, y) && !u.utrap
+        if (!Levitating && !MON_AT(x, y) && !u.utrap
             && (is_pool(x, y)
                 || ((t = t_at(x, y))
                     && (is_pit(t->ttyp)
@@ -848,8 +845,8 @@ xchar x, y;
 }
 
 /* ball&chain cause hero to randomly lose stuff from inventory */
-STATIC_OVL void
-litter()
+static void
+litter(void)
 {
     struct obj *otmp, *nextobj = 0;
     int capacity = weight_cap();
@@ -869,7 +866,7 @@ litter()
 }
 
 void
-drag_down()
+drag_down(void)
 {
     boolean forward;
     uchar dragchance = 3;
@@ -916,7 +913,7 @@ drag_down()
 }
 
 void
-bc_sanity_check()
+bc_sanity_check(void)
 {
     int otyp;
     unsigned save_nameknown;

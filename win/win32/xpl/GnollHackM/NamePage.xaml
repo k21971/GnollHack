@@ -1,20 +1,21 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+<gnh:CustomModalPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" 
-             xmlns:gnollhackclient="clr-namespace:GnollHackM" xmlns:controls="clr-namespace:GnollHackM"
+             xmlns:gnh="clr-namespace:GnollHackM"
+             xmlns:controls="clr-namespace:GnollHackM"
              Appearing="ContentPage_Appearing"
              Disappearing="ContentPage_Disappearing"
              BackgroundColor="Black"
              x:Class="GnollHackM.NamePage">
     
         <Grid x:Name="RootGrid">
-            <gnollhackclient:BackgroundView x:Name="bkgView" BackgroundStyle="Automatic" BackgroundBitmap="AutoMenuBackground" BorderStyle="Simple" HorizontalOptions="Fill" VerticalOptions="Fill"/>
+            <gnh:BackgroundView x:Name="bkgView" BackgroundStyle="Automatic" BackgroundBitmap="AutoMenuBackground" BorderStyle="Simple" HorizontalOptions="Fill" VerticalOptions="Fill"/>
             <StackLayout x:Name="mainStack" Spacing="6" Padding="10">
                 <Label x:Name="WhatNameLabel" Text="What is your name?" FontFamily="Diablo" FontSize="19" Margin="0,10,0,30" TextColor="Black" HorizontalTextAlignment="Center"
                     HorizontalOptions="Center" />
                 <Entry x:Name="eName" WidthRequest="320" HorizontalOptions="Center" HorizontalTextAlignment="Center" PlaceholderColor="Gray" Placeholder="Enter your name here" FontSize="20" FontFamily="Underwood" TextColor="Black" BackgroundColor="#20404040"
                        Keyboard="Plain" Completed="eName_Completed" />
-                <Label Text="Name can contain only letters, numbers, and underscores.&#x0a;Its length must be 1–31 characters." FontSize="Small" FontAttributes="Italic"
+                <Label Text="Name can contain only letters, numbers, and underscores.&#x0a;Its length must be 1–31 characters." FontSize="14" FontAttributes="Italic"
                        HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="Gray" />
                 <Label x:Name="lblError" HorizontalOptions="Center" Text="" />
                 <Grid x:Name="MenuCloseGrid" BackgroundColor="Transparent" HorizontalOptions="Center" ColumnSpacing="6" >
@@ -35,4 +36,4 @@
             </StackLayout>
         </Grid>
     
-</ContentPage>
+</gnh:CustomModalPage>

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Android.App;
 using Android.Content.PM;
 using Android.Runtime;
@@ -79,7 +79,7 @@ namespace GnollHackX.Droid
 
             Platform.Init(this, savedInstanceState);
             global::Xamarin.Forms.Forms.Init(this, savedInstanceState);
-            GHApp.InitializeGC();
+            AppUtils.InitializeGC();
             FmodService.AndroidInit(this);
 
             MainActivity.StaticAssets = this.Assets;

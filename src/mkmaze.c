@@ -13,24 +13,24 @@
 extern lev_region *lregions;
 extern int num_lregions;
 /* for preserving the insect legs when wallifying baalz level */
-STATIC_VAR lev_region bughack = { {COLNO, ROWNO, 0, 0}, {COLNO, ROWNO, 0, 0} };
+static lev_region bughack = { {COLNO, ROWNO, 0, 0}, {COLNO, ROWNO, 0, 0} };
 
-STATIC_DCL int FDECL(iswall, (int, int));
-STATIC_DCL int FDECL(iswall_or_stone, (int, int));
-STATIC_DCL boolean FDECL(is_solid, (int, int));
-STATIC_DCL int FDECL(extend_spine, (int[3][3], int, int, int));
-STATIC_DCL boolean FDECL(okay, (int, int, int));
-STATIC_DCL void FDECL(maze0xy, (coord *));
-STATIC_DCL boolean FDECL(put_lregion_here, (XCHAR_P, XCHAR_P, XCHAR_P,
-                                            XCHAR_P, XCHAR_P, XCHAR_P,
-                                            XCHAR_P, BOOLEAN_P, d_level *));
-STATIC_DCL void NDECL(baalz_fixup);
-STATIC_DCL void NDECL(setup_waterlevel);
-STATIC_DCL void NDECL(unsetup_waterlevel);
-STATIC_DCL void FDECL(check_ransacked, (char *));
-STATIC_DCL void FDECL(migr_booty_item, (int, const char *));
-STATIC_DCL void FDECL(migrate_orc, (struct monst *, uint64_t));
-STATIC_DCL void NDECL(stolen_booty);
+static int iswall(int, int);
+static int iswall_or_stone(int, int);
+static boolean is_solid(int, int);
+static int extend_spine(int[3][3], int, int, int);
+static boolean okay(int, int, int);
+static void maze0xy(coord *);
+static boolean put_lregion_here(xchar, xchar, xchar,
+                                            xchar, xchar, xchar,
+                                            xchar, boolean, d_level *);
+static void baalz_fixup(void);
+static void setup_waterlevel(void);
+static void unsetup_waterlevel(void);
+static void check_ransacked(char *);
+static void migr_booty_item(int, const char *);
+static void migrate_orc(struct monst *, uint64_t);
+static void stolen_booty(void);
 
 /* adjust a coordinate one step in the specified direction */
 #define mz_move(X, Y, dir) \
@@ -44,9 +44,8 @@ STATIC_DCL void NDECL(stolen_booty);
         }                                                        \
     } while (0)
 
-STATIC_OVL int
-iswall(x, y)
-int x, y;
+static int
+iswall(int x, int y)
 {
     int type;
 
@@ -57,9 +56,8 @@ int x, y;
             || type == SDOOR || type == IRONBARS);
 }
 
-STATIC_OVL int
-iswall_or_stone(x, y)
-int x, y;
+static int
+iswall_or_stone(int x, int y)
 {
     /* out of bounds = stone */
     if (!isok(x, y))
@@ -69,9 +67,8 @@ int x, y;
 }
 
 /* return TRUE if out of bounds, wall or rock */
-STATIC_OVL boolean
-is_solid(x, y)
-int x, y;
+static boolean
+is_solid(int x, int y)
 {
     return (boolean) (!isok(x, y) || IS_STWALL(levl[x][y].typ));
 }
@@ -94,10 +91,8 @@ int x, y;
  *              W x W           This would extend a spine from x down.
  *              . W W
  */
-STATIC_OVL int
-extend_spine(locale, wall_there, dx, dy)
-int locale[3][3];
-int wall_there, dx, dy;
+static int
+extend_spine(int locale[3][3], int wall_there, int dx, int dy)
 {
     int spine, nx, ny;
 
@@ -129,8 +124,7 @@ int wall_there, dx, dy;
 
 /* Remove walls totally surrounded by stone */
 void
-wall_cleanup(x1, y1, x2, y2)
-int x1, y1, x2, y2;
+wall_cleanup(int x1, int y1, int x2, int y2)
 {
     uchar type;
     int x, y;
@@ -171,13 +165,12 @@ int x1, y1, x2, y2;
 
 /* Correct wall types so they extend and connect to each other */
 void
-fix_wall_spines(x1, y1, x2, y2)
-int x1, y1, x2, y2;
+fix_wall_spines(int x1, int y1, int x2, int y2)
 {
     uchar type;
     int x, y;
     struct rm *lev;
-    int FDECL((*loc_f), (int, int));
+    int (*loc_f)(int, int);
     int bits;
     int locale[3][3]; /* rock or wall status surrounding positions */
 
@@ -236,17 +229,14 @@ int x1, y1, x2, y2;
 }
 
 void
-wallification(x1, y1, x2, y2)
-int x1, y1, x2, y2;
+wallification(int x1, int y1, int x2, int y2)
 {
     wall_cleanup(x1, y1, x2, y2);
     fix_wall_spines(x1, y1, x2, y2);
 }
 
-STATIC_OVL boolean
-okay(x, y, dir)
-int x, y;
-int dir;
+static boolean
+okay(int x, int y, int dir)
 {
     mz_move(x, y, dir);
     mz_move(x, y, dir);
@@ -257,9 +247,8 @@ int dir;
 }
 
 /* find random starting point for maze generation */
-STATIC_OVL void
-maze0xy(cc)
-coord *cc;
+static void
+maze0xy(coord *cc)
 {
     cc->x = 3 + 2 * rn2((x_maze_max >> 1) - 1);
     cc->y = 3 + 2 * rn2((y_maze_max >> 1) - 1);
@@ -273,13 +262,11 @@ coord *cc;
  *      NOT (pos is corridor and a maze level OR pos is a room OR pos is air)
  */
 boolean
-bad_location(x, y, lx, ly, hx, hy)
-xchar x, y;
-xchar lx, ly, hx, hy;
+bad_location(xchar x, xchar y, xchar lx, xchar ly, xchar hx, xchar hy)
 {
     return (boolean) (occupied(x, y)
                       || within_bounded_area(x, y, lx, ly, hx, hy)
-                      || !((levl[x][y].typ == CORR && level.flags.is_maze_lev)
+                      || !((levl[x][y].typ == CORR && is_levflag_is_maze_lev(&level.flags))
                            || levl[x][y].typ == ROOM
                            || levl[x][y].typ == GRASS
                            || levl[x][y].typ == GROUND
@@ -289,11 +276,7 @@ xchar lx, ly, hx, hy;
 /* pick a location in area (lx, ly, hx, hy) but not in (nlx, nly, nhx, nhy)
    and place something (based on rtype) in that region */
 void
-place_lregion(lx, ly, hx, hy, nlx, nly, nhx, nhy, rtype, lev)
-xchar lx, ly, hx, hy;
-xchar nlx, nly, nhx, nhy;
-xchar rtype;
-d_level *lev;
+place_lregion(xchar lx, xchar ly, xchar hx, xchar hy, xchar nlx, xchar nly, xchar nhx, xchar nhy, xchar rtype, d_level *lev)
 {
     int trycnt;
     boolean oneshot;
@@ -332,16 +315,12 @@ d_level *lev;
             if (put_lregion_here(x, y, nlx, nly, nhx, nhy, rtype, TRUE, lev))
                 return;
 
-    impossible("Couldn't place lregion type %d!", rtype);
+    s_level* slev = Is_special(&u.uz);
+    impossible("Couldn't place lregion type %d! (lx=%d,ly=%d,hx=%d,hy=%d,nlx=%d,nly=%d,nhx=%d,nhy=%d,dnum=%d,dlevel=%d,dname=%s,lname=%s)", rtype, lx, ly, hx, hy, nlx, nly, nhx, nhy, u.uz.dnum, u.uz.dlevel, dungeons[u.uz.dnum].dname, slev ? slev->name : "normal");
 }
 
-STATIC_OVL boolean
-put_lregion_here(x, y, nlx, nly, nhx, nhy, rtype, oneshot, lev)
-xchar x, y;
-xchar nlx, nly, nhx, nhy;
-xchar rtype;
-boolean oneshot;
-d_level *lev;
+static boolean
+put_lregion_here(xchar x, xchar y, xchar nlx, xchar nly, xchar nhx, xchar nhy, xchar rtype, boolean oneshot, d_level *lev)
 {
     struct monst *mtmp;
 
@@ -397,8 +376,8 @@ d_level *lev;
 /* fix up Baalzebub's lair, which depicts a level-sized beetle;
    its legs are walls within solid rock--regular wallification
    classifies them as superfluous and gets rid of them */
-STATIC_OVL void
-baalz_fixup()
+static void
+baalz_fixup(void)
 {
     struct monst *mtmp;
     int x, y, lastx, lasty;
@@ -410,7 +389,7 @@ baalz_fixup()
      * 'lastx - 1' and 'lasty - 1' for ending don't-clean column and row)
      * and the interior is protected against that (in wall_cleanup()).
      *
-     * Assumes level.flags.corrmaze is True, otherwise the bug legs will
+     * Assumes is_levflag_corrmaze(&level.flags) is True, otherwise the bug legs will
      * have already been "cleaned" away by general wallification.
      */
 
@@ -482,11 +461,11 @@ baalz_fixup()
     bughack.inarea.y2 = bughack.delarea.y2 = 0;
 }
 
-STATIC_VAR boolean was_waterlevel; /* ugh... this shouldn't be needed */
+static boolean was_waterlevel; /* ugh... this shouldn't be needed */
 
 /* this is special stuff that the level compiler cannot (yet) handle */
 void
-fixup_special()
+fixup_special(void)
 {
     lev_region *r = lregions;
     struct d_level lev;
@@ -500,7 +479,7 @@ fixup_special()
         unsetup_waterlevel();
     }
     if (Is_waterlevel(&u.uz) || Is_airlevel(&u.uz)) {
-        level.flags.hero_memory = 0;
+        set_levflag_hero_memory(&level.flags, 0);
         was_waterlevel = TRUE;
         /* water level is an odd beast - it has to be set up
            before calling place_lregions etc. */
@@ -625,7 +604,8 @@ fixup_special()
         /* using an unfilled morgue for rm id */
         croom = search_special(MORGUE);
         /* avoid inappropriate morgue-related messages */
-        level.flags.graveyard = level.flags.has_morgue = 0;
+        set_levflag_graveyard(&level.flags, 0);
+        set_levflag_has_morgue(&level.flags, 0);
         croom->rtype = OROOM; /* perhaps it should be set to VAULT? */
         /* stock the main vault */
         for (x = croom->lx; x <= croom->hx; x++)
@@ -636,9 +616,9 @@ fixup_special()
             }
     } else if (Role_if(PM_PRIEST) && In_quest(&u.uz)) {
         /* less chance for undead corpses (lured from lower morgues) */
-        level.flags.graveyard = 1;
+        set_levflag_graveyard(&level.flags, 1);
     } else if (Is_stronghold(&u.uz)) {
-        level.flags.graveyard = 1;
+        set_levflag_graveyard(&level.flags, 1);
     } else if (Is_sanctum(&u.uz)) {
         croom = search_special(TEMPLE);
 
@@ -657,20 +637,17 @@ fixup_special()
 }
 
 void
-check_ransacked(s)
-char *s;
+check_ransacked(char *s)
 {
     /* this kludge only works as long as orctown is minetn-1 */
     ransacked = (u.uz.dnum == mines_dnum && !strcmp(s, "minetn-1"));
 }
 
 #define ORC_LEADER 1
-STATIC_VAR const char *orcfruit[] = { "paddle cactus", "dwarven root" };
+static const char *orcfruit[] = { "paddle cactus", "dwarven root" };
 
 void
-migrate_orc(mtmp, mflags)
-struct monst *mtmp;
-uint64_t mflags;
+migrate_orc(struct monst *mtmp, uint64_t mflags)
 {
     int nlev, max_depth, cur_depth;
     d_level dest;
@@ -701,8 +678,7 @@ uint64_t mflags;
 }
 
 void
-shiny_orc_stuff(mtmp)
-struct monst *mtmp;
+shiny_orc_stuff(struct monst *mtmp)
 {
     int gemprob, goldprob, otyp;
     struct obj *otmp;
@@ -734,9 +710,7 @@ struct monst *mtmp;
     }
 }
 void
-migr_booty_item(otyp, gang)
-int otyp;
-const char *gang;
+migr_booty_item(int otyp, const char *gang)
 {
     struct obj *otmp;
 
@@ -755,7 +729,7 @@ const char *gang;
 }
 
 void
-stolen_booty(VOID_ARGS)
+stolen_booty(void)
 {
     char *gang, gang_name[BUFSZ];
     char lootlabel[BUFSZ * 2] = "";
@@ -804,7 +778,7 @@ stolen_booty(VOID_ARGS)
     mtmp = makemon(&mons[PM_ORC_CAPTAIN], 0, 0, MM_NONAME | MM_ANGRY);
     if (mtmp) {
         mtmp = christen_monst(mtmp, gang);
-        mtmp->u_know_mname = TRUE; /* Not realistic, but let's do it */
+        set_mon_u_know_mname(mtmp, TRUE); /* Not realistic, but let's do it */
         shiny_orc_stuff(mtmp);
         migrate_orc(mtmp, ORC_LEADER);
     }
@@ -826,7 +800,7 @@ stolen_booty(VOID_ARGS)
             if (mtmp->data != &mons[PM_ORC_CAPTAIN] && !(has_enpc(mtmp) && has_mname(mtmp)))
             {
                 mtmp = christen_orc(mtmp, gang, "");
-                mtmp->u_know_mname = TRUE; /* Not realistic, but let's do it */
+                set_mon_u_know_mname(mtmp, TRUE); /* Not realistic, but let's do it */
             }
         }
     }
@@ -852,7 +826,7 @@ stolen_booty(VOID_ARGS)
 #undef ORC_LEADER
 
 void
-maze_init(VOID_ARGS)
+maze_init(void)
 {
     x_maze_max = COLNO - 1;
     if (x_maze_max % 2)
@@ -864,16 +838,14 @@ maze_init(VOID_ARGS)
 }
 
 boolean
-maze_inbounds(x, y)
-int x, y;
+maze_inbounds(int x, int y)
 {
     return (x >= 2 && y >= 2
             && x < x_maze_max && y < y_maze_max && isok(x, y));
 }
 
 void
-maze_remove_deadends(typ)
-xchar typ;
+maze_remove_deadends(xchar typ)
 {
     char dirok[4];
     int x, y, dir, idx, idx2, dx, dy, dx2, dy2;
@@ -925,9 +897,7 @@ xchar typ;
  * TODO: rewrite walkfrom so it works on temp space, not levl
  */
 void
-create_maze(corrwid, wallthick)
-int corrwid;
-int wallthick;
+create_maze(int corrwid, int wallthick)
 {
     int x,y;
     coord mm;
@@ -951,7 +921,7 @@ int wallthick;
     rdx = (x_maze_max / scale);
     rdy = (y_maze_max / scale);
 
-    if (level.flags.corrmaze)
+    if (is_levflag_corrmaze(&level.flags))
         for (x = 2; x < (rdx * 2); x++)
             for (y = 2; y < (rdy * 2); y++)
             {
@@ -985,7 +955,7 @@ int wallthick;
     walkfrom((int) mm.x, (int) mm.y, 0);
 
     if (!rn2(5))
-        maze_remove_deadends((level.flags.corrmaze) ? CORR : ROOM);
+        maze_remove_deadends((is_levflag_corrmaze(&level.flags)) ? CORR : ROOM);
 
     /* restore bounds */
     x_maze_max = tmp_xmax;
@@ -1033,8 +1003,7 @@ int wallthick;
 
 
 void
-makemaz(s)
-const char *s;
+makemaz(const char *s)
 {
     int x, y;
     char protofile[20];
@@ -1136,8 +1105,8 @@ const char *s;
         impossible("Couldn't load \"%s\" - making a maze.", protofile);
     }
 
-    level.flags.is_maze_lev = TRUE;
-    level.flags.corrmaze = !rn2(3);
+    set_levflag_is_maze_lev(&level.flags, TRUE);
+    set_levflag_corrmaze(&level.flags, !rn2(3));
 
     if (!Invocation_lev(&u.uz) && Inhell && rn2(2))
     {
@@ -1150,7 +1119,7 @@ const char *s;
         create_maze(1,1);
     }
 
-    if (!level.flags.corrmaze)
+    if (!is_levflag_corrmaze(&level.flags))
         wallification(2, 2, x_maze_max, y_maze_max);
 
     mazexy(&mm);
@@ -1255,9 +1224,7 @@ const char *s;
  * that is totally safe.
  */
 void
-walkfrom(x, y, typ)
-int x, y;
-schar typ;
+walkfrom(int x, int y, schar typ)
 {
 #define CELLS (ROWNO * COLNO) / 4            /* a maze cell is 4 squares */
     char mazex[CELLS + 1], mazey[CELLS + 1]; /* char's are OK */
@@ -1265,7 +1232,7 @@ schar typ;
     int dirs[4];
 
     if (!typ) {
-        if (level.flags.corrmaze)
+        if (is_levflag_corrmaze(&level.flags))
             typ = CORR;
         else
             typ = ROOM;
@@ -1305,15 +1272,13 @@ schar typ;
 #else /* !MICRO */
 
 void
-walkfrom(x, y, typ)
-int x, y;
-schar typ;
+walkfrom(int x, int y, schar typ)
 {
     int q, a, dir;
     int dirs[4];
 
     if (!typ) {
-        if (level.flags.corrmaze)
+        if (is_levflag_corrmaze(&level.flags))
             typ = CORR;
         else
             typ = ROOM;
@@ -1356,8 +1321,7 @@ schar typ;
 /* find random point in generated corridors,
    so we don't create items in moats, bunkers, or walls */
 void
-mazexy(cc)
-coord *cc;
+mazexy(coord *cc)
 {
     int cpt = 0;
 
@@ -1367,7 +1331,7 @@ coord *cc;
         cpt++;
     } while (cpt < 100
              && levl[cc->x][cc->y].typ
-                    != (level.flags.corrmaze ? CORR : ROOM));
+                    != (is_levflag_corrmaze(&level.flags) ? CORR : ROOM));
     if (cpt >= 100) {
         int x, y;
 
@@ -1377,7 +1341,7 @@ coord *cc;
                 cc->x = x;
                 cc->y = y;
                 if (levl[cc->x][cc->y].typ
-                    == (level.flags.corrmaze ? CORR : ROOM))
+                    == (is_levflag_corrmaze(&level.flags) ? CORR : ROOM))
                     return;
             }
         panic("mazexy: can't find a place!");
@@ -1396,7 +1360,7 @@ coord *cc;
  * that provides a window of abuse for wallified special levels
  */
 void
-bound_digging()
+bound_digging(void)
 {
     int x, y;
     unsigned typ;
@@ -1419,7 +1383,7 @@ bound_digging()
             }
         }
     }
-    xmin -= (nonwall || !level.flags.is_maze_lev) ? 2 : 1;
+    xmin -= (nonwall || !is_levflag_is_maze_lev(&level.flags)) ? 2 : 1;
     if (xmin < 0)
         xmin = 0;
 
@@ -1435,7 +1399,7 @@ bound_digging()
             }
         }
     }
-    xmax += (nonwall || !level.flags.is_maze_lev) ? 2 : 1;
+    xmax += (nonwall || !is_levflag_is_maze_lev(&level.flags)) ? 2 : 1;
     if (xmax >= COLNO)
         xmax = COLNO - 1;
 
@@ -1451,7 +1415,7 @@ bound_digging()
             }
         }
     }
-    ymin -= (nonwall || !level.flags.is_maze_lev) ? 2 : 1;
+    ymin -= (nonwall || !is_levflag_is_maze_lev(&level.flags)) ? 2 : 1;
 
     found = nonwall = FALSE;
     for (ymax = ROWNO - 1; !found && ymax >= 0; ymax--) {
@@ -1465,7 +1429,7 @@ bound_digging()
             }
         }
     }
-    ymax += (nonwall || !level.flags.is_maze_lev) ? 2 : 1;
+    ymax += (nonwall || !is_levflag_is_maze_lev(&level.flags)) ? 2 : 1;
 
     for (x = 0; x < COLNO; x++)
         for (y = 0; y < ROWNO; y++)
@@ -1480,11 +1444,7 @@ bound_digging()
 }
 
 void
-mkportal(x, y, todnum, todlevel, subtyp, portal_flags, seen)
-xchar x, y, todnum, todlevel;
-uchar subtyp;
-uint64_t portal_flags;
-boolean seen;
+mkportal(xchar x, xchar y, xchar todnum, xchar todlevel, uchar subtyp, uint64_t portal_flags, boolean seen)
 {
     /* a portal "trap" must be matched by a
        portal in the destination dungeon/dlevel */
@@ -1505,7 +1465,7 @@ boolean seen;
 }
 
 void
-fumaroles()
+fumaroles(void)
 {
     xchar n;
     boolean snd = FALSE, loud = FALSE;
@@ -1515,7 +1475,7 @@ fumaroles()
         xchar y = rn1(ROWNO - 4, 3);
 
         if (levl[x][y].typ == LAVAPOOL) {
-            NhRegion *r = create_gas_cloud(x, y, REGION_POISON_GAS, 4 + rn2(5), 2, 6, 5);
+            NhRegion *r = create_gas_cloud(x, y, REGION_POISON_GAS, 4 + rn2(5), 0, 0, 0, 2, 6, 5);
 
             clear_heros_fault(r);
             snd = TRUE;
@@ -1534,24 +1494,25 @@ fumaroles()
  * other source files, but they are all so nicely encapsulated here.
  */
 
-STATIC_VAR struct bubble *bbubbles, *ebubbles;
+static struct bubble *bbubbles, *ebubbles;
 
-STATIC_VAR struct trap *wportal;
-STATIC_VAR int xmin, ymin, xmax, ymax; /* level boundaries */
+static struct trap *wportal;
+static int xmin, ymin, xmax, ymax; /* level boundaries */
 /* bubble movement boundaries */
 #define bxmin (xmin + 1)
 #define bymin (ymin + 1)
 #define bxmax (xmax - 1)
 #define bymax (ymax - 1)
 
-STATIC_DCL void NDECL(set_wportal);
-STATIC_DCL void FDECL(mk_bubble, (int, int, int));
-STATIC_DCL void FDECL(mv_bubble, (struct bubble *, int, int, BOOLEAN_P));
+static void set_wportal(void);
+static void mk_bubble(int, int, int);
+static void mv_bubble(struct bubble *, int, int, boolean);
+
+static boolean bubbles_up = FALSE;
 
 void
-movebubbles()
+movebubbles(void)
 {
-    static boolean up;
     struct bubble *b;
     int x, y, i, j;
     struct trap *btrap;
@@ -1577,7 +1538,7 @@ movebubbles()
          * Pick up everything inside of a bubble then fill all bubble
          * locations.
          */
-        for (b = up ? bbubbles : ebubbles; b; b = up ? b->next : b->prev) 
+        for (b = bubbles_up ? bbubbles : ebubbles; b; b = bubbles_up ? b->next : b->prev)
         {
             if (b->cons)
             {
@@ -1627,6 +1588,7 @@ movebubbles()
                             cons->next = b->cons;
                             b->cons = cons;
 
+                            debugprint_pos();
                             if (mon->wormno)
                                 remove_worm(mon);
                             else
@@ -1680,8 +1642,9 @@ movebubbles()
      * all the junk that changes owners when bubbles overlap
      * would eventually end up in the last bubble in the chain.
      */
-    up = !up;
-    for (b = up ? bbubbles : ebubbles; b; b = up ? b->next : b->prev) {
+    bubbles_up = !bubbles_up;
+    for (b = bubbles_up ? bbubbles : ebubbles; b; b = bubbles_up ? b->next : b->prev)
+    {
         int rx = rn2(3), ry = rn2(3);
 
         mv_bubble(b, b->dx + 1 - (!b->dx ? rx : (rx ? 1 : 0)),
@@ -1697,7 +1660,7 @@ movebubbles()
 
 /* when moving in water, possibly (1 in 3) alter the intended destination */
 void
-water_friction()
+water_friction(void)
 {
     int x, y, dx, dy;
     boolean eff = FALSE;
@@ -1731,8 +1694,7 @@ water_friction()
 }
 
 void
-save_waterlevel(fd, mode)
-int fd, mode;
+save_waterlevel(int fd, int mode)
 {
     struct bubble *b;
 
@@ -1756,16 +1718,16 @@ int fd, mode;
 }
 
 void
-reset_waterlevel(VOID_ARGS)
+reset_waterlevel(void)
 {
     xmin = ymin = xmax = ymax = 0;
+    bubbles_up = FALSE;
     unsetup_waterlevel();
 }
 
 
 void
-restore_waterlevel(fd)
-int fd;
+restore_waterlevel(int fd)
 {
     struct bubble *b = (struct bubble *) 0, *btmp;
     int i, n;
@@ -1807,8 +1769,7 @@ int fd;
 }
 
 const char *
-waterbody_name(x, y)
-xchar x, y;
+waterbody_name(xchar x, xchar y)
 {
     struct rm *lev;
     schar ltyp;
@@ -1836,8 +1797,8 @@ xchar x, y;
     return hliquid("water");
 }
 
-STATIC_OVL void
-set_wportal()
+static void
+set_wportal(void)
 {
     /* there better be only one magic portal on water level... */
     for (wportal = ftrap; wportal; wportal = wportal->ntrap)
@@ -1846,8 +1807,8 @@ set_wportal()
     impossible("set_wportal(): no portal!");
 }
 
-STATIC_OVL void
-setup_waterlevel()
+static void
+setup_waterlevel(void)
 {
     int x, y;
     int xskip, yskip;
@@ -1882,8 +1843,8 @@ setup_waterlevel()
             mk_bubble(x, y, rn2(7));
 }
 
-STATIC_OVL void
-unsetup_waterlevel()
+static void
+unsetup_waterlevel(void)
 {
     struct bubble *b, *bb;
 
@@ -1896,9 +1857,8 @@ unsetup_waterlevel()
     bbubbles = ebubbles = (struct bubble *) 0;
 }
 
-STATIC_OVL void
-mk_bubble(x, y, n)
-int x, y, n;
+static void
+mk_bubble(int x, int y, int n)
 {
     /*
      * These bit masks make visually pleasing bubbles on a normal aspect
@@ -1960,11 +1920,8 @@ int x, y, n;
  * in the immediate neighborhood of one, he/she may get sucked inside.
  * This property also makes leaving a bubble slightly difficult.
  */
-STATIC_OVL void
-mv_bubble(b, dx, dy, ini)
-struct bubble *b;
-int dx, dy;
-boolean ini;
+static void
+mv_bubble(struct bubble *b, int dx, int dy, boolean ini)
 {
     int x, y, i, j, colli = 0;
     struct container *cons, *ctemp;
@@ -2031,12 +1988,12 @@ boolean ini;
                 if (Is_waterlevel(&u.uz)) {
                     levl[x][y].typ = AIR;
                     levl[x][y].subtyp = 0;
-                    levl[x][y].lit = 1;
+                    set_levl_lit(&levl[x][y], 1);
                     unblock_point(x, y);
                 } else if (Is_airlevel(&u.uz)) {
                     levl[x][y].typ = CLOUD;
                     levl[x][y].subtyp = 0;
-                    levl[x][y].lit = 1;
+                    set_levl_lit(&levl[x][y], 1);
                     block_point(x, y);
                 }
             }
@@ -2072,6 +2029,14 @@ boolean ini;
                 /* change u.ux0 and u.uy0? */
                 u.ux = cons->x;
                 u.uy = cons->y;
+                /* ridden steed always shares hero's location; the steed is
+                   in fmon but off the map, so it is never picked up as a
+                   CONS_MON and must be moved along with the hero here */
+                if (u.usteed)
+                {
+                    u.usteed->mx = u.ux;
+                    u.usteed->my = u.uy;
+                }
                 newsym(ux0, uy0); /* clean up old position */
 
                 if (MON_AT(cons->x, cons->y)) {

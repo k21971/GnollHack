@@ -8,8 +8,7 @@
 #include "hack.h"
 
 void
-newemin(mtmp)
-struct monst *mtmp;
+newemin(struct monst *mtmp)
 {
     if (!mtmp->mextra)
         mtmp->mextra = newmextra();
@@ -21,21 +20,23 @@ struct monst *mtmp;
 }
 
 void
-free_emin(mtmp)
-struct monst *mtmp;
+free_emin(struct monst *mtmp)
 {
     if (has_emin(mtmp)) 
     {
         free((genericptr_t) EMIN(mtmp));
         EMIN(mtmp) = (struct emin *) 0;
     }
-    mtmp->isminion = 0;
+    set_mon_isminion(mtmp, 0);
 }
 
+/*
+ * Parameters:
+ *   spotted: seen|sensed vs all
+ */
 /* count the number of monsters on the level */
 int
-monster_census(spotted)
-boolean spotted; /* seen|sensed vs all */
+monster_census(boolean spotted)
 {
     struct monst *mtmp;
     int count = 0;
@@ -52,8 +53,7 @@ boolean spotted; /* seen|sensed vs all */
 
 /* mon summons a monster */
 int
-msummon(mon)
-struct monst *mon;
+msummon(struct monst *mon)
 {
     struct permonst *ptr;
     int dtype = NON_PM, cnt = 0, result = 0, census;
@@ -72,8 +72,8 @@ struct monst *mon;
             return 0;
         }
 
-        atyp = mon->ispriest ? EPRI(mon)->shralign
-                             : mon->isminion ? EMIN(mon)->min_align
+        atyp = is_mon_ispriest(mon) ? EPRI(mon)->shralign
+                             : is_mon_isminion(mon) ? EMIN(mon)->min_align
                                              : (ptr->maligntyp == A_NONE)
                                                    ? A_NONE
                                                    : sgn(ptr->maligntyp);
@@ -203,7 +203,7 @@ struct monst *mon;
             /* an angel's alignment should match the summoner */
             //if (dtype == PM_ANGEL)
             //{
-            //    mtmp->isminion = 1;
+            //    set_mon_isminion(mtmp, 1);
             //    EMIN(mtmp)->min_align = atyp;
             //    /* renegade if same alignment but not peaceful
             //       or peaceful but different alignment */
@@ -233,8 +233,7 @@ struct monst *mon;
 
 /* Yeenaghu summons gnolls */
 int
-yeenaghu_gnoll_summon(summoner)
-struct monst* summoner;
+yeenaghu_gnoll_summon(struct monst *summoner)
 {
     pline_ex(ATR_NONE, CLR_MSG_SPELL, "%s summons some gnolls!", Monnam(summoner));
 
@@ -338,8 +337,7 @@ struct monst* summoner;
 
 /* Yeenaghu summons ghouls */
 int
-yeenaghu_ghoul_summon(summoner)
-struct monst* summoner;
+yeenaghu_ghoul_summon(struct monst *summoner)
 {
     pline_ex(ATR_NONE, CLR_MSG_SPELL, "%s summons some undead assistance!", Monnam(summoner));
 
@@ -421,7 +419,7 @@ struct monst* summoner;
 
 /* Yacc summons bison */
 int
-yacc_bison_summon()
+yacc_bison_summon(void)
 {
     int dtype = NON_PM, cnt = 0, result = 0, census;
     struct monst* mtmp = (struct monst*) 0;
@@ -499,7 +497,7 @@ yacc_bison_summon()
 
 /* Orcus summons undead */
 int
-orcus_undead_summon()
+orcus_undead_summon(void)
 {
     int dtype = NON_PM, cnt = 0, result = 0, census;
     struct monst* mtmp = (struct monst*) 0;
@@ -661,11 +659,9 @@ orcus_undead_summon()
 
 
 void
-summon_minion(alignment, talk)
-aligntyp alignment;
-boolean talk;
+summon_minion(aligntyp alignment, boolean talk)
 {
-    register struct monst *mon;
+    struct monst *mon;
     int mnum;
 
     switch ((int) alignment)
@@ -698,7 +694,7 @@ boolean talk;
         mon = makemon_limited(&mons[mnum], u.ux, u.uy, MM_EMIN | MM_ROAMER | MM_PLAY_SUMMON_ANIMATION | MM_LAWFUL_SUMMON_ANIMATION | MM_PLAY_SUMMON_SOUND | MM_ANIMATION_WAIT_UNTIL_END, MM2_FORCE_NONRENEGADE, 0, 0, 0, 0, 0, alignment);
         //if (mon)
         //{
-        //    mon->isminion = 1;
+        //    set_mon_isminion(mon, 1);
         //    EMIN(mon)->min_align = alignment;
         //    EMIN(mon)->renegade = FALSE;
         //}
@@ -711,7 +707,7 @@ boolean talk;
         mon = makemon_limited(&mons[mnum], u.ux, u.uy, MM_EMIN | MM_ROAMER | MM_PLAY_SUMMON_ANIMATION | MM_LAWFUL_SUMMON_ANIMATION | MM_PLAY_SUMMON_SOUND | MM_ANIMATION_WAIT_UNTIL_END, MM2_FORCE_NONRENEGADE, 0, 0, 0, 0, 0, alignment);
         //if (mon)
         //{
-        //    mon->isminion = 1;
+        //    set_mon_isminion(mon, 1);
         //    EMIN(mon)->min_align = alignment;
         //    EMIN(mon)->renegade = FALSE;
         //}
@@ -732,7 +728,7 @@ boolean talk;
                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s appears before you.", Amonnam(mon));
             mon->mstrategy &= ~STRAT_APPEARMSG;
         }
-        mon->mpeaceful = FALSE;
+        set_mon_mpeaceful(mon, FALSE);
         /* don't call set_mhostility(); player was naughty */
     }
 }
@@ -741,9 +737,7 @@ boolean talk;
 
 /* returns 1 if it won't attack. */
 int
-demon_talk(mtmp, stop_chat_ptr)
-struct monst *mtmp;
-boolean* stop_chat_ptr;
+demon_talk(struct monst *mtmp, boolean *stop_chat_ptr)
 {
     int64_t cash, demand, offer;
 
@@ -755,9 +749,9 @@ boolean* stop_chat_ptr;
         ) 
     {
         pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s looks very angry.", Amonnam(mtmp));
-        mtmp->mpeaceful = mtmp->mtame = 0;
+        set_mon_mpeaceful(mtmp, mtmp->mtame = 0);
         if (!mtmp->mtame)
-            mtmp->ispartymember = FALSE;
+            set_mon_ispartymember(mtmp, FALSE);
 
         set_mhostility(mtmp);
         newsym(mtmp->mx, mtmp->my);
@@ -865,7 +859,7 @@ boolean* stop_chat_ptr;
         {
             play_simple_monster_sound(mtmp, MONSTER_SOUND_TYPE_GET_ANGRY);
             pline_ex(ATR_NONE, CLR_MSG_WARNING, "Seeing you, %s gets angry...", Amonnam(mtmp));
-            mtmp->mpeaceful = 0;
+            set_mon_mpeaceful(mtmp, 0);
             set_mhostility(mtmp);
             newsym(mtmp->mx, mtmp->my);
             update_game_music();
@@ -882,7 +876,7 @@ boolean* stop_chat_ptr;
             / (100 * (1 + (sgn(u.ualign.type) == sgn(mtmp->data->maligntyp))));
 
         if (!demand || multi < 0 || Sleeping || Paralyzed_or_immobile) { /* you have no gold or can't move */
-            mtmp->mpeaceful = 0;
+            set_mon_mpeaceful(mtmp, 0);
             set_mhostility(mtmp);
             newsym(mtmp->mx, mtmp->my);
             if (stop_chat_ptr)
@@ -921,7 +915,7 @@ boolean* stop_chat_ptr;
             {
                 play_simple_monster_sound(mtmp, MONSTER_SOUND_TYPE_GET_ANGRY);
                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s gets angry...", Amonnam(mtmp));
-                mtmp->mpeaceful = 0;
+                set_mon_mpeaceful(mtmp, 0);
                 set_mhostility(mtmp);
                 newsym(mtmp->mx, mtmp->my);
                 update_game_music();
@@ -938,8 +932,7 @@ boolean* stop_chat_ptr;
 }
 
 int64_t
-bribe(mtmp)
-struct monst *mtmp;
+bribe(struct monst *mtmp)
 {
     char buf[BUFSZ] = DUMMY;
     long long_offer;
@@ -972,9 +965,7 @@ struct monst *mtmp;
 }
 
 int
-dprince(atyp, ignore_difficulty, is_summon)
-aligntyp atyp;
-boolean ignore_difficulty, is_summon;
+dprince(aligntyp atyp, boolean ignore_difficulty, boolean is_summon)
 {
     int tryct, pm;
 
@@ -988,9 +979,7 @@ boolean ignore_difficulty, is_summon;
 }
 
 int
-dlord(atyp, ignore_difficulty, is_summon)
-aligntyp atyp;
-boolean ignore_difficulty, is_summon;
+dlord(aligntyp atyp, boolean ignore_difficulty, boolean is_summon)
 {
     int tryct, pm;
 
@@ -1005,8 +994,7 @@ boolean ignore_difficulty, is_summon;
 
 /* create lawful (good) lord */
 int
-llord(ignore_difficulty, is_summon)
-boolean ignore_difficulty, is_summon;
+llord(boolean ignore_difficulty, boolean is_summon)
 {
     if (!(mvitals[PM_ARCHON].mvflags & MV_GONE))
         return PM_ARCHON;
@@ -1015,14 +1003,13 @@ boolean ignore_difficulty, is_summon;
 }
 
 int
-lminion(ignore_difficulty, is_summon)
-boolean ignore_difficulty, is_summon;
+lminion(boolean ignore_difficulty, boolean is_summon)
 {
     int tryct;
     struct permonst *ptr;
 
     for (tryct = 0; tryct < 20; tryct++) {
-        ptr = mkclass_core(S_ANGEL, 0, A_NONE, 0, (ignore_difficulty ? (MKCLASS_FLAGS_IGNORE_DIFFICULTY) : 0UL) | (is_summon ? (MKCLASS_FLAGS_SUMMON) : 0UL));
+        ptr = mkclass_core(S_ANGEL, 0, 0, 0, A_NONE, 0, (ignore_difficulty ? (MKCLASS_FLAGS_IGNORE_DIFFICULTY) : 0UL) | (is_summon ? (MKCLASS_FLAGS_SUMMON) : 0UL));
         if (ptr && !is_lord(ptr))
             return monsndx(ptr);
     }
@@ -1030,10 +1017,12 @@ boolean ignore_difficulty, is_summon;
     return NON_PM;
 }
 
+/*
+ * Parameters:
+ *   atyp: A_NONE is used for 'any alignment'
+ */
 int
-ndemon(atyp, ignore_difficulty, is_summon)
-aligntyp atyp; /* A_NONE is used for 'any alignment' */
-boolean ignore_difficulty, is_summon;
+ndemon(aligntyp atyp, boolean ignore_difficulty, boolean is_summon)
 {
     struct permonst *ptr;
 
@@ -1051,17 +1040,20 @@ boolean ignore_difficulty, is_summon;
     if (atyp == A_NEUTRAL)
         return NON_PM;
 #endif
-    ptr = mkclass_aligned(S_DEMON, 0, atyp, (ignore_difficulty ? (MKCLASS_FLAGS_IGNORE_DIFFICULTY) : 0UL) | (is_summon ? (MKCLASS_FLAGS_SUMMON) : 0UL));
+    ptr = mkclass_aligned(S_DEMON, atyp, (ignore_difficulty ? (MKCLASS_FLAGS_IGNORE_DIFFICULTY) : 0UL) | (is_summon ? (MKCLASS_FLAGS_SUMMON) : 0UL));
     if (ptr && is_ndemon(ptr))
         return monsndx(ptr);
     else
         return NON_PM;
 }
 
+/*
+ * Parameters:
+ *   mon: if null, angel hasn't been created yet
+ */
 /* guardian angel has been affected by conflict so is abandoning hero */
 void
-lose_guardian_angel(mon)
-struct monst *mon; /* if null, angel hasn't been created yet */
+lose_guardian_angel(struct monst *mon)
 {
     coord mm;
     int i;
@@ -1094,8 +1086,7 @@ struct monst *mon; /* if null, angel hasn't been created yet */
 
 /* just entered the Astral Plane; receive tame guardian angel if worthy */
 void
-gain_guardian_angel(fromspell)
-boolean fromspell;
+gain_guardian_angel(boolean fromspell)
 {
     struct monst *mtmp;
     struct obj *otmp;
@@ -1131,7 +1122,7 @@ boolean fromspell;
              * call tamedog().
              */
             mtmp->mtame = 10;
-            mtmp->isprotector = TRUE;
+            set_mon_isprotector(mtmp, TRUE);
             u.uconduct.pets++;
             newsym(mtmp->mx, mtmp->my);
             /* make him strong enough vs. endgame foes */

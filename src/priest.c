@@ -7,15 +7,14 @@
 #include "hack.h"
 #include "mfndpos.h"
 
-STATIC_DCL boolean FDECL(histemple_at, (struct monst *, XCHAR_P, XCHAR_P));
-STATIC_DCL boolean FDECL(has_shrine, (struct monst *));
+static boolean histemple_at(struct monst *, xchar, xchar);
+static boolean has_shrine(struct monst *);
 
-STATIC_DCL boolean FDECL(hissmithy_at, (struct monst*, XCHAR_P, XCHAR_P));
-STATIC_DCL boolean FDECL(has_smithy, (struct monst*));
+static boolean hissmithy_at(struct monst*, xchar, xchar);
+static boolean has_smithy(struct monst*);
 
 void
-newepri(mtmp)
-struct monst *mtmp;
+newepri(struct monst *mtmp)
 {
     if (!mtmp->mextra)
         mtmp->mextra = newmextra();
@@ -28,20 +27,18 @@ struct monst *mtmp;
 }
 
 void
-free_epri(mtmp)
-struct monst *mtmp;
+free_epri(struct monst *mtmp)
 {
     if (has_epri(mtmp)) 
     {
         free((genericptr_t) EPRI(mtmp));
         EPRI(mtmp) = (struct epri *) 0;
     }
-    mtmp->ispriest = 0;
+    set_mon_ispriest(mtmp, 0);
 }
 
 void
-newesmi(mtmp)
-struct monst* mtmp;
+newesmi(struct monst *mtmp)
 {
     if (!mtmp->mextra)
         mtmp->mextra = newmextra();
@@ -54,15 +51,14 @@ struct monst* mtmp;
 }
 
 void
-free_esmi(mtmp)
-struct monst* mtmp;
+free_esmi(struct monst *mtmp)
 {
     if (has_esmi(mtmp)) 
     {
         free((genericptr_t)ESMI(mtmp));
         ESMI(mtmp) = (struct esmi*)0;
     }
-    mtmp->issmith = 0;
+    set_mon_issmith(mtmp, 0);
 }
 
 
@@ -71,15 +67,10 @@ struct monst* mtmp;
  * Valid returns are  1: moved  0: didn't  -1: let m_move do it  -2: died.
  */
 int
-move_special(mtmp, in_his_shop, appr, uondoor, avoid, omx, omy, gx, gy)
-register struct monst *mtmp;
-boolean in_his_shop;
-schar appr;
-boolean uondoor, avoid;
-register xchar omx, omy, gx, gy;
+move_special(struct monst *mtmp, boolean in_his_shop, schar appr, boolean uondoor, boolean avoid, xchar omx, xchar omy, xchar gx, xchar gy)
 {
-    register xchar nx, ny, nix, niy;
-    register schar i;
+    xchar nx, ny, nix, niy;
+    schar i;
     schar chcnt, cnt;
     coord poss[9];
     int64_t info[9];
@@ -89,7 +80,7 @@ register xchar omx, omy, gx, gy;
 #endif
 
     debugprint("move_special: mnum=%d, shk=%d, pri=%d, smi=%d, npc=%d, mx=%d, my=%d, ux=%d, uy=%d, in_his_shop=%d, appr=%d, uondoor=%d, avoid=%d, omx=%d, omy=%d, gx=%d, gy=%d", 
-        mtmp->mnum, (int)mtmp->isshk, (int)mtmp->ispriest, (int)mtmp->issmith, (int)mtmp->isnpc, mtmp->mx, mtmp->my, u.ux, u.uy, (int)in_his_shop, (int)appr, (int)uondoor, (int)avoid, omx, omy, gx, gy);
+        mtmp->mnum, (int)is_mon_isshk(mtmp), (int)is_mon_ispriest(mtmp), (int)is_mon_issmith(mtmp), (int)is_mon_isnpc(mtmp), mtmp->mx, mtmp->my, u.ux, u.uy, (int)in_his_shop, (int)appr, (int)uondoor, (int)avoid, omx, omy, gx, gy);
 
     if (omx == gx && omy == gy)
         return 0;
@@ -102,7 +93,7 @@ register xchar omx, omy, gx, gy;
 
     nix = omx;
     niy = omy;
-    if (mtmp->isshk || mtmp->issmith)
+    if (is_mon_isshk(mtmp) || is_mon_issmith(mtmp))
         allowflags = ALLOW_SSM;
     else
         allowflags = ALLOW_SSM | ALLOW_SANCT;
@@ -126,7 +117,7 @@ register xchar omx, omy, gx, gy;
         allowflags |= BUSTDOOR;
     cnt = mfndpos(mtmp, poss, info, allowflags);
 
-    if (mtmp->isshk && avoid && uondoor) 
+    if (is_mon_isshk(mtmp) && avoid && uondoor) 
     { /* perhaps we cannot avoid him */
         for (i = 0; i < cnt; i++)
             if (!(info[i] & NOTONL))
@@ -142,7 +133,7 @@ pick_move:
         nx = poss[i].x;
         ny = poss[i].y;
         if (IS_ROOM(levl[nx][ny].typ)
-            || (mtmp->isshk && (!in_his_shop || ESHK(mtmp)->following)))
+            || (is_mon_isshk(mtmp) && (!in_his_shop || ESHK(mtmp)->following)))
         {
             if (avoid && (info[i] & NOTONL))
                 continue;
@@ -154,7 +145,7 @@ pick_move:
             }
         }
     }
-    if ((mtmp->ispriest || mtmp->issmith) && avoid && nix == omx && niy == omy
+    if ((is_mon_ispriest(mtmp) || is_mon_issmith(mtmp)) && avoid && nix == omx && niy == omy
         && onlineu(omx, omy)) 
     {
         /* might as well move closer as long it's going to stay
@@ -168,10 +159,12 @@ pick_move:
         debugprint("move_special2: mnum=%d, omx=%d, omy=%d, nix=%d, niy=%d", mtmp->mnum, omx, omy, nix, niy);
         remove_monster(omx, omy);
         place_monster(mtmp, nix, niy);
+        if (mtmp->wormno)
+            worm_move(mtmp);
         play_movement_sound(mtmp, CLIMBING_TYPE_NONE);
         update_m_facing(mtmp, nix - omx, FALSE);
         newsym(nix, niy);
-        if (mtmp->isshk && !in_his_shop && inhishop(mtmp))
+        if (is_mon_isshk(mtmp) && !in_his_shop && inhishop(mtmp))
             check_special_room(FALSE);
 #if 0 /* dead code; maybe someday someone will track down why... */
         if (ib) 
@@ -189,10 +182,9 @@ pick_move:
 }
 
 char
-temple_occupied(array)
-register char *array;
+temple_occupied(char *array)
 {
-    register char *ptr;
+    char *ptr;
 
     for (ptr = array; *ptr; ptr++)
         if (rooms[*ptr - ROOMOFFSET].rtype == TEMPLE)
@@ -201,10 +193,9 @@ register char *array;
 }
 
 char
-smithy_occupied(array)
-register char* array;
+smithy_occupied(char *array)
 {
-    register char* ptr;
+    char* ptr;
 
     for (ptr = array; *ptr; ptr++)
         if (rooms[*ptr - ROOMOFFSET].rtype == SMITHY)
@@ -212,22 +203,19 @@ register char* array;
     return '\0';
 }
 
-STATIC_OVL boolean
-histemple_at(priest, x, y)
-register struct monst *priest;
-register xchar x, y;
+static boolean
+histemple_at(struct monst *priest, xchar x, xchar y)
 {
-    return (boolean) (priest && priest->ispriest
+    return (boolean) (priest && is_mon_ispriest(priest)
                       && (EPRI(priest)->shroom == *in_rooms(x, y, TEMPLE))
                       && on_level(&(EPRI(priest)->shrlevel), &u.uz));
 }
 
 boolean
-inhistemple(priest)
-struct monst *priest;
+inhistemple(struct monst *priest)
 {
     /* make sure we have a priest */
-    if (!priest || !priest->ispriest)
+    if (!priest || !is_mon_ispriest(priest))
         return FALSE;
     /* priest must be on right level and in right room */
     if (!histemple_at(priest, priest->mx, priest->my))
@@ -237,22 +225,19 @@ struct monst *priest;
 }
 
 
-STATIC_OVL boolean
-hissmithy_at(smith, x, y)
-register struct monst* smith;
-register xchar x, y;
+static boolean
+hissmithy_at(struct monst *smith, xchar x, xchar y)
 {
-    return (boolean)(smith && smith->issmith
+    return (boolean)(smith && is_mon_issmith(smith)
         && (ESMI(smith)->smithy_room == *in_rooms(x, y, SMITHY))
         && on_level(&(ESMI(smith)->smithy_level), &u.uz));
 }
 
 boolean
-inhissmithy(smith)
-struct monst* smith;
+inhissmithy(struct monst *smith)
 {
     /* make sure we have a priest */
-    if (!smith || !smith->issmith)
+    if (!smith || !is_mon_issmith(smith))
         return FALSE;
     /* priest must be on right level and in right room */
     if (!hissmithy_at(smith, smith->mx, smith->my))
@@ -263,13 +248,12 @@ struct monst* smith;
 
 
 /*
- * pri_move: return 1: moved  0: didn't  -1: let m_move do it  -2: died
+ * pri_move: return 1: moved  0: didn't  3: attacked, no move  -1: let m_move do it  -2: died
  */
 int
-pri_move(priest)
-register struct monst *priest;
+pri_move(struct monst *priest)
 {
-    register xchar gx, gy, omx, omy;
+    xchar gx, gy, omx, omy;
     schar temple;
     boolean avoid = TRUE;
 
@@ -294,8 +278,9 @@ register struct monst *priest;
         {
             if (Displaced)
                 Your("displaced image doesn't fool %s!", mon_nam(priest));
-            (void) mattacku(priest);
-            return 0;
+            if (mattacku(priest))
+                return -2;
+            return M_MOVE_NOMOVE_NO_ATTACK;
         } 
         else if (index(u.urooms, temple)) 
         {
@@ -314,14 +299,13 @@ register struct monst *priest;
     return move_special(priest, FALSE, TRUE, FALSE, avoid, omx, omy, gx, gy);
 }
 
+/*
+ * Parameters:
+ *   sanctum: is it the seat of the high priest?
+ */
 /* exclusively for mktemple() */
 void
-priestini(lvl, sroom, sx, sy, sanctum, mtype)
-d_level *lvl;
-struct mkroom *sroom;
-int sx, sy;
-boolean sanctum; /* is it the seat of the high priest? */
-int mtype;
+priestini(d_level *lvl, struct mkroom *sroom, int sx, int sy, boolean sanctum, int mtype)
 {
     struct monst *priest;
     struct obj *otmp;
@@ -356,9 +340,9 @@ int mtype;
         EPRI(priest)->shrpos.y = sy;
         assign_level(&(EPRI(priest)->shrlevel), lvl);
         priest->mtrapseen = ~0; /* traps are known */
-        priest->ispriest = 1;
-        priest->isminion = 0;
-        priest->msleeping = 0;
+        set_mon_ispriest(priest, 1);
+        set_mon_isminion(priest, 0);
+        set_mon_msleeping(priest, 0);
         set_mhostility(priest); /* mpeaceful may have changed */
 
         /* now his/her goodies... */
@@ -372,7 +356,7 @@ int mtype;
         if (sanctum && EPRI(priest)->shralign == A_NONE
             && on_level(&sanctum_level, &u.uz)) 
         {
-            priest->mpeaceful = 0;
+            set_mon_mpeaceful(priest, 0);
             (void) mongets(priest, AMULET_OF_YENDOR);
 
             otmp = mongets(priest, YELLOW_DRAGON_SCALE_MAIL);
@@ -399,7 +383,7 @@ int mtype;
         }
         else
         {
-            priest->mpeaceful = 1;
+            set_mon_mpeaceful(priest, 1);
 
             if (montype != PM_HIGH_PRIEST)
             {
@@ -590,7 +574,7 @@ int mtype;
             }
             if (!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_SKELETON;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_SKELETON;
                 cnt++;
             }
             if (!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS)
@@ -600,12 +584,12 @@ int mtype;
             }
             if (!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_MINOR_MUMMY;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_MINOR_MUMMY;
                 cnt++;
             }
             if (!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_GIANT_MUMMY;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_GIANT_MUMMY;
                 cnt++;
             }
             if (!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS)
@@ -615,22 +599,22 @@ int mtype;
             }
             if (!rn2(4) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_SKELETON_WARRIOR;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_SKELETON_WARRIOR;
                 cnt++;
             }
             if (!rn2(6) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_SKELETON_LORD;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_SKELETON_LORD;
                 cnt++;
             }
             if (!rn2(9) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_SKELETON_KING;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_SKELETON_KING;
                 cnt++;
             }
             if (!rn2(12) && cnt < MAX_SPECIAL_TEACH_SPELLS)
             {
-                EPRI(priest)->special_teach_spells[cnt] = SPE_CREATE_DRACOLICH;
+                EPRI(priest)->special_teach_spells[cnt] = SPE_RAISE_DRACOLICH;
                 cnt++;
             }
             break;
@@ -641,13 +625,12 @@ int mtype;
 }
 
 /*
- * smith_move: return 1: moved  0: didn't  -1: let m_move do it  -2: died
+ * smith_move: return 1: moved  0: didn't  3: attacked, no move  -1: let m_move do it  -2: died
  */
 int
-smith_move(smith)
-register struct monst* smith;
+smith_move(struct monst *smith)
 {
-    register xchar gx, gy, omx, omy;
+    xchar gx, gy, omx, omy;
     schar smithy;
     boolean avoid = TRUE;
 
@@ -672,8 +655,9 @@ register struct monst* smith;
         {
             if (Displaced)
                 Your("displaced image doesn't fool %s!", mon_nam(smith));
-            (void)mattacku(smith);
-            return 0;
+            if (mattacku(smith))
+                return -2;
+            return M_MOVE_NOMOVE_NO_ATTACK;
         }
         else if (index(u.urooms, smithy))
         {
@@ -694,12 +678,7 @@ register struct monst* smith;
 
 /* exclusively for mksmithy() */
 void
-smithini(lvl, sroom, sx, sy, smithtype, mtype)
-d_level* lvl;
-struct mkroom* sroom;
-int sx, sy;
-uchar smithtype;
-int mtype;
+smithini(d_level *lvl, struct mkroom *sroom, int sx, int sy, uchar smithtype, int mtype)
 {
     struct monst* smith;
     int smith_loc_x = sx + 1;
@@ -756,9 +735,9 @@ int mtype;
         ESMI(smith)->anvil_pos.y = sy;
         assign_level(&(ESMI(smith)->smithy_level), lvl);
         smith->mtrapseen = ~0; /* traps are known */
-        smith->mpeaceful = 1;
-        smith->issmith = 1;
-        smith->msleeping = 0;
+        set_mon_mpeaceful(smith, 1);
+        set_mon_issmith(smith, 1);
+        set_mon_msleeping(smith, 0);
         set_mhostility(smith); /* mpeaceful may have changed */
 
         (void)mongetsgold(smith, 3000L + (int64_t)rn2(6) * 500L);
@@ -788,11 +767,10 @@ int mtype;
 
 /* get a monster's alignment type without caller needing EPRI & EMIN */
 aligntyp
-mon_aligntyp(mon)
-struct monst *mon;
+mon_aligntyp(struct monst *mon)
 {
-    aligntyp algn = mon->ispriest && has_epri(mon) ? EPRI(mon)->shralign
-                                  : mon->isminion && has_emin(mon) ? EMIN(mon)->min_align
+    aligntyp algn = is_mon_ispriest(mon) && has_epri(mon) ? EPRI(mon)->shralign
+                                  : is_mon_isminion(mon) && has_emin(mon) ? EMIN(mon)->min_align
                                                   : mon->data->maligntyp;
 
     if (algn == A_NONE)
@@ -800,6 +778,10 @@ struct monst *mon;
     return (algn > 0) ? A_LAWFUL : (algn < 0) ? A_CHAOTIC : A_NEUTRAL;
 }
 
+/*
+ * Parameters:
+ *   pname: caller-supplied output buffer
+ */
 /*
  * Specially aligned monsters are named specially.
  *      - aligned priests with ispriest and high priests have shrines
@@ -811,9 +793,7 @@ struct monst *mon;
  *              the true name even when under that influence
  */
 char *
-priestname(mon, pname)
-register struct monst *mon;
-char *pname; /* caller-supplied output buffer */
+priestname(struct monst *mon, char *pname)
 {
     boolean do_hallu = Hallucination,
             aligned_priest = mon->data == &mons[PM_ALIGNED_PRIEST],
@@ -821,7 +801,7 @@ char *pname; /* caller-supplied output buffer */
     char whatcode = '\0';
     const char *what = do_hallu ? rndmonnam(&whatcode) : mon_monster_name(mon);
 
-    if (!mon->ispriest && !mon->isminion) /* should never happen...  */
+    if (!is_mon_ispriest(mon) && !is_mon_isminion(mon)) /* should never happen...  */
         return strcpy(pname, what);       /* caller must be confused */
 
     *pname = '\0';
@@ -829,10 +809,10 @@ char *pname; /* caller-supplied output buffer */
         Strcat(pname, "the ");
     if (is_invisible(mon))
         Strcat(pname, "invisible ");
-    if (mon->isminion && EMIN(mon)->renegade)
+    if (is_mon_isminion(mon) && EMIN(mon)->renegade)
         Strcat(pname, "renegade ");
 
-    if (mon->ispriest || aligned_priest) 
+    if (is_mon_ispriest(mon) || aligned_priest) 
     { /* high_priest implies ispriest */
         if (!aligned_priest && !high_priest) 
         {
@@ -844,7 +824,7 @@ char *pname; /* caller-supplied output buffer */
                 Strcat(pname, "high ");
             if (Hallucination)
                 what = "poohbah";
-            else if (mon->female)
+            else if (is_mon_female(mon))
                 what = "priestess";
             else
                 what = "priest";
@@ -868,20 +848,18 @@ char *pname; /* caller-supplied output buffer */
 }
 
 boolean
-p_coaligned(priest)
-struct monst *priest;
+p_coaligned(struct monst *priest)
 {
     return (boolean) (u.ualign.type == mon_aligntyp(priest));
 }
 
-STATIC_OVL boolean
-has_shrine(pri)
-struct monst *pri;
+static boolean
+has_shrine(struct monst *pri)
 {
     struct rm *lev;
     struct epri *epri_p;
 
-    if (!pri || !pri->ispriest)
+    if (!pri || !is_mon_ispriest(pri))
         return FALSE;
     epri_p = EPRI(pri);
     lev = &levl[epri_p->shrpos.x][epri_p->shrpos.y];
@@ -892,30 +870,28 @@ struct monst *pri;
 }
 
 struct monst *
-findpriest(roomno)
-char roomno;
+findpriest(char roomno)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) 
     {
         if (DEADMONSTER(mtmp))
             continue;
-        if (mtmp->ispriest && (EPRI(mtmp)->shroom == roomno)
+        if (is_mon_ispriest(mtmp) && (EPRI(mtmp)->shroom == roomno)
             && histemple_at(mtmp, mtmp->mx, mtmp->my))
             return mtmp;
     }
     return (struct monst *) 0;
 }
 
-STATIC_OVL boolean
-has_smithy(smith)
-struct monst* smith;
+static boolean
+has_smithy(struct monst *smith)
 {
     struct rm* lev;
     struct esmi* esmi_p;
 
-    if (!smith || !smith->issmith)
+    if (!smith || !is_mon_issmith(smith))
         return FALSE;
 
     esmi_p = ESMI(smith);
@@ -928,16 +904,15 @@ struct monst* smith;
 }
 
 struct monst*
-findsmith(roomno)
-char roomno;
+findsmith(char roomno)
 {
-    register struct monst* mtmp;
+    struct monst* mtmp;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) 
     {
         if (DEADMONSTER(mtmp))
             continue;
-        if (mtmp->issmith && (ESMI(mtmp)->smithy_room == roomno)
+        if (is_mon_issmith(mtmp) && (ESMI(mtmp)->smithy_room == roomno)
             && hissmithy_at(mtmp, mtmp->mx, mtmp->my))
             return mtmp;
     }
@@ -946,8 +921,7 @@ char roomno;
 
 /* called from check_special_room() when the player enters the temple room */
 void
-intemple(roomno)
-int roomno;
+intemple(int roomno)
 {
     struct monst *priest, *mtmp;
     struct epri *epri_p;
@@ -961,10 +935,10 @@ int roomno;
     if (temple_occupied(u.urooms0))
         return;
 
-    if (!u.uachieve.entered_temple)
+    if (!is_uachieve_entered_temple())
     {
         //achievement_gained("Entered a Temple");
-        u.uachieve.entered_temple = 1;
+        set_uachieve_entered_temple(1);
     }
 
     if ((priest = findpriest((char) roomno)) != 0) 
@@ -980,16 +954,16 @@ int roomno;
         enum priest_special_dialogue_lines spdl_id2 = PRIEST_SPECIAL_DIALOGUE_NONE;
         if (can_speak && !Deaf && moves >= epri_p->intone_time)
         {
-            unsigned save_priest = priest->ispriest;
+            unsigned save_priest = is_mon_ispriest(priest);
 
             /* don't reveal the altar's owner upon temple entry in
                the endgame; for the Sanctum, the next message names
                Moloch so suppress the "of Moloch" for him here too */
             if (sanctum && !Hallucination)
-                priest->ispriest = 0;
+                set_mon_ispriest(priest, 0);
             pline("%s intones:",
                   canseemon(priest) ? Monnam(priest) : "A nearby voice");
-            priest->ispriest = save_priest;
+            set_mon_ispriest(priest, save_priest);
             epri_p->intone_time = moves + (int64_t) d(10, 500); /* ~2505 */
             /* make sure that we don't suppress entry message when
                we've just given its "priest intones" introduction */
@@ -1007,7 +981,7 @@ int roomno;
                 spdl_id2 = PRIEST_SPECIAL_DIALOGUE_HIGH_BE_GONE;
                 msg1color = CLR_MSG_TALK_ANGRY;
                 msg2color = CLR_MSG_TALK_ANGRY;
-                priest->mpeaceful = 0;
+                set_mon_mpeaceful(priest, 0);
                 /* became angry voluntarily; no penalty for attacking him */
                 set_mhostility(priest);
             } 
@@ -1111,7 +1085,7 @@ int roomno;
                       ngen < 10 ? '!' : '.');
             else
                 You_ex(ATR_NONE, CLR_MSG_WARNING, "sense a presence close by!");
-            mtmp->mpeaceful = 0;
+            set_mon_mpeaceful(mtmp, 0);
             set_mhostility(mtmp);
             newsym(mtmp->mx, mtmp->my);
             if (!Fear_resistance)
@@ -1131,10 +1105,9 @@ int roomno;
 /* reset the move counters used to limit temple entry feedback;
    leaving the level and then returning yields a fresh start */
 void
-forget_temple_entry(priest)
-struct monst *priest;
+forget_temple_entry(struct monst *priest)
 {
-    struct epri *epri_p = priest->ispriest ? EPRI(priest) : 0;
+    struct epri *epri_p = is_mon_ispriest(priest) ? EPRI(priest) : 0;
 
     if (!epri_p) 
     {
@@ -1147,10 +1120,9 @@ struct monst *priest;
 }
 
 void
-forget_smithy_entry(smith)
-struct monst* smith;
+forget_smithy_entry(struct monst *smith)
 {
-    struct esmi* esmi_p = smith->issmith ? ESMI(smith) : 0;
+    struct esmi* esmi_p = is_mon_issmith(smith) ? ESMI(smith) : 0;
 
     if (!esmi_p) 
     {
@@ -1164,8 +1136,7 @@ struct monst* smith;
 
 /* called from check_special_room() when the player enters the smithy */
 void
-insmithy(roomno)
-int roomno;
+insmithy(int roomno)
 {
     struct monst* smith;
     struct esmi* esmi_p;
@@ -1235,8 +1206,7 @@ int roomno;
 
 
 void
-priest_talk(priest)
-register struct monst *priest;
+priest_talk(struct monst *priest)
 {
     boolean coaligned = p_coaligned(priest);
     boolean strayed = (u.ualign.record < 0);
@@ -1247,10 +1217,10 @@ register struct monst *priest;
             "rejected atheism by consulting with %s",
             mon_nam(priest));
 
-    if (is_fleeing(priest) || (!priest->ispriest && coaligned && strayed)) 
+    if (is_fleeing(priest) || (!is_mon_ispriest(priest) && coaligned && strayed)) 
     {
         pline("%s doesn't want anything to do with you!", Monnam(priest));
-        priest->mpeaceful = 0;
+        set_mon_mpeaceful(priest, 0);
         return;
     }
 
@@ -1268,12 +1238,13 @@ register struct monst *priest;
         {
             pline("%s breaks out of %s reverie!", Monnam(priest),
                   mhis(priest));
-            priest->mfrozen = priest->msleeping = 0;
-            priest->mcanmove = 1;
+            set_mon_msleeping(priest, 0);
+            priest->mfrozen = 0;
+            set_mon_mcanmove(priest, 1);
             refresh_m_tile_gui_info(priest, TRUE);
         }
         int roll = rn2(3);
-        priest->mpeaceful = 0;
+        set_mon_mpeaceful(priest, 0);
         play_monster_special_dialogue_line(priest, PRIEST_SPECIAL_DIALOGUE_WORD_OR_TWO + roll);
         verbalize_angry1(cranky_msg[roll]);
         return;
@@ -1286,7 +1257,7 @@ register struct monst *priest;
         play_monster_special_dialogue_line(priest, PRIEST_SPECIAL_DIALOGUE_BEGONE_DESECRATE_HOLY_PLACE);
         verbalize_ex(ATR_NONE, CLR_MSG_TALK_ANGRY,
               "Begone!  Thou desecratest this holy place with thy presence.");
-        priest->mpeaceful = 0;
+        set_mon_mpeaceful(priest, 0);
         return;
     }
 
@@ -1399,14 +1370,10 @@ register struct monst *priest;
 }
 
 struct monst *
-mk_roamer(ptr, alignment, x, y, peaceful)
-register struct permonst *ptr;
-aligntyp alignment;
-xchar x, y;
-boolean peaceful;
+mk_roamer(struct permonst *ptr, aligntyp alignment, xchar x, xchar y, boolean peaceful)
 {
-    register struct monst *roamer;
-    //register boolean coaligned = (u.ualign.type == alignment);
+    struct monst *roamer;
+    //boolean coaligned = (u.ualign.type == alignment);
 
 #if 0 /* this was due to permonst's pxlth field which is now gone */
     if (ptr != &mons[PM_ALIGNED_PRIEST] && ptr != &mons[PM_ANGEL])
@@ -1421,11 +1388,11 @@ boolean peaceful;
 
     //EMIN(roamer)->min_align = alignment;
     //EMIN(roamer)->renegade = (coaligned && !peaceful);
-    //roamer->ispriest = 0;
-    //roamer->isminion = 1;
+    //set_mon_ispriest(roamer, 0);
+    //set_mon_isminion(roamer, 1);
     //roamer->mtrapseen = ~0; /* traps are known */
-    //roamer->mpeaceful = peaceful;
-    //roamer->msleeping = 0;
+    //set_mon_mpeaceful(roamer, peaceful);
+    //set_mon_msleeping(roamer, 0);
     //set_mhostility(roamer); /* peaceful may have changed */
 
     /* MORE TO COME */
@@ -1433,10 +1400,9 @@ boolean peaceful;
 }
 
 void
-reset_hostility(roamer)
-register struct monst *roamer;
+reset_hostility(struct monst *roamer)
 {
-    if (!roamer || !roamer->isminion || !has_emin(roamer))
+    if (!roamer || !is_mon_isminion(roamer) || !has_emin(roamer))
         return;
 
     if (roamer->data != &mons[PM_ALIGNED_PRIEST]
@@ -1445,21 +1411,23 @@ register struct monst *roamer;
 
     if (EMIN(roamer)->min_align != u.ualign.type)
     {
-        roamer->mpeaceful = roamer->mtame = 0;
+        set_mon_mpeaceful(roamer, roamer->mtame = 0);
         if (!roamer->mtame)
-            roamer->ispartymember = FALSE;
+            set_mon_ispartymember(roamer, FALSE);
         set_mhostility(roamer);
     }
     newsym(roamer->mx, roamer->my);
 }
 
+/*
+ * Parameters:
+ *   mon: if non-null, <mx,my> overrides <x,y>
+ */
 boolean
-in_your_sanctuary(mon, x, y)
-struct monst *mon; /* if non-null, <mx,my> overrides <x,y> */
-xchar x, y;
+in_your_sanctuary(struct monst *mon, xchar x, xchar y)
 {
-    register char roomno;
-    register struct monst *priest;
+    char roomno;
+    struct monst *priest;
 
     if (mon) 
     {
@@ -1476,13 +1444,12 @@ xchar x, y;
     if ((priest = findpriest(roomno)) == 0)
         return FALSE;
     return (boolean) (has_shrine(priest) && p_coaligned(priest)
-                      && priest->mpeaceful);
+                      && is_mon_mpeaceful(priest));
 }
 
 /* when attacking "priest" in his temple */
 void
-ghod_hitsu(priest)
-struct monst *priest;
+ghod_hitsu(struct monst *priest)
 {
     int x, y, ax, ay, roomno = (int) temple_occupied(u.urooms);
     struct mkroom *troom;
@@ -1570,9 +1537,9 @@ struct monst *priest;
 }
 
 void
-angry_priest()
+angry_priest(void)
 {
-    register struct monst *priest;
+    struct monst *priest;
     struct rm *lev;
 
     if ((priest = findpriest(temple_occupied(u.urooms))) != 0)
@@ -1597,8 +1564,8 @@ angry_priest()
                 newemin(priest);
             if (has_emin(priest))
             {
-                priest->ispriest = 0; /* now a roaming minion */
-                priest->isminion = 1;
+                set_mon_ispriest(priest, 0); /* now a roaming minion */
+                set_mon_isminion(priest, 1);
                 EMIN(priest)->min_align = eprip->shralign;
                 EMIN(priest)->renegade = FALSE;
                 /* discard priest's memory of his former shrine;
@@ -1616,7 +1583,7 @@ angry_priest()
  * [Perhaps we should convert them into roamers instead?]
  */
 void
-clearpriests()
+clearpriests(void)
 {
     struct monst *mtmp;
 
@@ -1624,16 +1591,14 @@ clearpriests()
     {
         if (DEADMONSTER(mtmp))
             continue;
-        if (mtmp->ispriest && !on_level(&(EPRI(mtmp)->shrlevel), &u.uz))
+        if (is_mon_ispriest(mtmp) && !on_level(&(EPRI(mtmp)->shrlevel), &u.uz))
             mongone(mtmp);
     }
 }
 
 /* munge priest-specific structure when restoring -dlc */
 void
-restpriest(mtmp, ghostly)
-register struct monst *mtmp;
-boolean ghostly;
+restpriest(struct monst *mtmp, boolean ghostly)
 {
     if (u.uz.dlevel) 
     {
@@ -1643,7 +1608,7 @@ boolean ghostly;
 }
 
 void
-clearsmiths()
+clearsmiths(void)
 {
     struct monst* mtmp;
 
@@ -1651,21 +1616,23 @@ clearsmiths()
     {
         if (DEADMONSTER(mtmp))
             continue;
-        if (mtmp->issmith && !on_level(&(ESMI(mtmp)->smithy_level), &u.uz))
+        if (is_mon_issmith(mtmp) && !on_level(&(ESMI(mtmp)->smithy_level), &u.uz))
             mongone(mtmp);
     }
 }
 
 /* munge smith-specific structure when restoring -dlc */
 void
-restsmith(mtmp, ghostly)
-register struct monst* mtmp;
-boolean ghostly;
+restsmith(struct monst *mtmp, boolean ghostly)
 {
     if (u.uz.dlevel) 
     {
         if (ghostly)
+        {
             assign_level(&(ESMI(mtmp)->smithy_level), &u.uz);
+            if (ANGRY(mtmp))
+                set_mon_mpeaceful(mtmp, TRUE);
+        }
     }
 }
 
@@ -1683,8 +1650,7 @@ boolean ghostly;
  */
 
 const char *
-align_str(alignment)
-aligntyp alignment;
+align_str(aligntyp alignment)
 {
     switch ((int) alignment) 
     {
@@ -1702,9 +1668,7 @@ aligntyp alignment;
 
 /* used for self-probing */
 char *
-piousness(showneg, suffix)
-boolean showneg;
-const char *suffix;
+piousness(boolean showneg, const char *suffix)
 {
     static char buf[32]; /* bigger than "insufficiently neutral" */
     const char *pio;
@@ -1745,8 +1709,7 @@ const char *suffix;
 
 /* stethoscope or probing applied to monster -- one-line feedback */
 void
-mstatusline(mtmp)
-struct monst *mtmp;
+mstatusline(struct monst *mtmp)
 {
     char buf[BUFSZ * 5];
     print_mstatusline(buf, mtmp, ARTICLE_THE, FALSE);
@@ -1755,11 +1718,7 @@ struct monst *mtmp;
 
 /* stethoscope or probing applied to monster -- one-line feedback */
 void
-print_mstatusline(buf, mtmp, monsternamearticle, showheads)
-char* buf;
-struct monst* mtmp;
-int monsternamearticle;
-boolean showheads;
+print_mstatusline(char *buf, struct monst *mtmp, int monsternamearticle, boolean showheads)
 {
     aligntyp alignment = mon_aligntyp(mtmp);
     char info[BUFSZ], monnambuf[BUFSZ];
@@ -1770,7 +1729,7 @@ boolean showheads;
         Sprintf(eos(info), "  Heads %d(%d)", mtmp->heads_left, mtmp->data->heads);
     }
 
-    if (is_long_worm_with_tail(mtmp->data)) 
+    if (is_tailed_long_worm(mtmp->data)) 
     {
         int segndx, nsegs = count_wsegs(mtmp);
 
@@ -1794,7 +1753,7 @@ boolean showheads;
            just expose the fact that this current form isn't it */
         Strcat(info, ", shapechanger");
 
-    if (is_tame(mtmp) && !is_non_eater(mtmp->data) && !mtmp->isminion && has_edog(mtmp) && monstermoves >= EDOG(mtmp)->hungrytime)
+    if (is_tame(mtmp) && !is_non_eater(mtmp->data) && !is_mon_isminion(mtmp) && has_edog(mtmp) && monstermoves >= EDOG(mtmp)->hungrytime)
     {
         struct edog* edog = EDOG(mtmp);
 
@@ -1821,7 +1780,7 @@ boolean showheads;
         Strcat(info, ", eating");
     /* a stethoscope exposes mimic before getting here so this
        won't be relevant for it, but wand of probing doesn't */
-    if (mtmp->mundetected || mtmp->m_ap_type)
+    if (is_mon_mundetected(mtmp) || mtmp->m_ap_type)
         mhidden_description(mtmp, TRUE, eos(info));
     if (is_cancelled(mtmp))
         Strcat(info, ", cancelled");
@@ -1851,13 +1810,13 @@ boolean showheads;
         Strcat(info, ", stunned");
     if (is_sleeping(mtmp))
         Strcat(info, ", asleep");
-    if (mtmp->mfrozen || !mtmp->mcanmove)
+    if (mtmp->mfrozen || !is_mon_mcanmove(mtmp))
         Strcat(info, ", can't move");
     else if (mtmp->mstrategy & STRAT_WAITMASK)
         Strcat(info, ", meditating");
     if (is_fleeing(mtmp))
         Strcat(info, ", scared");
-    if (mtmp->mtrapped)
+    if (is_mon_mtrapped(mtmp))
         Strcat(info, ", trapped");
     if (is_slow(mtmp))
         Strcat(info, ", slow");
@@ -1899,7 +1858,7 @@ boolean showheads;
 
 /* stethoscope or probing applied to hero -- one-line feedback */
 void
-ustatusline()
+ustatusline(void)
 {
     char info[BUFSZ * 2];
 

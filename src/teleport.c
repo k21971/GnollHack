@@ -7,14 +7,14 @@
 
 #include "hack.h"
 
-STATIC_DCL boolean FDECL(tele_jump_ok, (int, int, int, int, BOOLEAN_P));
-STATIC_DCL boolean FDECL(teleok, (int, int, BOOLEAN_P, BOOLEAN_P));
-STATIC_DCL void NDECL(vault_tele);
-STATIC_DCL boolean FDECL(rloc_pos_ok, (int, int, struct monst *));
-STATIC_DCL void FDECL(mvault_tele, (struct monst *));
+static boolean tele_jump_ok(int, int, int, int, boolean);
+static boolean teleok(int, int, boolean, boolean);
+static void vault_tele(void);
+static boolean rloc_pos_ok(int, int, struct monst *);
+static void mvault_tele(struct monst *);
 
 /* non-null when teleporting via having read this scroll */
-STATIC_VAR struct obj *telescroll = 0;
+static struct obj *telescroll = 0;
 
 
 /*
@@ -25,10 +25,7 @@ STATIC_VAR struct obj *telescroll = 0;
  * call it to generate new monster positions with fake monster structures.
  */
 boolean
-goodpos(x, y, mtmp, gpflags)
-int x, y;
-struct monst *mtmp;
-uint64_t gpflags;
+goodpos(int x, int y, struct monst *mtmp, uint64_t gpflags)
 {
     struct permonst *mdat = (struct permonst *) 0;
     boolean ignorewater = ((gpflags & MM_IGNOREWATER) != 0);
@@ -65,7 +62,7 @@ uint64_t gpflags;
             return FALSE;
 
         mdat = mtmp->data;
-        if (is_pool(x, y) && (Is_waterlevel(&u.uz) || !(mtmp == &youmonst ? Levitation || Flying || mon_clings_on_water(mtmp) : is_flying(mtmp) || is_levitating(mtmp) || mon_clings_on_water(mtmp))) && !ignorewater)
+        if (is_pool(x, y) && (Is_waterlevel(&u.uz) || !(mtmp == &youmonst ? Levitating || Flying || mon_clings_on_water(mtmp) : is_flying(mtmp) || is_levitating(mtmp) || mon_clings_on_water(mtmp))) && !ignorewater)
         {
             if (mtmp == &youmonst)
                 return (Walks_on_water || Swimming || Amphibious);
@@ -75,7 +72,7 @@ uint64_t gpflags;
         else if (In_modron_level(&u.uz) && IS_AIR(levl[x][y].typ))
         {
             if (mtmp == &youmonst)
-                return (Levitation || Flying || is_incorporeal(youmonst.data));
+                return (Levitating || Flying || is_incorporeal(youmonst.data));
             else
                 return (is_flying(mtmp) || is_levitating(mtmp) || is_incorporeal(mdat));
         }
@@ -88,7 +85,7 @@ uint64_t gpflags;
             if (mtmp == &youmonst)
                 return (Moves_above_ground
                         || (Fire_immunity && Walks_on_water && uarmf
-                            && uarmf->oerodeproof)
+                            && is_obj_oerodeproof(uarmf))
                         || (Upolyd && likes_lava(youmonst.data)));
             else
                 return (is_flying(mtmp) || is_levitating(mtmp)
@@ -120,20 +117,13 @@ uint64_t gpflags;
  * Return TRUE and the position chosen when successful, FALSE otherwise.
  */
 boolean
-enexto(cc, xx, yy, mdat)
-coord *cc;
-register xchar xx, yy;
-struct permonst *mdat;
+enexto(coord *cc, xchar xx, xchar yy, struct permonst *mdat)
 {
     return enexto_core(cc, xx, yy, mdat, 0);
 }
 
 boolean
-enexto_core(cc, xx, yy, mdat, entflags)
-coord *cc;
-register xchar xx, yy;
-struct permonst *mdat;
-uint64_t entflags;
+enexto_core(coord *cc, xchar xx, xchar yy, struct permonst *mdat, uint64_t entflags)
 {
 #define MAX_GOOD 15
     coord good[MAX_GOOD], *good_ptr;
@@ -212,10 +202,8 @@ full:
  * need to be augmented to allow deliberate passage in wizard mode, but
  * only for explicitly chosen destinations.)
  */
-STATIC_OVL boolean
-tele_jump_ok(x1, y1, x2, y2, isyou)
-int x1, y1, x2, y2;
-boolean isyou;
+static boolean
+tele_jump_ok(int x1, int y1, int x2, int y2, boolean isyou)
 {
     if (!isok(x2, y2))
         return FALSE;
@@ -255,10 +243,8 @@ boolean isyou;
     return TRUE;
 }
 
-STATIC_OVL boolean
-teleok(x, y, trapok, verbose)
-register int x, y;
-boolean trapok, verbose;
+static boolean
+teleok(int x, int y, boolean trapok, boolean verbose)
 {
     if (!trapok) 
     {
@@ -278,9 +264,7 @@ boolean trapok, verbose;
 }
 
 void
-teleds(nux, nuy, allow_drag, keep_effect_glyphs)
-register int nux, nuy;
-boolean allow_drag, keep_effect_glyphs;
+teleds(int nux, int nuy, boolean allow_drag, boolean keep_effect_glyphs)
 {
     boolean ball_active, ball_still_in_range;
     struct monst *vault_guard = vault_occupied(u.urooms) ? findgd() : 0;
@@ -423,9 +407,7 @@ boolean allow_drag, keep_effect_glyphs;
 
 
 void
-teleds_with_effects(nux, nuy, allow_drag, keep_effect_glyphs)
-register int nux, nuy;
-boolean allow_drag, keep_effect_glyphs;
+teleds_with_effects(int nux, int nuy, boolean allow_drag, boolean keep_effect_glyphs)
 {
     play_special_effect_at(SPECIAL_EFFECT_TELEPORT_OUT, 0, u.ux, u.uy, TRUE);
     play_sfx_sound_at_location(SFX_TELEPORT, u.ux, u.uy);
@@ -441,10 +423,9 @@ boolean allow_drag, keep_effect_glyphs;
 }
 
 boolean
-safe_teleds(allow_drag, keep_effect_glyphs)
-boolean allow_drag, keep_effect_glyphs;
+safe_teleds(boolean allow_drag, boolean keep_effect_glyphs)
 {
-    register int nux, nuy, tcnt = 0;
+    int nux, nuy, tcnt = 0;
 
     do {
         nux = rnd(COLNO - 1);
@@ -459,8 +440,7 @@ boolean allow_drag, keep_effect_glyphs;
 }
 
 boolean
-safe_teleds_with_effects(allow_drag, keep_effect_glyphs)
-boolean allow_drag, keep_effect_glyphs;
+safe_teleds_with_effects(boolean allow_drag, boolean keep_effect_glyphs)
 {
     play_special_effect_at(SPECIAL_EFFECT_TELEPORT_OUT, 0, u.ux, u.uy, FALSE);
     play_sfx_sound_at_location(SFX_TELEPORT, u.ux, u.uy);
@@ -474,10 +454,10 @@ boolean allow_drag, keep_effect_glyphs;
     return res;
 }
 
-STATIC_OVL void
-vault_tele()
+static void
+vault_tele(void)
 {
-    register struct mkroom *croom = search_special(VAULT);
+    struct mkroom *croom = search_special(VAULT);
     coord c;
 
     if (croom && somexy(croom, &c) && teleok(c.x, c.y, FALSE, FALSE)) {
@@ -488,22 +468,20 @@ vault_tele()
 }
 
 boolean
-teleport_pet(mtmp, force_it)
-register struct monst *mtmp;
-boolean force_it;
+teleport_pet(struct monst *mtmp, boolean force_it)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     if (mtmp == u.usteed)
         return FALSE;
 
-    if (mtmp->mleashed) {
+    if (is_mon_mleashed(mtmp)) {
         otmp = get_mleash(mtmp);
         if (!otmp) {
             impossible("%s is leashed, without a leash.", Monnam(mtmp));
             goto release_it;
         }
-        if (otmp->cursed && !force_it) {
+        if (is_obj_cursed(otmp) && !force_it) {
             yelp(mtmp);
             return FALSE;
         } else {
@@ -519,21 +497,21 @@ boolean force_it;
 
 /* teleport the hero via some method other than scroll of teleport */
 void
-tele()
+tele(void)
 {
     (void) scrolltele((struct obj *) 0, FALSE, FALSE);
 }
 
 /* teleport the hero as though he or she had teleport control */
 void
-controlled_teleportation()
+controlled_teleportation(void)
 {
     (void)scrolltele((struct obj*) 0, FALSE, TRUE);
 }
 
 /* teleport the hero via some method other than scroll of teleport */
 void
-wiztele()
+wiztele(void)
 {
     (void)scrolltele((struct obj*) 0, TRUE, TRUE);
 }
@@ -544,16 +522,13 @@ wiztele()
    outcome sometimes depends upon destination and discovery needs to be
    performed before arrival, in case we land on another teleport scroll */
 boolean
-scrolltele(scroll, iswizcmd, iscontrolled)
-struct obj *scroll;
-boolean iswizcmd;
-boolean iscontrolled;
+scrolltele(struct obj *scroll, boolean iswizcmd, boolean iscontrolled)
 {
     coord cc = { 0 };
     boolean result = FALSE; /* don't learn scroll */
 
     /* Disable teleportation in stronghold && Vlad's Tower */
-    if (level.flags.noteleport) 
+    if (is_levflag_noteleport(&level.flags)) 
     {
         if (!wizard || yn_query("Teleportation is not allowed on this level. Override?") != 'y') 
         {
@@ -567,7 +542,7 @@ boolean iscontrolled;
     if (!Blinded)
         make_blinded(0L, FALSE);
 
-    if ((u.uhave.amulet || On_W_tower_level(&u.uz)) && !rn2(3)) 
+    if ((is_uhave_amulet() || On_W_tower_level(&u.uz)) && !rn2(3)) 
     {
         play_sfx_sound(SFX_DISORIENTED_FOR_MOMENT);
         You_feel("disoriented for a moment.");
@@ -608,7 +583,7 @@ boolean iscontrolled;
             result = TRUE;
         }
     } 
-    else if (scroll && scroll->blessed)
+    else if (scroll && is_obj_blessed(scroll))
     {
         /* (this used to be handled in seffects()) */
         if (yn_query("Do you wish to teleport?") == 'n')
@@ -627,9 +602,7 @@ boolean iscontrolled;
 }
 
 boolean
-modronportaltele(ttmp, mtmp)
-struct trap* ttmp;
-struct monst* mtmp;
+modronportaltele(struct trap *ttmp, struct monst *mtmp)
 {
     if (!ttmp || !mtmp)
         return FALSE;
@@ -819,7 +792,7 @@ struct monst* mtmp;
 
 /* ^T command; 'm ^T' == choose among several teleport modes */
 int
-dotelecmd()
+dotelecmd(void)
 {
     int64_t save_HTele, save_ETele;
     int res, added, hidden;
@@ -874,7 +847,7 @@ dotelecmd()
         int i, tmode;
 
         win = create_nhwindow(NHW_MENU);
-        start_menu_ex(win, GHMENU_STYLE_CHOOSE_COMMAND);
+        start_menu_style(win, GHMENU_STYLE_CHOOSE_COMMAND);
         any = zeroany;
 
         for (i = 0; i < SIZE(tports); ++i)
@@ -941,9 +914,12 @@ dotelecmd()
     return res;
 }
 
+/*
+ * Parameters:
+ *   break_the_rules: True: wizard mode ^T
+ */
 int
-dotele(break_the_rules)
-boolean break_the_rules; /* True: wizard mode ^T */
+dotele(boolean break_the_rules)
 {
     struct trap *trap;
     const char *cantdoit;
@@ -1081,14 +1057,16 @@ boolean break_the_rules; /* True: wizard mode ^T */
     return 1;
 }
 
+/*
+ * Parameters:
+ *   teletype: 0 = scroll or other involuntary, 1 = wizard mode command, 2 = spell
+ *   controltype: 0 = uncontrolled, 1 = controlled, 2 = town portal / other using target_level
+ *   tele_flags: 1 = teleport inside Wizard's Tower
+ */
 void
-level_tele(teletype, controltype, target_level, tele_flags)
-int teletype; /* 0 = scroll or other involuntary, 1 = wizard mode command, 2 = spell */
-int controltype; /* 0 = uncontrolled, 1 = controlled, 2 = town portal / other using target_level */
-d_level target_level;
-uchar tele_flags; /* 1 = teleport inside Wizard's Tower  */
+level_tele(int teletype, int controltype, d_level target_level, uchar tele_flags)
 {
-    register int newlev;
+    int newlev;
     d_level newlevel;
     const char *escape_by_flying = 0; /* when surviving dest of -N */
     char buf[BUFSZ];
@@ -1098,7 +1076,7 @@ uchar tele_flags; /* 1 = teleport inside Wizard's Tower  */
     if (iflags.debug_fuzzer)
         goto random_levtport;
 
-    if ((u.uhave.amulet || In_endgame(&u.uz) || (In_sokoban(&u.uz) && controltype != 2)) && !wizard)
+    if ((is_uhave_amulet() || In_endgame(&u.uz) || (In_sokoban(&u.uz) && controltype != 2)) && !wizard)
     {
         play_sfx_sound(SFX_DISORIENTED_FOR_MOMENT);
         You_feel("very disoriented for a moment.");
@@ -1163,7 +1141,7 @@ uchar tele_flags; /* 1 = teleport inside Wizard's Tower  */
                 if (In_endgame(&newlevel) && !In_endgame(&u.uz)) {
                     struct obj *amu;
 
-                    if (!u.uhave.amulet
+                    if (!is_uhave_amulet()
                         && (amu = mksobj(AMULET_OF_YENDOR, TRUE, FALSE, FALSE))
                                != 0) {
                         /* ordinarily we'd use hold_another_object()
@@ -1318,7 +1296,7 @@ random_levtport:
             if (killer.name[0]) {
                 ; /* arrival in heaven is pending */
             }
-            else if (Levitation) {
+            else if (Levitating) {
                 escape_by_flying = "float gently down to earth";
             }
             else if (Flying) {
@@ -1373,7 +1351,7 @@ random_levtport:
             /* if invocation did not yet occur, teleporting into
              * the last level of Gehennom is forbidden.
              */
-            if (!wizard && Inhell && !u.uevent.invoked
+            if (!wizard && Inhell && !is_uevent_invoked()
                 && newlev >= (dungeons[u.uz.dnum].depth_start
                     + dunlevs_in_dungeon(&u.uz) - 1))
             {
@@ -1404,8 +1382,7 @@ random_levtport:
 }
 
 void
-domagicportal(ttmp)
-register struct trap *ttmp;
+domagicportal(struct trap *ttmp)
 {
     struct d_level target_level;
 
@@ -1430,7 +1407,7 @@ register struct trap *ttmp;
      * the endgame, from accidently triggering the portal to the
      * next level, and thus losing the game
      */
-    if (In_endgame(&u.uz) && !u.uhave.amulet) {
+    if (In_endgame(&u.uz) && !is_uhave_amulet()) {
         You_feel_ex(ATR_NONE, CLR_MSG_ATTENTION, "dizzy for a moment, but nothing happens...");
         return;
     }
@@ -1458,8 +1435,7 @@ register struct trap *ttmp;
 }
 
 void
-level_teleport_effect_out(x, y)
-int x, y;
+level_teleport_effect_out(int x, int y)
 {
     boolean isyou = (x == u.ux && y == u.uy);
 
@@ -1473,8 +1449,7 @@ int x, y;
 }
 
 void
-level_teleport_effect_in(x, y)
-int x, y;
+level_teleport_effect_in(int x, int y)
 {
     boolean isyou = (x == u.ux && y == u.uy);
     struct layer_info layers = layers_at(x, y);
@@ -1491,8 +1466,7 @@ int x, y;
 }
 
 void
-tele_trap(trap)
-struct trap *trap;
+tele_trap(struct trap *trap)
 {
     play_sfx_sound(SFX_TELEPORT_TRAP_ACTIVATE);
     if (In_endgame(&u.uz) || Antimagic) {
@@ -1512,9 +1486,7 @@ struct trap *trap;
 }
 
 void
-level_tele_trap(trap, trflags)
-struct trap *trap;
-unsigned trflags;
+level_tele_trap(struct trap *trap, unsigned trflags)
 {
     char verbbuf[BUFSZ];
 
@@ -1522,7 +1494,7 @@ unsigned trflags;
         Strcpy(verbbuf, "trigger"); /* follows "You sit down." */
     else
         Sprintf(verbbuf, "%s onto",
-                Levitation ? (const char *) "float"
+                Levitating ? (const char *) "float"
                            : locomotion(youmonst.data, "step"));
 
     play_sfx_sound(SFX_LEVEL_TELEPORT_TRAP_ACTIVATE);
@@ -1545,13 +1517,15 @@ unsigned trflags;
     level_tele(0, FALSE, zerodlevel, 0);
 }
 
+/*
+ * Parameters:
+ *   x, y: coordinates of candidate location
+ */
 /* check whether monster can arrive at location <x,y> via Tport (or fall) */
-STATIC_OVL boolean
-rloc_pos_ok(x, y, mtmp)
-register int x, y; /* coordinates of candidate location */
-struct monst *mtmp;
+static boolean
+rloc_pos_ok(int x, int y, struct monst *mtmp)
 {
-    register int xx, yy;
+    int xx, yy;
 
     if (!goodpos(x, y, mtmp, 0))
         return FALSE;
@@ -1587,16 +1561,16 @@ struct monst *mtmp;
         /* [try to] prevent a shopkeeper or temple priest from being
            sent out of his room (caller might resort to goodpos() if
            we report failure here, so this isn't full prevention) */
-        if (mtmp->isshk && inhishop(mtmp)) {
+        if (is_mon_isshk(mtmp) && inhishop(mtmp)) {
             if (levl[x][y].roomno != ESHK(mtmp)->shoproom)
                 return FALSE;
-        } else if (mtmp->ispriest && inhistemple(mtmp)) {
+        } else if (is_mon_ispriest(mtmp) && inhistemple(mtmp)) {
             if (levl[x][y].roomno != EPRI(mtmp)->shroom)
                 return FALSE;
-        } else if (mtmp->issmith && inhissmithy(mtmp)) {
+        } else if (is_mon_issmith(mtmp) && inhissmithy(mtmp)) {
             if (levl[x][y].roomno != ESMI(mtmp)->smithy_room)
                 return FALSE;
-        } else if (mtmp->isnpc && in_his_npc_room(mtmp)) {
+        } else if (is_mon_isnpc(mtmp) && in_his_npc_room(mtmp)) {
             if (levl[x][y].roomno != ENPC(mtmp)->npc_room)
                 return FALSE;
         }
@@ -1618,21 +1592,23 @@ struct monst *mtmp;
  * placed randomly around the head of the worm.
  */
 void
-rloc_to(mtmp, x, y)
-struct monst *mtmp;
-register int x, y;
+rloc_to(struct monst *mtmp, int x, int y)
 {
-    register int oldx = mtmp->mx, oldy = mtmp->my;
-    boolean resident_shk = mtmp->isshk && inhishop(mtmp);
+    int oldx = mtmp->mx, oldy = mtmp->my;
+    boolean resident_shk = is_mon_isshk(mtmp) && inhishop(mtmp);
 
     if (x == mtmp->mx && y == mtmp->my && m_at(x, y) == mtmp)
-    return; /* that was easy */
+        return; /* that was easy */
 
-    if (oldx) { /* "pick up" monster */
-        if (mtmp->wormno) {
+    if (oldx) 
+    { /* "pick up" monster */
+        if (mtmp->wormno) 
+        {
+            debugprint_pos();
             remove_worm(mtmp);
         }
-        else {
+        else 
+        {
             remove_monster(oldx, oldy);
             newsym(oldx, oldy); /* update old location */
         }
@@ -1646,15 +1622,22 @@ register int x, y;
     if (mtmp->wormno) /* now put down tail */
     place_worm_tail_randomly(mtmp, x, y);
 
-    if (u.ustuck == mtmp) {
-        if (u.uswallow) {
+    if (u.ustuck == mtmp) 
+    {
+        if (u.uswallow) 
+        {
             u.ux = x;
             u.uy = y;
             debugprint_pos();
             docrt();
         }
         else
+        {
             u.ustuck = 0;
+            update_all_character_properties((struct obj*)0, TRUE);
+            context.botl = context.botlx = TRUE;
+            play_environment_ambient_sounds();
+        }
     }
 
     newsym(x, y);      /* update new location */
@@ -1664,24 +1647,26 @@ register int x, y;
        teleportation or if they've been transformed into a jumpy monster;
        the latter only happens if you've attacked them with polymorph */
     if (resident_shk && !inhishop(mtmp))
-    make_angry_shk(mtmp, oldx, oldy);
+        make_angry_shk(mtmp, oldx, oldy);
 }
 
+/*
+ * Parameters:
+ *   mtmp: mx==0 implies migrating monster arrival
+ */
 /* place a monster at a random location, typically due to teleport */
 /* return TRUE if successful, FALSE if not */
 boolean
-rloc(mtmp, suppress_impossible)
-struct monst* mtmp; /* mx==0 implies migrating monster arrival */
-boolean suppress_impossible;
+rloc(struct monst *mtmp, boolean suppress_impossible)
 {
-    register int x, y, trycount;
+    int x, y, trycount;
 
     if (mtmp == u.usteed) {
         tele();
         return TRUE;
     }
 
-    if (mtmp->iswiz && mtmp->mx) { /* Wizard, not just arriving */
+    if (is_mon_iswiz(mtmp) && mtmp->mx) { /* Wizard, not just arriving */
         if (!In_W_tower(u.ux, u.uy, &u.uz))
             x = xupstair, y = yupstair;
         else if (!xdnladder) /* bottom level of tower */
@@ -1720,10 +1705,12 @@ found_xy:
     return TRUE;
 }
 
+/*
+ * Parameters:
+ *   mtmp: mx==0 implies migrating monster arrival
+ */
 boolean
-rloc_with_effects(mtmp, suppress_impossible)
-struct monst* mtmp; /* mx==0 implies migrating monster arrival */
-boolean suppress_impossible;
+rloc_with_effects(struct monst *mtmp, boolean suppress_impossible)
 {
     if (!mtmp)
         return FALSE;
@@ -1757,10 +1744,12 @@ boolean suppress_impossible;
     return res;
 }
 
+/*
+ * Parameters:
+ *   mtmp: mx==0 implies migrating monster arrival
+ */
 boolean
-rloc2(mtmp, suppress_impossible, has_effects)
-struct monst* mtmp; /* mx==0 implies migrating monster arrival */
-boolean suppress_impossible, has_effects;
+rloc2(struct monst *mtmp, boolean suppress_impossible, boolean has_effects)
 {
     if (has_effects)
         return rloc_with_effects(mtmp, suppress_impossible);
@@ -1770,9 +1759,7 @@ boolean suppress_impossible, has_effects;
 
 
 void
-rloc_to_with_effects(mtmp, x, y)
-struct monst* mtmp;
-register int x, y;
+rloc_to_with_effects(struct monst *mtmp, int x, int y)
 {
     if (!mtmp)
         return;
@@ -1803,11 +1790,10 @@ register int x, y;
         special_effect_wait_until_end(1);
 }
 
-STATIC_OVL void
-mvault_tele(mtmp)
-struct monst *mtmp;
+static void
+mvault_tele(struct monst *mtmp)
 {
-    register struct mkroom *croom = search_special(VAULT);
+    struct mkroom *croom = search_special(VAULT);
     coord c;
 
     if (croom && somexy(croom, &c) && goodpos(c.x, c.y, mtmp, 0)) {
@@ -1818,10 +1804,9 @@ struct monst *mtmp;
 }
 
 boolean
-tele_restrict(mon)
-struct monst *mon;
+tele_restrict(struct monst *mon)
 {
-    if (level.flags.noteleport)
+    if (is_levflag_noteleport(&level.flags))
     {
         if (canseemon(mon))
         {
@@ -1835,10 +1820,7 @@ struct monst *mon;
 }
 
 void
-mtele_trap(mtmp, trap, in_sight)
-struct monst *mtmp;
-struct trap *trap;
-int in_sight;
+mtele_trap(struct monst *mtmp, struct trap *trap, int in_sight)
 {
     char *monname;
 
@@ -1875,11 +1857,7 @@ int in_sight;
 
 /* return 0 if still on level, 3 if not */
 int
-mlevel_tele_trap(mtmp, trap, force_it, in_sight)
-struct monst *mtmp;
-struct trap *trap;
-boolean force_it;
-int in_sight;
+mlevel_tele_trap(struct monst *mtmp, struct trap *trap, boolean force_it, int in_sight)
 {
     int tt = (trap ? trap->ttyp : NO_TRAP);
 
@@ -2028,10 +2006,9 @@ int in_sight;
 
 /* place object randomly, returns False if it's gone (eg broken) */
 boolean
-rloco(obj)
-register struct obj *obj;
+rloco(struct obj *obj)
 {
-    register xchar tx, ty, otx, oty;
+    xchar tx, ty, otx, oty;
     boolean restricted_fall;
     int try_limit = 4000;
 
@@ -2092,7 +2069,7 @@ register struct obj *obj;
 
 /* Returns an absolute depth */
 int
-random_teleport_level()
+random_teleport_level(void)
 {
     int nlev, max_depth, min_depth, cur_depth = (int) depth(&u.uz);
 
@@ -2134,7 +2111,7 @@ random_teleport_level()
         max_depth =
             dunlevs_in_dungeon(&u.uz) + (dungeons[u.uz.dnum].depth_start - 1);
         /* can't reach Sanctum if the invocation hasn't been performed */
-        if (Inhell && !u.uevent.invoked)
+        if (Inhell && !is_uevent_invoked())
             max_depth -= 1;
     }
 
@@ -2164,9 +2141,7 @@ random_teleport_level()
 /* you teleport a monster (via wand, spell, or poly'd q.mechanic attack);
    return false iff the attempt fails */
 boolean
-u_teleport_mon(mtmp, give_feedback)
-struct monst *mtmp;
-boolean give_feedback;
+u_teleport_mon(struct monst *mtmp, boolean give_feedback)
 {
     if (!mtmp)
         return FALSE;
@@ -2176,7 +2151,7 @@ boolean give_feedback;
     if((mtmp->data->geno & G_UNIQ) && tele_restrict(mtmp))
         return FALSE;
 
-    if (mtmp->ispriest && *in_rooms(mtmp->mx, mtmp->my, TEMPLE)) 
+    if (is_mon_ispriest(mtmp) && *in_rooms(mtmp->mx, mtmp->my, TEMPLE)) 
     {
         if (give_feedback)
         {
@@ -2190,7 +2165,7 @@ boolean give_feedback;
         play_special_effect_at(SPECIAL_EFFECT_TELEPORT_OUT, 0, mtmp->mx, mtmp->my, FALSE);
         play_sfx_sound_at_location(SFX_TELEPORT, mtmp->mx, mtmp->my);
         special_effect_wait_until_action(0);
-        if (level.flags.noteleport && u.uswallow && mtmp == u.ustuck)
+        if (is_levflag_noteleport(&level.flags) && u.uswallow && mtmp == u.ustuck)
         {
             if (give_feedback)
                 You("are no longer inside %s!", mon_nam(mtmp));
@@ -2215,7 +2190,7 @@ boolean give_feedback;
 }
 
 void
-reset_teleport(VOID_ARGS)
+reset_teleport(void)
 {
     telescroll = 0;
 }

@@ -30,27 +30,27 @@
 
 #include "hack.h"
 
-STATIC_DCL void FDECL(put_monsters_to_sleep, (int, int));
-STATIC_DCL void FDECL(charm_snakes, (int));
-STATIC_DCL void FDECL(calm_nymphs, (int));
-STATIC_DCL void FDECL(charm_monsters, (int, int));
-STATIC_DCL int FDECL(do_improvisation, (struct obj *));
+static void put_monsters_to_sleep(int, int);
+static void charm_snakes(int);
+static void calm_nymphs(int);
+static void charm_monsters(int, int);
+static int do_improvisation(struct obj *);
 
 #ifdef UNIX386MUSIC
-STATIC_DCL int NDECL(atconsole);
-STATIC_DCL void FDECL(speaker, (struct obj *, char *));
+static int atconsole(void);
+static void speaker(struct obj *, char *);
 #endif
 #ifdef VPIX_MUSIC
 extern int sco_flag_console; /* will need changing if not _M_UNIX */
-STATIC_DCL void NDECL(playinit);
-STATIC_DCL void FDECL(playstring, (char *, size_t));
-STATIC_DCL void FDECL(speaker, (struct obj *, char *));
+static void playinit(void);
+static void playstring(char *, size_t);
+static void speaker(struct obj *, char *);
 #endif
 #ifdef PCMUSIC
-void FDECL(pc_speaker, (struct obj *, char *));
+void pc_speaker(struct obj *, char *);
 #endif
 #ifdef AMIGA
-void FDECL(amii_speaker, (struct obj *, char *, int));
+void amii_speaker(struct obj *, char *, int);
 #endif
 
 /*
@@ -58,12 +58,10 @@ void FDECL(amii_speaker, (struct obj *, char *, int));
  */
 
 void
-awaken_monsters(distance, isscary)
-int distance;
-boolean isscary;
+awaken_monsters(int distance, boolean isscary)
 {
-    register struct monst *mtmp;
-    register int distm;
+    struct monst *mtmp;
+    int distm;
     int cnt = 0;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) 
@@ -72,8 +70,8 @@ boolean isscary;
             continue;
         if ((distm = distu(mtmp->mx, mtmp->my)) < distance) 
         {
-            mtmp->msleeping = 0;
-            mtmp->mcanmove = 1;
+            set_mon_msleeping(mtmp, 0);
+            set_mon_mcanmove(mtmp, 1);
             mtmp->mfrozen = 0;
             /* may scare some monsters -- waiting monsters excluded */
             if (!unique_corpstat(mtmp->data)
@@ -99,11 +97,10 @@ boolean isscary;
  * Make monsters fall asleep.  Note that they may resist the spell.
  */
 
-STATIC_OVL void
-put_monsters_to_sleep(otyp, distance)
-int otyp, distance;
+static void
+put_monsters_to_sleep(int otyp, int distance)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
     int duration = get_otyp_spell_duration(otyp);
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
@@ -111,7 +108,7 @@ int otyp, distance;
             continue;
         if (distu(mtmp->mx, mtmp->my) < distance
             && sleep_monst(mtmp, (struct obj*)0, (struct monst*)0, duration, 0, FALSE)) {
-            //mtmp->msleeping = 1; /* 10d10 turns + wake_nearby to rouse */
+            //set_mon_msleeping(mtmp, 1); /* 10d10 turns + wake_nearby to rouse */
             slept_monst(mtmp);
         }
     }
@@ -123,24 +120,23 @@ int otyp, distance;
  * Charm snakes in range.  Note that the snakes are NOT tamed.
  */
 
-STATIC_OVL void
-charm_snakes(distance)
-int distance;
+static void
+charm_snakes(int distance)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
     int could_see_mon, was_peaceful;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
         if (DEADMONSTER(mtmp))
             continue;
-        if (mtmp->data->mlet == S_SNAKE && mtmp->mcanmove
+        if (mtmp->data->mlet == S_SNAKE && is_mon_mcanmove(mtmp)
             && distu(mtmp->mx, mtmp->my) < distance) {
-            was_peaceful = mtmp->mpeaceful;
-            mtmp->mpeaceful = 1;
-            mtmp->mavenge = 0;
+            was_peaceful = is_mon_mpeaceful(mtmp);
+            set_mon_mpeaceful(mtmp, 1);
+            set_mon_mavenge(mtmp, 0);
             mtmp->mstrategy &= ~STRAT_WAITMASK;
             could_see_mon = canseemon(mtmp);
-            mtmp->mundetected = 0;
+            set_mon_mundetected(mtmp, 0);
             newsym(mtmp->mx, mtmp->my);
             if (canseemon(mtmp)) {
                 if (!could_see_mon)
@@ -158,20 +154,19 @@ int distance;
  * Calm nymphs in range.
  */
 
-STATIC_OVL void
-calm_nymphs(distance)
-int distance;
+static void
+calm_nymphs(int distance)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
         if (DEADMONSTER(mtmp))
             continue;
-        if (mtmp->data->mlet == S_NYMPH && mtmp->mcanmove
+        if (mtmp->data->mlet == S_NYMPH && is_mon_mcanmove(mtmp)
             && distu(mtmp->mx, mtmp->my) < distance) {
-            mtmp->msleeping = 0;
-            mtmp->mpeaceful = 1;
-            mtmp->mavenge = 0;
+            set_mon_msleeping(mtmp, 0);
+            set_mon_mpeaceful(mtmp, 1);
+            set_mon_mavenge(mtmp, 0);
             mtmp->mstrategy &= ~STRAT_WAITMASK;
             newsym(mtmp->mx, mtmp->my);
             if (canseemon(mtmp))
@@ -182,13 +177,15 @@ int distance;
     }
 }
 
+/*
+ * Parameters:
+ *   bugler: monster that played instrument
+ */
 /* Awake soldiers anywhere the level (and any nearby monster). */
 void
-awaken_soldiers(bugler, isscary)
-struct monst *bugler; /* monster that played instrument */
-boolean isscary;
+awaken_soldiers(struct monst *bugler, boolean isscary)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
     int distance, distm, cnt = 0;
 
     /* distance of affected non-soldier monsters to bugler */
@@ -198,9 +195,9 @@ boolean isscary;
         if (DEADMONSTER(mtmp))
             continue;
         if (is_mercenary(mtmp->data) && mtmp->data != &mons[PM_GUARD]) {
-            mtmp->mpeaceful = mtmp->mfrozen = 0;
-            mtmp->msleeping = 0;
-            mtmp->mcanmove = 1;
+            set_mon_mpeaceful(mtmp, mtmp->mfrozen = 0);
+            set_mon_msleeping(mtmp, 0);
+            set_mon_mcanmove(mtmp, 1);
             mtmp->mstrategy &= ~STRAT_WAITMASK;
             newsym(mtmp->mx, mtmp->my);
             if (canseemon(mtmp))
@@ -211,8 +208,8 @@ boolean isscary;
                                  ? distu(mtmp->mx, mtmp->my)
                                  : dist2(bugler->mx, bugler->my, mtmp->mx,
                                          mtmp->my))) < distance) {
-            mtmp->msleeping = 0;
-            mtmp->mcanmove = 1;
+            set_mon_msleeping(mtmp, 0);
+            set_mon_mcanmove(mtmp, 1);
             mtmp->mfrozen = 0;
             refresh_m_tile_gui_info(mtmp, FALSE);
             cnt++;
@@ -231,16 +228,15 @@ boolean isscary;
 /* Charm monsters in range.  Note that they may resist the spell.
  * If swallowed, range is reduced to 0.
  */
-STATIC_OVL void
-charm_monsters(distance, saving_throw_adjustment)
-int distance, saving_throw_adjustment;
+static void
+charm_monsters(int distance, int saving_throw_adjustment)
 {
     struct monst *mtmp, *mtmp2;
 
     if (u.uswallow)
     {
         if (!check_ability_resistance_success(u.ustuck, A_WIS, saving_throw_adjustment))
-            (void) tamedog(u.ustuck, (struct obj *) 0, TAMEDOG_NO_FORCED_TAMING, TRUE, 200 + rnd(100), TRUE, FALSE);
+            (void) tamedog(u.ustuck, (struct obj *) 0, TAMEDOG_NO_FORCED_TAMING, TRUE, 200 + rnd(100), TRUE, FALSE, "charmed");
     }
     else
     {
@@ -253,7 +249,7 @@ int distance, saving_throw_adjustment;
             if (distu(mtmp->mx, mtmp->my) <= distance) 
             {
                 if (!check_ability_resistance_success(mtmp, A_WIS, saving_throw_adjustment))
-                    (void) tamedog(mtmp, (struct obj *) 0, TAMEDOG_NO_FORCED_TAMING, TRUE, 200 + rnd(100), TRUE, FALSE);
+                    (void) tamedog(mtmp, (struct obj *) 0, TAMEDOG_NO_FORCED_TAMING, TRUE, 200 + rnd(100), TRUE, FALSE, "charmed");
             }
         }
     }
@@ -263,10 +259,9 @@ int distance, saving_throw_adjustment;
  * That is:  create random chasms (pits).
  */
 void
-do_earthquake(force)
-int force;
+do_earthquake(int force)
 {
-    register int x, y;
+    int x, y;
     struct monst *mtmp;
     struct obj *otmp;
     struct trap *chasm, *trap_at_u = t_at(u.ux, u.uy);
@@ -288,8 +283,8 @@ int force;
         for (y = start_y; y <= end_y; y++) {
             if ((mtmp = m_at(x, y)) != 0) {
                 wakeup(mtmp, TRUE); /* peaceful monster will become hostile */
-                if (mtmp->mundetected && is_hider(mtmp->data)) {
-                    mtmp->mundetected = 0;
+                if (is_mon_mundetected(mtmp) && is_hider(mtmp->data)) {
+                    set_mon_mundetected(mtmp, 0);
                     if (cansee(x, y))
                         pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s is shaken loose from the ceiling!",
                               Amonnam(mtmp));
@@ -368,7 +363,7 @@ int force;
                                   (x == u.ux && y == u.uy) ? " below you"
                                                            : "");
                         if (mtmp)
-                            mtmp->mtrapped = 0;
+                            set_mon_mtrapped(mtmp, 0);
                         debugprint("do_earthquake");
                         obj_extract_self(otmp);
                         (void) flooreffects(otmp, x, y, "");
@@ -381,9 +376,9 @@ int force;
                     {
                         if (!has_flying(mtmp) && !has_levitation(mtmp) && !is_clinger(mtmp->data)) 
                         {
-                            boolean m_already_trapped = mtmp->mtrapped;
+                            boolean m_already_trapped = is_mon_mtrapped(mtmp);
 
-                            mtmp->mtrapped = 1;
+                            set_mon_mtrapped(mtmp, 1);
                             if (!m_already_trapped) { /* suppress messages */
                                 if (cansee(x, y))
                                     pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s falls into a chasm!",
@@ -502,7 +497,7 @@ int force;
 }
 
 const char *
-generic_lvl_desc(VOID_ARGS)
+generic_lvl_desc(void)
 {
     if (Is_astralevel(&u.uz))
         return "astral plane";
@@ -526,9 +521,8 @@ const char *beats[] = {
 /*
  * The player is trying to extract something from his/her instrument.
  */
-STATIC_OVL int
-do_improvisation(instr)
-struct obj *instr;
+static int
+do_improvisation(struct obj *instr)
 {
     if (!instr)
         return 0;
@@ -630,7 +624,8 @@ struct obj *instr;
     case FROST_HORN: /* Idem wand of cold */
         consume_obj_charge(instr, TRUE);
 
-        if (!getdir((char *) 0)) {
+        debugprint_pos();
+        if (!getdir((char *) 0, "Play", getdir_objname(instr))) {
             pline("%s.", Tobjnam(instr, "vibrate"));
             break;
         } else if (!u.dx && !u.dy && !u.dz) {
@@ -771,8 +766,7 @@ struct obj *instr;
  * So you want music...
  */
 int
-do_play_instrument(instr)
-struct obj *instr;
+do_play_instrument(struct obj *instr)
 {
     if (!instr)
         return 0;
@@ -922,10 +916,10 @@ struct obj *instr;
                                 else
                                     open_drawbridge(x, y, TRUE);
 
-                                if (!u.uachieve.learned_castle_tune)
+                                if (!is_uachieve_learned_castle_tune())
                                 {
                                     achievement_gained("Solved Castle Drawbridge Tune");
-                                    u.uachieve.learned_castle_tune = 1;
+                                    set_uachieve_learned_castle_tune(1);
                                     issue_achievement(GUI_ACHIEVEMENT_SOLVED_CASTLE_TUNE);
                                 }
 
@@ -1038,8 +1032,8 @@ nevermind:
  * Play audible music on the machine's speaker if appropriate.
  */
 
-STATIC_OVL int
-atconsole()
+static int
+atconsole(void)
 {
     /*
      * Kluge alert: This code assumes that your [34]86 has no X terminals
@@ -1056,10 +1050,8 @@ atconsole()
     return (!strcmp(termtype, "AT386") || !strcmp(termtype, "xterm"));
 }
 
-STATIC_OVL void
-speaker(instr, buf)
-struct obj *instr;
-char *buf;
+static void
+speaker(struct obj *instr, char *buf)
 {
     /*
      * For this to work, you need to have installed the PD speaker-control
@@ -1110,9 +1102,8 @@ char *buf;
 #define noDEBUG
 
 /* emit tone of frequency hz for given number of ticks */
-STATIC_OVL void
-tone(hz, ticks)
-unsigned int hz, ticks;
+static void
+tone(unsigned int hz, unsigned int ticks)
 {
     ioctl(0, KDMKTONE, hz | ((ticks * 10) << 16));
 #ifdef DEBUG
@@ -1122,9 +1113,8 @@ unsigned int hz, ticks;
 }
 
 /* rest for given number of ticks */
-STATIC_OVL void
-rest(ticks)
-int ticks;
+static void
+rest(int ticks)
 {
     nap(ticks * 10);
 #ifdef DEBUG
@@ -1134,10 +1124,8 @@ int ticks;
 
 #include "interp.c" /* from snd86unx.shr */
 
-STATIC_OVL void
-speaker(instr, buf)
-struct obj *instr;
-char *buf;
+static void
+speaker(struct obj *instr, char *buf)
 {
     /* emit a prefix to modify instrumental `timbre' */
     playinit();
@@ -1164,9 +1152,7 @@ char *buf;
 }
 
 #ifdef VPIX_DEBUG
-main(argc, argv)
-int argc;
-char *argv[];
+main(int argc, char *argv[])
 {
     if (argc == 2) {
         playinit();

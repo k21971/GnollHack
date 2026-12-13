@@ -4,8 +4,8 @@
 
 #include "hack.h"
 
-STATIC_DCL void FDECL(set_base_tileset_cmap, (int*, int, int));
-STATIC_DCL void FDECL(set_base_tileset_cmap_variation, (int*, int, int));
+static void set_base_tileset_cmap(int*, int, int);
+static void set_base_tileset_cmap_variation(int*, int, int);
 
 #ifdef USE_TILES
 int glyph2tile[MAX_GLYPH] = { 0 }; /* moved here from tile.c */
@@ -104,7 +104,7 @@ NEARDATA const struct general_tile_definition general_tile_definitions[MAX_GENER
 NEARDATA struct ui_component_definition ui_tile_component_array[MAX_UI_TILES] = {
     {"general-ui",              NO_REPLACEMENT, NO_ANIMATION, NO_ENLARGEMENT, 3, 16, 16, {"checkbox-unchecked", "checkbox-checked", "checkbox-count", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", ""} },
     {"status",                  NO_REPLACEMENT, NO_ANIMATION, NO_ENLARGEMENT, min(min(MAX_UI_TILE_16_x_16_COMPONENTS, MAX_UI_TILE_COMPONENTS), MAX_STATUS_MARKS), 16, 16, {"petmark", "peacemark", "detectmark", "bounty", "satiated", "hungry", "weak", "faint", "burdened",  "stressed", "strained", "overtaxed", "overloaded",  "two-weapon", "skill", "saddled", "low-hp",  "critical-hp", "spec-used", "trapped", "ustuck",  "inventory", "townguard-peaceful", "townguard-hostile", "",  "", "", "", "",  "", "", ""} },
-    {"status2",                 NO_REPLACEMENT, NO_ANIMATION, NO_ENLARGEMENT, min(min(MAX_UI_TILE_16_x_16_COMPONENTS, MAX_UI_TILE_COMPONENTS), max(0, MAX_STATUS_MARKS - MAX_UI_TILE_16_x_16_COMPONENTS)), 16, 16, {"eating", "frozen", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", ""} },
+    {"status2",                 NO_REPLACEMENT, NO_ANIMATION, NO_ENLARGEMENT, min(min(MAX_UI_TILE_16_x_16_COMPONENTS, MAX_UI_TILE_COMPONENTS), max(0, MAX_STATUS_MARKS - MAX_UI_TILE_16_x_16_COMPONENTS)), 16, 16, {"eating", "frozen", "high-level", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", ""} },
     {"conditions",              NO_REPLACEMENT, NO_ANIMATION, NO_ENLARGEMENT, min(min(MAX_UI_TILE_16_x_16_COMPONENTS, MAX_UI_TILE_COMPONENTS), BL_MASK_BITS), 16, 16, {"", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", ""} },
     {"conditions2",             NO_REPLACEMENT, NO_ANIMATION, NO_ENLARGEMENT, min(min(MAX_UI_TILE_16_x_16_COMPONENTS, MAX_UI_TILE_COMPONENTS), max(0, BL_MASK_BITS - MAX_UI_TILE_16_x_16_COMPONENTS)), 16, 16, {"", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", ""} },
     {"main-tile-mark",          NO_REPLACEMENT, NO_ANIMATION, NO_ENLARGEMENT, 1, 64, 96, {"whole", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", "",  "", "", "", ""} },
@@ -146,7 +146,7 @@ NEARDATA struct command_tile_definition command_tile_definitions[MAX_COMMAND_TIL
     { "forget-spell" },
     { "cancel" },
     { "ok" },
-    { "no-command" },
+    { "effects" },
     { "no-command" },
     { "no-command" },
     { "no-command" },
@@ -156,8 +156,7 @@ NEARDATA struct command_tile_definition command_tile_definitions[MAX_COMMAND_TIL
 };
 
 boolean
-has_generic_player_action_tile(action)
-enum action_tile_types action;
+has_generic_player_action_tile(enum action_tile_types action)
 {
     if (action > 0)
     {
@@ -167,9 +166,7 @@ enum action_tile_types action;
 }
 
 void
-replace_char(buf, search_ch, repl_ch)
-char* buf;
-char search_ch, repl_ch;
+replace_char(char *buf, char search_ch, char repl_ch)
 {
     if (!buf)
         return;
@@ -184,7 +181,7 @@ char search_ch, repl_ch;
 }
 
 void
-init_tiledata()
+init_tiledata(void)
 {
     /* fill out condition names*/
     int i;
@@ -198,18 +195,18 @@ init_tiledata()
 }
 
 int
-process_tiledata(process_style, save_file_name, tilemaparray, tilemapflags) /* Save tile data / read tile data / count tiles */
-int process_style;  /* 0 = save data to file, 1 = read data from file, 2 = count tiles */
-const char* save_file_name;
-int* tilemaparray;
-uchar* tilemapflags;
+process_tiledata( /* Save tile data / read tile data / count tiles */
+    int process_style,  /* 0 = save data to file, 1 = read data from file, 2 = count tiles */
+    const char* save_file_name,
+    int* tilemaparray,
+    uchar* tilemapflags)
 {
 #ifdef USE_TILES
     struct tileset_definition* tsd = &default_tileset_definition;
     const char* fq_save = save_file_name;
     const char* tile_section_name;
     const char* set_name;
-    int fd, i, j, k, l;
+    int fd = -1, i, j, k, l;
     int tile_count = 0;
     char buf[BUFSZ * 2];
     Strcpy(buf, "");
@@ -359,7 +356,7 @@ uchar* tilemapflags;
 //                    Sprintf(eos(buf), ",%d,%d,%s", (int)mons[i].mcolor, tile_template_idx, monster_tile_template_name_array[tile_template_idx]);
  
                     Sprintf(eos(buf), "\n");
-                    (void)write(fd, buf, strlen(buf));
+                    IGNORE_RESULT write(fd, buf, strlen(buf));
                 }
                 else if (process_style == 1)
                 {
@@ -516,7 +513,7 @@ uchar* tilemapflags;
                                 "generic", "scroll", 
                                 missile_tile_num == 1 ? "generic" : base_missile_direction_name_array[n], 
                                 objects[i].oc_color, objects[i].oc_subtyp, get_otyp_subtype_name(i), has_otyp_floor_tile(i));
-                            (void)write(fd, buf, strlen(buf));
+                            IGNORE_RESULT write(fd, buf, strlen(buf));
                             tile_count++;
                         }
                     }
@@ -535,7 +532,7 @@ uchar* tilemapflags;
                             Sprintf(eos(buf), ",1,1,0");
                         Sprintf(eos(buf), ",%d,%d,%s,%d", objects[i].oc_color, objects[i].oc_subtyp, get_otyp_subtype_name(i), has_otyp_floor_tile(i));
                         Sprintf(eos(buf), "\n");
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                         tile_count++;
                     }
                 }
@@ -654,7 +651,7 @@ uchar* tilemapflags;
                             Sprintf(buf, "%s,%s,%s,%s,%s,%s,1,1,0,%d,%d,%s,%d\n", tile_section_name, set_name, oclass_name, 
                                 "mail", "envelope", 
                                 missile_tile_num == 1 ? "generic" : base_missile_direction_name_array[n], objects[i].oc_color, objects[i].oc_subtyp, get_otyp_subtype_name(i), has_otyp_floor_tile(i));
-                            (void)write(fd, buf, strlen(buf));
+                            IGNORE_RESULT write(fd, buf, strlen(buf));
                             if(missile_tile_num != 1)
                                 tile_count++;
                         }
@@ -664,7 +661,7 @@ uchar* tilemapflags;
                     else
                     {
                         Sprintf(buf, "%s,%s,%s,%s,%s,0,1,1,0,%d,%d,%s,%d\n", tile_section_name, set_name, oclass_name, "mail", "envelope", objects[i].oc_color, objects[i].oc_subtyp, get_otyp_subtype_name(i), has_otyp_floor_tile(i));
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                         tile_count++;
                     }
                 }
@@ -786,7 +783,7 @@ uchar* tilemapflags;
                             no_description ? "no description" : obj_descr[objects[i].oc_name_idx].oc_descr,
                             missile_tile_num == 1 ? "generic" : base_missile_direction_name_array[n], 
                             objects[orig_idx].oc_color, objects[i].oc_subtyp, get_otyp_subtype_name(i), has_otyp_floor_tile(orig_idx));
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                         tile_count++;
                     }
                 }
@@ -808,7 +805,7 @@ uchar* tilemapflags;
                         Sprintf(eos(buf), ",1,1,0");
                     Sprintf(eos(buf), ",%d,%d,%s,%d", objects[orig_idx].oc_color, objects[i].oc_subtyp, get_otyp_subtype_name(i), has_otyp_floor_tile(orig_idx));
                     Sprintf(eos(buf), "\n");
-                    (void)write(fd, buf, strlen(buf));
+                    IGNORE_RESULT write(fd, buf, strlen(buf));
                     tile_count++;
                 }
             }
@@ -1023,7 +1020,7 @@ uchar* tilemapflags;
                             artilist[i].ocolor, objects[artilist[i].otyp].oc_subtyp, get_otyp_subtype_name(artilist[i].otyp), def_oc_syms[(int)objects[artilist[i].otyp].oc_class].name,
                             has_artifact_floor_tile(i)
                         );
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                         tile_count++;
                     }
                 }
@@ -1053,7 +1050,7 @@ uchar* tilemapflags;
                         Sprintf(eos(buf), ",0");
 
                     Sprintf(eos(buf), "\n");
-                    (void)write(fd, buf, strlen(buf));
+                    IGNORE_RESULT write(fd, buf, strlen(buf));
                     tile_count++;
                 }
             }
@@ -1160,7 +1157,7 @@ uchar* tilemapflags;
                     else
                         Sprintf(eos(buf), ",1,1,0");
                     Sprintf(eos(buf), "\n");
-                    (void)write(fd, buf, strlen(buf));
+                    IGNORE_RESULT write(fd, buf, strlen(buf));
                 }
                 else if (process_style == 1)
                 {
@@ -1239,7 +1236,7 @@ uchar* tilemapflags;
                     else
                         Sprintf(eos(buf), ",1,1,0");
                     Sprintf(eos(buf), "\n");
-                    (void)write(fd, buf, strlen(buf));
+                    IGNORE_RESULT write(fd, buf, strlen(buf));
                 }
                 else if (process_style == 1)
                 {
@@ -1284,7 +1281,7 @@ uchar* tilemapflags;
                 if (process_style == 0)
                 {
                     Sprintf(buf, "%s,%s,generic,1,1,0\n", tile_section_name, set_name);
-                    (void)write(fd, buf, strlen(buf));
+                    IGNORE_RESULT write(fd, buf, strlen(buf));
                 }
                 else if (process_style == 1)
                 {
@@ -1299,7 +1296,7 @@ uchar* tilemapflags;
                     if (process_style == 0)
                     {
                         Sprintf(buf, "%s,%s,tile-%d,1,1,0\n", tile_section_name, set_name, i);
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                     }
                     else if (process_style == 1)
                     {
@@ -1328,7 +1325,7 @@ uchar* tilemapflags;
                     if (process_style == 0)
                     {
                         Sprintf(buf, "%s,%s,%s,%s,%d,%d,3,3,1,1,0\n", tile_section_name, set_name, explosion_name, explosion_direction_name, x_coord, y_coord);
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                     }
                     else if (process_style == 1)
                     {
@@ -1391,7 +1388,7 @@ uchar* tilemapflags;
                     if (process_style == 0)
                     {
                         Sprintf(buf, "%s,%s,%s,%s,%d,%d,%d,%d,1,1,0,%d,%d,%d\n", tile_section_name, set_name, zap_name, base_zap_direction_name, bx_coord, by_coord, template_width, template_height, 0, 0, zap_color);
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                     }
                     else if (process_style == 1)
                     {
@@ -1439,7 +1436,7 @@ uchar* tilemapflags;
                     if (process_style == 0)
                     {
                         Sprintf(buf, "%s,%s,%s,%s,%d,%d,3,3,1,1,0\n", tile_section_name, set_name, mons[j].mname, swallow_direction_name, x_coord, y_coord);
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                     }
                     else if (process_style == 1)
                     {
@@ -1471,7 +1468,7 @@ uchar* tilemapflags;
                 if (process_style == 0)
                 {
                     Sprintf(buf, "%s,%s,warn-level-%d,1,1,0\n", tile_section_name, set_name, i);
-                    (void)write(fd, buf, strlen(buf));
+                    IGNORE_RESULT write(fd, buf, strlen(buf));
                 }
                 else if (process_style == 1)
                 {
@@ -1528,7 +1525,7 @@ uchar* tilemapflags;
                     if (process_style == 0)
                     {
                         Sprintf(buf, "%s,%s,%s,%s,%d,%d,%d,%d,1,1,0\n", tile_section_name, set_name, long_worm_type_name, worm_tile_name, x_coord, y_coord, template_width, template_height);
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                     }
                     else if (process_style == 1)
                     {
@@ -1593,7 +1590,7 @@ uchar* tilemapflags;
             if (process_style == 0)
             {
                 Sprintf(buf, "%s,%s,generic,1,1,0\n", tile_section_name, set_name);
-                (void)write(fd, buf, strlen(buf));
+                IGNORE_RESULT write(fd, buf, strlen(buf));
             }
             else if (process_style == 1)
             {
@@ -1684,7 +1681,7 @@ uchar* tilemapflags;
                                     else
                                         Sprintf(eos(buf), ",1,1,0");
                                     Sprintf(eos(buf), "\n");
-                                    (void)write(fd, buf, strlen(buf));
+                                    IGNORE_RESULT write(fd, buf, strlen(buf));
                                 }
                                 else if (process_style == 1)
                                 {
@@ -1771,7 +1768,7 @@ uchar* tilemapflags;
                                     else
                                         Sprintf(eos(buf), ",1,1,0");
                                     Sprintf(eos(buf), "\n");
-                                    (void)write(fd, buf, strlen(buf));
+                                    IGNORE_RESULT write(fd, buf, strlen(buf));
                                 }
                                 else if (process_style == 1)
                                 {
@@ -1884,7 +1881,7 @@ uchar* tilemapflags;
         if (process_style == 0)
         {
             Sprintf(buf, "%s,%s,%s,1,1,0\n", tile_section_name, set_name, special_effects[i].name);
-            (void)write(fd, buf, strlen(buf));
+            IGNORE_RESULT write(fd, buf, strlen(buf));
         }
         else if (process_style == 1)
         {
@@ -1906,7 +1903,7 @@ uchar* tilemapflags;
             else
                 Strcat(buf, ",1,1,0");
             Strcat(buf, "\n");
-            (void)write(fd, buf, strlen(buf));
+            IGNORE_RESULT write(fd, buf, strlen(buf));
         }
         else if (process_style == 1)
         {
@@ -1928,7 +1925,7 @@ uchar* tilemapflags;
             else
                 Strcat(buf, ",1,1,0");
             Strcat(buf, "\n");
-            (void)write(fd, buf, strlen(buf));
+            IGNORE_RESULT write(fd, buf, strlen(buf));
         }
         else if (process_style == 1)
         {
@@ -1965,7 +1962,7 @@ uchar* tilemapflags;
         if (process_style == 0)
         {
             Sprintf(buf, "%s,%s,%s,1,1,0\n", tile_section_name, set_name, game_cursors[i].name);
-            (void)write(fd, buf, strlen(buf));
+            IGNORE_RESULT write(fd, buf, strlen(buf));
         }
         else if (process_style == 1)
         {
@@ -1981,7 +1978,7 @@ uchar* tilemapflags;
         if (process_style == 0)
         {
             Sprintf(buf, "%s,%s,%s,1,1,0\n", tile_section_name, set_name, hit_tile_definitions[i].name);
-            (void)write(fd, buf, strlen(buf));
+            IGNORE_RESULT write(fd, buf, strlen(buf));
         }
         else if (process_style == 1)
         {
@@ -1997,7 +1994,7 @@ uchar* tilemapflags;
         if (process_style == 0)
         {
             Sprintf(buf, "%s,%s,%s,1,1,0\n", tile_section_name, set_name, general_tile_definitions[i].name);
-            (void)write(fd, buf, strlen(buf));
+            IGNORE_RESULT write(fd, buf, strlen(buf));
         }
         else if (process_style == 1)
         {
@@ -2023,7 +2020,7 @@ uchar* tilemapflags;
                 Sprintf(eos(buf), ",%s", ui_tile_component_array[i].component_names[j]);
             }
             Sprintf(eos(buf), "\n");
-            (void)write(fd, buf, strlen(buf));
+            IGNORE_RESULT write(fd, buf, strlen(buf));
         }
         else if (process_style == 1)
         {
@@ -2048,7 +2045,7 @@ uchar* tilemapflags;
                 Sprintf(eos(buf), ",%s", spellskill_subtile_names[j]);
             }
             Sprintf(eos(buf), "\n");
-            (void)write(fd, buf, strlen(buf));
+            IGNORE_RESULT write(fd, buf, strlen(buf));
         }
         else if (process_style == 1)
         {
@@ -2073,7 +2070,7 @@ uchar* tilemapflags;
                 Sprintf(eos(buf), ",%s", spellskill_subtile_names[j]);
             }
             Sprintf(eos(buf), "\n");
-            (void)write(fd, buf, strlen(buf));
+            IGNORE_RESULT write(fd, buf, strlen(buf));
         }
         else if (process_style == 1)
         {
@@ -2098,7 +2095,7 @@ uchar* tilemapflags;
                 Sprintf(eos(buf), ",%s", spellskill_subtile_names[j]);
             }
             Sprintf(eos(buf), "\n");
-            (void)write(fd, buf, strlen(buf));
+            IGNORE_RESULT write(fd, buf, strlen(buf));
         }
         else if (process_style == 1)
         {
@@ -2130,7 +2127,7 @@ uchar* tilemapflags;
                     Sprintf(eos(buf), ",%s", "no_buff");
             }
             Sprintf(eos(buf), "\n");
-            (void)write(fd, buf, strlen(buf));
+            IGNORE_RESULT write(fd, buf, strlen(buf));
         }
         else if (process_style == 1)
         {
@@ -2164,7 +2161,7 @@ uchar* tilemapflags;
                 int base_repl = replacements[i].missile_dir < 0 ? -1 : i - replacements[i].missile_dir - 1;
                 Sprintf(eos(buf), ",%s,%s", replacements[i].missile_dir == -2 ? "base" : replacements[i].missile_dir < 0 ? "none" : base_missile_direction_name_array[replacements[i].missile_dir], base_repl < 0 ? "none" : replacements[base_repl].replacement_name ? replacements[base_repl].replacement_name : "unknown-base-replacement");
                 Sprintf(eos(buf), "\n");
-                (void)write(fd, buf, strlen(buf));
+                IGNORE_RESULT write(fd, buf, strlen(buf));
             }
             else if (process_style == 1)
             {
@@ -2204,7 +2201,7 @@ uchar* tilemapflags;
                         else
                             Sprintf(eos(buf), ",1,1,0");
                         Sprintf(eos(buf), "\n");
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                     }
                     else if (process_style == 1)
                     {
@@ -2242,7 +2239,7 @@ uchar* tilemapflags;
                         else
                             Sprintf(eos(buf), ",1,1,0");
                         Sprintf(eos(buf), "\n");
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                     }
                     else if (process_style == 1)
                     {
@@ -2293,7 +2290,7 @@ uchar* tilemapflags;
                         else
                             Sprintf(eos(buf), ",1,1,0");
                         Sprintf(eos(buf), "\n");
-                        (void)write(fd, buf, strlen(buf));
+                        IGNORE_RESULT write(fd, buf, strlen(buf));
                     }
                     else if (process_style == 1)
                     {
@@ -2382,7 +2379,7 @@ uchar* tilemapflags;
                         position,
                         enl_anim_tile_idx
                     );
-                    (void)write(fd, buf, strlen(buf));
+                    IGNORE_RESULT write(fd, buf, strlen(buf));
                 }
                 else if (process_style == 1)
                 {
@@ -3617,10 +3614,8 @@ uchar* tilemapflags;
 #endif
 }
 
-STATIC_OVL void
-set_base_tileset_cmap(dest_var_ptr, sym_idx, cmap_idx)
-int* dest_var_ptr;
-int sym_idx, cmap_idx;
+static void
+set_base_tileset_cmap(int *dest_var_ptr, int sym_idx, int cmap_idx)
 {
     if (!dest_var_ptr)
         return;
@@ -3638,10 +3633,8 @@ int sym_idx, cmap_idx;
     }
 }
 
-STATIC_OVL void
-set_base_tileset_cmap_variation(dest_var_ptr, sym_idx, cmap_idx)
-int* dest_var_ptr;
-int sym_idx, cmap_idx;
+static void
+set_base_tileset_cmap_variation(int *dest_var_ptr, int sym_idx, int cmap_idx)
 {
     if (!dest_var_ptr)
         return;
@@ -3660,9 +3653,7 @@ int sym_idx, cmap_idx;
 }
 
 boolean
-is_dir_from_base_dir(dir_index, base_dir_index, hflip_ptr, vflip_ptr)
-int dir_index, base_dir_index;
-boolean *hflip_ptr, *vflip_ptr;
+is_dir_from_base_dir(int dir_index, int base_dir_index, boolean *hflip_ptr, boolean *vflip_ptr)
 {
     if (!hflip_ptr || !vflip_ptr)
         return FALSE;
@@ -3733,9 +3724,7 @@ boolean *hflip_ptr, *vflip_ptr;
 }
 
 boolean
-is_zap_char_from_base_zap_char(zap_char_index, base_zap_char_index, hflip_ptr, vflip_ptr)
-int zap_char_index, base_zap_char_index;
-boolean* hflip_ptr, * vflip_ptr;
+is_zap_char_from_base_zap_char(int zap_char_index, int base_zap_char_index, boolean *hflip_ptr, boolean *vflip_ptr)
 {
     if (!hflip_ptr || !vflip_ptr)
         return FALSE;
@@ -4354,8 +4343,7 @@ boolean* hflip_ptr, * vflip_ptr;
 }
 
 int
-get_enlargement_animation(enlargement_idx)
-int enlargement_idx;
+get_enlargement_animation(int enlargement_idx)
 {
     for (int i = 0; i < MAX_ANIMATIONS; i++)
     {

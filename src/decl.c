@@ -7,8 +7,8 @@
 
 #include "hack.h"
 
-int NDECL((*afternmv));
-int NDECL((*occupation));
+int (*afternmv)(void);
+int (*occupation)(void);
 
 /* from xxxmain.c */
 const char *hname = 0; /* name of the game (argv[0] of main) */
@@ -150,6 +150,7 @@ NEARDATA dest_area noteledest = { 0, 0, 0, 0, 0, 0, 0, 0 };
 NEARDATA coord inv_pos = { 0, 0 };
 
 NEARDATA boolean defer_see_monsters = FALSE;
+NEARDATA boolean hallucination_drawn = FALSE;
 NEARDATA boolean in_mklev = FALSE;
 NEARDATA boolean unweapon1 = FALSE;
 NEARDATA boolean unweapon2 = FALSE;
@@ -283,6 +284,9 @@ NEARDATA struct obj *billobjs = (struct obj *) 0;
 NEARDATA struct obj* memoryobjs = (struct obj*)0;
 NEARDATA struct obj* lastmemoryobj = (struct obj*)0;
 
+/* Used as a special value to indicate hands etc. */
+NEARDATA struct obj naughtobj = DUMMY;
+
 /* used to zero all elements of a struct obj and a struct monst */
 NEARDATA const struct obj zeroobj = DUMMY;
 NEARDATA const struct monst zeromonst = DUMMY;
@@ -384,8 +388,9 @@ NEARDATA char horsename[PL_PSIZ] = DUMMY;
 NEARDATA char ramname[PL_PSIZ] = DUMMY;
 NEARDATA char luggagename[PL_PSIZ] = DUMMY;
 NEARDATA char wolfname[PL_PSIZ] = DUMMY;
+NEARDATA char tigername[PL_PSIZ] = DUMMY;
 char preferred_pet; /* '\0', 'c', 'd', 'n' (none) */
-short doggender, catgender, horsegender, ramgender, wolfgender; /* 0 = random, 1 = male, 2 = female */
+short doggender, catgender, horsegender, ramgender, wolfgender, tigergender; /* 0 = random, 1 = male, 2 = female */
 unsigned short dogbreed;
 unsigned short catbreed;
 
@@ -592,12 +597,13 @@ NEARDATA const char* const hofe_titles[3] = { "the Hand of Elbereth",
                                             "the Glory of Arioch" };
 
 NEARDATA char debug_buf_array[NUM_DEBUGBUFS][DEBUGBUFSIZ] = { 0 };
+NEARDATA short debug_buf_repeats[NUM_DEBUGBUFS] = { 0 };
 NEARDATA int debug_buf_count = 0;
 NEARDATA int debug_buf_start = 0;
 
 /* dummy routine used to force linkage */
 void
-decl_init()
+decl_init(void)
 {
     return;
 }

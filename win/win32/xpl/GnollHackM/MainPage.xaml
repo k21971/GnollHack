@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+<gnh:CustomContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:local="clr-namespace:GnollHackM" 
+             xmlns:gnh="clr-namespace:GnollHackM" 
              xmlns:controls="clr-namespace:GnollHackM" 
              x:Class="GnollHackM.MainPage"
              NavigationPage.HasNavigationBar="false"
@@ -11,17 +11,17 @@
 
     <Grid x:Name="RootGrid" HorizontalOptions="Fill" VerticalOptions="Fill">
         <AbsoluteLayout  HorizontalOptions="Fill" VerticalOptions="Fill" BackgroundColor="Black">
-            <local:GHCachedImage x:Name="FmodLogoImage" Source="resource://GnollHackM.Assets.FMOD-Logo-192-White.png" HighFilterQuality="True" Opacity="0" IsVisible="true" WidthRequest="121" HeightRequest="32"
+            <gnh:GHCachedImage x:Name="FmodLogoImage" Source="resource://GnollHackM.Assets.FMOD-Logo-192-White.png" HighFilterQuality="True" Opacity="0" IsVisible="true" WidthRequest="121" HeightRequest="32"
                HorizontalOptions="Center" VerticalOptions="Center"
                AbsoluteLayout.LayoutBounds="20, 20, AutoSize, AutoSize"
                AbsoluteLayout.LayoutFlags="None" Aspect="AspectFit"/>
 
-            <local:GHCachedImage x:Name="StartLogoImage" Source="resource://GnollHackM.Assets.gnollhack-logo-test-2.png" HighFilterQuality="True" Opacity="0" IsVisible="true" HeightRequest="180" WidthRequest="180"
+            <gnh:GHCachedImage x:Name="StartLogoImage" Source="resource://GnollHackM.Assets.gnollhack-logo-test-2.png" HighFilterQuality="True" Opacity="0" IsVisible="true" HeightRequest="180" WidthRequest="180"
                HorizontalOptions="Center" VerticalOptions="Center"
                AbsoluteLayout.LayoutBounds="0.5, 0.5, AutoSize, AutoSize"
                AbsoluteLayout.LayoutFlags="PositionProportional" />
 
-            <local:ImageCarousel x:Name="carouselView" IsVisible="false"
+            <gnh:ImageCarousel x:Name="carouselView" IsVisible="false"
                HorizontalOptions="Fill" VerticalOptions="Fill"
                AbsoluteLayout.LayoutBounds="0, 0, 1, 1"
                AbsoluteLayout.LayoutFlags="All" />
@@ -30,7 +30,7 @@
                AbsoluteLayout.LayoutFlags="None" >
                 <StackLayout Spacing="6">
                     <Grid Grid.Row="0" ColumnSpacing="0" RowSpacing="0" Padding="0" Margin="0" HeightRequest="100" WidthRequest="100" >
-                        <local:GHCachedImage x:Name="MainLogoImage" Source="resource://GnollHackM.Assets.gnollhack-icon-v2-512.png" HighFilterQuality="True" HeightRequest="100" WidthRequest="100"
+                        <gnh:GHCachedImage x:Name="MainLogoImage" Source="resource://GnollHackM.Assets.gnollhack-icon-v2-512.png" HighFilterQuality="True" HeightRequest="100" WidthRequest="100"
                            HorizontalOptions="Center" VerticalOptions="End"/>
                         <Button x:Name="KeyboardFocusButton" Clicked="KeyboardFocusButton_Clicked" Text="" BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Fill"/>
                     </Grid>
@@ -60,6 +60,12 @@
             <StackLayout x:Name="StartButtonLayout" Spacing="6" Opacity="0" IsVisible="false"
               HorizontalOptions="Center" VerticalOptions="Center" AbsoluteLayout.LayoutBounds="0.5, 0.90, AutoSize, AutoSize"
               AbsoluteLayout.LayoutFlags="PositionProportional" WidthRequest="300" >
+                <Grid x:Name="modeDescriptionGrid" IsVisible="False" InputTransparent="True" WidthRequest="300" HeightRequest="50" Margin="0,0,0,4" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Grid x:Name="modeDescriptionBackground" IsVisible="False" Padding="8,4" HorizontalOptions="Center" VerticalOptions="End">
+                        <gnh:CustomLabel x:Name="modeDescriptionLabel" TextColor="White" FontSize="17" OutlineWidth="2" FontFamily="Underwood"
+                               HorizontalTextAlignment="Center" VerticalTextAlignment="Center" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Grid>
+                </Grid>
                 <Grid x:Name="classicModeGrid" RowSpacing="6" ColumnSpacing="12" IsVisible="True" Margin="0,0,0,10" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />
@@ -68,12 +74,12 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="50" />
                     </Grid.ColumnDefinitions>
-                    <local:CustomLabel x:Name="classicModeLabel" Text="Classic Mode" TextColor="White" FontSize="19" OutlineWidth="3" FontFamily="Diablo" Grid.Column="0" 
+                    <gnh:CustomLabel x:Name="classicModeLabel" Text="Classic Mode" TextColor="White" FontSize="19" OutlineWidth="3" FontFamily="Diablo" Grid.Column="0" 
                                    WidthRequest="180" HeightRequest="30" HorizontalTextAlignment="End" HorizontalOptions="End" VerticalTextAlignment="Center" VerticalOptions="Center">
-                        <local:CustomLabel.GestureRecognizers>
+                        <gnh:CustomLabel.GestureRecognizers>
                             <TapGestureRecognizer Tapped="TapGestureRecognizer_Tapped"/>
-                        </local:CustomLabel.GestureRecognizers>
-                    </local:CustomLabel>
+                        </gnh:CustomLabel.GestureRecognizers>
+                    </gnh:CustomLabel>
                     <Switch x:Name="classicModeSwitch" IsToggled="false" Grid.Column="1" HorizontalOptions="Start" VerticalOptions="Center" Toggled="ClassicModeSwitch_Toggled"  />
                 </Grid>
                 <Grid x:Name="casualModeGrid" RowSpacing="6" ColumnSpacing="12" IsVisible="True" Margin="0,0,0,10" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center">
@@ -84,12 +90,12 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="50" />
                     </Grid.ColumnDefinitions>
-                    <local:CustomLabel x:Name="casualModeLabel" Text="Casual Mode" TextColor="White" FontSize="19" OutlineWidth="3" FontFamily="Diablo" Grid.Column="0" 
+                    <gnh:CustomLabel x:Name="casualModeLabel" Text="Casual Mode" TextColor="White" FontSize="19" OutlineWidth="3" FontFamily="Diablo" Grid.Column="0" 
                                    WidthRequest="180" HeightRequest="30" HorizontalTextAlignment="End" HorizontalOptions="End" VerticalTextAlignment="Center" VerticalOptions="Center">
-                        <local:CustomLabel.GestureRecognizers>
+                        <gnh:CustomLabel.GestureRecognizers>
                             <TapGestureRecognizer Tapped="CasualTapGestureRecognizer_Tapped"/>
-                        </local:CustomLabel.GestureRecognizers>
-                    </local:CustomLabel>
+                        </gnh:CustomLabel.GestureRecognizers>
+                    </gnh:CustomLabel>
                     <Switch x:Name="casualModeSwitch" IsToggled="false" Grid.Column="1" HorizontalOptions="Start" VerticalOptions="Center" Toggled="CasualModeSwitch_Toggled"  />
                 </Grid>
                 <Grid x:Name="wizardModeGrid" RowSpacing="6" ColumnSpacing="12" Margin="0,0,0,15" HorizontalOptions="Center" HeightRequest="32" VerticalOptions="Center">
@@ -100,21 +106,21 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="50" />
                     </Grid.ColumnDefinitions>
-                    <local:CustomLabel x:Name="wizardModeLabel" Text="Wizard Mode" TextColor="LightBlue" FontSize="19" OutlineWidth="3" FontFamily="Diablo" Grid.Column="0" 
+                    <gnh:CustomLabel x:Name="wizardModeLabel" Text="Wizard Mode" TextColor="LightBlue" FontSize="19" OutlineWidth="3" FontFamily="Diablo" Grid.Column="0" 
                                    WidthRequest="180" HeightRequest="30" HorizontalTextAlignment="End" HorizontalOptions="End" VerticalTextAlignment="Center" VerticalOptions="Center">
-                        <local:CustomLabel.GestureRecognizers>
+                        <gnh:CustomLabel.GestureRecognizers>
                             <TapGestureRecognizer Tapped="WizTapGestureRecognizer_Tapped"/>
-                        </local:CustomLabel.GestureRecognizers>
-                    </local:CustomLabel>
+                        </gnh:CustomLabel.GestureRecognizers>
+                    </gnh:CustomLabel>
                     <Switch x:Name="wizardModeSwitch" IsToggled="false" Grid.Column="1" HorizontalOptions="Start" VerticalOptions="Center" Toggled="wizardModeSwitch_Toggled" />
                 </Grid>
                 <Grid x:Name="tournamentModeGrid" RowSpacing="6" ColumnSpacing="6" Margin="0,0,0,15" HeightRequest="32" HorizontalOptions="Center" VerticalOptions="Center">
-                    <local:CustomLabel x:Name="tournamentModeLabel" Text="Tournament" TextColor="LightGreen" FontSize="19" OutlineWidth="3" FontFamily="Diablo" Grid.Column="0" 
+                    <gnh:CustomLabel x:Name="tournamentModeLabel" Text="Tournament" TextColor="LightGreen" FontSize="19" OutlineWidth="3" FontFamily="Diablo" Grid.Column="0" 
                                    WidthRequest="280" HeightRequest="30" HorizontalTextAlignment="Center" HorizontalOptions="End" VerticalTextAlignment="Center" VerticalOptions="Center">
-                        <local:CustomLabel.GestureRecognizers>
+                        <gnh:CustomLabel.GestureRecognizers>
                             <TapGestureRecognizer Tapped="TournamentTapGestureRecognizer_Tapped"/>
-                        </local:CustomLabel.GestureRecognizers>
-                    </local:CustomLabel>
+                        </gnh:CustomLabel.GestureRecognizers>
+                    </gnh:CustomLabel>
                 </Grid>
                 <Grid x:Name="StartLocalGrid" WidthRequest="300" HeightRequest="70" HorizontalOptions="Center" VerticalOptions="Center">
                     <controls:CustomImageButton Text="Play Game" x:Name="StartLocalGameButton" Clicked="StartLocalGameButton_Clicked" 
@@ -124,7 +130,7 @@
             </StackLayout>
 
             <Grid x:Name="PopupGrid" HorizontalOptions="Fill" VerticalOptions="Fill" 
-              BackgroundColor="#66000000" AbsoluteLayout.LayoutBounds="0,0,1,1"
+              BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" AbsoluteLayout.LayoutBounds="0,0,1,1"
               AbsoluteLayout.LayoutFlags="All"  IsVisible="False">
                 <Grid MaximumWidthRequest="600" Margin="5" HorizontalOptions="Fill" VerticalOptions="Center">
                     <Border x:Name="PopupFrame"  BackgroundColor="#99000000" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Center" VerticalOptions="Center">
@@ -132,7 +138,7 @@
                                      HorizontalOptions="Center" VerticalOptions="Center">
                             <Label Text="" x:Name="PopupTitleLabel" FontFamily="Immortal" FontSize="20" TextColor="White"
                                        VerticalTextAlignment="Center" HorizontalOptions="Center"  />
-                            <Label Text="" x:Name="PopupLabel" FontFamily="Underwood" FontSize="16" TextColor="White"
+                            <Label Text="" x:Name="PopupLabel" FontFamily="Underwood" FontSize="16" LineHeight="1.1" TextColor="White"
                                        VerticalTextAlignment="Start" HorizontalOptions="Center" />
                             <StackLayout x:Name="PopupCheckBoxLayout" Spacing="6" IsVisible="false" Orientation="Horizontal" HorizontalOptions="Center" VerticalOptions="Center">
                                 <CheckBox x:Name="PopupNoAgainCheckBox" IsChecked="False" VerticalOptions="Center" Color="Green" />
@@ -166,7 +172,7 @@
             </Grid>
 
             <Grid x:Name="AlertGrid" HorizontalOptions="Fill" VerticalOptions="Fill" 
-              BackgroundColor="#66000000" AbsoluteLayout.LayoutBounds="0,0,1,1"
+              BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" AbsoluteLayout.LayoutBounds="0,0,1,1"
               AbsoluteLayout.LayoutFlags="All"  IsVisible="False">
                 <Grid MaximumWidthRequest="600" Margin="5" HorizontalOptions="Fill" VerticalOptions="Center">
                     <Border x:Name="AlertFrame"  BackgroundColor="#99000000" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Center" VerticalOptions="Center">
@@ -174,7 +180,7 @@
                                      HorizontalOptions="Center" VerticalOptions="Center">
                             <Label Text="" x:Name="AlertTitleLabel" FontFamily="Immortal" FontSize="20" TextColor="White"
                                        VerticalTextAlignment="Center" HorizontalOptions="Center"  />
-                            <Label Text="" x:Name="AlertLabel" FontFamily="Underwood" FontSize="16" TextColor="White"
+                            <Label Text="" x:Name="AlertLabel" FontFamily="Underwood" FontSize="16" LineHeight="1.1" TextColor="White"
                                        VerticalTextAlignment="Start" HorizontalOptions="Center" />
                             <controls:CustomImageButton x:Name="AlertOkButton" Text="OK" FontSize="19" WidthRequest="170" HeightRequest="55" Margin="0,10,0,0" FontFamily="Diablo" HorizontalOptions="Center" BackgroundColor="Transparent" TextColor="White"
                                         Clicked="AlertOkButton_Clicked" />
@@ -200,7 +206,7 @@
             </Grid>
 
             <Grid x:Name="EventGrid" HorizontalOptions="Fill" VerticalOptions="Fill" 
-              BackgroundColor="#66000000" AbsoluteLayout.LayoutBounds="0,0,1,1"
+              BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" AbsoluteLayout.LayoutBounds="0,0,1,1"
               AbsoluteLayout.LayoutFlags="All"  IsVisible="False">
                 <Grid MaximumWidthRequest="600" Margin="5" HorizontalOptions="Fill" VerticalOptions="Center">
                     <Border x:Name="EventFrame"  BackgroundColor="#99000000" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Center" VerticalOptions="Center">
@@ -208,7 +214,7 @@
                                      HorizontalOptions="Center" VerticalOptions="Center">
                             <Label Text="" x:Name="EventTitleLabel" FontFamily="Immortal" FontSize="20" TextColor="White"
                                        VerticalTextAlignment="Center" HorizontalOptions="Center"  />
-                            <Label Text="" x:Name="EventLabel" FontFamily="Underwood" FontSize="16" TextColor="White"
+                            <Label Text="" x:Name="EventLabel" FontFamily="Underwood" FontSize="16" LineHeight="1.1" TextColor="White"
                                        VerticalTextAlignment="Start" HorizontalOptions="Center" />
                             <Grid x:Name="EventButtonGrid" ColumnSpacing="6" Margin="0,10,0,0" HorizontalOptions="Center" VerticalOptions="End">
                                 <Grid.RowDefinitions>
@@ -232,7 +238,7 @@
             </Grid>
 
             <Grid x:Name="TierGrid" HorizontalOptions="Fill" VerticalOptions="Fill" 
-              BackgroundColor="#66000000" AbsoluteLayout.LayoutBounds="0,0,1,1"
+              BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" AbsoluteLayout.LayoutBounds="0,0,1,1"
               AbsoluteLayout.LayoutFlags="All" IsVisible="False">
                 <Grid x:Name="TierFrameCenterGrid" MaximumWidthRequest="640" Margin="5" HorizontalOptions="Fill" VerticalOptions="Center">
                     <Border x:Name="TierFrame"  BackgroundColor="#99000000" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Center" VerticalOptions="Center">
@@ -242,7 +248,7 @@
                                 <RowDefinition Height="*"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <Label Grid.Row="0" x:Name="TierTitleLabel" Text="New Rank Claimed" FontFamily="Immortal" FontSize="23" TextColor="{x:Static local:GHColors.TitleGoldColor}"
+                            <Label Grid.Row="0" x:Name="TierTitleLabel" Text="New Rank Claimed" FontFamily="Immortal" FontSize="23" TextColor="{x:Static gnh:GHColors.TitleGoldColor}"
                                        HorizontalTextAlignment="Center" VerticalTextAlignment="Center" HorizontalOptions="Center" />
                             <Grid Grid.Row="1" Margin="0,5">
                                 <Grid.ColumnDefinitions>
@@ -250,16 +256,16 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <local:GHCachedImage Grid.Column="0" x:Name="ImageLeft" HighFilterQuality="True"
+                                <gnh:GHCachedImage Grid.Column="0" x:Name="ImageLeft" HighFilterQuality="True"
                                     WidthRequest="80" HeightRequest="80" 
                                     BackgroundColor="Transparent" VerticalOptions="Center" HorizontalOptions="Start" />
-                                <local:GHCachedImage Grid.Column="2" x:Name="ImageRight" HighFilterQuality="True"
+                                <gnh:GHCachedImage Grid.Column="2" x:Name="ImageRight" HighFilterQuality="True"
                                     WidthRequest="80" HeightRequest="80" 
                                     BackgroundColor="Transparent" VerticalOptions="Center" HorizontalOptions="End" />
                                 <StackLayout Grid.Column="1" Margin="20,0" VerticalOptions="Center" HorizontalOptions="Center" >
                                     <Label x:Name="TierNameLabel" Text="Tier Name" FontFamily="Immortal" FontSize="23" TextColor="White"
                                        HorizontalTextAlignment="Center" VerticalTextAlignment="Center" HorizontalOptions="Center" VerticalOptions="Center" IsVisible="True" />
-                                    <Label x:Name="TierSubNameLabel" Text="Tier Specifier" Margin="0,3,0,0" FontFamily="Immortal" FontSize="23" TextColor="{x:Static local:GHColors.LightYellow}"
+                                    <Label x:Name="TierSubNameLabel" Text="Tier Specifier" Margin="0,3,0,0" FontFamily="Immortal" FontSize="23" TextColor="{x:Static gnh:GHColors.LightYellow}"
                                        HorizontalTextAlignment="Center" VerticalTextAlignment="Center" HorizontalOptions="Center" VerticalOptions="Center" IsVisible="False" />
                                 </StackLayout>
                             </Grid>
@@ -277,7 +283,7 @@
             </Grid>
 
             <Grid x:Name="AchievementGrid" HorizontalOptions="Fill" VerticalOptions="Fill" 
-              BackgroundColor="#66000000" AbsoluteLayout.LayoutBounds="0,0,1,1"
+              BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" AbsoluteLayout.LayoutBounds="0,0,1,1"
               AbsoluteLayout.LayoutFlags="All"  IsVisible="False">
                 <Grid x:Name="AchievementFrameCenterGrid" MaximumWidthRequest="600" Margin="5" HorizontalOptions="Fill" VerticalOptions="Center">
                     <Border x:Name="AchievementFrame"  BackgroundColor="#99000000" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Center" VerticalOptions="Center">
@@ -289,7 +295,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <Label Grid.Row="0" x:Name="AchievementTitleLabel" Text="Achievements Gained" FontFamily="Immortal" FontSize="24" TextColor="{x:Static local:GHColors.TitleGoldColor}"
+                            <Label Grid.Row="0" x:Name="AchievementTitleLabel" Text="Achievements Gained" FontFamily="Immortal" FontSize="24" TextColor="{x:Static gnh:GHColors.TitleGoldColor}"
                                        HorizontalTextAlignment="Center" VerticalTextAlignment="Center" HorizontalOptions="Center"  />
                             <ScrollView Grid.Row="1" x:Name="AchievementScrollView" MaximumHeightRequest="450" Margin="0,6,0,0" HorizontalOptions="Fill" VerticalOptions="Start">
                                 <StackLayout x:Name="AchievementGainedLayout" Spacing="6" HorizontalOptions="Fill">
@@ -314,7 +320,7 @@
             </Grid>
             
             <Grid x:Name="PendingTasksGrid" HorizontalOptions="Fill" VerticalOptions="Fill" 
-              BackgroundColor="#66000000" AbsoluteLayout.LayoutBounds="0,0,1,1"
+              BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" AbsoluteLayout.LayoutBounds="0,0,1,1"
               AbsoluteLayout.LayoutFlags="All"  IsVisible="False">
                 <Grid MaximumWidthRequest="600" Margin="5" HorizontalOptions="Fill" VerticalOptions="Center">
                     <Border x:Name="PendingTasksFrame"  BackgroundColor="#99000000" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Center" VerticalOptions="Center">
@@ -322,7 +328,7 @@
                                      HorizontalOptions="Center" VerticalOptions="Center">
                             <Label Text="Pending Tasks" x:Name="PendingTasksTitleLabel" FontFamily="Immortal" FontSize="20" TextColor="Orange"
                                        VerticalTextAlignment="Center" HorizontalOptions="Center"  />
-                            <Label Text="" x:Name="PendingTasksLabel" FontFamily="Underwood" FontSize="16" TextColor="White"
+                            <Label Text="" x:Name="PendingTasksLabel" FontFamily="Underwood" FontSize="16" LineHeight="1.1" TextColor="White"
                                        VerticalTextAlignment="Start" HorizontalOptions="Center"  />
                             <Label Text="Do you want to exit anyway?" x:Name="PendingTasksLabel2" FontFamily="Underwood" FontSize="16" TextColor="White"
                                        VerticalTextAlignment="Start" HorizontalOptions="Center"  />
@@ -355,4 +361,4 @@
             </AbsoluteLayout.GestureRecognizers>
         </AbsoluteLayout>
     </Grid>
-</ContentPage>
+</gnh:CustomContentPage>

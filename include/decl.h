@@ -19,8 +19,8 @@
 
 #define E extern
 
-E int NDECL((*occupation));
-E int NDECL((*afternmv));
+E int (*occupation)(void);
+E int (*afternmv)(void);
 
 E const char *hname;
 E int hackpid;
@@ -216,6 +216,8 @@ E NEARDATA struct sinfo {
 #endif
     int wizkit_wishing;
     int in_tricked;
+    int in_lifesaving;          /* done() is using up a life-saving item */
+    int levelfiles_claimed;     /* getlock() has taken charge of the level files that lock names */
 } program_state;
 
 E int exit_hack_code;
@@ -224,9 +226,17 @@ E int exit_hack_code;
 #define EXITHACK_RECOVER_NEW        2 /* Recover game to a new GamePage without saying welcome back; the original GamePage has been destroyed by OS and should be regenerated */
 #define EXITHACK_EXITTHREAD         3 /* Exiting thread; ExitHack should not do anything */
 
+/* Results of acquire_game_instance_lock(), probe_game_instance_lock() and game_instance_lock_state() */
+#define GAME_INSTANCE_LOCK_UNSUPPORTED 0 /* no lock on this platform, or the OS call failed */
+#define GAME_INSTANCE_LOCK_ACQUIRED    1 /* this process holds it */
+#define GAME_INSTANCE_LOCK_FREE        2 /* no other process holds it */
+#define GAME_INSTANCE_LOCK_ELSEWHERE   3 /* another process holds it */
+#define GAME_INSTANCE_LOCK_NOT_HELD    4 /* this process holds none */
+
 E boolean restoring;
 E boolean saving;
 E boolean reseting;
+E int restoring_savefile_fd; /* the save file dorestore0() is reading, -1 if none */
 E boolean check_pointing;
 E boolean ignore_onsleep_autosave;
 E boolean ransacked;
@@ -325,12 +335,14 @@ E NEARDATA char horsename[];
 E NEARDATA char ramname[];
 E NEARDATA char luggagename[];
 E NEARDATA char wolfname[];
+E NEARDATA char tigername[];
 E short doggender;
 E short catgender;
 E short horsegender;
 E short ramgender;
 /* No luggagegender, because luggages are neuter */
 E short wolfgender;
+E short tigergender;
 
 E unsigned short dogbreed;
 E unsigned short catbreed;
@@ -380,6 +392,7 @@ E NEARDATA boolean unweapon1;
 E NEARDATA boolean unweapon2;
 E NEARDATA boolean mrg_to_wielded;
 E NEARDATA boolean defer_see_monsters;
+E NEARDATA boolean hallucination_drawn; /* Hallucination state the display shows */
 
 E NEARDATA boolean in_steed_dismounting;
 E NEARDATA boolean has_strong_rngseed;
@@ -435,8 +448,11 @@ E NEARDATA struct obj *current_wand, *thrownobj, *kickedobj;
 E NEARDATA struct obj* trackedobj;
 E NEARDATA boolean trackedobj_gone;
 
-E NEARDATA const struct obj zeroobj; /* for init; also, &zeroobj is used
-                                      * as special value */
+E NEARDATA struct obj naughtobj; /* special value for using hands; this is a modifiable value so nothing bad happens if you accidently write to it */
+
+E NEARDATA const struct obj zeroobj; /* for init only; further, &zeroobj is NOT used
+                                      * as special value (use &naughtobj instead),
+                                      * as it would be dangerous to cast a const value to a modifiable value */
 
 E NEARDATA const anything zeroany;   /* init'd and defined in decl.c */
 
@@ -532,6 +548,8 @@ E struct c_common_strings {
 #define SUPPRESS_SADDLE 0x08
 #define EXACT_NAME 0x0F
 #define SUPPRESS_NAME 0x10
+#define SUPPRESS_POLYMORPH 0x20
+#define ADD_HALLUCINATION_DISTORTED 0x40
 
 /* Vision */
 E NEARDATA boolean vision_full_recalc; /* TRUE if need vision recalc */
@@ -567,7 +585,10 @@ E NEARDATA winid WIN_MAP, WIN_INVEN, WIN_HERE;
 #define verbalize_angry1(cstr) verbalize_ex(ATR_NONE, CLR_MSG_TALK_ANGRY, "%s", cstr)
 #define verbalize_happy1(cstr) verbalize_ex(ATR_NONE, CLR_MSG_TALK_HAPPY, "%s", cstr)
 
-#define pline_ex1_popup(a, b, cstr, title, dopop) pline_ex1(a, b, cstr); if (dopop) display_popup_text(cstr, title, POPUP_TEXT_GENERAL, a, b, NO_GLYPH, 0)
+#define pline_ex1_popup(a, b, cstr, title, dopop) do { pline_ex1(a, b, cstr); if (dopop) display_popup_text(cstr, title, POPUP_TEXT_GENERAL, a, b, NO_GLYPH, 0); } while (0)
+#define You_ex1_nomul(a, b, cstr) do { You_ex(a, b, "%s", cstr); nomul(0); } while (0)
+#define Your_ex1_nomul(a, b, cstr) do { Your_ex(a, b, "%s", cstr); nomul(0); } while (0)
+#define You_feel_ex1_nomul(a, b, cstr) do { You_feel_ex(a, b, "%s", cstr); nomul(0); } while (0)
 
 E const int no_multiattrs[32];
 E const int multicolor_red1[1];
@@ -698,9 +719,10 @@ E const char* const hofe_titles[3];
 
 E uint64_t file_end_marker;
 
-#define NUM_DEBUGBUFS 25
+#define NUM_DEBUGBUFS 40
 #define DEBUGBUFSIZ (BUFSZ * 2)
 E char debug_buf_array[NUM_DEBUGBUFS][DEBUGBUFSIZ];
+E short debug_buf_repeats[NUM_DEBUGBUFS];
 E int debug_buf_count;
 E int debug_buf_start;
 

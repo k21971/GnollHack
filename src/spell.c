@@ -27,52 +27,93 @@
 #define spellet(spell) \
     ((char) ((spell < 26) ? ('a' + spell) : ('A' + spell - 26)))  /* Obsolete! Do not use! */
 
-STATIC_DCL void FDECL(print_spell_level_symbol, (char*, int));
-STATIC_DCL int FDECL(spell_let_to_idx, (CHAR_P));
-STATIC_DCL boolean FDECL(cursed_book, (struct obj * bp));
-STATIC_DCL boolean FDECL(confused_book, (struct obj *));
-STATIC_DCL void FDECL(deadbook, (struct obj *));
-STATIC_DCL void FDECL(modronbook, (struct obj*));
-STATIC_PTR int NDECL(learn);
-STATIC_DCL boolean NDECL(rejectcasting);
-STATIC_DCL boolean FDECL(reject_specific_spell_casting, (int));
-STATIC_DCL boolean FDECL(getspell, (int *, int));
-STATIC_PTR int FDECL(CFDECLSPEC spell_cmp, (const genericptr,
-                                            const genericptr));
-STATIC_DCL boolean NDECL(spellsortmenu);
-STATIC_DCL boolean FDECL(dospellmenu, (const char *, int, int *));
-STATIC_DCL boolean FDECL(dotradspellmenu, (const char*, int, int*));
-STATIC_DCL boolean FDECL(doaltspellmenu, (const char*, int, int*));
-STATIC_DCL int FDECL(percent_success, (int, BOOLEAN_P));
-STATIC_DCL int FDECL(attribute_value_for_spellbook, (int));
+static void print_spell_level_symbol(char*, int);
+static int spell_let_to_idx(char);
+static boolean cursed_book(struct obj * bp);
+static boolean confused_book(struct obj *);
+static void deadbook(struct obj *);
+static void modronbook(struct obj*);
+static int learn(void);
+static boolean rejectcasting(void);
+static boolean reject_specific_spell_casting(int);
+static boolean reject_inactive_spell_casting(int);
+static boolean getspell(int *, int, int *);
+static int CFDECLSPEC spell_cmp(const genericptr, const genericptr);
+static boolean spellsortmenu(void);
+static boolean dospellmenu(const char *, int, int *, int *);
+static boolean dotradspellmenu(const char*, int, int*);
+static boolean doaltspellmenu(const char*, int, int*, int*);
+static int percent_success(int, boolean);
+static int percent_success_for_type(int, int, boolean);
+static int attribute_value_for_spellbook(int);
+static int spellbook_read_ability(int);
+static const char *spellbook_difficulty_word(int);
+static void ai_study_risk_text(struct obj *, char *);
 #if 0
-STATIC_DCL char *FDECL(spellretention, (int, char *));
-STATIC_DCL int FDECL(throwspell, (int));
-STATIC_DCL void FDECL(spell_backfire, (int));
-STATIC_DCL boolean FDECL(spell_aim_step, (genericptr_t, int, int));
+static char *spellretention(int, char *);
+static int throwspell(int);
+static void spell_backfire(int);
+static boolean spell_aim_step(genericptr_t, int, int);
 #endif
-STATIC_DCL const char* FDECL(spelltypesymbol, (int));
-STATIC_DCL int FDECL(domaterialcomponentsmenu, (int));
-STATIC_DCL void FDECL(add_spell_cast_menu_item, (winid, int, int, int, BOOLEAN_P));
-STATIC_DCL void FDECL(add_spell_cast_menu_heading, (winid, int, BOOLEAN_P));
-STATIC_DCL void FDECL(add_spell_prepare_menu_item, (winid, int, int, int, int, BOOLEAN_P));
-STATIC_DCL void FDECL(add_spell_prepare_menu_heading, (winid, int, int, BOOLEAN_P));
-STATIC_DCL void FDECL(add_alt_spell_cast_menu_item, (winid, int, int));
-STATIC_DCL void FDECL(add_alt_spell_prepare_menu_item, (winid, int, int));
-STATIC_DCL boolean FDECL(is_acceptable_component_object_type, (const struct materialcomponent*, int));
-STATIC_DCL boolean FDECL(is_acceptable_component_monster_type, (const struct materialcomponent*, int));
-STATIC_DCL uchar FDECL(is_obj_acceptable_component, (const struct materialcomponent*, struct obj* otmp, BOOLEAN_P));
-STATIC_DCL int FDECL(count_matcomp_alternatives, (const struct materialcomponent*));
-STATIC_DCL struct extended_create_window_info FDECL(extended_create_window_info_for_spell, (BOOLEAN_P));
-STATIC_DCL const char* FDECL(get_spell_attribute_description, (int));
-STATIC_DCL const char* FDECL(get_targeting_description, (int));
-STATIC_DCL void FDECL(move_spell_to_top, (int));
-STATIC_DCL void FDECL(move_spell_to_bottom, (int));
-STATIC_DCL int FDECL(dosetquickspell_core, (int));
+static const char* spelltypesymbol(int);
+static int domaterialcomponentsmenu(int);
+static void add_spell_cast_menu_item(winid, int, int, int, boolean);
+static void add_spell_cast_menu_heading(winid, int, boolean);
+static void add_spell_prepare_menu_item(winid, int, int, int, int, boolean);
+static void add_spell_prepare_menu_heading(winid, int, int, boolean);
+static void add_alt_spell_cast_menu_item(winid, int, int);
+static void add_alt_spell_prepare_menu_item(winid, int, int);
+static void add_alt_spell_view_menu_item(winid, int, int);
+static void add_alt_spell_menu_row(winid, int, int);
+static void add_alt_spell_menu_section_heading(winid, const char*);
+static void set_spell_hotbar_slot_menu_info(struct extended_menu_info*, int);
+static void set_spell_school_menu_info(struct extended_menu_info*, int);
+static int get_spell_favorites(int*);
+static boolean is_spell_favorite(int);
+static int last_spell_hotbar_slot(void);
+static void move_spell_hotbar_slot_to_end(int, boolean);
+static int add_spell_to_hotbar(int);
+static boolean is_acceptable_component_object_type(const struct materialcomponent*, int);
+static boolean is_acceptable_component_monster_type(const struct materialcomponent*, int);
+static uchar is_obj_acceptable_component(const struct materialcomponent*, struct obj* otmp, boolean);
+static int count_matcomp_alternatives(const struct materialcomponent*);
+static struct extended_create_window_info extended_create_window_info_for_spell(boolean);
+static const char* get_spell_attribute_description(int);
+static const char* get_targeting_description(int);
+static void move_spell_to_top(int);
+static void move_spell_to_bottom(int);
+static int dosetquickspell_core(int);
+#if defined (DUMPLOG) || defined (DUMPHTML)
+static void dump_spell_details_ai(int, char *);
+#endif
+static void cast_spell_with_effect_control(int);
+static void start_controlled_spell_effect(const struct spell_effect_control*, boolean);
+static int resume_controlled_spell_effect(const struct spell_effect_control*);
+static int end_spell_effect(const struct spell_effect_control*);
+static boolean u_in_passwall_only_spot(void);
+static int spell_effect_menu_action(const struct spell_effect_control*, int64_t*);
+static boolean spell_invocation_present(const struct spell_effect_control*);
+static boolean spell_invocation_at_will(const struct spell_effect_control*);
+static boolean spell_effect_running(const struct spell_effect_control*);
 
 
 /* since the spellbook itself doesn't blow up, don't say just "explodes" */
-STATIC_VAR const char explodes[] = "radiates explosive energy";
+static const char explodes[] = "radiates explosive energy";
+
+/* spell effects that the Effects command can pause and resume, or end early */
+static const struct spell_effect_control spell_effect_controls[] = {
+    { SPE_LEVITATION,    LEVITATION_FROM_SPELL,   LEVITATION_INVOCATION,
+      SEC_EXCLUSIVE_EFFECT, SEP_LEVITATION, "levitation" },
+    { SPE_PASSWALL,      PASSES_WALLS_FROM_SPELL, PASSES_WALLS_INVOCATION,
+      SEC_EXCLUSIVE_EFFECT, SEP_PASSWALL,   "passwall" },
+    { SPE_INVISIBILITY,  INVISIBILITY_FROM_SPELL, 0,
+      SEC_NONE,             0,              "invisibility" },
+    { SPE_MASS_CONFLICT, CONFLICT,                0,
+      SEC_NONE,             0,              "conflict" },
+};
+
+/* whether each row's effect had a timed part when the timers were last sampled */
+static boolean spell_effect_was_running[SIZE(spell_effect_controls)] = { 0 };
 
 NEARDATA const char* spl_sortchoices[NUM_SPELL_SORTBY] = {
     "no sorting, by casting letter",
@@ -89,9 +130,8 @@ NEARDATA const char* spl_sortchoices[NUM_SPELL_SORTBY] = {
 
 NEARDATA short spl_orderindx[MAXSPELL] = { 0 }; /* array of spl_book[] indices */
 
-STATIC_OVL struct extended_create_window_info
-extended_create_window_info_for_spell(active)
-boolean active;
+static struct extended_create_window_info
+extended_create_window_info_for_spell(boolean active)
 {
     struct extended_create_window_info info = { 0 };
     if (active)
@@ -100,9 +140,8 @@ boolean active;
 }
 
 /* convert a letter into a number in the range 0..51, or -1 if not a letter */
-STATIC_OVL int
-spell_let_to_idx(ilet)
-char ilet;
+static int
+spell_let_to_idx(char ilet)
 {
     int indx;
 
@@ -116,9 +155,8 @@ char ilet;
 }
 
 /* TRUE: book should be destroyed by caller */
-STATIC_OVL boolean
-cursed_book(bp)
-struct obj *bp;
+static boolean
+cursed_book(struct obj *bp)
 {
     boolean was_in_use;
     int lev = (int)objects[bp->otyp].oc_spell_level;
@@ -155,14 +193,14 @@ struct obj *bp;
             break;
         }
         /* temp disable in_use; death should not destroy the book */
-        was_in_use = bp->in_use;
-        bp->in_use = FALSE;
+        was_in_use = is_obj_in_use(bp);
+        set_obj_in_use(bp, FALSE);
         losestr(Poison_resistance ? rn1(2, 1) : rn1(4, 3));
         losehp(adjust_damage(rnd(10), (struct monst*)0, &youmonst, AD_DRST, ADFLAGS_NONE), "contact-poisoned spellbook",
                KILLED_BY_AN);
         losehp(rnd(Poison_resistance ? 6 : 10), "contact-poisoned spellbook",
             KILLED_BY_AN);
-        bp->in_use = was_in_use;
+        set_obj_in_use(bp, was_in_use);
         break;
     case 6:
         if (Magic_missile_immunity) {
@@ -183,9 +221,8 @@ struct obj *bp;
 }
 
 /* study while confused: returns TRUE if the book is destroyed */
-STATIC_OVL boolean
-confused_book(spellbook)
-struct obj *spellbook;
+static boolean
+confused_book(struct obj *spellbook)
 {
     boolean gone = FALSE;
 
@@ -194,7 +231,7 @@ struct obj *spellbook;
         char dcbuf[BUFSZ] = "";
         char dcbuf2[BUFSZ] = "";
         char dcbuf3[BUFSZ] = "";
-        spellbook->in_use = TRUE; /* in case called from learn */
+        set_obj_in_use(spellbook, TRUE); /* in case called from learn */
         Strcpy(dcbuf2, "Being confused you have difficulties in controlling your actions.");
         pline_ex1(ATR_NONE, CLR_MSG_WARNING, dcbuf2);
         display_nhwindow(WIN_MESSAGE, FALSE);
@@ -215,48 +252,47 @@ struct obj *spellbook;
 }
 
 /* special effects for The Book of the Dead */
-STATIC_OVL void
-deadbook(book2)
-struct obj *book2;
+static void
+deadbook(struct obj *book2)
 {
     struct monst *mtmp, *mtmp2;
     coord mm;
 
     You("turn the pages of the Book of the Dead...");
     makeknown(SPE_BOOK_OF_THE_DEAD);
-    /* KMH -- Need ->known to avoid "_a_ Book of the Dead" */
-    book2->known = 1;
+    /* KMH -- is_obj_known(Need) to avoid "_a_ Book of the Dead" */
+    set_obj_known(book2, 1);
     if (invocation_pos(u.ux, u.uy) && !On_stairs(u.ux, u.uy)) {
-        register struct obj *otmp;
-        register boolean arti1_primed = FALSE, arti2_primed = FALSE,
+        struct obj *otmp;
+        boolean arti1_primed = FALSE, arti2_primed = FALSE,
                          arti_cursed = FALSE;
 
-        if (book2->cursed) {
+        if (is_obj_cursed(book2)) {
             play_sfx_sound(SFX_GENERAL_NOT_IN_THE_RIGHT_CONDITION);
             pline_The_ex(ATR_NONE, CLR_MSG_WARNING, "runes appear scrambled.  You can't read them!");
             return;
         }
 
-        if (!u.uhave.bell || !u.uhave.menorah) {
+        if (!is_uhave_bell() || !is_uhave_menorah()) {
             pline_ex(ATR_NONE, CLR_MSG_WARNING, "A chill runs down your %s.", body_part(SPINE));
-            if (!u.uhave.bell)
+            if (!is_uhave_bell())
                 You_hear("a faint chime...");
-            if (!u.uhave.menorah)
+            if (!is_uhave_menorah())
                 pline("Vlad's doppelganger is amused.");
             return;
         }
 
         for (otmp = invent; otmp; otmp = otmp->nobj) {
             if (otmp->otyp == CANDELABRUM_OF_INVOCATION && otmp->special_quality >= objects[otmp->otyp].oc_special_quality
-                && otmp->lamplit) {
-                if (!otmp->cursed)
+                && is_obj_lamplit(otmp)) {
+                if (!is_obj_cursed(otmp))
                     arti1_primed = TRUE;
                 else
                     arti_cursed = TRUE;
             }
             if (otmp->otyp == BELL_OF_OPENING
                 && (moves - otmp->age) < 5L) { /* you rang it recently */
-                if (!otmp->cursed)
+                if (!is_obj_cursed(otmp))
                     arti2_primed = TRUE;
                 else
                     arti_cursed = TRUE;
@@ -273,16 +309,16 @@ struct obj *book2;
             
             /* successful invocation */
             mkinvokearea();
-            if (!u.uevent.invoked)
+            if (!is_uevent_invoked())
             {
                 achievement_gained("Performed the Invocation Ritual");
                 livelog_printf(LL_ACHIEVE, "%s", "performed the invocation");
                 issue_achievement(GUI_ACHIEVEMENT_PERFORMED_THE_RITUAL);
-                u.uevent.invoked = 1;
+                set_uevent_invoked(1);
             }
             /* in case you haven't killed the Wizard yet, behave as if
                you just did */
-            u.uevent.ukilled_wizard = 1; /* wizdead() */
+            set_uevent_ukilled_wizard(1); /* wizdead() */
             if (!u.uintervene_timer || u.uintervene_timer > soon)
                 u.uintervene_timer = soon;
         } else { /* at least one artifact not prepared properly */
@@ -293,7 +329,7 @@ struct obj *book2;
     }
 
     /* when not an invocation situation */
-    if (book2->cursed)
+    if (is_obj_cursed(book2))
     {
     raise_dead:
         You_ex(ATR_NONE, CLR_MSG_WARNING, "raised the dead!");
@@ -302,7 +338,7 @@ struct obj *book2;
                                         MM_NO_MONSTER_INVENTORY | MM_PLAY_SUMMON_ANIMATION | MM_UNDEAD_SUMMON_ANIMATION | MM_PLAY_SUMMON_SOUND | MM_ANIMATION_WAIT_UNTIL_END)) != 0
                         || (mtmp = makemon(&mons[PM_NALFESHNEE], u.ux, u.uy,
                                            MM_NO_MONSTER_INVENTORY | MM_PLAY_SUMMON_ANIMATION | MM_CHAOTIC_SUMMON_ANIMATION | MM_PLAY_SUMMON_SOUND | MM_ANIMATION_WAIT_UNTIL_END)) != 0)) {
-            mtmp->mpeaceful = 0;
+            set_mon_mpeaceful(mtmp, 0);
             set_mhostility(mtmp);
             newsym(mtmp->mx, mtmp->my);
         }
@@ -314,7 +350,7 @@ struct obj *book2;
         mkundead(&mm, TRUE, MM_NO_MONSTER_INVENTORY | MM_PLAY_SUMMON_ANIMATION | MM_UNDEAD_SUMMON_ANIMATION);
 
     } 
-    else if (book2->blessed)
+    else if (is_obj_blessed(book2))
     {
         for (mtmp = fmon; mtmp; mtmp = mtmp2) 
         {
@@ -325,7 +361,7 @@ struct obj *book2;
             if ((is_undead(mtmp->data) || is_vampshifter(mtmp))
                 && cansee(mtmp->mx, mtmp->my))
             {
-                mtmp->mpeaceful = TRUE;
+                set_mon_mpeaceful(mtmp, TRUE);
 
                 if (sgn(mtmp->data->maligntyp) == sgn(u.ualign.type)
                     && distu(mtmp->mx, mtmp->my) < 4)
@@ -336,7 +372,7 @@ struct obj *book2;
                             mtmp->mtame++;
                     }
                     else
-                        (void)tamedog(mtmp, (struct obj*) 0, TAMEDOG_NO_FORCED_TAMING, FALSE, 0, FALSE, FALSE);
+                        (void)tamedog(mtmp, (struct obj*) 0, TAMEDOG_NO_FORCED_TAMING, FALSE, 0, FALSE, FALSE, "");
                 }
                 else 
                 {
@@ -364,12 +400,13 @@ struct obj *book2;
 }
 
 /* special effects for The Prime Codex */
-STATIC_OVL void
-modronbook(book2)
-struct obj* book2;
+static void
+modronbook(struct obj *book2)
 {
     You("finish reading one paragraph of the Prime Codex...");
-    book2->aknown = book2->nknown = book2->dknown = 1;
+    set_obj_aknown(book2, 1);
+    set_obj_nknown(book2, 1);
+    set_obj_dknown(book2, 1);
     makeknown(SPE_BOOK_OF_MODRON);
 
     if (Hallucination || Stunned || Confusion)
@@ -389,16 +426,15 @@ struct obj* book2;
 /* 'book' has just become cursed; if we're reading it and realize it is
    now cursed, interrupt */
 void
-book_cursed(book)
-struct obj *book;
+book_cursed(struct obj *book)
 {
     if (occupation == learn && context.spbook.book == book
-        && book->cursed && book->bknown && multi >= 0)
+        && is_obj_cursed(book) && is_obj_bknown(book) && multi >= 0)
         stop_occupation();
 }
 
-STATIC_PTR int
-learn(VOID_ARGS)
+static int
+learn(void)
 {
     int i;
     short booktype;
@@ -409,8 +445,10 @@ learn(VOID_ARGS)
     boolean gone = FALSE;
     struct monst* shkp = 0;
     boolean billable_book = FALSE;
+    if (!book || !carried(book))
+        return 0;
 
-    if (book->unpaid && costly_spot(u.ux, u.uy))
+    if (is_obj_unpaid(book) && costly_spot(u.ux, u.uy))
     {
         debugprint_pos();
         char* o_shop = in_rooms(u.ux, u.uy, SHOPBASE);
@@ -462,14 +500,29 @@ learn(VOID_ARGS)
         return 0 ;
     }
 
+    if (!is_castable_spell_otyp((int) booktype))
+    {
+        if (booktype == SPE_BLANK_PAPER)
+        {
+            pline("The spellbook you studied turns out to be all blank.");
+            makeknown(booktype);
+        }
+        else
+            impossible("learn: otyp %d is not a spell", (int) booktype);
+
+        context.spbook.book = 0;
+        context.spbook.o_id = 0;
+        return 0;
+    }
+
     /* Possible failures */
     boolean reading_result = context.spbook.reading_result;
     if (reading_result == READING_RESULT_FAIL)
     {
 
-        if (book->cursed)
+        if (is_obj_cursed(book))
             gone = cursed_book(book);
-        else if (!book->blessed && !rn2(2))
+        else if (!is_obj_blessed(book) && !rn2(2))
         {
             play_sfx_sound(SFX_SPELL_LEARN_FAIL);
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "These runes were just too much to comprehend.");
@@ -498,7 +551,7 @@ learn(VOID_ARGS)
             useup(book);
         }
         else
-            book->in_use = FALSE;
+            set_obj_in_use(book, FALSE);
 
         goto check_added_to_your_bill_here;
     }
@@ -507,7 +560,7 @@ learn(VOID_ARGS)
         gone = confused_book(book);
         if (!gone)
         {
-            book->in_use = FALSE;
+            set_obj_in_use(book, FALSE);
         }
         goto check_added_to_your_bill_here;
     }
@@ -604,11 +657,25 @@ learn(VOID_ARGS)
                 spl_book[i].sp_amount += addedamount;
             }
 
+            int hotbar_result = auto_add_spell_to_hotbar(i, FALSE);
+
             sortspells();
 
             play_sfx_sound(SFX_SPELL_LEARN_SUCCESS);
             int multicolors[1] = { CLR_MSG_SPELL };
             You_multi_ex(ATR_NONE, CLR_MSG_SUCCESS, no_multiattrs, multicolors, i > 0 ? "add \'%s\' to your repertoire." : "learn \'%s\'.", splname);
+            if (hotbar_result == SPELL_HOTBAR_ADDED || hotbar_result == SPELL_HOTBAR_FULL)
+            {
+                char hotbarname[BUFSZ];
+                Strcpy(hotbarname, splname);
+                (void)upstart(hotbarname);
+                if (hotbar_result == SPELL_HOTBAR_ADDED)
+                    pline_multi_ex(ATR_NONE, CLR_MSG_HINT, no_multiattrs, multicolors,
+                        "\'%s\' has been added to your Favorites.", hotbarname);
+                else
+                    pline_multi_ex(ATR_NONE, CLR_MSG_HINT, no_multiattrs, multicolors,
+                        "\'%s\' is in Known Spells.", hotbarname);
+            }
             learnsuccess = TRUE;
         }
         makeknown((int) booktype);
@@ -623,7 +690,7 @@ learn(VOID_ARGS)
             You_multi_ex(ATR_NONE, CLR_MSG_SUCCESS, no_multiattrs, multicolors, "now have %d %scastings of \'%s\' prepared.", addedamount, !initialamount ? "" : "more ", splname);
     }
 
-    if (book->cursed) 
+    if (is_obj_cursed(book)) 
     { /* maybe a demon cursed it */
         if (cursed_book(book)) 
         {
@@ -659,11 +726,7 @@ check_added_to_your_bill_here:
 }
 
 void
-print_spell_level_text(buf, booktype, includeschool, capitalize_style, include_level)
-char* buf;
-int booktype;
-boolean includeschool, include_level;
-uchar capitalize_style;
+print_spell_level_text(char *buf, int booktype, boolean includeschool, uchar capitalize_style, boolean include_level)
 {
     if (!buf)
         return;
@@ -707,11 +770,9 @@ uchar capitalize_style;
 
 }
 
-STATIC_OVL
+static
 void
-print_spell_level_symbol(buf, booktype)
-char* buf;
-int booktype;
+print_spell_level_symbol(char *buf, int booktype)
 {
     if (!buf)
         return;
@@ -730,8 +791,7 @@ int booktype;
 }
 
 int
-study_book(spellbook)
-register struct obj *spellbook;
+study_book(struct obj *spellbook)
 {
     if (!spellbook)
         return 0;
@@ -762,10 +822,12 @@ register struct obj *spellbook;
             {
                 if (objects[spellbook->otyp].oc_spell_flags & S1_SPELLBOOK_MUST_BE_READ_TO_IDENTIFY)
                 {
-                    if(!OBJ_CONTENT_DESC(spellbook->otyp) || strcmp(OBJ_CONTENT_DESC(spellbook->otyp), "") == 0)
+                    char contentbuf[BUFSZ];
+                    (void)get_spellbook_content_description(spellbook->otyp, contentbuf);
+                    if (!*contentbuf)
                         Sprintf(buf, "The topic of %s is unclear. Read it?", the(cxname(spellbook)));
                     else
-                        Sprintf(buf, "This spellbook contains %s. Read it?", OBJ_CONTENT_DESC(spellbook->otyp));
+                        Sprintf(buf, "This spellbook contains %s. Read it?", contentbuf);
                     takeround = 1;
                     perusetext = 1;
                 }
@@ -858,17 +920,17 @@ register struct obj *spellbook;
                         "became literate by reading %s", tribtitle);
                 check_unpaid(spellbook);
                 makeknown(booktype);
-                if (!u.uevent.read_tribute) 
+                if (!is_uevent_read_tribute()) 
                 {
                     /* give bonus of 20 xp and 4*20+0 pts */
                     more_experienced(20, 0);
                     newexplevel();
-                    u.uevent.read_tribute = 1; /* only once */
+                    set_uevent_read_tribute(1); /* only once */
                 }
-                if (!u.uachieve.read_discworld_novel)
+                if (!is_uachieve_read_discworld_novel())
                 {
                     achievement_gained("Read a Discworld Novel");
-                    u.uachieve.read_discworld_novel = 1;
+                    set_uachieve_read_discworld_novel(1);
                 }
             }
             return 1;
@@ -883,9 +945,9 @@ register struct obj *spellbook;
             * objects[booktype].oc_delay;
 
         /* Books are often wiser than their readers (Rus.) */
-        spellbook->in_use = TRUE;
-        if (!spellbook->blessed && spellbook->otyp != SPE_BOOK_OF_THE_DEAD && spellbook->otyp != SPE_BOOK_OF_MODRON) {
-            if (spellbook->cursed)
+        set_obj_in_use(spellbook, TRUE);
+        if (!is_obj_blessed(spellbook) && spellbook->otyp != SPE_BOOK_OF_THE_DEAD && spellbook->otyp != SPE_BOOK_OF_MODRON) {
+            if (is_obj_cursed(spellbook))
             {
                 too_hard = TRUE;
             }
@@ -893,36 +955,20 @@ register struct obj *spellbook;
             {
 
                 /* uncursed - chance to fail */
-                int read_ability = attribute_value_for_spellbook(spellbook->otyp)
-                    + 8 
-                    + u.ulevel
-                    + 4 * max(0, P_SKILL_LEVEL(spell_skilltype(spellbook->otyp)) - 1)
-                    - 2 * (int)objects[booktype].oc_spell_level
-                    + (Enhanced_vision ? 2 : 0);
+                int read_ability = spellbook_read_ability(booktype);
 
                 if (read_ability < 20 && !confused) //Role_if(PM_WIZARD) && 
                 {
                     char qbuf[QBUFSZ];
-                    char descbuf[BUFSZ] = "difficult";
 
-                    if (read_ability <= 0)
-                        Sprintf(descbuf, "%sseems impossible", perusetext ? "still " : "");
-                    else if (read_ability <= 4)
-                        Sprintf(descbuf, "%sseems extremely difficult", perusetext ? "still " : "");
-                    else if (read_ability <= 8)
-                        Sprintf(descbuf, "%sseems very difficult", perusetext ? "still " : "");
-                    else if (read_ability <= 12)
-                        Sprintf(descbuf, "%sseems difficult", perusetext ? "still " : "");
-                    else if (read_ability <= 16)
-                        Sprintf(descbuf, "%sseems somewhat difficult", perusetext ? "still " : "");
-                    else
-                        Sprintf(descbuf, "%sseems a bit difficult", perusetext ? "still " : "");
-
-                    Sprintf(qbuf, "This spellbook %s to comprehend. Continue?", descbuf);
+                    Sprintf(qbuf, "This spellbook %sseems %s to comprehend."
+                                  " Continue?",
+                            perusetext ? "still " : "",
+                            spellbook_difficulty_word(read_ability));
 
                     if (yn_query(qbuf) != 'y') 
                     {
-                        spellbook->in_use = FALSE;
+                        set_obj_in_use(spellbook, FALSE);
                         return 1;
                     }
                 }
@@ -941,9 +987,9 @@ register struct obj *spellbook;
 #if 0
             boolean gone = FALSE;
             
-            if(spellbook->cursed)
+            if(is_obj_cursed(spellbook))
                 gone = cursed_book(spellbook);
-            else if (!spellbook->blessed && !rn2(2))
+            else if (!is_obj_blessed(spellbook) && !rn2(2))
             {
                 pline("These runes were just too much to comprehend.");
                 make_confused(itimeout_incr(HConfusion, rnd(4) + 5), FALSE);
@@ -963,7 +1009,7 @@ register struct obj *spellbook;
                     docall(spellbook, (char*)0);
                 useup(spellbook);
             } else
-                spellbook->in_use = FALSE;
+                set_obj_in_use(spellbook, FALSE);
             return 1;
 #endif
         } 
@@ -973,7 +1019,7 @@ register struct obj *spellbook;
 #if 0
             if (!confused_book(spellbook))
             {
-                spellbook->in_use = FALSE;
+                set_obj_in_use(spellbook, FALSE);
             }
             nomul(context.spbook.delay);
             multi_reason = "reading a book";
@@ -984,7 +1030,7 @@ register struct obj *spellbook;
             return 1;
 #endif
         }
-        spellbook->in_use = FALSE;
+        set_obj_in_use(spellbook, FALSE);
 
 //        if (perusetext)
 //            pline("The spellbook seems comprehensible enough.");
@@ -1007,8 +1053,7 @@ register struct obj *spellbook;
 /* a spellbook has been destroyed or the character has changed levels;
    the stored address for the current book is no longer valid */
 void
-book_disappears(obj)
-struct obj *obj;
+book_disappears(struct obj *obj)
 {
     if (obj == context.spbook.book) {
         context.spbook.book = (struct obj *) 0;
@@ -1020,8 +1065,7 @@ struct obj *obj;
    so the sequence start reading, get interrupted, name the book, resume
    reading would read the "new" book from scratch */
 void
-book_substitution(old_obj, new_obj)
-struct obj *old_obj, *new_obj;
+book_substitution(struct obj *old_obj, struct obj *new_obj)
 {
     if (old_obj == context.spbook.book) {
         context.spbook.book = new_obj;
@@ -1032,7 +1076,7 @@ struct obj *old_obj, *new_obj;
 
 /* called from moveloop() */
 void
-age_spells()
+age_spells(void)
 {
     int i;
     /*
@@ -1049,8 +1093,8 @@ age_spells()
 
 /* return True if spellcasting is inhibited;
    only covers a small subset of reasons why casting won't work */
-STATIC_OVL boolean
-rejectcasting()
+static boolean
+rejectcasting(void)
 {
     /* rejections which take place before selecting a particular spell */
     if (Stunned)
@@ -1070,9 +1114,8 @@ rejectcasting()
 
 /* return True if spellcasting is inhibited;
    only covers a small subset of reasons why casting won't work */
-STATIC_OVL boolean
-reject_specific_spell_casting(spell)
-int spell;
+static boolean
+reject_specific_spell_casting(int spell)
 {
     /* rejections which take place before selecting a particular spell */
     int spellbookid = spellid(spell);
@@ -1112,16 +1155,41 @@ int spell;
     return FALSE;
 }
 
+/* return True, with a message, if the Cast menu would show the spell as inactive (forgotten or cooling down);
+   its row takes only a long tap, so a selection to cast it is refused here */
+static boolean
+reject_inactive_spell_casting(int spell)
+{
+    if (spell < 0 || spell >= MAXSPELL || spellid(spell) == NO_SPELL)
+        return FALSE;
+
+    if (spellknow(spell) <= 0)
+    {
+        play_sfx_sound(SFX_GENERAL_CANNOT);
+        You_ex(ATR_NONE, CLR_MSG_FAIL, "cannot recall that spell.");
+        return TRUE;
+    }
+    else if (spellcooldownleft(spell) > 0)
+    {
+        play_sfx_sound(SFX_GENERAL_CANNOT);
+        pline_ex(ATR_NONE, CLR_MSG_FAIL, "That spell is still cooling down.");
+        return TRUE;
+    }
+    return FALSE;
+}
+
 #define MAX_SPELL_LIST_TYPES 7
 /*
  * Return TRUE if a spell was picked, with the spell index in the return
  * parameter.  Otherwise return FALSE.
+ * If a menu command ran instead, its result is stored in *action_result_ptr.
  */
-STATIC_OVL boolean
-getspell(spell_no, spell_list_type)
-int *spell_no;
-int spell_list_type;
+static boolean
+getspell(int *spell_no, int spell_list_type, int *action_result_ptr)
 {
+    if (action_result_ptr)
+        *action_result_ptr = 0;
+
     if (spell_list_type < 0 || spell_list_type >= MAX_SPELL_LIST_TYPES)
         return FALSE;
 
@@ -1186,14 +1254,15 @@ int spell_list_type;
     }
 
     int splaction = (spell_list_type == 6 ? SPELLMENU_QUICK : spell_list_type >= 2 ? SPELLMENU_DETAILS : spell_list_type == 1 ? SPELLMENU_PREPARE : SPELLMENU_CAST);
-    return dospellmenu(titlebuf, splaction, spell_no);
+    return dospellmenu(titlebuf, splaction, spell_no, action_result_ptr);
 }
 
-STATIC_OVL boolean
-dospellmenu(prompt, splaction, spell_no)
-const char* prompt;
-int splaction; /* SPELLMENU_CAST, SPELLMENU_REORDER, or spl_book[] index */
-int* spell_no;
+/*
+ * Parameters:
+ *   splaction: SPELLMENU_CAST, SPELLMENU_REORDER, or spl_book[] index
+ */
+static boolean
+dospellmenu(const char *prompt, int splaction, int *spell_no, int *action_result_ptr)
 {
     if (iflags.spell_table_format)
     {
@@ -1201,107 +1270,75 @@ int* spell_no;
     }
     else
     {
-        return doaltspellmenu(prompt, splaction, spell_no);
+        return doaltspellmenu(prompt, splaction, spell_no, action_result_ptr);
     }
 }
 
+/*
+ * Parameters:
+ *   splaction: SPELLMENU_CAST, SPELLMENU_REORDER, or spl_book[] index
+ */
 /* an alternative implementation of the '+' command, designed to work better on mobile phones */
-STATIC_OVL boolean
-doaltspellmenu(prompt, splaction, spell_no)
-const char* prompt;
-int splaction; /* SPELLMENU_CAST, SPELLMENU_REORDER, or spl_book[] index */
-int* spell_no;
+static boolean
+doaltspellmenu(const char *prompt, int splaction, int *spell_no, int *action_result_ptr)
 {
     winid tmpwin;
     int i, n, how, splnum;
-    char buf[BUFSZ * 10], descbuf[BUFSZ * 8];
     menu_item* selected;
     anything any;
-    const char* nodesc = "(No short description)";
 
     do
     {
+        int favs[MAX_SPELL_HOTBAR_SLOTS];
+        boolean infavs[MAXSPELL + 1];
+        int nfav = 0, k;
+        boolean spellsheading = FALSE;
+
         tmpwin = create_nhwindow(NHW_MENU);
-        start_menu_ex(tmpwin, splaction <= SPELLMENU_DETAILS ? GHMENU_STYLE_VIEW_SPELL_ALTERNATE :  GHMENU_STYLE_SPELLS_ALTERNATE);
+        start_menu_ex(tmpwin, splaction <= SPELLMENU_DETAILS ? GHMENU_STYLE_VIEW_SPELL_ALTERNATE : GHMENU_STYLE_SPELLS_ALTERNATE,
+            0, splaction == SPELLMENU_CAST ? GHMENU_START_FLAGS_SPELL_CAST : GHMENU_START_FLAGS_NONE);
         any = zeroany; /* zero out all bits */
 
-        if (splaction <= SPELLMENU_DETAILS || splaction == SPELLMENU_REORDER || splaction == SPELLMENU_SORT || splaction >= 0)
+        /* The hotbar's spells come first under Favorites, the others under Spells; Reorder keeps one plain list */
+        (void)memset((genericptr_t)infavs, 0, sizeof infavs);
+        if (splaction <= SPELLMENU_DETAILS || splaction == SPELLMENU_PREPARE || splaction == SPELLMENU_CAST)
+            nfav = get_spell_favorites(favs);
+
+        if (nfav > 0)
         {
-            for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
+            add_alt_spell_menu_section_heading(tmpwin, "Favorites");
+            for (k = 0; k < nfav; k++)
             {
-                splnum = !flags.spellorder ? i : (int)spl_orderindx[i];
-                int glyph = spell_to_glyph(splnum);
-                char fullname[BUFSZ] = "";
-                Sprintf(fullname, "%s", spellname(splnum));
-                *fullname = highc(*fullname);
-
-                if (OBJ_ITEM_DESC(spellid(splnum)))
-                {
-                    Strcpy(descbuf, OBJ_ITEM_DESC(spellid(splnum)));
-                    convert_dice_to_ranges(descbuf);
-                    char* p;
-                    for (p = descbuf; *p; p++)
-                    {
-                        if (*p == '\n')
-                            *p = ' ';
-                    }
-                }
-                else
-                    Strcpy(descbuf, nodesc);
-
-                boolean is_inactive = FALSE;
-                boolean is_selected = splaction == SPELLMENU_QUICK ? (context.quick_cast_spell_set && splnum == context.quick_cast_spell_no) : (splnum == splaction);
-                struct extended_menu_info info = zeroextendedmenuinfo;
-                int mcolor = NO_COLOR;
-                info.menu_flags |= MENU_FLAGS_USE_SPECIAL_SYMBOLS;
-                if (spellknow(splnum) <= 0)
-                {
-                    Sprintf(buf, "%s %s", fullname, "(You cannot recall this spell)");
-                    mcolor = CLR_BLACK;
-                    info.menu_flags |= MENU_FLAGS_USE_COLOR_FOR_SUFFIXES;
-                    is_inactive = TRUE;
-                }
-                else
-                {
-                    Sprintf(buf, "%s (%s)", fullname, descbuf);
-                    mcolor = NO_COLOR;
-                    info.menu_flags |= MENU_FLAGS_ACTIVE;
-                }
-                if (!is_inactive)
-                {
-                    info.menu_flags |= MENU_FLAGS_ACTIVE;
-                }
-
-                any.a_int = is_inactive ? 0 : splnum + 1; /* must be non-zero */
-                add_extended_menu(tmpwin, glyph, &any, 0, 0, ATR_INDENT_AT_DOUBLE_SPACE, mcolor, buf,
-                    is_selected ? MENU_SELECTED : MENU_UNSELECTED, info);
-            }
-            if (splaction == SPELLMENU_QUICK)
-            {
-                any.a_int = 0;
-                add_menu(tmpwin, NO_GLYPH, &any, 0, 0, ATR_NONE, NO_COLOR,
-                    "", MENU_UNSELECTED);
-                any.a_int = -6;
-                add_menu(tmpwin, NO_GLYPH, &any, '!', 0, ATR_NONE, NO_COLOR,
-                    "Clear Quick Spell", MENU_UNSELECTED);
+                infavs[favs[k]] = TRUE;
+                add_alt_spell_menu_row(tmpwin, favs[k], splaction);
             }
         }
-        else if (splaction == SPELLMENU_PREPARE)
+
+        for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
         {
-            for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
+            splnum = !flags.spellorder ? i : (int)spl_orderindx[i];
+            if (infavs[splnum])
+                continue;
+            if (nfav > 0 && !spellsheading)
             {
-                add_alt_spell_prepare_menu_item(tmpwin, i, splaction);
+                add_alt_spell_menu_section_heading(tmpwin, "Spells");
+                spellsheading = TRUE;
             }
+            add_alt_spell_menu_row(tmpwin, splnum, splaction);
         }
-        else
+
+        if (splaction == SPELLMENU_QUICK)
         {
-            int splcnt = 0;
-            for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
-            {
-                add_alt_spell_cast_menu_item(tmpwin, i, splaction);
-                splcnt++;
-            }
-            if (splcnt > 0)
+            any.a_int = 0;
+            add_menu(tmpwin, NO_GLYPH, &any, 0, 0, ATR_NONE, NO_COLOR,
+                "", MENU_UNSELECTED);
+            any.a_int = -6;
+            add_menu(tmpwin, NO_GLYPH, &any, '!', 0, ATR_NONE, NO_COLOR,
+                "Clear Quick Spell", MENU_UNSELECTED);
+        }
+        else if (splaction == SPELLMENU_CAST)
+        {
+            if (spellid(0) != NO_SPELL)
             {
                 any.a_int = 0;
                 add_menu(tmpwin, NO_GLYPH, &any, 0, 0, ATR_NONE, NO_COLOR,
@@ -1386,7 +1423,10 @@ int* spell_no;
                     action_result = dospellview();
                     break;
                 case -2:
-                    return domix(); /* mixing might have failed, so returning to the cast menu may be confusing */
+                    action_result = domix();
+                    if (action_result_ptr)
+                        *action_result_ptr = action_result;
+                    return FALSE; /* mixing might have failed, so returning to the cast menu may be confusing */
                 case -3:
                     action_result = dosortspell();
                     break;
@@ -1406,17 +1446,17 @@ int* spell_no;
                 if (!action_result)
                     continue;
                 else
-                    return action_result;
+                {
+                    if (action_result_ptr)
+                        *action_result_ptr = action_result;
+                    return FALSE;
+                }
             }
 
             int64_t val = selected[0].count;
             int splidx = selected[0].item.a_int - 1;
             if (val == -2 && splaction == SPELLMENU_CAST && splidx >= 0 && splidx < MAXSPELL) /* Long tap */
             {
-                int secondselidx = 0;
-                if (n > 1 && splidx == splaction)
-                    secondselidx = selected[1].item.a_int - 1;
-
                 free((genericptr_t)selected);
                 selected = (menu_item*)0;
 
@@ -1424,12 +1464,8 @@ int* spell_no;
                 Sprintf(titleprompt, "What do you want to do with \'%s\'?", spellname(splidx));
                 int glyph = spellid(splidx) - FIRST_SPELL + GLYPH_SPELL_TILE_OFF;
                 winid actionwin = create_nhwindow_ex(NHW_MENU, GHWINDOW_STYLE_SPELL_COMMAND_MENU, glyph, extended_create_window_info_for_spell(TRUE));
-                start_menu_ex(actionwin, GHMENU_STYLE_SPELL_COMMAND);
+                start_menu_style(actionwin, GHMENU_STYLE_SPELL_COMMAND);
                 any = zeroany; /* zero out all bits */
-                any.a_int = 1;
-                glyph = CAST_SPELL_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
-                add_active_menu(actionwin, glyph, &any, 'Z', 0, ATR_NONE, NO_COLOR,
-                    "Cast Spell", MENU_UNSELECTED);
                 any.a_int = 2;
                 glyph = VIEW_SPELLS_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
                 add_active_menu(actionwin, glyph, &any, '?', 0, ATR_NONE, NO_COLOR,
@@ -1438,22 +1474,69 @@ int* spell_no;
                 glyph = MIX_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
                 add_active_menu(actionwin, glyph, &any, '!', 0, ATR_NONE, NO_COLOR,
                     "Mix Reagents", MENU_UNSELECTED);
-                any.a_int = 4;
-                glyph = MOVE_SPELL_TO_TOP_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
-                add_active_menu(actionwin, glyph, &any, '<', 0, ATR_NONE, NO_COLOR,
-                    "Move to Top", MENU_UNSELECTED);
-                any.a_int = 5;
-                glyph = MOVE_SPELL_TO_BOTTOM_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
-                add_active_menu(actionwin, glyph, &any, '>', 0, ATR_NONE, NO_COLOR,
-                    "Move to Bottom", MENU_UNSELECTED);
+                boolean favorite = is_spell_favorite(splidx);
+                struct extended_menu_info listinfo = active_menu_info();
+                listinfo.menu_flags |= MENU_FLAGS_LIST_ONLY;
+                if (favorite)
+                {
+                    /* A favorite moves within Favorites, which list the hotbar in slot order */
+                    if (spellhotkey(splidx) != 1)
+                    {
+                        any.a_int = SPELLCMD_MOVE_FAVORITE_FIRST;
+                        glyph = MOVE_SPELL_TO_TOP_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
+                        add_extended_menu(actionwin, glyph, &any, '<', 0, ATR_NONE, NO_COLOR,
+                            "Move First", MENU_UNSELECTED, listinfo);
+                    }
+                    if (spellhotkey(splidx) != last_spell_hotbar_slot())
+                    {
+                        any.a_int = SPELLCMD_MOVE_FAVORITE_LAST;
+                        glyph = MOVE_SPELL_TO_BOTTOM_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
+                        add_extended_menu(actionwin, glyph, &any, '>', 0, ATR_NONE, NO_COLOR,
+                            "Move Last", MENU_UNSELECTED, listinfo);
+                    }
+                }
+                else
+                {
+                    any.a_int = 4;
+                    glyph = MOVE_SPELL_TO_TOP_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
+                    add_active_menu(actionwin, glyph, &any, '<', 0, ATR_NONE, NO_COLOR,
+                        "Move to Top", MENU_UNSELECTED);
+                    any.a_int = 5;
+                    glyph = MOVE_SPELL_TO_BOTTOM_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
+                    add_active_menu(actionwin, glyph, &any, '>', 0, ATR_NONE, NO_COLOR,
+                        "Move to Bottom", MENU_UNSELECTED);
+                }
                 any.a_int = 6;
                 glyph = SET_QUICK_SPELL_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
                 add_active_menu(actionwin, glyph, &any, '=', 0, ATR_NONE, NO_COLOR,
                     "Set as Quick Spell", MENU_UNSELECTED);
+                if ((windowprocs.wincap2 & WC2_SPELL_HOTBAR) != 0)
+                {
+                    /* Unmark shows the tile's lower, inactive half */
+                    struct extended_menu_info favinfo = listinfo;
+                    if (favorite)
+                        favinfo.menu_flags &= ~MENU_FLAGS_ACTIVE;
+                    any.a_int = favorite ? SPELLCMD_UNMARK_FAVORITE : SPELLCMD_MARK_FAVORITE;
+                    glyph = CONDUCT_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
+                    add_extended_menu(actionwin, glyph, &any, favorite ? '-' : '+', 0, ATR_NONE, NO_COLOR,
+                        favorite ? "Unmark as Favorite" : "Mark as Favorite", MENU_UNSELECTED, favinfo);
+                }
                 any.a_int = 7;
                 glyph = FORGET_SPELL_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
                 add_active_menu(actionwin, glyph, &any, 'F', 0, ATR_NONE, NO_COLOR,
                     "Forget", MENU_UNSELECTED);
+                if ((windowprocs.wincap2 & WC2_SPELL_HOTBAR) != 0)
+                {
+                    struct extended_menu_info hotbarinfo = active_menu_info();
+                    hotbarinfo.menu_flags |= MENU_FLAGS_RADIAL_ONLY;
+                    any.a_int = SPELLCMD_SET_HOTBAR_SLOT;
+                    glyph = SET_QUICK_SPELL_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
+                    add_extended_menu(actionwin, glyph, &any, 0, 0, ATR_NONE, NO_COLOR,
+                        "Set Favorites Slot", MENU_UNSELECTED, hotbarinfo);
+                    any.a_int = SPELLCMD_REMOVE_FROM_HOTBAR;
+                    add_extended_menu(actionwin, NO_GLYPH, &any, 0, 0, ATR_NONE, NO_COLOR,
+                        "Remove from Favorites", MENU_UNSELECTED, hotbarinfo);
+                }
                 any.a_int = 8;
                 glyph = CANCEL_COMMAND_TILE + GLYPH_COMMAND_TILE_OFF;
                 add_active_menu(actionwin, glyph, &any, 'q', 0, ATR_NONE, NO_COLOR,
@@ -1465,26 +1548,21 @@ int* spell_no;
                 if (act_n > 0)
                 {
                     int selidx = selected[0].item.a_int;
+                    int64_t selcount = selected[0].count;
                     free((genericptr_t)selected);
                     switch (selidx)
                     {
-                    case 1:
-                        *spell_no = splidx;
-                        /* menu selection for `PICK_ONE' does not
-                           de-select any preselected entry */
-                        if (n > 1 && *spell_no == splaction)
-                            *spell_no = secondselidx;
-                        /* default selection of preselected spell means that
-                           user chose not to swap it with anything */
-                        if (*spell_no == splaction)
-                            return FALSE;
-                        return TRUE;
                     case 2:
                         (void)spelldescription(splidx);
                         docont = TRUE;
                         break;
                     case 3:
-                        return domaterialcomponentsmenu(splidx);
+                    {
+                        int mix_result = domaterialcomponentsmenu(splidx);
+                        if (action_result_ptr)
+                            *action_result_ptr = mix_result;
+                        return FALSE;
+                    }
                     case 4:
                         move_spell_to_top(splidx);
                         docont = TRUE;
@@ -1498,6 +1576,56 @@ int* spell_no;
                         break;
                     case 7:
                         (void)forgetspell(splidx);
+                        docont = TRUE;
+                        break;
+                    case SPELLCMD_SET_HOTBAR_SLOT:
+                        if (selcount >= 1 && selcount <= MAX_SPELL_HOTBAR_SLOTS)
+                            set_spell_hotbar_slot(splidx, (int)selcount);
+                        docont = TRUE;
+                        break;
+                    case SPELLCMD_REMOVE_FROM_HOTBAR:
+                        set_spell_hotbar_slot(splidx, 0);
+                        docont = TRUE;
+                        break;
+                    case SPELLCMD_MARK_FAVORITE:
+                    {
+                        char favname[BUFSZ];
+                        int multicolors[1] = { CLR_MSG_SPELL };
+                        int favresult;
+
+                        Strcpy(favname, spellname(splidx));
+                        (void)upstart(favname);
+                        favresult = add_spell_to_hotbar(splidx);
+                        if (favresult == SPELL_HOTBAR_ADDED)
+                        {
+                            pline_multi_ex(ATR_NONE, CLR_MSG_HINT, no_multiattrs, multicolors,
+                                "\'%s\' is now marked as a favorite.", favname);
+                        }
+                        else if (favresult == SPELL_HOTBAR_FULL)
+                        {
+                            play_sfx_sound(SFX_GENERAL_CANNOT);
+                            You_ex(ATR_NONE, CLR_MSG_FAIL, "cannot have more than %d favorite spells.",
+                                MAX_SPELL_HOTBAR_SLOTS);
+                        }
+                        docont = TRUE;
+                        break;
+                    }
+                    case SPELLCMD_UNMARK_FAVORITE:
+                    {
+                        char favname[BUFSZ];
+                        int multicolors[1] = { CLR_MSG_SPELL };
+
+                        Strcpy(favname, spellname(splidx));
+                        (void)upstart(favname);
+                        set_spell_hotbar_slot(splidx, 0);
+                        pline_multi_ex(ATR_NONE, CLR_MSG_HINT, no_multiattrs, multicolors,
+                            "\'%s\' was unmarked as a favorite.", favname);
+                        docont = TRUE;
+                        break;
+                    }
+                    case SPELLCMD_MOVE_FAVORITE_FIRST:
+                    case SPELLCMD_MOVE_FAVORITE_LAST:
+                        move_spell_hotbar_slot_to_end(splidx, selidx == SPELLCMD_MOVE_FAVORITE_FIRST);
                         docont = TRUE;
                         break;
                     default:
@@ -1523,6 +1651,8 @@ int* spell_no;
                    user chose not to swap it with anything */
                 if (*spell_no == splaction)
                     return FALSE;
+                if (splaction == SPELLMENU_CAST && reject_inactive_spell_casting(*spell_no))
+                    return FALSE;
                 return TRUE;
             }
         }
@@ -1541,12 +1671,14 @@ int* spell_no;
 
 
 
-STATIC_VAR int docast_spell_no = -1;
+static int docast_spell_no = -1;
 
 /* the 'Z' command -- cast a spell */
 int
-docast(VOID_ARGS)
+docast(void)
 {
+    int action_result = 0;
+
     if (in_doagain && docast_spell_no > -1)
     {
         return spelleffects(docast_spell_no, FALSE, &youmonst, (boolean*)0);
@@ -1554,23 +1686,22 @@ docast(VOID_ARGS)
     else
     {
         docast_spell_no = -1;
-        if (getspell(&docast_spell_no, 0))
+        if (getspell(&docast_spell_no, 0, &action_result))
             return spelleffects(docast_spell_no, FALSE, &youmonst, (boolean*)0);
     }
     docast_spell_no = -1;
-    return 0;
+    return action_result;
 }
 
 /* cast a quick spell (via right-click) */
 int
-docastquick(VOID_ARGS)
+docastquick(void)
 {
     return docastquick_core((boolean*)0);
 }
 
 int
-docastquick_core(stop_readchar_ptr)
-boolean* stop_readchar_ptr;
+docastquick_core(boolean *stop_readchar_ptr)
 {
     if (context.quick_cast_spell_set && context.quick_cast_spell_no > -1)
     {
@@ -1588,7 +1719,7 @@ boolean* stop_readchar_ptr;
 
 
 int
-dospellmanage(VOID_ARGS)
+dospellmanage(void)
 {
     int spell_no;
     int action = dospellmanagemenu();
@@ -1596,7 +1727,7 @@ dospellmanage(VOID_ARGS)
     if (action <= 0)
         return 0;
 
-    if (getspell(&spell_no, action))
+    if (getspell(&spell_no, action, (int *)0))
     {
         if(action == 4)
             return setspellhotkey(spell_no);
@@ -1609,13 +1740,13 @@ dospellmanage(VOID_ARGS)
 
 /* the M('z') command -- spell info / descriptions */
 int
-dospellview(VOID_ARGS)
+dospellview(void)
 {
     int spell_no;
     boolean didselect = FALSE;
     do
     { 
-        didselect = getspell(&spell_no, 3);
+        didselect = getspell(&spell_no, 3, (int *)0);
         if(didselect)
             (void)spelldescription(spell_no);
     } while (didselect);
@@ -1623,10 +1754,10 @@ dospellview(VOID_ARGS)
 }
 
 int
-dosetquickspell(VOID_ARGS)
+dosetquickspell(void)
 {
     int spell_no = -1;
-    boolean didselect = getspell(&spell_no, 6);
+    boolean didselect = getspell(&spell_no, 6, (int *)0);
     if (didselect)
     {
         return dosetquickspell_core(spell_no);
@@ -1634,9 +1765,8 @@ dosetquickspell(VOID_ARGS)
     return 0;
 }
 
-STATIC_OVL int
-dosetquickspell_core(spell_no)
-int spell_no;
+static int
+dosetquickspell_core(int spell_no)
 {
     if (spell_no < 0)
     {
@@ -1656,9 +1786,42 @@ int spell_no;
     return 0;
 }
 
+/* Once per game: the role's first attack or healing spell as the quick spell, if it knows it and none is set */
+void
+set_role_quick_spell(void)
+{
+    int otyp, i;
+
+    if (context.quick_cast_spell_set)
+        return;
+
+    switch (Role_switch)
+    {
+    case PM_WIZARD:
+        otyp = SPE_MAGIC_ARROW;
+        break;
+    case PM_HEALER:
+    case PM_MONK:
+    case PM_PRIEST:
+        otyp = SPE_MINOR_HEALING;
+        break;
+    default:
+        return;
+    }
+
+    for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
+    {
+        if (spellid(i) == otyp)
+        {
+            context.quick_cast_spell_set = TRUE;
+            context.quick_cast_spell_no = i;
+            return;
+        }
+    }
+}
+
 const char *
-spelltypemnemonic(skill)
-int skill;
+spelltypemnemonic(int skill)
 {
     switch (skill) {
     case P_ARCANE_SPELL:
@@ -1691,9 +1854,69 @@ int skill;
     }
 }
 
-STATIC_OVL const char*
-spelltypesymbol(skill)
-int skill;
+/* Adjective form of the spell school, as in "ancient necromantic magic" */
+const char *
+spelltypemnemonic_adjective(int skill)
+{
+    switch (skill)
+    {
+    case P_ARCANE_SPELL:
+        return "arcane";
+    case P_HEALING_SPELL:
+        return "healing";
+    case P_DIVINATION_SPELL:
+        return "divination";
+    case P_ENCHANTMENT_SPELL:
+        return "enchantment";
+    case P_CLERIC_SPELL:
+        return "clerical";
+    case P_MOVEMENT_SPELL:
+        return "movement";
+    case P_TRANSMUTATION_SPELL:
+        return "transmutation";
+    case P_CONJURATION_SPELL:
+        return "conjuration";
+    case P_ABJURATION_SPELL:
+        return "abjuration";
+    case P_CELESTIAL_SPELL:
+        return "celestial";
+    case P_NATURE_SPELL:
+        return "nature";
+    case P_NECROMANCY_SPELL:
+        return "necromantic";
+    default:
+        impossible("spelltypemnemonic_adjective: Unknown spell skill, %d;", skill);
+        return empty_string;
+    }
+}
+
+/* Text for one-line places such as the cast menu: the short description, else the description */
+const char*
+spell_short_description(int otyp)
+{
+    const char* shortdesc = OBJ_CONTENT_DESC(otyp);
+
+    if (shortdesc && *shortdesc)
+        return shortdesc;
+    return OBJ_ITEM_DESC(otyp);
+}
+
+/* Contents named by an unidentified spellbook's reading prompt; empty when it names none */
+char*
+get_spellbook_content_description(int otyp, char* buf)
+{
+    if (!buf)
+        return buf;
+
+    *buf = '\0';
+    if (objects[otyp].oc_spell_flags & S1_SPELLBOOK_MUST_BE_READ_TO_IDENTIFY)
+        Sprintf(buf, "%s %s magic", is_otyp_modron_item(otyp) ? "alien" : "ancient",
+            spelltypemnemonic_adjective(objects[otyp].oc_skill));
+    return buf;
+}
+
+static const char*
+spelltypesymbol(int skill)
 {
     if ((windowprocs.wincap2 & WC2_SPECIAL_SYMBOLS) != 0)
     {
@@ -1762,17 +1985,15 @@ int skill;
 }
 
 int
-spell_skilltype(booktype)
-int booktype;
+spell_skilltype(int booktype)
 {
     return objects[booktype].oc_skill;
 }
 
 #if 0
 /* attempting to cast a forgotten spell will cause disorientation */
-STATIC_OVL void
-spell_backfire(spell)
-int spell;
+static void
+spell_backfire(int spell)
 {
     int64_t duration = (int64_t) ((spellev(spell) + 1) * 3), /* 6..24 */
          old_stun = (HStun & TIMEOUT), old_conf = (HConfusion & TIMEOUT);
@@ -1816,8 +2037,7 @@ int spell;
 #endif
 
 double
-get_spell_mana_cost(spell)
-int spell;
+get_spell_mana_cost(int spell)
 {
     if (spell < 0)
         return 0;
@@ -1828,8 +2048,7 @@ int spell;
 }
 
 double
-get_spellbook_adjusted_mana_cost(otyp)
-int otyp;
+get_spellbook_adjusted_mana_cost(int otyp)
 {
     if (otyp <= STRANGE_OBJECT || otyp >= NUM_OBJECTS)
         return 0;
@@ -1846,8 +2065,7 @@ int otyp;
 }
 
 double
-spell_skill_mana_cost_multiplier(skill_level)
-int skill_level;
+spell_skill_mana_cost_multiplier(int skill_level)
 {
     double multiplier = 1.1;
     switch (skill_level)
@@ -1879,8 +2097,7 @@ int skill_level;
 }
 
 const char*
-get_obj_saving_throw_description(obj)
-struct obj* obj;
+get_obj_saving_throw_description(struct obj *obj)
 {
     if (!obj)
         return "";
@@ -1889,8 +2106,7 @@ struct obj* obj;
 }
 
 const char*
-get_otyp_saving_throw_description(otyp)
-int otyp;
+get_otyp_saving_throw_description(int otyp)
 {
     if (objects[otyp].oc_spell_flags & S1_FLAGS_EFFECT_USES_SAVING_THROW_VS_MAGIC_CANCELLATION)
         return "magic cancellation";
@@ -1910,9 +2126,8 @@ int otyp;
         return "unknown type";
 }
 
-STATIC_OVL const char*
-get_spell_attribute_description(booktype)
-int booktype;
+static const char*
+get_spell_attribute_description(int booktype)
 {
     int64_t attrno = objects[booktype].oc_spell_attribute;
     if (attrno >= 0)
@@ -1954,9 +2169,8 @@ int booktype;
     return "None";
 }
 
-STATIC_OVL const char*
-get_targeting_description(booktype)
-int booktype;
+static const char*
+get_targeting_description(int booktype)
 {
     unsigned int dirtype = objects[booktype].oc_dir;
     if (dirtype > 0)
@@ -1993,8 +2207,7 @@ int booktype;
 }
 
 int
-spelldescription(spell)
-int spell;
+spelldescription(int spell)
 {
 
     if (spellknow(spell) <= 0)
@@ -2009,8 +2222,7 @@ int spell;
 }
 
 int
-spelldescription_core(spell, booktype)
-int spell, booktype;
+spelldescription_core(int spell, int booktype)
 {
     char buf[BUFSZ];
     char buf2[BUFSZ];
@@ -2101,14 +2313,14 @@ int spell, booktype;
     /* Range */
     if (objects[booktype].oc_spell_range > 0)
     {
-        Sprintf(buf, "Range:            %lld'", (long long)objects[booktype].oc_spell_range * 5L);
+        Sprintf(buf, "Range:            %lld square%s", (long long)objects[booktype].oc_spell_range, plur(objects[booktype].oc_spell_range));
         putstr(datawin, ATR_INDENT_AT_COLON, buf);
     }
 
     /* Radius */
     if (objects[booktype].oc_spell_radius > 0)
     {
-        Sprintf(buf, "Radius:           %lld'", (long long)objects[booktype].oc_spell_radius * 5L);
+        Sprintf(buf, "Radius:           %lld square%s", (long long)objects[booktype].oc_spell_radius, plur(objects[booktype].oc_spell_radius));
         putstr(datawin, ATR_INDENT_AT_COLON, buf);
     }
 
@@ -2309,34 +2521,56 @@ int spell, booktype;
     }
 
     /* Duration */
-    if (!has_spell_otyp_per_level_bonus(booktype) && (objects[booktype].oc_spell_dur_dice > 0 || objects[booktype].oc_spell_dur_diesize > 0 || objects[booktype].oc_spell_dur_plus > 0))
+    if (!has_spell_otyp_per_level_bonus(booktype))
     {
-        char plusbuf[BUFSZ];
-        //boolean maindiceprinted = FALSE;
+        if (objects[booktype].oc_spell_dur_dice == -1 || objects[booktype].oc_spell_dur_diesize == -1)
+        {
+            Strcpy(buf, "Duration:         Permanent");
+            putstr(datawin, ATR_INDENT_AT_COLON, buf);
+        }
+        else if ((objects[booktype].oc_flags6 & O6_EFFECT_IS_POLYMORPH) != 0 && objects[booktype].oc_spell_dur_dice == 0 && objects[booktype].oc_spell_dur_diesize == 0 && objects[booktype].oc_spell_dur_plus == 0)
+        {
+            Strcpy(buf, "Duration:         ");
+            printdice(eos(buf), 1, STD_POLY_DIESIZE, STD_POLY_CONSTANT);
+            Strcat(buf, " turns");
+            putstr(datawin, ATR_INDENT_AT_COLON, buf);
+        }
+        else if (objects[booktype].oc_spell_dur_dice > 0 || objects[booktype].oc_spell_dur_diesize > 0 || objects[booktype].oc_spell_dur_plus > 0)
+        {
+            char plusbuf[BUFSZ];
+            //boolean maindiceprinted = FALSE;
 
-        Sprintf(buf, "Duration:         ");
-        printdice(eos(buf), objects[booktype].oc_spell_dur_dice, objects[booktype].oc_spell_dur_diesize, objects[booktype].oc_spell_dur_plus);
+            Strcpy(buf, "Duration:         ");
+            printdice(eos(buf), objects[booktype].oc_spell_dur_dice, objects[booktype].oc_spell_dur_diesize, objects[booktype].oc_spell_dur_plus);
 
-        //if (objects[booktype].oc_spell_dur_dice > 0 && objects[booktype].oc_spell_dur_diesize > 0)
-        //{
-        //    maindiceprinted = TRUE;
-        //    Sprintf(plusbuf, "%dd%d", objects[booktype].oc_spell_dur_dice, objects[booktype].oc_spell_dur_diesize);
-        //    Strcat(buf, plusbuf); 
-        //}
+            //if (objects[booktype].oc_spell_dur_dice > 0 && objects[booktype].oc_spell_dur_diesize > 0)
+            //{
+            //    maindiceprinted = TRUE;
+            //    Sprintf(plusbuf, "%dd%d", objects[booktype].oc_spell_dur_dice, objects[booktype].oc_spell_dur_diesize);
+            //    Strcat(buf, plusbuf); 
+            //}
 
-        //if (objects[booktype].oc_spell_dur_plus != 0)
-        //{
-        //    if (maindiceprinted && objects[booktype].oc_spell_dur_plus > 0)
-        //    {
-        //        Sprintf(plusbuf, "+");
-        //        Strcat(buf, plusbuf);
-        //    }
-        //    Sprintf(plusbuf, "%d", objects[booktype].oc_spell_dur_plus);
-        //    Strcat(buf, plusbuf);
-        //}
-        Sprintf(plusbuf, " turn%s", (objects[booktype].oc_spell_dur_dice == 0 && objects[booktype].oc_spell_dur_diesize == 0 && objects[booktype].oc_spell_dur_plus == 1) ? "" : "s");
-        Strcat(buf, plusbuf);        
-        putstr(datawin, ATR_INDENT_AT_COLON, buf);
+            //if (objects[booktype].oc_spell_dur_plus != 0)
+            //{
+            //    if (maindiceprinted && objects[booktype].oc_spell_dur_plus > 0)
+            //    {
+            //        Sprintf(plusbuf, "+");
+            //        Strcat(buf, plusbuf);
+            //    }
+            //    Sprintf(plusbuf, "%d", objects[booktype].oc_spell_dur_plus);
+            //    Strcat(buf, plusbuf);
+            //}
+            Sprintf(plusbuf, " turn%s", (objects[booktype].oc_spell_dur_dice == 0 && objects[booktype].oc_spell_dur_diesize == 0 && objects[booktype].oc_spell_dur_plus == 1) ? "" : "s");
+            Strcat(buf, plusbuf);
+            putstr(datawin, ATR_INDENT_AT_COLON, buf);
+
+            if ((objects[booktype].oc_flags6 & (O6_EFFECT_IS_POLYMORPH | O6_EFFECT_DURATION_DOES_NOT_STACK)) == 0)
+            {
+                int max_duration = objects[booktype].oc_spell_dur_dice * objects[booktype].oc_spell_dur_diesize + MAX_DURATION_CONSTANT_MULTIPLIER * max(0, objects[booktype].oc_spell_dur_plus);
+                Sprintf(buf, "Maximum duration: %d turn%s", max_duration, max_duration == 1 ? "" : "s");
+                putstr(datawin, ATR_INDENT_AT_COLON, buf);
+            }
+        }
     }
 
     /* Saving throw adjustment */
@@ -2409,6 +2643,14 @@ int spell, booktype;
     if (objects[booktype].oc_spell_flags & S1_FLAGS_SPELLBOOK_DOES_NOT_YIELD_CASTINGS)
     {
         Sprintf(buf, "Other:            %s", "Learning does not yield castings");
+        putstr(datawin, ATR_INDENT_AT_COLON, buf);
+    }
+    const struct spell_effect_control* effect_control = get_spell_effect_control_by_otyp(booktype);
+    if (effect_control)
+    {
+        Sprintf(buf, "Other:            %s", effect_control->invocation_prop > 0
+            ? "Can be toggled on and off"
+            : "Can be ended early");
         putstr(datawin, ATR_INDENT_AT_COLON, buf);
     }
 
@@ -2518,11 +2760,7 @@ int spell, booktype;
 }
 
 int
-spelleffects(spell, atme, targetmonst, stop_readchar_ptr)
-int spell;
-boolean atme;
-struct monst* targetmonst;
-boolean* stop_readchar_ptr;
+spelleffects(int spell, boolean atme, struct monst *targetmonst, boolean *stop_readchar_ptr)
 {
     double damage = 0;
     int chance, n; // , intell;
@@ -2532,6 +2770,15 @@ boolean* stop_readchar_ptr;
     //struct obj *pseudo;
     boolean effect_happened = TRUE;
     //coord cc;
+
+    if (spell < 0 || spell >= MAXSPELL || !is_castable_spell_otyp((int) spellid(spell)))
+    {
+        impossible("spelleffects: slot %d holds otyp %d, which is not a castable spell",
+            spell, (spell >= 0 && spell < MAXSPELL) ? (int) spellid(spell) : -1);
+        if (stop_readchar_ptr)
+            *stop_readchar_ptr = TRUE;
+        return 0;
+    }
 
     /*
      * Reject attempting to cast while stunned or with no free hands.
@@ -2654,7 +2901,7 @@ boolean* stop_readchar_ptr;
        the attempt may fail due to lack of energy after the draining, in
        which case a turn will be used up in addition to the energy loss */
 
-    if (u.uhave.amulet && u.uen >= energy) {
+    if (is_uhave_amulet() && u.uen >= energy) {
         You_feel("the amulet draining your energy away.");
         /* this used to be 'energy += rnd(2 * energy)' (without 'res'),
            so if amulet-induced cost was more than u.uen, nothing
@@ -2741,9 +2988,42 @@ boolean* stop_readchar_ptr;
         return 0;
     }
 
+    boolean corpse_spell = is_corpse_animation_spell((int) spellid(spell));
+    boolean casting_spent = FALSE;
+    boolean corpse_spell_missed = FALSE;
+
+    if (corpse_spell)
+    {
+        if (atme)
+        {
+            u.dx = u.dy = u.dz = 0;
+        }
+        else if (!getdir((char *) 0, "Cast", spellname(spell)))
+        {
+            pline1(Never_mind);
+            if (stop_readchar_ptr)
+                *stop_readchar_ptr = TRUE;
+            return 0;
+        }
+
+        if (!u.dx && !u.dy && !u.dz)
+        {
+            play_sfx_sound(SFX_GENERAL_CANNOT);
+            You_ex(ATR_NONE, CLR_MSG_FAIL,
+                "cannot cast \'%s\' at yourself. Aim it at a corpse, or downward at a corpse beneath you.",
+                spellname(spell));
+            if (stop_readchar_ptr)
+                *stop_readchar_ptr = TRUE;
+            return 0;
+        }
+    }
+
     //One spell preparation is used, successful casting or not
-    if(spellamount(spell) > 0)
+    if (spellamount(spell) > 0)
+    {
         spellamount(spell)--;
+        casting_spent = TRUE;
+    }
 
     //Also, it goes under cooldown, successful or not
     int splcd = getspellcooldown(spell);
@@ -2778,7 +3058,7 @@ boolean* stop_readchar_ptr;
     pseudo.otyp = spellid(spell);
     pseudo.oclass = SPBOOK_CLASS;
     pseudo.quan = 20L; /* do not let useup get it */
-    //pseudo->blessed = pseudo->cursed = 0;
+    //set_obj_blessed(pseudo, 0), set_obj_cursed(pseudo, 0);
     /*
      * Find the skill the hero has in a spell type category.
      * See spell_skilltype for categories.
@@ -2834,7 +3114,7 @@ boolean* stop_readchar_ptr;
     case SPE_TURN_UNDEAD:
     case SPE_NEGATE_UNDEATH:
     case SPE_BANISH_DEMON:
-    case SPE_POLYMORPH:
+    case SPE_POLYMORPH_OTHER:
     case SPE_TELEPORT_MONSTER:
     case SPE_CANCELLATION:
     case SPE_DISJUNCTION:
@@ -2860,6 +3140,7 @@ boolean* stop_readchar_ptr;
     case SPE_CHARM_MONSTER:
     case SPE_CONTROL_UNDEAD:
     case SPE_DOMINATE_MONSTER:
+    case SPE_DOMINATE_UNDEAD:
     case SPE_POWER_WORD_KILL:
     case SPE_POWER_WORD_STUN:
     case SPE_POWER_WORD_BLIND:
@@ -2867,16 +3148,16 @@ boolean* stop_readchar_ptr;
     case SPE_RAY_OF_RADIANCE:
     case SPE_RESURRECTION:
     case SPE_RAISE_MINOR_ZOMBIE:
-    case SPE_CREATE_MINOR_MUMMY:
+    case SPE_RAISE_MINOR_MUMMY:
     case SPE_RAISE_GIANT_ZOMBIE:
-    case SPE_CREATE_GIANT_MUMMY:
-    case SPE_CREATE_DRACOLICH:
-    case SPE_CREATE_ELDER_DRACOLICH:
-    case SPE_RAISE_SKELETON:
-    case SPE_RAISE_SKELETON_WARRIOR:
-    case SPE_RAISE_SKELETON_LORD:
-    case SPE_RAISE_SKELETON_KING:
-    case SPE_RAISE_GIANT_SKELETON:
+    case SPE_RAISE_GIANT_MUMMY:
+    case SPE_RAISE_DRACOLICH:
+    case SPE_RAISE_ELDER_DRACOLICH:
+    case SPE_CREATE_SKELETON:
+    case SPE_CREATE_SKELETON_WARRIOR:
+    case SPE_CREATE_SKELETON_LORD:
+    case SPE_CREATE_SKELETON_KING:
+    case SPE_CREATE_GIANT_SKELETON:
     case SPE_DETECT_UNSEEN:
     case SPE_LIGHT:
     case SPE_BLACK_BLADE_OF_DISASTER:
@@ -2939,6 +3220,7 @@ boolean* stop_readchar_ptr;
     case SPE_GUARDIAN_ANGEL:
     case SPE_SUMMON_ARCHON:
     case SPE_DIVINE_MOUNT:
+    case SPE_UNHOLY_MOUNT:
     case SPE_HEAVENLY_ARMY:
     case SPE_STICK_TO_SNAKE:
     case SPE_STICK_TO_COBRA:
@@ -2949,8 +3231,8 @@ boolean* stop_readchar_ptr;
     case SPE_GREAT_YENDORIAN_SUMMONING:
     case SPE_CALL_GHOUL:
     case SPE_MASS_RAISE_ZOMBIE:
-    case SPE_MASS_CREATE_MUMMY:
-    case SPE_MASS_CREATE_DRACOLICH:
+    case SPE_MASS_RAISE_MUMMY:
+    case SPE_MASS_RAISE_DRACOLICH:
     case SPE_SPHERE_OF_ANNIHILATION:
     case SPE_CIRCLE_OF_SUNLIGHT:
     case SPE_CIRCLE_OF_RADIANCE:
@@ -2962,6 +3244,7 @@ boolean* stop_readchar_ptr;
     case SPE_GREATER_UNDEATH_REPLENISHMENT:
     case SPE_CURE_BLINDNESS:
     case SPE_CURE_SICKNESS:
+    case SPE_RESTORE_ABILITY:
     case SPE_CURE_PETRIFICATION:
     case SPE_MINOR_HEALING:
     case SPE_HEALING:
@@ -2984,11 +3267,12 @@ boolean* stop_readchar_ptr;
     case SPE_PORTAL:
         if (objects[otyp].oc_dir != NODIR)
         {
-            if (atme) 
+            debugprint_pos();
+            if (atme)
             {
                 u.dx = u.dy = u.dz = 0;
             } 
-            else if (!getdir((char *) 0))
+            else if (!corpse_spell && !getdir((char *) 0, "Cast", spellname(spell)))
             {
                 /* getdir cancelled, re-use previous direction */
                 /*
@@ -3026,8 +3310,21 @@ boolean* stop_readchar_ptr;
                 play_sfx_sound_at_location(SFX_GENERIC_CAST_EFFECT, u.ux, u.uy);
                 u_wait_until_action();
                 weffects(&pseudo);
+                if (corpse_spell && !corpse_animation_found_corpse())
+                {
+                    corpse_spell_missed = TRUE;
+                    spell_successful = FALSE;
+                    play_sfx_sound(SFX_FAIL_TO_CAST_CORRECTLY);
+                    pline_ex(ATR_NONE, CLR_MSG_FAIL,
+                        "The spell finds no corpse to animate. It must be aimed at a corpse within its range.");
+                    if (casting_spent)
+                    {
+                        spellamount(spell)++;
+                        pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Your prepared casting was not used up.");
+                    }
+                }
             }
-        } 
+        }
         else
         {
             /* No dir */
@@ -3035,7 +3332,10 @@ boolean* stop_readchar_ptr;
             update_u_action(ACTION_TILE_CAST_NODIR);
             play_sfx_sound_at_location(SFX_GENERIC_CAST_EFFECT, u.ux, u.uy);
             u_wait_until_action();
-            weffects(&pseudo);
+            if (otyp == SPE_RESTORE_ABILITY)
+                (void) peffects(&pseudo); /* spell data from a game saved when the spell had no direction */
+            else
+                weffects(&pseudo);
         }
 
         update_inventory(); /* spell may modify inventory */
@@ -3049,6 +3349,11 @@ boolean* stop_readchar_ptr;
         int trycnt = 0;
         while (trycnt < 10)
         {
+            set_targeted_position_range(otyp);
+            getpos_sethilite(display_targeted_positions, get_invalid_targeted_position);
+            getpos_set_targeting_area(TARGETING_AREA_SQUARE, 1, TARGETING_AREA_KIND_HARMFUL,
+                trycnt >= TARGETING_FALLBACK_TRYCNT ? TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO
+                    : TARGETING_AREA_FLAGS_NONE);
             if(getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0)
             {
                 pline1(Never_mind);
@@ -3059,7 +3364,7 @@ boolean* stop_readchar_ptr;
             {
                 play_sfx_sound(SFX_GENERAL_NOT_AT_RIGHT_LOCATION);
                 pline_ex(ATR_NONE, CLR_MSG_FAIL, "Not a valid target position.");
-                if (trycnt > 4)
+                if (trycnt >= TARGETING_FALLBACK_TRYCNT)
                 {
                     cc.x = u.ux;
                     cc.y = u.uy;
@@ -3129,9 +3434,9 @@ boolean* stop_readchar_ptr;
     case SPE_DETECT_TREASURE:
     case SPE_DETECT_MONSTERS:
     case SPE_IMPROVED_MONSTER_DETECTION:
-    case SPE_LEVITATION:
-    case SPE_RESTORE_ABILITY:
     case SPE_INVISIBILITY:
+    case SPE_POLYMORPH_SELF:
+    case SPE_SHAPE_CHANGE:
         //play_simple_monster_sound(&youmonst, MONSTER_SOUND_TYPE_CAST);
         update_u_action(ACTION_TILE_CAST_NODIR);
         play_sfx_sound_at_location(SFX_GENERIC_CAST_EFFECT, u.ux, u.uy);
@@ -3139,6 +3444,14 @@ boolean* stop_readchar_ptr;
         (void) peffects(&pseudo);
         break;
     /* end of potion-like spells */
+
+    case SPE_LEVITATION:
+        //play_simple_monster_sound(&youmonst, MONSTER_SOUND_TYPE_CAST);
+        update_u_action(ACTION_TILE_CAST_NODIR);
+        play_sfx_sound_at_location(SFX_GENERIC_CAST_EFFECT, u.ux, u.uy);
+        u_wait_until_action();
+        cast_spell_with_effect_control(otyp);
+        break;
 
     case SPE_CREATE_FAMILIAR:
         //play_simple_monster_sound(&youmonst, MONSTER_SOUND_TYPE_CAST);
@@ -3166,7 +3479,7 @@ boolean* stop_readchar_ptr;
         special_effect_wait_until_action(0);
         if (!Blocks_Clairvoyance) {
             if (role_skill >= P_SKILLED)
-                pseudo.blessed = 1; /* detect monsters as well as map */
+                set_obj_blessed(&(pseudo), 1); /* detect monsters as well as map */
             do_vicinity_map(&pseudo);
         /* at present, only one thing blocks clairvoyance */
         } else if (uarmh && uarmh->otyp == CORNUTHAUM)
@@ -3215,11 +3528,14 @@ boolean* stop_readchar_ptr;
     case SPE_PASSWALL:
     case SPE_WARNING:
     case SPE_X_RAY_VISION:
+    case SPE_ASTRAL_VISION:
+    case SPE_TRUE_SEEING:
     case SPE_MIRROR_IMAGE:
     case SPE_MASS_CONFLICT:
     case SPE_GLOBE_OF_INVULNERABILITY:
     case SPE_DIVINE_INTERVENTION:
     {
+        const struct spell_effect_control* sec = get_spell_effect_control_by_otyp(otyp);
         //play_simple_monster_sound(&youmonst, MONSTER_SOUND_TYPE_CAST);
         update_u_action(ACTION_TILE_CAST_NODIR);
         play_sfx_sound_at_location(SFX_GENERIC_CAST_EFFECT, u.ux, u.uy);
@@ -3240,8 +3556,26 @@ boolean* stop_readchar_ptr;
         }
         int multicolors[1] = { CLR_MSG_HINT };
         You_multi_ex(ATR_NONE, CLR_MSG_SPELL, no_multiattrs, multicolors, "successfully cast \'%s\'.", spellname(spell));
-        addspellintrinsictimeout(otyp);
+        if (sec && sec->invocation_prop)
+            cast_spell_with_effect_control(otyp);
+        else
+            addspellintrinsictimeout(otyp);
+        switch (otyp)
+        {
+        case SPE_ASTRAL_VISION:
+        case SPE_X_RAY_VISION:
+            vision_recalc(0);
+            see_monsters();
+            break;
+        case SPE_TRUE_SEEING:
+            see_monsters();
+            update_all_character_properties((struct obj*)0, TRUE);
+            break;
+        default:
+            break;
+        }
         special_effect_wait_until_end(0);
+        refresh_u_tile_gui_info(TRUE);
         break;
     }
     case SPE_JUMPING:
@@ -3275,7 +3609,7 @@ boolean* stop_readchar_ptr;
             return 0;
         }
 
-        if (otmp && otmp != &zeroobj) 
+        if (otmp && otmp != &naughtobj)
         {
             play_simple_monster_sound(&youmonst, MONSTER_SOUND_TYPE_CAST);
             update_u_action(ACTION_TILE_CAST_NODIR);
@@ -3289,7 +3623,8 @@ boolean* stop_readchar_ptr;
                 {
                     You_ex(ATR_NONE, CLR_MSG_POSITIVE, "enchant %s with death magic.", yname(otmp));
                     otmp = elemental_enchant_quan(otmp, DEATH_ENCHANTMENT_QUANTITY_NORMAL, DEATH_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = DEATH_ENCHANTMENT;
                 }
                 else
@@ -3317,7 +3652,8 @@ boolean* stop_readchar_ptr;
                 {
                     You_ex(ATR_NONE, CLR_MSG_SUCCESS, "enchant %s with freezing magic.", yname(otmp));
                     otmp = elemental_enchant_quan(otmp, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL, COLD_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = COLD_ENCHANTMENT;
                 }
                 else
@@ -3345,7 +3681,8 @@ boolean* stop_readchar_ptr;
                 {
                     You_ex(ATR_NONE, CLR_MSG_SUCCESS, "enchant %s with fire magic.", yname(otmp));
                     otmp = elemental_enchant_quan(otmp, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL, FIRE_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = FIRE_ENCHANTMENT;
                 }
                 else
@@ -3365,7 +3702,8 @@ boolean* stop_readchar_ptr;
                 {
                     You_ex(ATR_NONE, CLR_MSG_SUCCESS, "enchant %s with lightning magic.", yname(otmp));
                     otmp = elemental_enchant_quan(otmp, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL, LIGHTNING_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = LIGHTNING_ENCHANTMENT;
                 }
                 else
@@ -3392,7 +3730,7 @@ boolean* stop_readchar_ptr;
     if (rn2(100) < randomizedchance)
         pointsmultiplier++;
 
-    if (pointsmultiplier > 0)
+    if (pointsmultiplier > 0 && !corpse_spell_missed)
         use_skill(skill, (spellev(spell) + 2) * pointsmultiplier);
 
     int result = effect_happened;
@@ -3403,12 +3741,12 @@ boolean* stop_readchar_ptr;
     u_wait_until_end();
     update_u_action_revert(ACTION_TILE_NO_ACTION);
 
-    if (!u.uachieve.role_achievement && spell_successful && effect_happened && (
+    if (!is_uachieve_role_achievement() && spell_successful && effect_happened && (
         (Role_if(PM_WIZARD) && spellev(spell) >= 10)
         || (Role_if(PM_PRIEST) && spellev(spell) >= 10)
         || (Role_if(PM_HEALER) && (skill == P_HEALING_SPELL || skill == P_ABJURATION_SPELL) && spellev(spell) >= 9)))
     {
-        u.uachieve.role_achievement = 1;
+        set_uachieve_role_achievement(1);
         char abuf[BUFSZ];
         char* ra_desc = get_role_achievement_description(1);
         strcpy_capitalized_for_title(abuf, ra_desc);
@@ -3421,8 +3759,7 @@ boolean* stop_readchar_ptr;
 }
 
 void
-addspellintrinsictimeout(otyp)
-int otyp;
+addspellintrinsictimeout(int otyp)
 {
     if (otyp <= 0)
         return;
@@ -3432,13 +3769,18 @@ int otyp;
 
     boolean hadbefore = u.uprops[objects[otyp].oc_dir_subtype].intrinsic || u.uprops[objects[otyp].oc_dir_subtype].extrinsic;
     int64_t duration = d(objects[otyp].oc_spell_dur_dice, objects[otyp].oc_spell_dur_diesize) + objects[otyp].oc_spell_dur_plus;
-    int64_t oldtimeout = u.uprops[objects[otyp].oc_dir_subtype].intrinsic & TIMEOUT;
-    int64_t oldprop = u.uprops[objects[otyp].oc_dir_subtype].intrinsic & ~TIMEOUT;
+    int64_t max_duration = objects[otyp].oc_spell_dur_dice * objects[otyp].oc_spell_dur_diesize + MAX_DURATION_CONSTANT_MULTIPLIER * max(0, objects[otyp].oc_spell_dur_plus);
+    if (max_duration > TIMEOUT)
+        max_duration = TIMEOUT;
 
-    if (oldtimeout > duration || duration <= 0)
+    if (duration <= 0 || max_duration <= 0)
         return;
 
-    u.uprops[objects[otyp].oc_dir_subtype].intrinsic = oldprop | duration;
+    int64_t oldtimeout = u.uprops[objects[otyp].oc_dir_subtype].intrinsic & TIMEOUT;
+    int64_t oldprop = u.uprops[objects[otyp].oc_dir_subtype].intrinsic & ~TIMEOUT;
+    int64_t new_duration = oldtimeout + duration > max_duration ? max_duration : oldtimeout + duration;
+    u.uprops[objects[otyp].oc_dir_subtype].intrinsic = oldprop | new_duration;
+
     if (!hadbefore)
     {
         switch(objects[otyp].oc_dir_subtype)
@@ -3525,6 +3867,12 @@ int otyp;
         case XRAY_VISION:
             You_ex(ATR_NONE, CLR_MSG_POSITIVE, "can see through walls.");
             break;
+        case ASTRAL_VISION:
+            You_ex(ATR_NONE, CLR_MSG_POSITIVE, XRay_vision ?  "feel your ability to see through walls has improved." : "can see through walls.");
+            break;
+        case TRUE_SEEING:
+            You_ex(ATR_NONE, CLR_MSG_POSITIVE, "can see things as they truly are.");
+            break;
         case WATER_WALKING:
             You_feel_ex(ATR_NONE, CLR_MSG_POSITIVE, "like you could walk on water.");
             break;
@@ -3567,9 +3915,554 @@ int otyp;
     return;
 }
 
+const struct spell_effect_control*
+get_spell_effect_control_by_otyp(int otyp)
+{
+    int i;
+
+    if (otyp <= 0)
+        return (const struct spell_effect_control*)0;
+
+    for (i = 0; i < SIZE(spell_effect_controls); i++)
+    {
+        if (spell_effect_controls[i].spell_otyp == otyp)
+            return &spell_effect_controls[i];
+    }
+    return (const struct spell_effect_control*)0;
+}
+
+/* the row whose effect or invocation is prop */
+const struct spell_effect_control*
+get_spell_effect_control_by_prop(int prop)
+{
+    int i;
+
+    if (prop <= 0)
+        return (const struct spell_effect_control*)0;
+
+    for (i = 0; i < SIZE(spell_effect_controls); i++)
+    {
+        if (spell_effect_controls[i].effect_prop == prop || spell_effect_controls[i].invocation_prop == prop)
+            return &spell_effect_controls[i];
+    }
+    return (const struct spell_effect_control*)0;
+}
+
+/* TRUE when the row's invocation has any source: timed, permanent or extrinsic */
+static boolean
+spell_invocation_present(const struct spell_effect_control* sec)
+{
+    return (boolean)(sec->invocation_prop > 0
+        && (u.uprops[sec->invocation_prop].intrinsic || u.uprops[sec->invocation_prop].extrinsic));
+}
+
+/* TRUE when the row's invocation has a source without a time limit that confers the effect */
+static boolean
+spell_invocation_at_will(const struct spell_effect_control* sec)
+{
+    if (sec->invocation_prop <= 0)
+        return FALSE;
+
+    return (boolean)(u.uprops[sec->invocation_prop].extrinsic
+        || ((sec->sec_flags & SEC_EXCLUSIVE_EFFECT) && (u.uprops[sec->invocation_prop].intrinsic & INTRINSIC)));
+}
+
+/* TRUE when the effect runs: it has a timed part, or an at-will invocation confers it while not paused */
+static boolean
+spell_effect_running(const struct spell_effect_control* sec)
+{
+    if (u.uprops[sec->effect_prop].intrinsic & TIMEOUT)
+        return TRUE;
+
+    return (boolean)(spell_invocation_at_will(sec) && !(u.uspell_effect_pauses & sec->pause_bit));
+}
+
+/* TRUE when the levitation spell's part runs and can be paused */
+boolean
+spell_levitation_running(void)
+{
+    const struct spell_effect_control* sec = get_spell_effect_control_by_prop(LEVITATION_FROM_SPELL);
+
+    return (boolean)(sec && spell_invocation_present(sec) && spell_effect_running(sec));
+}
+
+/* TRUE when the levitation spell's part is paused and can be resumed */
+boolean
+spell_levitation_resumable(void)
+{
+    const struct spell_effect_control* sec = get_spell_effect_control_by_prop(LEVITATION_FROM_SPELL);
+
+    return (boolean)(sec && spell_invocation_present(sec) && !spell_effect_running(sec));
+}
+
+/* pauses the levitation spell's part, as from the Effects command; returns 1 if a move was taken */
 int
-subdirtype2explosiontype(subdir)
-int subdir;
+pause_spell_levitation(void)
+{
+    return pause_controlled_spell_effect(get_spell_effect_control_by_prop(LEVITATION_FROM_SPELL));
+}
+
+/* resumes the levitation spell's part, as from the Effects command; returns 1 if a move was taken */
+int
+resume_spell_levitation(void)
+{
+    return resume_controlled_spell_effect(get_spell_effect_control_by_prop(LEVITATION_FROM_SPELL));
+}
+
+/* confers each effect from its at-will invocation unless paused; run at the end of update_extrinsics() */
+void
+sync_controlled_spell_effects(void)
+{
+    int i;
+
+    for (i = 0; i < SIZE(spell_effect_controls); i++)
+    {
+        const struct spell_effect_control* sec = &spell_effect_controls[i];
+        if (sec->invocation_prop <= 0)
+            continue;
+
+        struct prop* inv = &u.uprops[sec->invocation_prop];
+        struct prop* eff = &u.uprops[sec->effect_prop];
+        boolean paused = (u.uspell_effect_pauses & sec->pause_bit) != 0;
+
+        if (!paused)
+            eff->extrinsic |= inv->extrinsic;
+        if (sec->sec_flags & SEC_EXCLUSIVE_EFFECT)
+            eff->intrinsic = (eff->intrinsic & ~INTRINSIC) | (paused ? 0L : (inv->intrinsic & INTRINSIC));
+    }
+}
+
+/* TRUE when the Effects menu would list at least one item */
+boolean
+has_controllable_spell_effects(void)
+{
+    int i;
+
+    for (i = 0; i < SIZE(spell_effect_controls); i++)
+    {
+        const struct spell_effect_control* sec = &spell_effect_controls[i];
+        if (sec->invocation_prop > 0)
+        {
+            if (spell_invocation_present(sec))
+                return TRUE;
+        }
+        else if (u.uprops[sec->effect_prop].intrinsic & TIMEOUT)
+            return TRUE;
+    }
+    return FALSE;
+}
+
+/* records whether each effect runs, before timers count down or are stripped */
+void
+note_spell_effect_states(void)
+{
+    int i;
+
+    for (i = 0; i < SIZE(spell_effect_controls); i++)
+        spell_effect_was_running[i] = spell_effect_running(&spell_effect_controls[i]);
+}
+
+/* an invocation's timed part has run out; a running effect gives its own expiry message */
+void
+spell_invocation_expired(int propidx)
+{
+    int i;
+
+    if (propidx <= 0)
+        return;
+
+    for (i = 0; i < SIZE(spell_effect_controls); i++)
+    {
+        if (spell_effect_controls[i].invocation_prop == propidx)
+        {
+            /* the power stays while an item or a permanent source still grants it */
+            if (!u.uprops[propidx].extrinsic && !(u.uprops[propidx].intrinsic & ~TIMEOUT))
+            {
+                /* nothing is left to pause */
+                u.uspell_effect_pauses &= ~spell_effect_controls[i].pause_bit;
+                if (!spell_effect_was_running[i])
+                {
+                    play_sfx_sound(SFX_PROTECTION_END_WARNING);
+                    pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "The power to resume your %s fades.",
+                        spell_effect_controls[i].effect_name);
+                }
+            }
+            break;
+        }
+    }
+}
+
+/* casting a spell that has an invocation: the invocation grows, and the effect starts unless it starts paused */
+static void
+cast_spell_with_effect_control(int otyp)
+{
+    const struct spell_effect_control* sec = get_spell_effect_control_by_otyp(otyp);
+
+    if (!sec || sec->invocation_prop <= 0)
+        return;
+
+    /* rolled once, so that the effect and its invocation stay in step */
+    int64_t duration = d(objects[otyp].oc_spell_dur_dice, objects[otyp].oc_spell_dur_diesize)
+        + objects[otyp].oc_spell_dur_plus;
+    int64_t max_duration = objects[otyp].oc_spell_dur_dice * objects[otyp].oc_spell_dur_diesize
+        + MAX_DURATION_CONSTANT_MULTIPLIER * max(0, objects[otyp].oc_spell_dur_plus);
+    if (max_duration > TIMEOUT)
+        max_duration = TIMEOUT;
+
+    if (duration <= 0 || max_duration <= 0)
+        return;
+
+    boolean was_running = spell_effect_running(sec);
+    int64_t oldtimeout = u.uprops[sec->invocation_prop].intrinsic & TIMEOUT;
+    int64_t oldprop = u.uprops[sec->invocation_prop].intrinsic & ~TIMEOUT;
+    int64_t new_duration = oldtimeout + duration > max_duration ? max_duration : oldtimeout + duration;
+    u.uprops[sec->invocation_prop].intrinsic = oldprop | new_duration;
+
+    if (!(sec->sec_flags & SEC_STARTS_PAUSED))
+    {
+        start_controlled_spell_effect(sec, FALSE);
+        if (was_running)
+            Your_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s is extended.", sec->effect_name);
+    }
+
+    context.botl = TRUE;
+}
+
+/* clears the pause, sets the effect's timed part to the invocation's without lowering it, and runs the start
+   handling; an at-will invocation confers the rest through update_extrinsics() */
+static void
+start_controlled_spell_effect(const struct spell_effect_control* sec, boolean resuming)
+{
+    if (!sec || sec->invocation_prop <= 0)
+        return;
+
+    int64_t inv_timeout = u.uprops[sec->invocation_prop].intrinsic & TIMEOUT;
+    int64_t eff_timeout = u.uprops[sec->effect_prop].intrinsic & TIMEOUT;
+    boolean was_levitating = !!Levitating;
+
+    u.uspell_effect_pauses &= ~sec->pause_bit;
+    if (inv_timeout > eff_timeout)
+        u.uprops[sec->effect_prop].intrinsic = (u.uprops[sec->effect_prop].intrinsic & ~TIMEOUT) | inv_timeout;
+    /* direct, so that update_all_character_properties() does not float the hero up a second time */
+    update_extrinsics();
+
+    switch (sec->effect_prop)
+    {
+    case LEVITATION_FROM_SPELL:
+    {
+        boolean floated_up = FALSE;
+
+        if (!was_levitating && !Blocks_Levitation)
+        {
+            float_up();
+            floated_up = TRUE;
+        }
+        if (Levitating && IS_SINK(levl[u.ux][u.uy].typ))
+            spoteffects(FALSE);
+        /* levitating blocks flying */
+        float_vs_flight();
+        refresh_u_tile_gui_info(TRUE);
+
+        if (resuming && !floated_up)
+            Your_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s resumes.", sec->effect_name);
+        break;
+    }
+    case PASSES_WALLS_FROM_SPELL:
+        refresh_u_tile_gui_info(TRUE);
+        if (resuming)
+            You_feel_ex(ATR_NONE, CLR_MSG_POSITIVE, "able to pass through walls again.");
+        break;
+    default:
+        refresh_u_tile_gui_info(TRUE);
+        if (resuming)
+            Your_ex(ATR_NONE, CLR_MSG_POSITIVE, "%s resumes.", sec->effect_name);
+        break;
+    }
+    context.botl = TRUE;
+}
+
+static int
+resume_controlled_spell_effect(const struct spell_effect_control* sec)
+{
+    if (!sec || !spell_invocation_present(sec))
+        return 0;
+
+    /* the sparkle and chime of a successfully cast self-buff */
+    play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
+    play_sfx_sound_at_location(SFX_GENERAL_GAIN_ABILITY_SPELL, u.ux, u.uy);
+    special_effect_wait_until_action(0);
+    start_controlled_spell_effect(sec, TRUE);
+    special_effect_wait_until_end(0);
+    context.botl = TRUE;
+    return 1;
+}
+
+/* TRUE when the hero's own square can be entered only by passing through walls */
+static boolean
+u_in_passwall_only_spot(void)
+{
+    xchar typ = levl[u.ux][u.uy].typ;
+
+    if (typ == IRONBARS)
+        return !passes_bars(youmonst.data);
+    if (IS_ROCK(typ))
+        return TRUE;
+    if (closed_door(u.ux, u.uy))
+        return !can_ooze(&youmonst);
+    return FALSE;
+}
+
+/* clears the effect's timed part and runs the expiry handling; returns 1 if a move was taken */
+int
+pause_controlled_spell_effect(const struct spell_effect_control* sec)
+{
+    if (!sec || sec->invocation_prop <= 0)
+        return 0;
+
+    int prop = sec->effect_prop;
+    int64_t inv_timeout = u.uprops[sec->invocation_prop].intrinsic & TIMEOUT;
+    int64_t eff_timeout = u.uprops[prop].intrinsic & TIMEOUT;
+
+    if (!spell_invocation_present(sec) || !spell_effect_running(sec))
+        return 0;
+
+    /* another timed source of the same property lasts longer */
+    if (eff_timeout > inv_timeout)
+    {
+        play_sfx_sound(SFX_GENERAL_CANNOT);
+        pline_ex(ATR_NONE, CLR_MSG_FAIL, "Other magic keeps your %s going longer than your spell would.",
+            sec->effect_name);
+        return 0;
+    }
+
+    /* normal passwall, a prayer's included, keeps the hero passing and makes the pause safe */
+    if (prop == PASSES_WALLS_FROM_SPELL && u_in_passwall_only_spot() && !Passes_walls)
+    {
+        play_sfx_sound(SFX_GENERAL_CANNOT);
+        You_ex(ATR_NONE, CLR_MSG_FAIL, "cannot pause %s while inside solid matter.", sec->effect_name);
+        return 0;
+    }
+
+    /* only when normal levitation would not keep the hero up */
+    if (prop == LEVITATION_FROM_SPELL && !Blocks_Levitation && is_pool_or_lava(u.ux, u.uy)
+        && !Levitation
+        && !(HFlying || EFlying)
+        && !(is_pool(u.ux, u.uy) && (Walks_on_water || Swimming)))
+    {
+        char qbuf[BUFSZ];
+
+        Sprintf(qbuf, "You are above %s. Stop levitating anyway?", is_lava(u.ux, u.uy) ? "lava" : "water");
+        if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Pause Levitation", qbuf) != 'y')
+            return 0;
+    }
+
+    boolean was_flying = !!Flying;
+    u.uspell_effect_pauses |= sec->pause_bit;
+    u.uprops[prop].intrinsic &= ~TIMEOUT;
+    /* drops what an at-will invocation confers, before the expiry handling looks */
+    update_extrinsics();
+    property_expiry_message(prop, was_flying);
+    update_all_character_properties((struct obj*)0, TRUE);
+    context.botl = context.botlx = TRUE;
+    refresh_u_tile_gui_info(TRUE);
+
+    /* the effect-ended sound, wherever the expiry handling above plays none */
+    switch (prop)
+    {
+    case LEVITATION_FROM_SPELL:
+        /* float_down() plays only the descending sound */
+        play_sfx_sound(SFX_PROTECTION_END_WARNING);
+        if (Levitating)
+            You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are still levitating.");
+        else if (Blocks_Levitation)
+            Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is paused.", sec->effect_name);
+        break;
+    case PASSES_WALLS_FROM_SPELL:
+        if (Passwall)
+        {
+            play_sfx_sound(SFX_PROTECTION_END_WARNING);
+            You_ex(ATR_NONE, CLR_MSG_ATTENTION, "can still pass through walls.");
+        }
+        break;
+    default:
+        break;
+    }
+    return 1;
+}
+
+/* ends the timed part of an endable effect; returns 1 if a move was taken */
+static int
+end_spell_effect(const struct spell_effect_control* sec)
+{
+    if (!sec)
+        return 0;
+
+    int prop = sec->effect_prop;
+    if (!(u.uprops[prop].intrinsic & TIMEOUT))
+        return 0;
+
+    boolean was_flying = !!Flying;
+    u.uprops[prop].intrinsic &= ~TIMEOUT;
+    property_expiry_message(prop, was_flying);
+    update_all_character_properties((struct obj*)0, TRUE);
+    context.botl = context.botlx = TRUE;
+    refresh_u_tile_gui_info(TRUE);
+
+    /* the effect-ended sound, wherever the expiry handling above plays none */
+    switch (prop)
+    {
+    case INVISIBILITY_FROM_SPELL:
+        if (Invis)
+        {
+            play_sfx_sound(SFX_PROTECTION_END_WARNING);
+            You_ex(ATR_NONE, CLR_MSG_ATTENTION, "are still invisible.");
+        }
+        else if (Blind || Blocks_Invisibility)
+        {
+            play_sfx_sound(SFX_PROTECTION_END_WARNING);
+            Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s ends.", sec->effect_name);
+        }
+        break;
+    case CONFLICT:
+        if (Conflict)
+        {
+            play_sfx_sound(SFX_PROTECTION_END_WARNING);
+            You_ex(ATR_NONE, CLR_MSG_ATTENTION, "still cause conflict.");
+        }
+        break;
+    default:
+        break;
+    }
+    return 1;
+}
+
+#define EFFECT_ACTION_RESUME 0
+#define EFFECT_ACTION_PAUSE  1
+#define EFFECT_ACTION_END    2
+#define NUM_EFFECT_ACTIONS   3
+
+/* the effect row's action in the Effects menu, or -1 if it is not listed; turns_left is -1 for at will */
+static int
+spell_effect_menu_action(const struct spell_effect_control* sec, int64_t* turns_left)
+{
+    int64_t eff_timeout = u.uprops[sec->effect_prop].intrinsic & TIMEOUT;
+
+    if (sec->invocation_prop > 0)
+    {
+        if (!spell_invocation_present(sec))
+            return -1;
+        *turns_left = spell_invocation_at_will(sec) ? -1L : (u.uprops[sec->invocation_prop].intrinsic & TIMEOUT);
+        return spell_effect_running(sec) ? EFFECT_ACTION_PAUSE : EFFECT_ACTION_RESUME;
+    }
+    if (!eff_timeout)
+        return -1;
+    *turns_left = eff_timeout;
+    return EFFECT_ACTION_END;
+}
+
+/* the #effects command: pause, resume, or end spell effects */
+int
+doeffects(void)
+{
+    static const char* const action_headings[NUM_EFFECT_ACTIONS] = {
+        "Resume Effects", "Pause Effects", "End Effects Permanently"
+    };
+    const struct spell_effect_control* item_rows[SIZE(spell_effect_controls)];
+    int item_actions[SIZE(spell_effect_controls)];
+    int item_count = 0;
+    int i, action;
+    int64_t turns_left = 0;
+
+    for (i = 0; i < SIZE(spell_effect_controls); i++)
+    {
+        if (spell_effect_menu_action(&spell_effect_controls[i], &turns_left) >= 0)
+            item_count++;
+    }
+
+    if (item_count == 0)
+    {
+        play_sfx_sound(SFX_GENERAL_CANNOT);
+        You_ex(ATR_NONE, CLR_MSG_FAIL, "have no spell effects you can pause, resume or end.");
+        return 0;
+    }
+
+    menu_item* pick_list = (menu_item*)0;
+    anything any;
+    char buf[BUFSZ];
+    winid win = create_nhwindow(NHW_MENU);
+    start_menu_style(win, GHMENU_STYLE_GENERAL_COMMAND);
+
+    item_count = 0;
+    for (action = 0; action < NUM_EFFECT_ACTIONS; action++)
+    {
+        boolean heading_added = FALSE;
+        for (i = 0; i < SIZE(spell_effect_controls); i++)
+        {
+            const struct spell_effect_control* sec = &spell_effect_controls[i];
+            if (spell_effect_menu_action(sec, &turns_left) != action)
+                continue;
+
+            if (!heading_added)
+            {
+                any = zeroany;
+                add_extended_menu(win, NO_GLYPH, &any,
+                    0, 0, iflags.menu_headings | ATR_HEADING, NO_COLOR,
+                    action_headings[action], MENU_UNSELECTED, menu_heading_info());
+                heading_added = TRUE;
+            }
+
+            item_rows[item_count] = sec;
+            item_actions[item_count] = action;
+
+            /* the heading says what selecting does */
+            if (turns_left < 0)
+                Sprintf(buf, "%s (at will)", sec->effect_name);
+            else
+                Sprintf(buf, "%s (%lld turn%s left)", sec->effect_name, (long long)turns_left, plur(turns_left));
+            *buf = highc(*buf);
+
+            any = zeroany;
+            any.a_int = item_count + 1;
+            add_menu(win, sec->spell_otyp - FIRST_SPELL + GLYPH_SPELL_TILE_OFF, &any,
+                0, 0, ATR_NONE, NO_COLOR, buf, MENU_UNSELECTED);
+            item_count++;
+        }
+    }
+
+    end_menu(win, "Manage Effects");
+
+    i = 0;
+    if (select_menu(win, PICK_ONE, &pick_list) > 0)
+    {
+        i = pick_list->item.a_int;
+        free((genericptr_t)pick_list);
+    }
+    destroy_nhwindow(win);
+
+    if (i < 1 || i > item_count)
+        return 0;
+
+    switch (item_actions[i - 1])
+    {
+    case EFFECT_ACTION_RESUME:
+        return resume_controlled_spell_effect(item_rows[i - 1]);
+    case EFFECT_ACTION_PAUSE:
+        return pause_controlled_spell_effect(item_rows[i - 1]);
+    case EFFECT_ACTION_END:
+        return end_spell_effect(item_rows[i - 1]);
+    default:
+        break;
+    }
+    return 0;
+}
+
+#undef EFFECT_ACTION_RESUME
+#undef EFFECT_ACTION_PAUSE
+#undef EFFECT_ACTION_END
+#undef NUM_EFFECT_ACTIONS
+
+int
+subdirtype2explosiontype(int subdir)
 {
     int expltype = 0;
     switch (subdir)
@@ -3622,10 +4515,8 @@ deduct_mana_cost(double dmana)
 
 #if 0
 /*ARGSUSED*/
-STATIC_OVL boolean
-spell_aim_step(arg, x, y)
-genericptr_t arg UNUSED;
-int x, y;
+static boolean
+spell_aim_step(genericptr_t arg UNUSED, int x, int y)
 {
     if (!isok(x,y))
         return FALSE;
@@ -3636,9 +4527,8 @@ int x, y;
 }
 
 /* Choose location where spell takes effect. */
-STATIC_OVL int
-throwspell(otyp)
-int otyp;
+static int
+throwspell(int otyp)
 {
     coord cc, uc;
     struct monst *mtmp;
@@ -3692,7 +4582,7 @@ int otyp;
 }
 #endif
 
-STATIC_VAR struct tport_hideaway {
+static struct tport_hideaway {
     struct spell savespell;
     int tport_indx;
 } save_tport;
@@ -3700,8 +4590,7 @@ STATIC_VAR struct tport_hideaway {
 /* add/hide/remove/unhide teleport-away on behalf of dotelecmd() to give
    more control to behavior of ^T when used in wizard mode */
 int
-tport_spell(what)
-int what;
+tport_spell(int what)
 {
     int i;
 /* also defined in teleport.c */
@@ -3760,7 +4649,7 @@ int what;
    they used to be lost entirely, as if never learned, but now we
    just set the memory retention to zero so that they can't be cast */
 void
-losespells()
+losespells(void)
 {
     int n, nzap, i;
 
@@ -3840,10 +4729,8 @@ losespells()
  */
 
 /* qsort callback routine */
-STATIC_PTR int CFDECLSPEC
-spell_cmp(vptr1, vptr2)
-const genericptr vptr1;
-const genericptr vptr2;
+static int CFDECLSPEC
+spell_cmp(const genericptr vptr1, const genericptr vptr2)
 {
     /*
      * gather up all of the possible parameters except spell name
@@ -3899,7 +4786,7 @@ const genericptr vptr2;
    list (sortmode == SORTBY_xxx), or sort the spellbook itself to make
    the current display order stick (sortmode == SORTRETAINORDER) */
 void
-sortspells(VOID_ARGS)
+sortspells(void)
 {
     short i;
 #if defined(SYSV) || defined(DGUX)
@@ -3949,8 +4836,8 @@ sortspells(VOID_ARGS)
 }
 
 /* called if the [sort spells] entry in the view spells menu gets chosen */
-STATIC_OVL boolean
-spellsortmenu()
+static boolean
+spellsortmenu(void)
 {
     winid tmpwin;
     menu_item *selected;
@@ -3993,7 +4880,7 @@ spellsortmenu()
 }
 
 int
-dosortspell()
+dosortspell(void)
 {
     if (spellsortmenu())
         sortspells();
@@ -4002,7 +4889,7 @@ dosortspell()
 }
 
 int
-dovspell()
+dovspell(void)
 {
     char qbuf[QBUFSZ];
     int splnum, othnum;
@@ -4015,7 +4902,7 @@ dovspell()
     } 
     else 
     {
-        while (dospellmenu("Choose a spell to reorder", SPELLMENU_REORDER, &splnum))
+        while (dospellmenu("Choose a spell to reorder", SPELLMENU_REORDER, &splnum, (int *)0))
         {
             if (splnum == SPELLMENU_SORT) 
             {
@@ -4025,7 +4912,7 @@ dovspell()
             else 
             {
                 Sprintf(qbuf, "Reordering spells; swap '%s' with", spellname(splnum));
-                if (!dospellmenu(qbuf, splnum, &othnum))
+                if (!dospellmenu(qbuf, splnum, &othnum, (int *)0))
                     break;
 
                 spl_tmp = spl_book[splnum];
@@ -4044,12 +4931,13 @@ dovspell()
     return 0;
 }
 
+/*
+ * Parameters:
+ *   splaction: SPELLMENU_CAST, SPELLMENU_REORDER, or spl_book[] index
+ */
 /* the '+' command -- view known spells */
-STATIC_OVL boolean
-dotradspellmenu(prompt, splaction, spell_no)
-const char *prompt;
-int splaction; /* SPELLMENU_CAST, SPELLMENU_REORDER, or spl_book[] index */
-int *spell_no;
+static boolean
+dotradspellmenu(const char *prompt, int splaction, int *spell_no)
 {
     winid tmpwin;
     int i, n, how, splnum;
@@ -4069,7 +4957,7 @@ int *spell_no;
     //}
 
     tmpwin = create_nhwindow(NHW_MENU);
-    start_menu_ex(tmpwin, splaction <= SPELLMENU_DETAILS ? GHMENU_STYLE_VIEW_SPELL : GHMENU_STYLE_SPELLS);
+    start_menu_style(tmpwin, splaction <= SPELLMENU_DETAILS ? GHMENU_STYLE_VIEW_SPELL : GHMENU_STYLE_SPELLS);
     any = zeroany; /* zero out all bits */
 
     int hotkeys[11] = { 0 };
@@ -4100,9 +4988,9 @@ int *spell_no;
         {
             int desclen = 0;
             splnum = !flags.spellorder ? i : (int)spl_orderindx[i];
-            if (OBJ_ITEM_DESC(spellid(splnum)))
+            if (spell_short_description(spellid(splnum)))
             {
-                Strcpy(fulldesc, OBJ_ITEM_DESC(spellid(splnum)));
+                Strcpy(fulldesc, spell_short_description(spellid(splnum)));
                 convert_dice_to_ranges(fulldesc);
                 desclen = (int)strlen(fulldesc);
             }
@@ -4174,10 +5062,10 @@ int *spell_no;
 
 
             //Shorten description, if needed
-            if(OBJ_ITEM_DESC(spellid(splnum)))
+            if(spell_short_description(spellid(splnum)))
             {
                 char shorteneddesc[BUFSZ] = "";
-                Strcpy(fulldesc, OBJ_ITEM_DESC(spellid(splnum)));
+                Strcpy(fulldesc, spell_short_description(spellid(splnum)));
                 convert_dice_to_ranges(fulldesc);
                 char* p;
                 for (p = fulldesc; *p; p++)
@@ -4197,10 +5085,10 @@ int *spell_no;
                 Strcpy(descbuf, nodesc);
 
             char hotkeychar = ' ';
-            if (spellhotkey(i) == 10)
+            if (spellhotkey(splnum) == 10)
                 hotkeychar = '0';
-            else if(spellhotkey(i) > 0)
-                hotkeychar = spellhotkey(i) + '0';
+            else if (spellhotkey(splnum) > 0 && spellhotkey(splnum) < 10)
+                hotkeychar = (char)(spellhotkey(splnum) + '0');
 
             //Finally print
             if (spellknow(splnum) <= 0)
@@ -4349,13 +5237,9 @@ int *spell_no;
 } 
 
 
-STATIC_OVL
+static
 void
-add_spell_prepare_menu_heading(tmpwin, namelength, extraspaces, addemptyline)
-winid tmpwin;
-int namelength;
-int extraspaces;
-boolean addemptyline;
+add_spell_prepare_menu_heading(winid tmpwin, int namelength, int extraspaces, boolean addemptyline)
 {
     char buf[BUFSZ], fmt[BUFSZ];
     anything any = zeroany;
@@ -4393,15 +5277,9 @@ boolean addemptyline;
 
 }
 
-STATIC_OVL
+static
 void
-add_spell_prepare_menu_item(tmpwin, i, splaction, namelength, extraspaces, usehotkey)
-winid tmpwin;
-int i;
-int splaction;
-int namelength;
-int extraspaces;
-boolean usehotkey;
+add_spell_prepare_menu_item(winid tmpwin, int i, int splaction, int namelength, int extraspaces, boolean usehotkey)
 {
     int splnum = !flags.spellorder || usehotkey ? i : (int)spl_orderindx[i];
     char buf[BUFSZ], availablebuf[BUFSZ], matcompbuf[BUFSZ], levelbuf[10], fmt[BUFSZ];
@@ -4514,12 +5392,9 @@ boolean usehotkey;
 
 }
 
-STATIC_OVL
+static
 void
-add_spell_cast_menu_heading(tmpwin, namelength, addemptyline)
-winid tmpwin;
-int namelength;
-boolean addemptyline;
+add_spell_cast_menu_heading(winid tmpwin, int namelength, boolean addemptyline)
 {
     char buf[BUFSZ], fmt[BUFSZ];
     anything any = zeroany;
@@ -4549,14 +5424,10 @@ boolean addemptyline;
 
 }
 
-STATIC_OVL
+static
 void
-add_alt_spell_cast_menu_item(tmpwin, i, splaction)
-winid tmpwin;
-int i;
-int splaction;
+add_alt_spell_cast_menu_item(winid tmpwin, int splnum, int splaction)
 {
-    int splnum = !flags.spellorder ? i : (int)spl_orderindx[i];
     char buf[BUFSZ * 2], availablebuf[BUFSZ], descbuf[BUFSZ], levelbuf[BUFSZ] = "";
     char fullname[BUFSZ] = "";
     anything any = zeroany;
@@ -4564,11 +5435,13 @@ int splaction;
     *fullname = highc(*fullname);
 
     int glyph = spell_to_glyph(splnum);
+    debugprint("alt_cast_menu: splnum=%d, sp_id=%d, spellorder=%d",
+        splnum, (int)spellid(splnum), (int)flags.spellorder);
     print_spell_level_symbol(levelbuf, spellid(splnum));
-    if (OBJ_ITEM_DESC(spellid(splnum)))
+    if (spell_short_description(spellid(splnum)))
     {
         char fulldescbuf[BUFSZ * 8];
-        Strcpy(fulldescbuf, OBJ_ITEM_DESC(spellid(splnum)));
+        Strcpy(fulldescbuf, spell_short_description(spellid(splnum)));
         convert_dice_to_ranges(fulldescbuf);
         char* p;
         for (p = fulldescbuf; *p; p++)
@@ -4647,6 +5520,15 @@ int splaction;
         }
     }
 
+    set_spell_hotbar_slot_menu_info(&info, splnum);
+    set_spell_school_menu_info(&info, splnum);
+
+    /* With WC2_SPELL_HOTBAR, an inactive spell's row takes a long tap, which opens its commands */
+    if (inactive && (windowprocs.wincap2 & WC2_SPELL_HOTBAR) != 0)
+    {
+        info.menu_flags |= MENU_FLAGS_LONG_TAP_ONLY;
+        inactive = FALSE;
+    }
     any.a_int = inactive ? 0 : splnum + 1; /* must be non-zero */
 
     add_extended_menu(tmpwin, glyph, &any, 0, 0, mattr, mcolor, buf,
@@ -4654,14 +5536,10 @@ int splaction;
 
 }
 
-STATIC_OVL
+static
 void
-add_alt_spell_prepare_menu_item(tmpwin, i, splaction)
-winid tmpwin;
-int i;
-int splaction;
+add_alt_spell_prepare_menu_item(winid tmpwin, int splnum, int splaction)
 {
-    int splnum = !flags.spellorder ? i : (int)spl_orderindx[i];
     char buf[BUFSZ * 2], availablebuf[BUFSZ], matcompbuf[BUFSZ];
     anything any = zeroany;
     char fullname[BUFSZ];
@@ -4711,20 +5589,97 @@ int splaction;
     }
     if (!inactive)
         info.menu_flags |= MENU_FLAGS_ACTIVE;
+    set_spell_hotbar_slot_menu_info(&info, splnum);
 
     any.a_int = inactive ? 0 : splnum + 1; /* must be non-zero */
     add_extended_menu(tmpwin, glyph, &any, 0, 0, ATR_NONE, mcolor, buf,
         (splnum == splaction) ? MENU_SELECTED : MENU_UNSELECTED, info);
 }
 
-STATIC_OVL
+/* One spell's row of View Spells, Forget, Set Quick Spell and Reorder Spells */
+static
 void
-add_spell_cast_menu_item(tmpwin, i, splaction, namelength, usehotkey)
-winid tmpwin;
-int i;
-int splaction;
-int namelength;
-boolean usehotkey;
+add_alt_spell_view_menu_item(winid tmpwin, int splnum, int splaction)
+{
+    char buf[BUFSZ * 10], descbuf[BUFSZ * 8];
+    const char* nodesc = "(No short description)";
+    anything any = zeroany;
+    int glyph = spell_to_glyph(splnum);
+    char fullname[BUFSZ] = "";
+    Sprintf(fullname, "%s", spellname(splnum));
+    *fullname = highc(*fullname);
+
+    if (spell_short_description(spellid(splnum)))
+    {
+        Strcpy(descbuf, spell_short_description(spellid(splnum)));
+        convert_dice_to_ranges(descbuf);
+        char* p;
+        for (p = descbuf; *p; p++)
+        {
+            if (*p == '\n')
+                *p = ' ';
+        }
+    }
+    else
+        Strcpy(descbuf, nodesc);
+
+    boolean is_inactive = FALSE;
+    boolean is_selected = splaction == SPELLMENU_QUICK ? (context.quick_cast_spell_set && splnum == context.quick_cast_spell_no) : (splnum == splaction);
+    struct extended_menu_info info = zeroextendedmenuinfo;
+    int mcolor = NO_COLOR;
+    info.menu_flags |= MENU_FLAGS_USE_SPECIAL_SYMBOLS;
+    if (spellknow(splnum) <= 0)
+    {
+        Sprintf(buf, "%s %s", fullname, "(You cannot recall this spell)");
+        mcolor = CLR_BLACK;
+        info.menu_flags |= MENU_FLAGS_USE_COLOR_FOR_SUFFIXES;
+        is_inactive = TRUE;
+    }
+    else
+    {
+        Sprintf(buf, "%s (%s)", fullname, descbuf);
+        mcolor = NO_COLOR;
+        info.menu_flags |= MENU_FLAGS_ACTIVE;
+    }
+    if (!is_inactive)
+    {
+        info.menu_flags |= MENU_FLAGS_ACTIVE;
+    }
+    /* Reorder Spells keeps its plain list */
+    if (splaction <= SPELLMENU_DETAILS)
+        set_spell_hotbar_slot_menu_info(&info, splnum);
+
+    any.a_int = is_inactive ? 0 : splnum + 1; /* must be non-zero */
+    add_extended_menu(tmpwin, glyph, &any, 0, 0, ATR_INDENT_AT_DOUBLE_SPACE, mcolor, buf,
+        is_selected ? MENU_SELECTED : MENU_UNSELECTED, info);
+}
+
+/* One spell's row of the alternative spell menu for splaction */
+static
+void
+add_alt_spell_menu_row(winid tmpwin, int splnum, int splaction)
+{
+    if (splaction == SPELLMENU_PREPARE)
+        add_alt_spell_prepare_menu_item(tmpwin, splnum, splaction);
+    else if (splaction == SPELLMENU_CAST)
+        add_alt_spell_cast_menu_item(tmpwin, splnum, splaction);
+    else
+        add_alt_spell_view_menu_item(tmpwin, splnum, splaction);
+}
+
+static
+void
+add_alt_spell_menu_section_heading(winid tmpwin, const char* title)
+{
+    anything any = zeroany;
+
+    add_extended_menu(tmpwin, NO_GLYPH, &any, 0, 0, iflags.menu_headings | ATR_HEADING, NO_COLOR, title,
+        MENU_UNSELECTED, menu_group_heading_info('\0'));
+}
+
+static
+void
+add_spell_cast_menu_item(winid tmpwin, int i, int splaction, int namelength, boolean usehotkey)
 {
     int splnum = !flags.spellorder || usehotkey ? i : (int)spl_orderindx[i];
     char buf[BUFSZ], availablebuf[BUFSZ], levelbuf[10], statbuf[10], fmt[BUFSZ];
@@ -4917,7 +5872,7 @@ boolean usehotkey;
 }
 
 int
-dospellmanagemenu()
+dospellmanagemenu(void)
 {
     int i = '\0';
 
@@ -4927,7 +5882,7 @@ dospellmanagemenu()
 
     any = zeroany;
     win = create_nhwindow(NHW_MENU);
-    start_menu_ex(win, GHMENU_STYLE_CHOOSE_COMMAND);
+    start_menu_style(win, GHMENU_STYLE_CHOOSE_COMMAND);
 
 
     struct available_selection_item
@@ -5033,8 +5988,7 @@ dospellmanagemenu()
 
 
 int
-setspellhotkey(spell)
-int spell;
+setspellhotkey(int spell)
 {
     char promptbuf[BUFSZ] = "";
     //char answerbuf[BUFSZ] = "";
@@ -5093,9 +6047,193 @@ int spell;
     return 0;
 }
 
+/* Puts spl_book[idx] in hotbar slot 1..MAX_SPELL_HOTBAR_SLOTS, or removes it from the hotbar with slot 0;
+   a spell already in that slot gets the moved spell's old slot, or none */
+void
+set_spell_hotbar_slot(int idx, int slot)
+{
+    int i, oldslot;
+
+    if (idx < 0 || idx >= MAXSPELL || spellid(idx) == NO_SPELL || slot < 0 || slot > MAX_SPELL_HOTBAR_SLOTS)
+        return;
+
+    if (slot == 0)
+    {
+        spellhotkey(idx) = 0;
+        return;
+    }
+
+    oldslot = spellhotkey(idx);
+    if (oldslot < 1 || oldslot > MAX_SPELL_HOTBAR_SLOTS)
+        oldslot = 0;
+
+    for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
+    {
+        if (i != idx && spellhotkey(i) == slot)
+            spellhotkey(i) = oldslot;
+    }
+
+    spellhotkey(idx) = slot;
+}
+
+/* Puts spl_book[idx] in the first empty hotbar slot if the auto-add setting for a starting spell (initial) or a
+   learned one is on; prints nothing */
 int
-forgetspell(spell)
-int spell;
+auto_add_spell_to_hotbar(int idx, boolean initial)
+{
+    if (!(initial ? iflags.spell_hotbar_autoadd_initial : iflags.spell_hotbar_autoadd))
+        return SPELL_HOTBAR_NOT_ADDED;
+    return add_spell_to_hotbar(idx);
+}
+
+/* Puts spl_book[idx] in the first empty hotbar slot; prints nothing */
+static int
+add_spell_to_hotbar(int idx)
+{
+    int i, slot;
+    boolean used;
+
+    if (idx < 0 || idx >= MAXSPELL || spellid(idx) == NO_SPELL)
+        return SPELL_HOTBAR_NOT_ADDED;
+
+    if (spellhotkey(idx) >= 1 && spellhotkey(idx) <= MAX_SPELL_HOTBAR_SLOTS)
+        return SPELL_HOTBAR_ADDED;
+
+    for (slot = 1; slot <= MAX_SPELL_HOTBAR_SLOTS; slot++)
+    {
+        used = FALSE;
+        for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
+        {
+            if (spellhotkey(i) == slot)
+            {
+                used = TRUE;
+                break;
+            }
+        }
+
+        if (!used)
+        {
+            spellhotkey(idx) = slot;
+            return SPELL_HOTBAR_ADDED;
+        }
+    }
+
+    return SPELL_HOTBAR_FULL;
+}
+
+/* Fills favs, which holds MAX_SPELL_HOTBAR_SLOTS, with the spl_book[] indices of the hotbar's spells in
+   slot order; returns their count, 0 when the window port has no spell hotbar */
+static int
+get_spell_favorites(int* favs)
+{
+    int slot, i, n = 0;
+
+    if ((windowprocs.wincap2 & WC2_SPELL_HOTBAR) == 0)
+        return 0;
+
+    for (slot = 1; slot <= MAX_SPELL_HOTBAR_SLOTS; slot++)
+    {
+        for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
+        {
+            if (spellhotkey(i) == slot)
+            {
+                favs[n++] = i;
+                break;
+            }
+        }
+    }
+    return n;
+}
+
+static boolean
+is_spell_favorite(int idx)
+{
+    return (windowprocs.wincap2 & WC2_SPELL_HOTBAR) != 0 && idx >= 0 && idx < MAXSPELL
+        && spellid(idx) != NO_SPELL && spellhotkey(idx) >= 1 && spellhotkey(idx) <= MAX_SPELL_HOTBAR_SLOTS;
+}
+
+#if MAX_SPELL_HOTBAR_SLOTS > MENU_SPELL_STYLE_HOTBAR_SLOT_MASK
+#error MAX_SPELL_HOTBAR_SLOTS does not fit in MENU_SPELL_STYLE_HOTBAR_SLOT_MASK
+#endif
+
+/* Marks a row of a spell on the hotbar with MENU_FLAGS_HOTBAR_SLOT and its slot in the low bits of style */
+static void
+set_spell_hotbar_slot_menu_info(struct extended_menu_info* info, int idx)
+{
+    if (!is_spell_favorite(idx))
+        return;
+
+    info->menu_flags |= MENU_FLAGS_HOTBAR_SLOT;
+    info->style |= spellhotkey(idx) & MENU_SPELL_STYLE_HOTBAR_SLOT_MASK;
+}
+
+/* Marks a spell row with MENU_FLAGS_USE_SPELL_MENU_DATA and the spell's school and level in style;
+   a school or level that does not fit is left 0, unknown */
+static void
+set_spell_school_menu_info(struct extended_menu_info* info, int idx)
+{
+    int otyp, skill, spell_level, school_code = 0, level_code = 0;
+    if (!info || idx < 0 || idx >= MAXSPELL || spellid(idx) == NO_SPELL)
+        return;
+
+    otyp = spellid(idx);
+    skill = objects[otyp].oc_skill;
+    spell_level = (int)objects[otyp].oc_spell_level;
+    if (is_magic_skill(skill) && skill - P_FIRST_SPELL + 1 <= MENU_SPELL_STYLE_SCHOOL_MASK)
+        school_code = skill - P_FIRST_SPELL + 1;
+    if (spell_level >= -1 && spell_level + 2 <= MENU_SPELL_STYLE_LEVEL_MASK)
+        level_code = spell_level + 2;
+
+    info->menu_flags |= MENU_FLAGS_USE_SPELL_MENU_DATA;
+    info->style |= (school_code & MENU_SPELL_STYLE_SCHOOL_MASK) << MENU_SPELL_STYLE_SCHOOL_SHIFT;
+    info->style |= (level_code & MENU_SPELL_STYLE_LEVEL_MASK) << MENU_SPELL_STYLE_LEVEL_SHIFT;
+}
+
+/* The highest hotbar slot any spell holds; 0 when the hotbar is empty */
+static int
+last_spell_hotbar_slot(void)
+{
+    int i, slot, last = 0;
+
+    for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
+    {
+        slot = spellhotkey(i);
+        if (slot >= 1 && slot <= MAX_SPELL_HOTBAR_SLOTS && slot > last)
+            last = slot;
+    }
+    return last;
+}
+
+/* Moves spl_book[idx] to hotbar slot 1 (tofirst) or to the last used slot; the hotbar spells between
+   its old and new slots move one slot toward its old slot */
+static void
+move_spell_hotbar_slot_to_end(int idx, boolean tofirst)
+{
+    int i, slot, own, target;
+
+    if (!is_spell_favorite(idx))
+        return;
+
+    own = spellhotkey(idx);
+    target = tofirst ? 1 : last_spell_hotbar_slot();
+    if (target < 1 || target == own)
+        return;
+
+    for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
+    {
+        slot = spellhotkey(i);
+        if (i == idx || slot < 1 || slot > MAX_SPELL_HOTBAR_SLOTS)
+            continue;
+        if (tofirst && slot < own)
+            spellhotkey(i) = slot + 1;
+        else if (!tofirst && slot > own && slot <= target)
+            spellhotkey(i) = slot - 1;
+    }
+    spellhotkey(idx) = target;
+}
+
+int
+forgetspell(int spell)
 {
     if (spell < 0 || spell >= MAXSPELL || spellid(spell) == NO_SPELL)
         return 0;
@@ -5168,8 +6306,7 @@ int spell;
 
 /* Now a percentage */
 int64_t
-get_object_spell_casting_penalty(obj)
-struct obj* obj;
+get_object_spell_casting_penalty(struct obj *obj)
 {
     if (!obj)
         return 0L;
@@ -5190,10 +6327,18 @@ struct obj* obj;
     return (int64_t)(res * (double)ARMOR_SPELL_CASTING_PENALTY_MULTIPLIER);
 }
 
-STATIC_OVL int
-percent_success(spell, limited)
-int spell;
-boolean limited;
+/* success chance of the spell in slot 'spell' of the hero's spell list */
+static int
+percent_success(int spell, boolean limited)
+{
+    return percent_success_for_type(spellid(spell), (int) spellev(spell),
+                                    limited);
+}
+
+/* success chance the hero would have with a spell of object type 'otyp'
+   and level 'spell_level', whether or not it is in the spell list */
+static int
+percent_success_for_type(int otyp, int spell_level, boolean limited)
 {
     /* Intrinsic and learned ability are combined to calculate
      * the probability of player's success at cast a given spell.
@@ -5202,11 +6347,11 @@ boolean limited;
     int64_t armor_penalty_percentage;
     int skill;
 
-    statused = attribute_value_for_spellbook(spellid(spell));
+    statused = attribute_value_for_spellbook(otyp);
 
     /* Calculate intrinsic ability (armor_penalty) */
     armor_penalty_percentage = 0L; // urole.spelbase;
-    if (!(objects[spellid(spell)].oc_spell_flags & S1_NO_SOMATIC_COMPONENT))
+    if (!(objects[otyp].oc_spell_flags & S1_NO_SOMATIC_COMPONENT))
     {
         if (uarm)
             armor_penalty_percentage += get_object_spell_casting_penalty(uarm);
@@ -5248,9 +6393,9 @@ boolean limited;
 
     /* Calculate success chance */
     chance = -130;
-    chance += -50 * (spellev(spell) + 0);
+    chance += -50 * (spell_level + 0);
 
-    skill = P_SKILL_LEVEL(spell_skilltype(spellid(spell)));
+    skill = P_SKILL_LEVEL(spell_skilltype(otyp));
 
     int64_t bonus = 0L;
     bonus += 15L * (int64_t)statused;
@@ -5274,29 +6419,25 @@ boolean limited;
     return chance;
 }
 
-int spell_skill_base_success_bonus(skill_level)
-int skill_level;
+int spell_skill_base_success_bonus(int skill_level)
 {
     return 100 * max(0, skill_level - 1);
 }
 
-double spell_skill_ulevel_success_bonus_per_level(skill_level)
-int skill_level;
+double spell_skill_ulevel_success_bonus_per_level(int skill_level)
 {
     return ((double)max(1, skill_level)) / 4.0f;
 }
 
-int spell_skill_ulevel_success_bonus(skill_level)
-int skill_level;
+int spell_skill_ulevel_success_bonus(int skill_level)
 {
     double bonusperlevel = spell_skill_ulevel_success_bonus_per_level(skill_level);
     return (int)((double)u.ulevel * bonusperlevel);
 }
 
-STATIC_OVL
+static
 int
-attribute_value_for_spellbook(objectid)
-int objectid;
+attribute_value_for_spellbook(int objectid)
 {
     int statused = 0;
 
@@ -5323,11 +6464,88 @@ int objectid;
 
 }
 
+/* study_book()'s ability to read an uncursed book of type 'otyp'; the
+   study fails when rnd(20) exceeds it */
+static int
+spellbook_read_ability(int otyp)
+{
+    return attribute_value_for_spellbook(otyp)
+        + 8
+        + u.ulevel
+        + 4 * max(0, P_SKILL_LEVEL(spell_skilltype(otyp)) - 1)
+        - 2 * (int) objects[otyp].oc_spell_level
+        + (Enhanced_vision ? 2 : 0);
+}
+
+/* The word study_book()'s prompt uses for 'read_ability'; 0 when the
+   ability is high enough that it does not ask */
+static const char *
+spellbook_difficulty_word(int read_ability)
+{
+    if (read_ability >= 20)
+        return (const char *) 0;
+    if (read_ability <= 0)
+        return "impossible";
+    if (read_ability <= 4)
+        return "extremely difficult";
+    if (read_ability <= 8)
+        return "very difficult";
+    if (read_ability <= 12)
+        return "difficult";
+    if (read_ability <= 16)
+        return "somewhat difficult";
+    return "a bit difficult";
+}
+
+/* For the AI snapshot's spellbook tag: what studying 'book' risks, by
+   study_book()'s rules and in its prompt's words.  Uses the book's curse
+   status only when the hero knows it.  Reads only. */
+static void
+ai_study_risk_text(struct obj *book, char *outbuf)
+{
+    int ability;
+    boolean bknown = is_obj_bknown(book);
+    const char *word;
+
+    if (book->otyp == SPE_BOOK_OF_THE_DEAD
+        || book->otyp == SPE_BOOK_OF_MODRON)
+    {
+        Strcpy(outbuf, "study: never fails");
+        return;
+    }
+    if (bknown && is_obj_blessed(book))
+    {
+        Strcpy(outbuf, "study: never fails (blessed)");
+        return;
+    }
+    if (bknown && is_obj_cursed(book))
+    {
+        Strcpy(outbuf, "study: always fails (cursed)");
+        return;
+    }
+
+    ability = spellbook_read_ability(book->otyp);
+    word = spellbook_difficulty_word(ability);
+
+    if (!word)
+        Strcpy(outbuf, bknown ? "study: never fails"
+                              : "study: never fails unless cursed");
+    else if (ability <= 0)
+        Sprintf(outbuf, "study: %s (the game's word: %s)",
+                bknown ? "always fails" : "always fails unless blessed",
+                word);
+    else if (bknown)
+        Sprintf(outbuf, "study: may fail (the game's word: %s)", word);
+    else
+        Sprintf(outbuf,
+                "study: may fail if uncursed (the game's word: %s),"
+                " never if blessed, always if cursed",
+                word);
+}
+
 #if 0
-STATIC_OVL char *
-spellretention(idx, outbuf)
-int idx;
-char *outbuf;
+static char *
+spellretention(int idx, char *outbuf)
 {
     int64_t turnsleft, percent, accuracy;
     int skill;
@@ -5371,9 +6589,22 @@ char *outbuf;
 }
 #endif
 
+/* TRUE if otyp is a spellbook whose spell can be held in the spell list */
 boolean
-already_learnt_spell_type(otyp)
-int otyp;
+is_castable_spell_otyp(int otyp)
+{
+    if (otyp <= STRANGE_OBJECT || otyp >= NUM_OBJECTS)
+        return FALSE;
+    if (objects[otyp].oc_class != SPBOOK_CLASS)
+        return FALSE;
+    if ((objects[otyp].oc_flags & O1_NON_SPELL_SPELLBOOK) != 0)
+        return FALSE;
+    return (boolean) (objects[otyp].oc_skill >= P_FIRST_SPELL
+                      && objects[otyp].oc_skill <= P_LAST_SPELL);
+}
+
+boolean
+already_learnt_spell_type(int otyp)
 {
     if (otyp <= STRANGE_OBJECT || otyp >= NUM_OBJECTS)
         return FALSE;
@@ -5391,13 +6622,90 @@ int otyp;
     return FALSE;
 }
 
+/* For the AI snapshot's inventory tag: what the spell of an identified
+   spellbook is, and what casting it would be like for the hero now, from
+   the routines the spell list and study_book() use.  'shortform' stops
+   after the success chance and the study risk.  Leaves 'outbuf' empty for
+   anything but a book of a castable spell whose statistics the hero
+   knows.  Reads only. */
+void
+ai_spellbook_tag_text(struct obj *book, boolean shortform, char *outbuf)
+{
+    char lvlbuf[BUFSZ], studybuf[BUFSZ];
+    int otyp, i, pct_lim, pct_base, matcomp, turns;
+    boolean known = FALSE, forgotten = FALSE;
+    double manacost;
+
+    *outbuf = '\0';
+    if (!book || book->oclass != SPBOOK_CLASS)
+        return;
+    otyp = book->otyp;
+    if ((objects[otyp].oc_flags & O1_NON_SPELL_SPELLBOOK) != 0
+        || !object_stats_known(book))
+        return;
+
+    for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
+    {
+        if (spellid(i) == otyp)
+        {
+            known = TRUE;
+            forgotten = (spellknow(i) <= 0);
+            break;
+        }
+    }
+
+    if (known && !forgotten)
+    {
+        Strcpy(outbuf, "already learned");
+        return;
+    }
+
+    print_spell_level_text(lvlbuf, otyp, TRUE, 0, TRUE);
+    pct_lim = percent_success_for_type(
+        otyp, (int) objects[otyp].oc_spell_level, TRUE);
+    pct_base = percent_success_for_type(
+        otyp, (int) objects[otyp].oc_spell_level, FALSE);
+
+    Sprintf(outbuf, "%s, %s; if %s now: %d%% success", lvlbuf,
+            forgotten ? "learned but FORGOTTEN" : "not learned",
+            forgotten ? "relearned" : "learned", pct_lim);
+    /* same condition as the spell list */
+    if (pct_base < 0 || pct_base > 100)
+        Sprintf(eos(outbuf), " (base %d%%)", pct_base);
+    ai_study_risk_text(book, studybuf);
+    Sprintf(eos(outbuf), "; %s", studybuf);
+    if (shortform)
+        return;
+
+    manacost = ceil(10 * get_spellbook_adjusted_mana_cost(otyp)) / 10;
+    Sprintf(eos(outbuf), ", %.1f mana", manacost);
+
+    matcomp = objects[otyp].oc_material_components;
+    if (matcomp > 0)
+        Sprintf(eos(outbuf), ", components: %.60s",
+                matlists[matcomp].description_short);
+
+    /* study_book()'s delay; learn() uses up a second unit on half the
+       turns when vision is enhanced */
+    turns = min(8, max(1, (int) objects[otyp].oc_spell_level))
+            * (int) objects[otyp].oc_delay;
+    if (Enhanced_vision)
+        turns = (2 * turns + 2) / 3;
+    Sprintf(eos(outbuf), ", about %d turn%s to learn", turns, plur(turns));
+}
+
 
 /* Learn a spell during creation of the initial inventory */
 void
-initialspell(obj)
-struct obj *obj;
+initialspell(struct obj *obj)
 {
     int i, otyp = obj->otyp;
+
+    if (!is_castable_spell_otyp(otyp))
+    {
+        impossible("initialspell: otyp %d is not a spell", otyp);
+        return;
+    }
 
     for (i = 0; i < MAXSPELL; i++)
         if (spellid(i) == NO_SPELL || spellid(i) == otyp)
@@ -5427,10 +6735,10 @@ struct obj *obj;
 
 
 /* Mixing starts here*/
-STATIC_VAR int domix_spell_no = -1;
+static int domix_spell_no = -1;
 /* the 'X' command, two-weapon moved to M(x) */
 int
-domix()
+domix(void)
 {
     if (in_doagain && domix_spell_no > -1)
     {
@@ -5439,7 +6747,7 @@ domix()
     else
     {
         domix_spell_no = -1;
-        if (getspell(&domix_spell_no, 1))
+        if (getspell(&domix_spell_no, 1, (int *)0))
         {
             //Open mixing menu and explain what components are needed
             return domaterialcomponentsmenu(domix_spell_no);
@@ -5450,9 +6758,8 @@ domix()
 }
 
 
-STATIC_OVL int
-domaterialcomponentsmenu(spell)
-int spell;
+static int
+domaterialcomponentsmenu(int spell)
 {
     int i;
     int j;
@@ -5752,6 +7059,7 @@ int spell;
         {
             //One more damage
             Your_ex(ATR_NONE, CLR_MSG_NEGATIVE, "concoction explodes in a large ball of fire!");
+            burn_away_slime();
             losehp(adjust_damage(dmg, (struct monst*)0, &youmonst, AD_FIRE, ADFLAGS_NONE), buf, NO_KILLER_PREFIX);
             explode(u.ux, u.uy, RAY_FIRE, &youmonst, 0, 0, 1, 0, 0, EXPL_FIERY);
         }
@@ -5760,6 +7068,7 @@ int spell;
             play_sfx_sound(SFX_MIXING_FLARES_UP);
             Your_ex(ATR_NONE, CLR_MSG_NEGATIVE, "concoction flares up, burning you!");
             display_u_being_hit(HIT_ON_FIRE, dmg, 0UL);
+            burn_away_slime();
             losehp(adjust_damage(dmg, (struct monst*)0, &youmonst, AD_FIRE, ADFLAGS_NONE), buf, NO_KILLER_PREFIX);
         }
     }
@@ -5798,10 +7107,9 @@ int spell;
 
 }
 
-STATIC_OVL
+static
 int
-count_matcomp_alternatives(mc)
-const struct materialcomponent* mc;
+count_matcomp_alternatives(const struct materialcomponent *mc)
 {
     int cnt = 0;
     int i;
@@ -5817,11 +7125,9 @@ const struct materialcomponent* mc;
 }
 
 
-STATIC_OVL
+static
 boolean
-is_acceptable_component_object_type(mc, otyp)
-const struct materialcomponent *mc;
-int otyp;
+is_acceptable_component_object_type(const struct materialcomponent *mc, int otyp)
 {
     int i;
     for (i = 0; i < MAX_MATCOMP_ALTERNATIVES; i++)
@@ -5835,11 +7141,9 @@ int otyp;
     return FALSE;
 }
 
-STATIC_OVL
+static
 boolean
-is_acceptable_component_monster_type(mc, mnum)
-const struct materialcomponent* mc;
-int mnum;
+is_acceptable_component_monster_type(const struct materialcomponent *mc, int mnum)
 {
     int i;
     for (i = 0; i < MAX_MATCOMP_MONSTER_ALTERNATIVES; i++)
@@ -5853,12 +7157,9 @@ int mnum;
     return FALSE;
 }
 
-STATIC_OVL
+static
 uchar
-is_obj_acceptable_component(mc, otmp, also_possible)
-const struct materialcomponent* mc;
-struct obj* otmp;
-boolean also_possible;
+is_obj_acceptable_component(const struct materialcomponent *mc, struct obj *otmp, boolean also_possible)
 {
     boolean acceptable = is_acceptable_component_object_type(mc, otmp->otyp);
     boolean buc_acceptable = TRUE;
@@ -5872,23 +7173,21 @@ boolean also_possible;
 
     if (acceptable)
     {
-        if (buc_acceptable && (mc->flags & MATCOMP_BLESSED_REQUIRED) != 0 && !otmp->blessed)
-            buc_acceptable = otmp->bknown || !also_possible ? FALSE : 2;
+        if (buc_acceptable && (mc->flags & MATCOMP_BLESSED_REQUIRED) != 0 && !is_obj_blessed(otmp))
+            buc_acceptable = is_obj_bknown(otmp) || !also_possible ? FALSE : 2;
 
-        if (buc_acceptable && (mc->flags & MATCOMP_CURSED_REQUIRED) != 0 && !otmp->cursed)
-            buc_acceptable = otmp->bknown || !also_possible ? FALSE : 2;
+        if (buc_acceptable && (mc->flags & MATCOMP_CURSED_REQUIRED) != 0 && !is_obj_cursed(otmp))
+            buc_acceptable = is_obj_bknown(otmp) || !also_possible ? FALSE : 2;
 
-        if (buc_acceptable && (mc->flags & MATCOMP_NOT_CURSED) != 0 && otmp->cursed)
-            buc_acceptable = otmp->bknown || !also_possible ? FALSE : 2;
+        if (buc_acceptable && (mc->flags & MATCOMP_NOT_CURSED) != 0 && is_obj_cursed(otmp))
+            buc_acceptable = is_obj_bknown(otmp) || !also_possible ? FALSE : 2;
     }
 
     return acceptable ? buc_acceptable : 0;
 }
 
 uchar
-is_obj_component_for(spell, otmp)
-int spell;
-struct obj* otmp;
+is_obj_component_for(int spell, struct obj *otmp)
 {
     int j;
     uchar res;
@@ -5904,10 +7203,7 @@ struct obj* otmp;
 
 
 uchar
-is_otyp_component_for_spellbook(booktype, otyp, flags_ptr, corpsenm_ptr)
-int booktype, otyp;
-uint64_t* flags_ptr;
-int* corpsenm_ptr;
+is_otyp_component_for_spellbook(int booktype, int otyp, uint64_t *flags_ptr, int *corpsenm_ptr)
 {
     int j;
     uchar res;
@@ -5928,8 +7224,7 @@ int* corpsenm_ptr;
 }
 
 const char*
-domatcompname(mc)
-const struct materialcomponent* mc;
+domatcompname(const struct materialcomponent *mc)
 {
     /* in general, use the description for complicated (e.g., multialternative) cases */
     if(mc->description && strcmp(mc->description, ""))
@@ -5990,8 +7285,7 @@ const struct materialcomponent* mc;
 }
 
 int
-getspellcooldown(spell)
-int spell;
+getspellcooldown(int spell)
 {
     if (spell < 0)
         return 0;
@@ -6016,9 +7310,8 @@ int spell;
     return cooldown;
 }
 
-STATIC_OVL
-void move_spell_to_top(splidx)
-int splidx;
+static
+void move_spell_to_top(int splidx)
 {
     if (splidx < 0 || splidx >= MAXSPELL)
         return;
@@ -6046,9 +7339,8 @@ int splidx;
     sortspells();
 }
 
-STATIC_OVL
-void move_spell_to_bottom(splidx)
-int splidx;
+static
+void move_spell_to_bottom(int splidx)
 {
     if (splidx < 0 || splidx >= MAXSPELL)
         return;
@@ -6081,8 +7373,50 @@ int splidx;
 }
 
 #if defined (DUMPLOG) || defined (DUMPHTML)
+/* Append to 'outbuf' what the cast and mixing menus show for spell 'spell'
+   beyond success and castings. */
+static void
+dump_spell_details_ai(int spell, char *outbuf)
+{
+    char lvlbuf[BUFSZ];
+    double manacost = ceil(10 * get_spell_mana_cost(spell)) / 10;
+    int cooldown = getspellcooldown(spell);
+    int cooldownleft = spellcooldownleft(spell);
+    int matcomp = spellmatcomp(spell);
+    /* a string literal; read only */
+    const char *attrdesc = get_spell_attribute_description(spellid(spell));
+
+    if (spellknow(spell) <= 0)
+    {
+        Strcpy(outbuf, "; FORGOTTEN, cannot be cast until relearned");
+        return;
+    }
+
+    print_spell_level_text(lvlbuf, spellid(spell), TRUE, 0, TRUE);
+    Sprintf(outbuf, "; %s, %.1f mana", lvlbuf, manacost);
+
+    if (strcmp(attrdesc, "None") && strcmp(attrdesc, "Not applicable"))
+        Sprintf(eos(outbuf), ", casting stat: %c%s %d", lowc(*attrdesc),
+                attrdesc + 1, attribute_value_for_spellbook(spellid(spell)));
+
+    if (cooldown <= 0)
+        Strcat(outbuf, ", no cooldown");
+    else if (cooldownleft > 0)
+        Sprintf(eos(outbuf), ", cooldown %d turn%s (%d left before it can be cast again)",
+                cooldown, plur(cooldown), cooldownleft);
+    else
+        Sprintf(eos(outbuf), ", cooldown %d turn%s (ready)", cooldown, plur(cooldown));
+
+    if (matcomp > 0)
+        Sprintf(eos(outbuf), "; components: %s (%d casting%s per mix)",
+                matlists[matcomp].description_short,
+                matlists[matcomp].spellsgained, plur(matlists[matcomp].spellsgained));
+    else
+        Strcat(outbuf, "; no components");
+}
+
 void
-dump_spells(VOID_ARGS)
+dump_spells(void)
 {
     if (spellid(0) == NO_SPELL)
     {
@@ -6091,7 +7425,7 @@ dump_spells(VOID_ARGS)
     else
     {
         int i;
-        char buf[BUFSZ];
+        char buf[BUFSZ * 2];
         char spellnamebuf[BUFSZ];
         char castingsbuf[BUFSZ] = "";
         char successbuf[BUFSZ] = "";
@@ -6112,20 +7446,47 @@ dump_spells(VOID_ARGS)
             Strcpy(spellnamebuf, spellname(i));
             *spellnamebuf = highc(*spellnamebuf);
             Sprintf(successbuf, "%d%% success", pct_lim);
+            if (iflags.dumping_ai_snapshot)
+            {
+                /* same figure and condition as the spell description screen */
+                int pct_base = percent_success(i, FALSE);
+
+                if (pct_base < 0 || pct_base > 100)
+                    Sprintf(eos(successbuf), " (base %d%%)", pct_base);
+            }
 
             Sprintf(buf, "  %-34s  %-13s%s", spellnamebuf, successbuf, castingsbuf);
+            if (iflags.dumping_ai_snapshot)
+            {
+                /* the success column is padded when no castings follow it */
+                (void) trimspaces(buf);
+                dump_spell_details_ai(i, eos(buf));
+            }
             putstr(0, ATR_TABLE_ROW | (i == 0 ? ATR_START_TABLE : 0) | (i == spell_cnt - 1 ? ATR_END_TABLE : 0), buf);
+        }
+        if (iflags.dumping_ai_snapshot)
+        {
+            putstr(0, ATR_NONE,
+                   "Castings left = castings already prepared by mixing the"
+                   " spell's material components. At 0 the spell cannot be"
+                   " cast until its components are mixed again. A spell with"
+                   " no castings figure and \"no components\" can be cast"
+                   " whenever mana and cooldown allow. A base figure in"
+                   " parentheses is the success chance before it is limited"
+                   " to 0-100%; it shows how far a 0% spell is from castable"
+                   " and how much margin a 100% spell has.");
         }
     }
 }
 #endif
 
 void
-reset_spells(VOID_ARGS)
+reset_spells(void)
 {
     docast_spell_no = -1;
     domix_spell_no = -1;
     memset((genericptr_t)&save_tport, 0, sizeof(save_tport));
+    memset((genericptr_t)spell_effect_was_running, 0, sizeof(spell_effect_was_running));
 }
 
 /*spell.c*/

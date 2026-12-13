@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -14,7 +14,6 @@ using Xamarin.Forms.Xaml;
 namespace GnollHackX.Controls
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
 	public partial class RowImageButton : ContentView
 	{
         public static readonly BindableProperty LblTextProperty = BindableProperty.Create(nameof(LblText), typeof(string), typeof(RowImageButton), string.Empty);
@@ -43,6 +42,13 @@ namespace GnollHackX.Controls
         public static readonly BindableProperty IsSubLbl2VisibleProperty = BindableProperty.Create(nameof(IsSubLbl2Visible), typeof(bool), typeof(RowImageButton), false);
         public static readonly BindableProperty IsSubLbl3VisibleProperty = BindableProperty.Create(nameof(IsSubLbl3Visible), typeof(bool), typeof(RowImageButton), false);
         public static readonly BindableProperty IsSubLbl4VisibleProperty = BindableProperty.Create(nameof(IsSubLbl4Visible), typeof(bool), typeof(RowImageButton), false);
+
+        /* Image label (ImgLbl) — centered under the tile image, hidden by default */
+        public static readonly BindableProperty ImgLblTextProperty = BindableProperty.Create(nameof(ImgLblText), typeof(string), typeof(RowImageButton), string.Empty);
+        public static readonly BindableProperty ImgLblTextColorProperty = BindableProperty.Create(nameof(ImgLblTextColor), typeof(Color), typeof(RowImageButton), GHColors.Black, propertyChanged: OnImgLblTextColorChanged);
+        public static readonly BindableProperty ImgLblFontSizeProperty = BindableProperty.Create(nameof(ImgLblFontSize), typeof(double), typeof(RowImageButton), 13.0);
+        public static readonly BindableProperty ImgLblFontFamilyProperty = BindableProperty.Create(nameof(ImgLblFontFamily), typeof(string), typeof(RowImageButton), "Immortal");
+        public static readonly BindableProperty IsImgLblVisibleProperty = BindableProperty.Create(nameof(IsImgLblVisible), typeof(bool), typeof(RowImageButton), false);
 
         public static readonly BindableProperty ImgGlyphImageSourceProperty = BindableProperty.Create(nameof(ImgGlyphImageSource), typeof(GlyphImageSource), typeof(RowImageButton), null);
         public static readonly BindableProperty ImgSourcePathProperty = BindableProperty.Create(nameof(ImgSourcePath), typeof(string), typeof(RowImageButton), string.Empty);
@@ -208,6 +214,37 @@ namespace GnollHackX.Controls
             set => SetValue(RowImageButton.IsSubLbl4VisibleProperty, value);
         }
 
+        /* Image label properties */
+        public string ImgLblText
+        {
+            get => (string)GetValue(RowImageButton.ImgLblTextProperty);
+            set => SetValue(RowImageButton.ImgLblTextProperty, value);
+        }
+        public Color ImgLblTextColor
+        {
+            get => (Color)GetValue(RowImageButton.ImgLblTextColorProperty);
+            set
+            {
+                SetValue(ImgLblTextColorProperty, value);
+                ImgViewLabel.TextColor = _isHoveringEnabled && (!_isHovering || !IsEnabled) ? UIUtils.NonHoveringColorAdjustment(value, !IgnoreDarkMode && GHApp.DarkMode) : UIUtils.HoveringColorAdjustment(value, !IgnoreDarkMode && GHApp.DarkMode);
+            }
+        }
+        public double ImgLblFontSize
+        {
+            get => (double)GetValue(RowImageButton.ImgLblFontSizeProperty);
+            set => SetValue(RowImageButton.ImgLblFontSizeProperty, value);
+        }
+        public string ImgLblFontFamily
+        {
+            get => (string)GetValue(RowImageButton.ImgLblFontFamilyProperty);
+            set => SetValue(RowImageButton.ImgLblFontFamilyProperty, value);
+        }
+        public bool IsImgLblVisible
+        {
+            get => (bool)GetValue(RowImageButton.IsImgLblVisibleProperty);
+            set => SetValue(RowImageButton.IsImgLblVisibleProperty, value);
+        }
+
         public GlyphImageSource ImgGlyphImageSource
         {
             get => (GlyphImageSource)GetValue(RowImageButton.ImgGlyphImageSourceProperty);
@@ -289,49 +326,127 @@ namespace GnollHackX.Controls
                     }
                 }
             };
+#elif GNH_AVALONIA
+            ViewButton.HandlerChanged += (s, e) =>
+            {
+                var platformView = ViewButton.Handler?.PlatformView as Avalonia.Input.InputElement;
+                if (platformView != null)
+                {
+                    platformView.PointerEntered += PlatformView_PointerEntered;
+                    platformView.PointerExited += PlatformView_PointerExited;
+                }
+            };
+            ViewButton.HandlerChanging += (s, e) =>
+            {
+                if (e.OldHandler != null && e.NewHandler == null)
+                {
+                    var platformView = e.OldHandler?.PlatformView as Avalonia.Input.InputElement;
+                    if (platformView != null)
+                    {
+                        platformView.PointerEntered -= PlatformView_PointerEntered;
+                        platformView.PointerExited -= PlatformView_PointerExited;
+                    }
+                }
+            };
 #endif
         }
 
-#if WINDOWS
+#if WINDOWS || GNH_AVALONIA
         private bool _isHoveringEnabled = true;
         private bool _isHovering = false;
+#endif
+#if WINDOWS
         private void PlatformView_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
             e.Handled = true;
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                ViewImage.IsHighlighted = true;
-                _isHovering = true;
-                LblTextColor = LblTextColor;
-                SubLblTextColor = SubLblTextColor;
-                SubLbl2TextColor = SubLbl2TextColor;
-                SubLbl3TextColor = SubLbl3TextColor;
-                SubLbl4TextColor = SubLbl4TextColor;
-            });
+            /* WinUI raises pointer events on the UI thread */
+            _isHovering = true;
+            UpdateHighlight();
+            LblTextColor = LblTextColor;
+            SubLblTextColor = SubLblTextColor;
+            SubLbl2TextColor = SubLbl2TextColor;
+            SubLbl3TextColor = SubLbl3TextColor;
+            SubLbl4TextColor = SubLbl4TextColor;
         }
 
         private void PlatformView_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
             e.Handled = true;
-            MainThread.BeginInvokeOnMainThread(() =>
-            {
-                ViewImage.IsHighlighted = false;
-                _isHovering = false;
-                LblTextColor = LblTextColor;
-                SubLblTextColor = SubLblTextColor;
-                SubLbl2TextColor = SubLbl2TextColor;
-                SubLbl3TextColor = SubLbl3TextColor;
-                SubLbl4TextColor = SubLbl4TextColor;
-            });
+            /* WinUI raises pointer events on the UI thread */
+            _isHovering = false;
+            UpdateHighlight();
+            LblTextColor = LblTextColor;
+            SubLblTextColor = SubLblTextColor;
+            SubLbl2TextColor = SubLbl2TextColor;
+            SubLbl3TextColor = SubLbl3TextColor;
+            SubLbl4TextColor = SubLbl4TextColor;
+            ImgLblTextColor = ImgLblTextColor;
+        }
+#elif GNH_AVALONIA
+        private void PlatformView_PointerEntered(object sender, Avalonia.Input.PointerEventArgs e)
+        {
+            e.Handled = true;
+            /* Avalonia raises pointer events on the UI thread */
+            _isHovering = true;
+            UpdateHighlight();
+            LblTextColor = LblTextColor;
+            SubLblTextColor = SubLblTextColor;
+            SubLbl2TextColor = SubLbl2TextColor;
+            SubLbl3TextColor = SubLbl3TextColor;
+            SubLbl4TextColor = SubLbl4TextColor;
+        }
+
+        private void PlatformView_PointerExited(object sender, Avalonia.Input.PointerEventArgs e)
+        {
+            e.Handled = true;
+            /* Avalonia raises pointer events on the UI thread */
+            _isHovering = false;
+            UpdateHighlight();
+            LblTextColor = LblTextColor;
+            SubLblTextColor = SubLblTextColor;
+            SubLbl2TextColor = SubLbl2TextColor;
+            SubLbl3TextColor = SubLbl3TextColor;
+            SubLbl4TextColor = SubLbl4TextColor;
+            ImgLblTextColor = ImgLblTextColor;
         }
 #else
         private bool _isHoveringEnabled = false;
         private bool _isHovering = false;
 #endif
 
+        /* Pointer hover and gamepad focus share the highlight; the gamepad focus also tints the background */
+        private bool _gamepadFocused = false;
+
+        public bool GamepadFocused
+        {
+            get { return _gamepadFocused; }
+            set
+            {
+                if (_gamepadFocused == value)
+                    return;
+                _gamepadFocused = value;
+                UpdateHighlight();
+            }
+        }
+
+        private void UpdateHighlight()
+        {
+            ViewImage.IsHighlighted = _isHovering || _gamepadFocused;
+            ViewGrid.BackgroundColor = _gamepadFocused ? UIUtils.GamepadFocusBackgroundColor : GHColors.Transparent;
+        }
+
+        public void PerformClick()
+        {
+            if (IsEnabled)
+                ViewButton_Clicked(this, EventArgs.Empty);
+        }
+
+        /* The label is private to the user, such as a file name, and stays out of crash reports */
+        public bool OmitLabelFromBreadcrumb { get; set; }
+
         private void ViewButton_Clicked(object sender, EventArgs e)
         {
-            GHApp.AddSentryBreadcrumb("RowImageButton: " + LblText, GHConstants.SentryGnollHackButtonClickCategoryName);
+            GHApp.AddSentryBreadcrumb("RowImageButton: " + (OmitLabelFromBreadcrumb ? "(omitted)" : LblText), GHConstants.SentryGnollHackButtonClickCategoryName);
             BtnClicked?.Invoke(this, e);
         }
 
@@ -379,6 +494,15 @@ namespace GnollHackX.Controls
             {
                 Color newColor = (Color)newValue;
                 cib.SubViewLabel4.TextColor = cib._isHoveringEnabled && (!cib._isHovering || !cib.IsEnabled) ? UIUtils.NonHoveringColorAdjustment(newColor, !cib.IgnoreDarkMode && GHApp.DarkMode) : UIUtils.HoveringColorAdjustment(newColor, !cib.IgnoreDarkMode && GHApp.DarkMode);
+            }
+        }
+        private static void OnImgLblTextColorChanged(BindableObject bindable, object oldValue, object newValue)
+        {
+            RowImageButton cib = bindable as RowImageButton;
+            if (cib != null && newValue is Color)
+            {
+                Color newColor = (Color)newValue;
+                cib.ImgViewLabel.TextColor = cib._isHoveringEnabled && (!cib._isHovering || !cib.IsEnabled) ? UIUtils.NonHoveringColorAdjustment(newColor, !cib.IgnoreDarkMode && GHApp.DarkMode) : UIUtils.HoveringColorAdjustment(newColor, !cib.IgnoreDarkMode && GHApp.DarkMode);
             }
         }
     }

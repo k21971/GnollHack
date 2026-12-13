@@ -15,25 +15,25 @@
 
 boolean known;
 
-STATIC_VAR NEARDATA const char readable[] = { ALL_CLASSES, SCROLL_CLASS,
+static NEARDATA const char readable[] = { ALL_CLASSES, SCROLL_CLASS,
                                           SPBOOK_CLASS, 0 };
-STATIC_VAR const char all_count[] = { ALLOW_COUNT, ALL_CLASSES, 0 };
+static const char all_count[] = { ALLOW_COUNT, ALL_CLASSES, 0 };
 
-STATIC_DCL boolean FDECL(learnscrolltyp, (SHORT_P));
-STATIC_DCL char *FDECL(erode_obj_text, (struct obj *, char *));
-STATIC_DCL char *FDECL(apron_text, (struct obj *, char *buf));
-STATIC_DCL void FDECL(forget_single_object, (int));
+static boolean learnscrolltyp(short);
+static char *erode_obj_text(struct obj *, char *);
+static char *apron_text(struct obj *, char *buf);
+static void forget_single_object(int);
 #if 0 /* not used */
-STATIC_DCL void FDECL(forget_objclass, (int));
+static void forget_objclass(int);
 #endif
-STATIC_DCL void FDECL(randomize, (int *, int));
-STATIC_DCL void FDECL(forget, (int));
-STATIC_PTR void FDECL(set_lit, (int, int, genericptr));
-STATIC_DCL void NDECL(do_class_genocide);
+static void randomize(int *, int);
+static void forget(int);
+static void set_lit(int, int, genericptr);
+static void do_class_genocide(void);
+static void set_stinking_cloud_target_range(int);
 
-STATIC_OVL boolean
-learnscrolltyp(scrolltyp)
-short scrolltyp;
+static boolean
+learnscrolltyp(short scrolltyp)
 {
     if (!objects[scrolltyp].oc_name_known) {
         makeknown(scrolltyp);
@@ -45,19 +45,16 @@ short scrolltyp;
 
 /* also called from teleport.c for scroll of teleportation */
 void
-learnscroll(sobj)
-struct obj *sobj;
+learnscroll(struct obj *sobj)
 {
-    /* it's implied that sobj->dknown is set;
+    /* it's implied that is_obj_dknown(sobj) is set;
        we couldn't be reading this scroll otherwise */
     if (sobj->oclass != SPBOOK_CLASS)
         (void) learnscrolltyp(sobj->otyp);
 }
 
-STATIC_OVL char *
-erode_obj_text(otmp, buf)
-struct obj *otmp;
-char *buf;
+static char *
+erode_obj_text(struct obj *otmp, char *buf)
 {
     int erosion = greatest_erosion(otmp);
 
@@ -68,9 +65,7 @@ char *buf;
 }
 
 char *
-tshirt_text(tshirt, buf)
-struct obj *tshirt;
-char *buf;
+tshirt_text(struct obj *tshirt, char *buf)
 {
     static const char *shirt_msgs[] = {
         /* Scott Bigham */
@@ -156,10 +151,8 @@ char *buf;
     return erode_obj_text(tshirt, buf);
 }
 
-STATIC_OVL char *
-apron_text(apron, buf)
-struct obj *apron;
-char *buf;
+static char *
+apron_text(struct obj *apron, char *buf)
 {
     static const char *apron_msgs[] = {
         "Kiss the cook",
@@ -178,9 +171,9 @@ char *buf;
 }
 
 int
-doread(VOID_ARGS)
+doread(void)
 {
-    register struct obj *scroll;
+    struct obj *scroll;
     boolean confused, nodisappear;
 
     known = FALSE;
@@ -229,7 +222,7 @@ doread(VOID_ARGS)
         {
             play_sfx_sound(SFX_GENERAL_CANNOT);
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s shirt is obscured by %s%s.",
-                  scroll->unpaid ? "That" : "Your", shk_your(buf, uarmo ? uarmo : uarm),
+                  is_obj_unpaid(scroll) ? "That" : "Your", shk_your(buf, uarmo ? uarmo : uarm),
                   uarmo ? robe_simple_name(uarmo) : suit_simple_name(uarm));
             return 0;
         }
@@ -308,13 +301,13 @@ doread(VOID_ARGS)
                       : card_msgs[scroll->o_id % (SIZE(card_msgs) - 1)]);
         }
         /* Make a credit card number */
-        pline_ex(ATR_NONE, CLR_MSG_TEXT, "\"%d0%d %ld%d1 0%d%d0\"%s",
-              (((int) scroll->o_id % 89) + 10),
-              ((int) scroll->o_id % 4),
-              ((((int64_t) scroll->o_id * 499L) % 899999L) + 100000L),
-              ((int) scroll->o_id % 10),
-              (!((int) scroll->o_id % 3)),
-              (((int) scroll->o_id * 7) % 10),
+        pline_ex(ATR_NONE, CLR_MSG_TEXT, "\"%d0%d %lld%d1 0%d%d0\"%s",
+              (int) (scroll->o_id % 89) + 10,
+              (int) (scroll->o_id % 4),
+              (long long) ((((int64_t) scroll->o_id * 499L) % 899999L) + 100000L),
+              (int) (scroll->o_id % 10),
+              !(scroll->o_id % 3),
+              (int) (((int64_t) scroll->o_id * 7) % 10),
               (flags.verbose || Blind) ? "." : "");
 
         if (!u.uconduct.literate++)
@@ -414,7 +407,7 @@ doread(VOID_ARGS)
 
         if (scroll->oclass == SPBOOK_CLASS)
             what = "mystic runes";
-        else if (!scroll->dknown)
+        else if (!is_obj_dknown(scroll))
             what = "formula on the scroll";
 
         if (what) 
@@ -460,14 +453,14 @@ doread(VOID_ARGS)
     {
         return study_book(scroll);
     }
-    scroll->in_use = TRUE; /* scroll, not spellbook, now being read */
+    set_obj_in_use(scroll, TRUE); /* scroll, not spellbook, now being read */
     if (scroll->otyp != SCR_BLANK_PAPER)
     {
         boolean silently = !can_chant(&youmonst);
 
         /* a few scroll feedback messages describe something happening
            to the scroll itself, so avoid "it disappears" for those */
-        nodisappear = (scroll->otyp == SCR_FIRE || scroll->otyp == SCR_IDENTIFY || (scroll->otyp == SCR_REMOVE_CURSE && scroll->cursed));
+        nodisappear = (scroll->otyp == SCR_FIRE || scroll->otyp == SCR_IDENTIFY || (scroll->otyp == SCR_REMOVE_CURSE && is_obj_cursed(scroll)));
 
         if (!silently)
             play_simple_object_sound(scroll, OBJECT_SOUND_TYPE_READ); // play_sfx_sound(SFX_READ);
@@ -493,7 +486,7 @@ doread(VOID_ARGS)
     boolean gone = FALSE;
     boolean billable_scroll = FALSE;
     struct monst* shkp = 0;
-    if (scroll->unpaid && costly_spot(u.ux, u.uy))
+    if (is_obj_unpaid(scroll) && costly_spot(u.ux, u.uy))
     {
         debugprint_pos();
         char* o_shop = in_rooms(u.ux, u.uy, SHOPBASE);
@@ -518,7 +511,7 @@ doread(VOID_ARGS)
             else if (!objects[scroll->otyp].oc_uname)
                 docall(scroll, (char*)0);
         }
-        scroll->in_use = FALSE;
+        set_obj_in_use(scroll, FALSE);
         if (scroll->otyp != SCR_BLANK_PAPER && scroll->otyp != SCR_IDENTIFY)
         {
             debugprint("doread2: %d", scroll->otyp);
@@ -534,8 +527,7 @@ doread(VOID_ARGS)
 }
 
 void
-read_the_ruling_ring(otmp)
-struct obj* otmp;
+read_the_ruling_ring(struct obj *otmp)
 {
     if (!otmp || otmp->oartifact != ART_RULING_RING_OF_YENDOR)
         return;
@@ -554,11 +546,11 @@ struct obj* otmp;
         }
         else
         {
-            if (!otmp->nknown)
+            if (!is_obj_nknown(otmp))
             {
                 You("quite couldn't make sense of it, but it seemed like a real tongue twister.");
-                otmp->nknown = TRUE;
-                otmp->aknown = TRUE;
+                set_obj_nknown(otmp, TRUE);
+                set_obj_aknown(otmp, TRUE);
                 if (carried(otmp))
                     prinv((char*)0, otmp, 0L);
             }
@@ -574,11 +566,9 @@ struct obj* otmp;
 }
 
 void
-strip_charges(obj, verbose, dopopup)
-register struct obj *obj;
-boolean verbose, dopopup;
+strip_charges(struct obj *obj, boolean verbose, boolean dopopup)
 {
-    if (obj->blessed || obj->charges <= 0)
+    if (is_obj_blessed(obj) || obj->charges <= 0)
     {
         if (verbose)
         {
@@ -605,11 +595,7 @@ boolean verbose, dopopup;
 }
 
 void
-p_glow1(otmp, pline_attr, pline_color, title, dopopup)
-register struct obj *otmp;
-register int pline_attr, pline_color;
-const char* title;
-boolean dopopup;
+p_glow1(struct obj *otmp, int pline_attr, int pline_color, const char *title, boolean dopopup)
 {
     play_sfx_sound(SFX_AURA_GLOW);
     char effbuf[BUFSZ];
@@ -618,12 +604,7 @@ boolean dopopup;
 }
 
 void
-p_glow2(otmp, color, pline_attr, pline_color, title, dopopup)
-register struct obj *otmp;
-register const char *color;
-register int pline_attr, pline_color;
-const char* title;
-boolean dopopup;
+p_glow2(struct obj *otmp, const char *color, int pline_attr, int pline_color, const char *title, boolean dopopup)
 {
     play_sfx_sound(SFX_AURA_GLOW);
     pline_multi_ex_popup(pline_attr, pline_color, no_multiattrs, multicolor_buffer, title ? title : Blind ? "Magical Vibration" : "Magical Glow", dopopup, 
@@ -633,15 +614,14 @@ boolean dopopup;
 /* Is the object chargeable?  For purposes of inventory display; it is
    possible to be able to charge things for which this returns FALSE. */
 boolean
-is_chargeable(obj)
-struct obj *obj;
+is_chargeable(struct obj *obj)
 {
     if (obj->oclass == WAND_CLASS)
         return TRUE;
 
     return (boolean) (objects[obj->otyp].oc_charged
-                        && (obj->known
-                            || (obj->dknown
+                        && (is_obj_known(obj)
+                            || (is_obj_dknown(obj)
                                 && objects[obj->otyp].oc_name_known)));
 
 }
@@ -649,16 +629,12 @@ struct obj *obj;
 /* recharge an object; curse_bless is -1 if the recharging implement
    was cursed, +1 if blessed, 0 otherwise. */
 void
-recharge(obj, curse_bless, verbose, title, dopopup)
-struct obj *obj;
-int curse_bless;
-const char* title;
-boolean verbose, dopopup;
+recharge(struct obj *obj, int curse_bless, boolean verbose, const char *title, boolean dopopup)
 {
     if (!obj)
         return;
 
-    register int n;
+    int n;
     boolean is_cursed, is_blessed;
     boolean play_effect = FALSE;
     char effbuf[BUFSZ] = "";
@@ -790,7 +766,7 @@ boolean verbose, dopopup;
             }
 #if 0 /*[shop price doesn't vary by charge count]*/
             /* update shop bill to reflect new higher price */
-            if (obj->unpaid)
+            if (is_obj_unpaid(obj))
                 alter_cost(obj, 0L);
 #endif
         }
@@ -909,7 +885,7 @@ boolean verbose, dopopup;
         case BRASS_LANTERN:
             if (is_cursed) {
                 strip_charges(obj, verbose, dopopup);
-                if (obj->lamplit) {
+                if (is_obj_lamplit(obj)) {
                     if (!Blind)
                         pline("%s out!", Tobjnam(obj, "go"));
                     end_burn(obj, TRUE);
@@ -1242,10 +1218,7 @@ boolean verbose, dopopup;
 }
 
 void
-enchant_armor(otmp, curse_bless, amount, dopopup)
-struct obj* otmp;
-int curse_bless, amount;
-boolean dopopup;
+enchant_armor(struct obj *otmp, int curse_bless, int amount, boolean dopopup)
 {
     if (!otmp)
         return;
@@ -1276,7 +1249,7 @@ boolean dopopup;
     {
         if (((otmp->speflags & SPEFLAGS_GIVEN_OUT_BLUE_SMOKE) == 0 || rn2(3)) && (otmp->material == MAT_ORICHALCUM || obj_resists(otmp, 0, 75)))
         {
-            play_special_effect_at(SPECIAL_EFFECT_PUFF_OF_SMOKE, u.ux, u.uy, 0, FALSE);
+            play_special_effect_at(SPECIAL_EFFECT_PUFF_OF_SMOKE, 0, u.ux, u.uy, FALSE);
             play_sfx_sound(SFX_VANISHES_IN_PUFF_OF_SMOKE);
             special_effect_wait_until_action(0);
             pline_multi_ex_popup(ATR_NONE, CLR_MSG_NEGATIVE, no_multiattrs, multicolor_buffer, Blind ? "Puff of Smoke" : "Puff of Blue Smoke", dopopup,
@@ -1295,7 +1268,7 @@ boolean dopopup;
         else
         {
             play_sfx_sound(SFX_ENCHANT_ITEM_VIBRATE_AND_DESTROY);
-            otmp->in_use = TRUE;
+            set_obj_in_use(otmp, TRUE);
             pline_multi_ex_popup(ATR_NONE, CLR_MSG_NEGATIVE, no_multiattrs, multicolor_buffer, "Evaporation", dopopup,
                 "%s violently %s%s%s for a while, then %s.", Yname2(otmp),
                 otense(otmp, Blind ? "vibrate" : "glow"),
@@ -1348,11 +1321,11 @@ boolean dopopup;
        ever changed to care about curse/bless status of armor] */
     if (s < 0)
         costly_alteration(otmp, COST_DECHNT);
-    if (scursed && !otmp->cursed)
+    if (scursed && !is_obj_cursed(otmp) && (otmp->where != OBJ_INVENT || !Curse_resistance))
         curse(otmp);
-    else if (sblessed && !otmp->blessed)
+    else if (sblessed && !is_obj_blessed(otmp))
         bless(otmp);
-    else if (!scursed && otmp->cursed)
+    else if (!scursed && is_obj_cursed(otmp))
         uncurse(otmp);
 
     if (s)
@@ -1362,9 +1335,9 @@ boolean dopopup;
         updateabon();
         updatemaxen();
         updatemaxhp();
-        known = otmp->known;
+        known = is_obj_known(otmp);
         /* update shop bill to reflect new higher price */
-        if (s > 0 && otmp->unpaid)
+        if (s > 0 && is_obj_unpaid(otmp))
             alter_cost(otmp, 0L);
     }
 
@@ -1382,10 +1355,7 @@ boolean dopopup;
 }
 
 void
-enchant_ring(obj, curse_bless, amount, dopopup)
-struct obj* obj;
-int curse_bless, amount;
-boolean dopopup;
+enchant_ring(struct obj *obj, int curse_bless, int amount, boolean dopopup)
 {
     boolean is_cursed, is_blessed;
 
@@ -1442,7 +1412,7 @@ boolean dopopup;
             /* oartifact: if a touch-sensitive artifact ring is
                ever created the above will need to be revised  */
                /* update shop bill to reflect new higher price */
-            if (s > 0 && obj->unpaid)
+            if (s > 0 && is_obj_unpaid(obj))
                 alter_cost(obj, 0L);
 
             if (obj->enchantment > maxcharge)
@@ -1466,9 +1436,8 @@ boolean dopopup;
 }
 
 /* Forget known information about this object type. */
-STATIC_OVL void
-forget_single_object(obj_id)
-int obj_id;
+static void
+forget_single_object(int obj_id)
 {
     boolean was_known = objects[obj_id].oc_name_known;
     objects[obj_id].oc_name_known = 0;
@@ -1485,9 +1454,8 @@ int obj_id;
 
 #if 0 /* here if anyone wants it.... */
 /* Forget everything known about a particular object class. */
-STATIC_OVL void
-forget_objclass(oclass)
-int oclass;
+static void
+forget_objclass(int oclass)
 {
     int i;
 
@@ -1498,10 +1466,8 @@ int oclass;
 #endif
 
 /* randomize the given list of numbers  0 <= i < count */
-STATIC_OVL void
-randomize(indices, count)
-int *indices;
-int count;
+static void
+randomize(int *indices, int count)
 {
     int i, iswap, temp;
 
@@ -1516,8 +1482,7 @@ int count;
 
 /* Forget % of known objects. */
 void
-forget_objects(percent)
-int percent;
+forget_objects(int percent)
 {
     int i, count;
     int indices[NUM_OBJECTS];
@@ -1547,10 +1512,9 @@ int percent;
 
 /* Forget some or all of map (depends on parameters). */
 void
-forget_map(howmuch)
-int howmuch;
+forget_map(int howmuch)
 {
-    register int zx, zy;
+    int zx, zy;
 
     if (Sokoban)
         return;
@@ -1570,9 +1534,9 @@ int howmuch;
 
 /* Forget all traps on the level. */
 void
-forget_traps()
+forget_traps(void)
 {
-    register struct trap *trap;
+    struct trap *trap;
 
     /* forget all traps (except the one the hero is in :-) */
     for (trap = ftrap; trap; trap = trap->ntrap)
@@ -1585,8 +1549,7 @@ forget_traps()
  * except this one.
  */
 void
-forget_levels(percent)
-int percent;
+forget_levels(int percent)
 {
     int i, count;
     xchar maxl, this_lev;
@@ -1645,9 +1608,8 @@ int percent;
  *      howmuch & ALL_MAP       = forget whole map
  *      howmuch & ALL_SPELLS    = forget all spells
  */
-STATIC_OVL void
-forget(howmuch)
-int howmuch;
+static void
+forget(int howmuch)
 {
     if (Punished)
         u.bc_felt = 0; /* forget felt ball&chain */
@@ -1683,16 +1645,13 @@ int howmuch;
 
 /* monster is hit by scroll of taming's effect */
 int
-maybe_tame(mtmp, sobj, origmonst)
-struct monst *mtmp;
-struct obj *sobj;
-struct monst* origmonst;
+maybe_tame(struct monst *mtmp, struct obj *sobj, struct monst *origmonst, const char* tame_verb)
 {
     boolean was_tame = is_tame(mtmp);
     boolean was_peaceful = is_peaceful(mtmp);
     int adj_save = get_saving_throw_adjustment(sobj, mtmp, origmonst);
 
-    if (sobj->cursed) 
+    if (is_obj_cursed(sobj)) 
     {
         setmangry(mtmp, FALSE);
         if (was_peaceful && !is_peaceful(mtmp))
@@ -1700,7 +1659,7 @@ struct monst* origmonst;
     }
     else 
     {
-        if (mtmp->isshk)
+        if (is_mon_isshk(mtmp))
             make_happy_shk(mtmp, FALSE);
         else if (is_tame(mtmp) && !is_charmed_or_controlled(mtmp))
         {
@@ -1725,7 +1684,7 @@ struct monst* origmonst;
             }
 
             /* tame dog verbosely */
-            if (!tamedog(mtmp, (struct obj*) 0, TAMEDOG_NO_FORCED_TAMING, charmed, duration, TRUE, FALSE) || !is_tame(mtmp))
+            if (!tamedog(mtmp, (struct obj*) 0, TAMEDOG_NO_FORCED_TAMING, charmed, duration, TRUE, FALSE, tame_verb) || !is_tame(mtmp))
             {
                 play_sfx_sound_at_location(SFX_GENERAL_UNAFFECTED, mtmp->mx, mtmp->my);
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is unaffected!", Monnam(mtmp));
@@ -1752,10 +1711,7 @@ struct monst* origmonst;
 
 /* Control Undead */
 int
-maybe_controlled(mtmp, sobj, origmonst)
-struct monst* mtmp;
-struct obj* sobj;
-struct monst* origmonst;
+maybe_controlled(struct monst *mtmp, struct obj *sobj, struct monst *origmonst, const char* tame_verb)
 {
     if (!mtmp || !sobj)
         return 0;
@@ -1767,13 +1723,13 @@ struct monst* origmonst;
 
     if(is_undead(mtmp->data) || is_vampshifter(mtmp))
     {
-        if (sobj->cursed)
+        if (is_obj_cursed(sobj))
         {
             setmangry(mtmp, FALSE);
             if (was_peaceful && !is_peaceful(mtmp))
                 return -1;
         }
-        else if (mtmp->isshk)
+        else if (is_mon_isshk(mtmp))
             make_happy_shk(mtmp, FALSE);
         else if (!check_ability_resistance_success(mtmp, A_WIS, save_adj))
         {
@@ -1788,7 +1744,7 @@ struct monst* origmonst;
             }
 
             /* tame dog verbosely */
-            if (!tamedog(mtmp, (struct obj*)0, TAMEDOG_NO_FORCED_TAMING, controlled, duration, TRUE, FALSE) || !is_tame(mtmp))
+            if (!tamedog(mtmp, (struct obj*)0, TAMEDOG_NO_FORCED_TAMING, controlled, duration, TRUE, FALSE, tame_verb) || !is_tame(mtmp))
             {
                 play_sfx_sound_at_location(SFX_GENERAL_UNAFFECTED, mtmp->mx, mtmp->my);
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is unaffected!", Monnam(mtmp));
@@ -1812,8 +1768,7 @@ struct monst* origmonst;
 }
 
 boolean
-get_valid_targeted_position(x, y, otyp)
-int x, y, otyp;
+get_valid_targeted_position(int x, int y, int otyp)
 {
     if (!isok(x, y) || !isok(u.ux, u.uy) || otyp <= STRANGE_OBJECT || otyp >= NUM_OBJECTS)
         return FALSE;
@@ -1823,19 +1778,27 @@ int x, y, otyp;
         || distu(x, y) > objects[otyp].oc_spell_range * objects[otyp].oc_spell_range));
 }
 
+/* Squares from the hero that get_invalid_stinking_cloud_pos() accepts */
+static int stinking_cloud_target_range = STINKING_CLOUD_DEFAULT_RANGE;
+
+static void
+set_stinking_cloud_target_range(int otyp)
+{
+    int range = (int)objects[otyp].oc_spell_range;
+
+    stinking_cloud_target_range = range > 0 ? range : STINKING_CLOUD_DEFAULT_RANGE;
+}
+
 int
-get_invalid_stinking_cloud_pos(x, y)
-int x, y;
+get_invalid_stinking_cloud_pos(int x, int y)
 {
     return !isok(x,y) || !cansee(x, y)
               || !ACCESSIBLE(levl[x][y].typ) ? 1 :
-              distu(x, y) >= 32 ? 3 : 0;
+              distu(x, y) > stinking_cloud_target_range * stinking_cloud_target_range ? 3 : 0;
 }
 
 boolean
-is_valid_stinking_cloud_pos(x, y, showmsg)
-int x, y;
-boolean showmsg;
+is_valid_stinking_cloud_pos(int x, int y, boolean showmsg)
 {
     if (get_invalid_stinking_cloud_pos(x,y)) {
         if (showmsg)
@@ -1846,14 +1809,13 @@ boolean showmsg;
 }
 
 void
-display_stinking_cloud_positions(state)
-int state;
+display_stinking_cloud_positions(int state)
 {
     if (state == 0) {
         tmp_at(DISP_BEAM, cmap_to_glyph(S_goodpos));
     } else if (state == 1) {
         int x, y, dx, dy;
-        int dist = 6;
+        int dist = stinking_cloud_target_range;
 
         for (dx = -dist; dx <= dist; dx++)
             for (dy = -dist; dy <= dist; dy++) {
@@ -1867,20 +1829,69 @@ int state;
     }
 }
 
+/* Spell whose range get_invalid_targeted_position() checks */
+static int targeted_position_otyp = STRANGE_OBJECT;
+
+void
+set_targeted_position_range(int otyp)
+{
+    targeted_position_otyp = otyp;
+}
+
+int
+get_invalid_targeted_position(int x, int y)
+{
+    return get_valid_targeted_position(x, y, targeted_position_otyp) ? 0 : 1;
+}
+
+void
+display_targeted_positions(int state)
+{
+    if (state == 0)
+    {
+        tmp_at(DISP_BEAM, cmap_to_glyph(S_goodpos));
+    }
+    else if (state == 1)
+    {
+        int x, y, dx, dy;
+        int dist = 0;
+
+        if (targeted_position_otyp > STRANGE_OBJECT && targeted_position_otyp < NUM_OBJECTS)
+            dist = (int)objects[targeted_position_otyp].oc_spell_range;
+
+        for (dx = -dist; dx <= dist; dx++)
+        {
+            for (dy = -dist; dy <= dist; dy++)
+            {
+                x = u.ux + dx;
+                y = u.uy + dy;
+                if (!get_invalid_targeted_position(x, y))
+                    tmp_at(x, y);
+            }
+        }
+    }
+    else
+    {
+        tmp_at(DISP_END, 0);
+    }
+}
+
+/*
+ * Parameters:
+ *   sobj: scroll, or fake spellbook object for scroll-like spell
+ */
 /* scroll effects; return 1 if we use up the scroll and possibly make it
    become discovered, 0 if caller should take care of those side-effects */
 int
-seffects(sobj, effect_happened_ptr, targetmonst)
-struct obj *sobj; /* scroll, or fake spellbook object for scroll-like spell */
-boolean *effect_happened_ptr;
-struct monst* targetmonst;
+seffects(struct obj *sobj, boolean *effect_happened_ptr, struct monst *targetmonst)
 {
     int cval, otyp = sobj->otyp;
-    boolean confused = (Confusion != 0), sblessed = sobj->blessed, sbcsign = bcsign(sobj),
-            scursed = sobj->cursed, already_known, old_erodeproof,
+    boolean confused = (Confusion != 0), sblessed = is_obj_blessed(sobj), sbcsign = bcsign(sobj),
+            scursed = is_obj_cursed(sobj), already_known, old_erodeproof,
             new_erodeproof;
     struct obj *otmp;
     int duration = get_obj_spell_duration(sobj);
+    int max_duration = get_obj_spell_max_duration(sobj);
     boolean is_serviced_spell = !!(sobj->speflags & SPEFLAGS_SERVICED_SPELL);
     if (objects[otyp].oc_magic)
         exercise(A_WIS, TRUE);                       /* just for trying */
@@ -1918,7 +1929,7 @@ struct monst* targetmonst;
     case SPE_ENCHANT_ARMOR:
     case SCR_ENCHANT_ARMOR: 
     {
-        //register schar s;
+        //schar s;
         //boolean same_color;
 
         if (otyp == SPE_PROTECT_ARMOR || otyp == SPE_ENCHANT_ARMOR)
@@ -1958,19 +1969,19 @@ struct monst* targetmonst;
             break;
         }
         if ((!is_serviced_spell && confused) || otyp == SPE_PROTECT_ARMOR || otyp == SCR_PROTECT_ARMOR) {
-            old_erodeproof = (otmp->oerodeproof != 0);
+            old_erodeproof = (is_obj_oerodeproof(otmp));
             new_erodeproof = !scursed;
-            otmp->oerodeproof = 0; /* for messages */
+            set_obj_oerodeproof(otmp, 0); /* for messages */
             play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
             play_sfx_sound(SFX_PROTECT_ITEM_SUCCESS);
             special_effect_wait_until_action(0);
             if (Blind) {
-                otmp->rknown = FALSE;
+                set_obj_rknown(otmp, FALSE);
                 Sprintf(effbuf, "%s warm for a moment.", Yobjnam2(otmp, "feel"));
                 pline_ex1_popup(ATR_NONE, NO_COLOR, effbuf, "Warm Feeling", is_serviced_spell);
             }
             else {
-                otmp->rknown = TRUE;
+                set_obj_rknown(otmp, TRUE);
                 if (!confused && !scursed && otyp == SCR_PROTECT_ARMOR)
                     known = TRUE;
 
@@ -1989,10 +2000,10 @@ struct monst* targetmonst;
             }
             if (old_erodeproof && !new_erodeproof) {
                 /* restore old_erodeproof before shop charges */
-                otmp->oerodeproof = 1;
+                set_obj_oerodeproof(otmp, 1);
                 costly_alteration(otmp, COST_DEGRD);
             }
-            otmp->oerodeproof = new_erodeproof ? 1 : 0;
+            set_obj_oerodeproof(otmp, new_erodeproof ? 1 : 0);
             special_effect_wait_until_end(0);
             update_inventory();
             break;
@@ -2035,7 +2046,7 @@ struct monst* targetmonst;
         //    else
         //    {
         //        play_sfx_sound(SFX_ENCHANT_ITEM_VIBRATE_AND_DESTROY);
-        //        otmp->in_use = TRUE;
+        //        set_obj_in_use(otmp, TRUE);
         //        pline_multi_ex_popup(ATR_NONE, CLR_MSG_NEGATIVE, no_multiattrs, multicolor_buffer, "Evaporation", is_serviced_spell,
         //            "%s violently %s%s%s for a while, then %s.", Yname2(otmp),
         //            otense(otmp, Blind ? "vibrate" : "glow"),
@@ -2088,11 +2099,11 @@ struct monst* targetmonst;
         //   ever changed to care about curse/bless status of armor] */
         //if (s < 0)
         //    costly_alteration(otmp, COST_DECHNT);
-        //if (scursed && !otmp->cursed)
+        //if (scursed && !is_obj_cursed(otmp))
         //    curse(otmp);
-        //else if (sblessed && !otmp->blessed)
+        //else if (sblessed && !is_obj_blessed(otmp))
         //    bless(otmp);
-        //else if (!scursed && otmp->cursed)
+        //else if (!scursed && is_obj_cursed(otmp))
         //    uncurse(otmp);
         //
         //if (s) 
@@ -2102,9 +2113,9 @@ struct monst* targetmonst;
         //    updateabon();
         //    updatemaxen();
         //    updatemaxhp();
-        //    known = otmp->known;
+        //    known = is_obj_known(otmp);
         //    /* update shop bill to reflect new higher price */
-        //    if (s > 0 && otmp->unpaid)
+        //    if (s > 0 && is_obj_unpaid(otmp))
         //        alter_cost(otmp, 0L);
         //}
 
@@ -2134,16 +2145,16 @@ struct monst* targetmonst;
                 exercise(A_CON, FALSE);
                 break;
             }
-            old_erodeproof = (otmp->oerodeproof != 0);
+            old_erodeproof = (is_obj_oerodeproof(otmp));
             new_erodeproof = scursed;
-            otmp->oerodeproof = 0; /* for messages */
+            set_obj_oerodeproof(otmp, 0); /* for messages */
             p_glow2(otmp, NH_PURPLE, ATR_NONE, CLR_MSG_POSITIVE, (const char*)0, is_serviced_spell);
             if (old_erodeproof && !new_erodeproof) {
                 /* restore old_erodeproof before shop charges */
-                otmp->oerodeproof = 1;
+                set_obj_oerodeproof(otmp, 1);
                 costly_alteration(otmp, COST_DEGRD);
             }
-            otmp->oerodeproof = new_erodeproof ? 1 : 0;
+            set_obj_oerodeproof(otmp, new_erodeproof ? 1 : 0);
             update_inventory();
             break;
         }
@@ -2173,7 +2184,7 @@ struct monst* targetmonst;
         }
         else
         {
-            if (!scursed || !otmp || !otmp->cursed) {
+            if (!scursed || !otmp || !is_obj_cursed(otmp)) {
                 if (!destroy_arm(otmp)) {
                     strange_feeling(sobj, "Your skin itches.", is_serviced_spell);
                     sobj = 0; /* useup() in strange_feeling() */
@@ -2274,8 +2285,8 @@ struct monst* targetmonst;
         break;
     case SCR_SCARE_MONSTER:
     case SPE_MASS_FEAR: {
-        register int ct = 0;
-        register struct monst* mtmp;
+        int ct = 0;
+        struct monst* mtmp;
 
         for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) 
         {
@@ -2290,8 +2301,10 @@ struct monst* targetmonst;
             {
                 if (confused || scursed) 
                 {
-                    mtmp->mflee = mtmp->mfrozen = mtmp->msleeping = 0;
-                    mtmp->mcanmove = 1;
+                    set_mon_msleeping(mtmp, 0);
+                    mtmp->mfrozen = 0;
+                    set_mon_mflee(mtmp, 0);
+                    set_mon_mcanmove(mtmp, 1);
                     mtmp->mprops[FEARFUL] = 0;
                     refresh_m_tile_gui_info(mtmp, TRUE);
                 }
@@ -2425,19 +2438,19 @@ struct monst* targetmonst;
             play_sfx_sound(SFX_PROTECT_ITEM_SUCCESS);
             special_effect_wait_until_action(0);
 
-            old_erodeproof = (otmp->oerodeproof != 0);
+            old_erodeproof = (is_obj_oerodeproof(otmp));
             new_erodeproof = !scursed;
-            otmp->oerodeproof = 0; /* for messages */
+            set_obj_oerodeproof(otmp, 0); /* for messages */
 
             if (Blind)
             {
-                otmp->rknown = FALSE;
+                set_obj_rknown(otmp, FALSE);
                 Strcpy(effbuf, "Your weapon feels warm for a moment.");
                 pline_ex1_popup(ATR_NONE, CLR_MSG_ATTENTION, effbuf, "Warm Feeling", is_serviced_spell);
             }
             else 
             {
-                otmp->rknown = TRUE;
+                set_obj_rknown(otmp, TRUE);
                 if (!confused && !scursed && otyp == SCR_PROTECT_WEAPON)
                     known = TRUE;
 
@@ -2459,10 +2472,10 @@ struct monst* targetmonst;
             if (old_erodeproof && !new_erodeproof)
             {
                 /* restore old_erodeproof before shop charges */
-                otmp->oerodeproof = 1;
+                set_obj_oerodeproof(otmp, 1);
                 costly_alteration(otmp, COST_DEGRD);
             }
-            otmp->oerodeproof = new_erodeproof ? 1 : 0;
+            set_obj_oerodeproof(otmp, new_erodeproof ? 1 : 0);
             special_effect_wait_until_end(0);
             update_inventory();
             break;
@@ -2507,7 +2520,7 @@ struct monst* targetmonst;
         play_sfx_sound(SFX_CONFLICT);
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         special_effect_wait_until_action(0);
-        incr_itimeout(&HConflict, duration);
+        incr_itimeout_limited(&HConflict, duration, max_duration);
         refresh_u_tile_gui_info(TRUE);
         special_effect_wait_until_end(0);
         break;
@@ -2518,10 +2531,12 @@ struct monst* targetmonst;
     case SPE_MASS_CHARM:
     {
         int candidates, res, results, vis_results;
+        const char* tame_verb = otyp == SCR_TAMING ? "tamed" : 
+            otyp == SPE_MASS_DOMINATION || otyp == SPE_SPHERE_OF_DOMINATION ? "dominated" : "charmed";
 
         if (u.uswallow) {
             candidates = 1;
-            results = vis_results = maybe_tame(u.ustuck, sobj, otyp != SCR_TAMING ? &youmonst : (struct monst*)0);
+            results = vis_results = maybe_tame(u.ustuck, sobj, otyp != SCR_TAMING ? &youmonst : (struct monst*)0, tame_verb);
         }
         else {
             int i, j, bd = confused ? 5 : 1;
@@ -2538,6 +2553,11 @@ struct monst* targetmonst;
                 int trycnt = 0;
                 while (trycnt < 10)
                 {
+                    set_targeted_position_range(otyp);
+                    getpos_sethilite(display_targeted_positions, get_invalid_targeted_position);
+                    getpos_set_targeting_area(TARGETING_AREA_SQUARE, bd, TARGETING_AREA_KIND_CHARM,
+                        trycnt >= TARGETING_FALLBACK_TRYCNT ? TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO
+                            : TARGETING_AREA_FLAGS_NONE);
                     if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0)
                     {
                         if (!is_serviced_spell)
@@ -2549,7 +2569,7 @@ struct monst* targetmonst;
                     {
                         play_sfx_sound(SFX_GENERAL_NOT_AT_RIGHT_LOCATION);
                         pline_ex(ATR_NONE, CLR_MSG_FAIL, "Not a valid target position.");
-                        if (trycnt > 4)
+                        if (trycnt >= TARGETING_FALLBACK_TRYCNT)
                         {
                             cc.x = u.ux;
                             cc.y = u.uy;
@@ -2588,7 +2608,7 @@ struct monst* targetmonst;
                     if ((mtmp = m_at(cc.x + i, cc.y + j)) != 0 || (!i && !j && (mtmp = u.usteed) != 0))
                     {
                         ++candidates;
-                        res = maybe_tame(mtmp, sobj, otyp != SCR_TAMING ? &youmonst : (struct monst*)0);
+                        res = maybe_tame(mtmp, sobj, otyp != SCR_TAMING ? &youmonst : (struct monst*)0, tame_verb);
                         results += res;
                         if (canspotmon(mtmp))
                             vis_results += res;
@@ -2691,7 +2711,7 @@ struct monst* targetmonst;
                     res = 0;
                     int save_adj = get_saving_throw_adjustment(sobj, mtmp, sobj->oclass != SPBOOK_CLASS || is_serviced_spell ? (struct monst*)0 : &youmonst);
                     if (!mtmp->mtame && !is_peaceful(mtmp)
-                        && !check_ability_resistance_success(&youmonst, A_CON, save_adj))
+                        && !check_ability_resistance_success(mtmp, A_CON, save_adj))
                     {
                         if (mtmp->m_lev < u.ulevel - 10)
                         {
@@ -2711,7 +2731,7 @@ struct monst* targetmonst;
                             {
                                 play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, mtmp->mx, mtmp->my, FALSE);
                                 special_effect_wait_until_action(0);
-                                increase_mon_property_verbosely(mtmp, PARALYZED, duration);
+                                increase_mon_property_verbosely_limited(mtmp, PARALYZED, duration, max_duration);
                                 special_effect_wait_until_end(0);
                                 res = 1;
                             }
@@ -2722,7 +2742,7 @@ struct monst* targetmonst;
                             {
                                 play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, mtmp->mx, mtmp->my, FALSE);
                                 special_effect_wait_until_action(0);
-                                increase_mon_property_verbosely(mtmp, BLINDED, duration);
+                                increase_mon_property_verbosely_limited(mtmp, BLINDED, duration, max_duration);
                                 special_effect_wait_until_end(0);
                                 res = 1;
                             }
@@ -2783,7 +2803,7 @@ struct monst* targetmonst;
         if (confused || scursed) {
             level_tele(0, FALSE, zerodlevel, 0);
         } else {
-            known = scrolltele(sobj, FALSE, FALSE);
+            known = scrolltele(sobj, FALSE, sblessed);
         }
         break;
     case SCR_GOLD_DETECTION:
@@ -2874,17 +2894,18 @@ struct monst* targetmonst;
                 if (otmp->oclass == COIN_CLASS) 
                 {
                     /* coins */
-                    otmp->blessed = otmp->cursed = 0; /* just in case */
+                    set_obj_blessed(otmp, 0);
+                    set_obj_cursed(otmp, 0); /* just in case */
                 }
 
-                if (otmp->blessed || otmp->cursed) 
+                if (is_obj_blessed(otmp) || is_obj_cursed(otmp)) 
                 {
-                    const char* hclr = hcolor_multi_buf1(otmp->blessed ? NH_AMBER : NH_BLACK);
+                    const char* hclr = hcolor_multi_buf1(is_obj_blessed(otmp) ? NH_AMBER : NH_BLACK);
                     multicolor_buffer[2] = multicolor_buffer[1];
-                    There_multi_ex(ATR_NONE, Hallucination ? CLR_MSG_HALLUCINATED : otmp->blessed ? CLR_MSG_POSITIVE : CLR_MSG_NEGATIVE, no_multiattrs, multicolor_buffer,
+                    There_multi_ex(ATR_NONE, Hallucination ? CLR_MSG_HALLUCINATED : is_obj_blessed(otmp) ? CLR_MSG_POSITIVE : CLR_MSG_NEGATIVE, no_multiattrs, multicolor_buffer,
                         "is %s%s%s as you cast the spell on %s.",
                         an_prefix(hclr), hclr, " flash", the(cxname(otmp)));
-                    otmp->bknown = 1;
+                    set_obj_bknown(otmp, 1);
                     update_inventory();
                 }
                 else 
@@ -2892,7 +2913,7 @@ struct monst* targetmonst;
                     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "The spell glimmers around %s for a moment and then fades.", the(cxname(otmp)));
                     if (otmp->oclass != COIN_CLASS)
                     {
-                        otmp->bknown = 1;
+                        set_obj_bknown(otmp, 1);
                         update_inventory();
                     }
                 }
@@ -3115,7 +3136,7 @@ struct monst* targetmonst;
 
         break;
     case SCR_MAGIC_MAPPING:
-        if (level.flags.nommap) {
+        if (is_levflag_nommap(&level.flags)) {
             Your_ex(ATR_NONE, CLR_MSG_NEGATIVE, "mind is filled with crazy lines!");
             if (Hallucination)
                 pline_ex(ATR_NONE, CLR_MSG_HALLUCINATED, "Wow!  Modern art.");
@@ -3126,7 +3147,7 @@ struct monst* targetmonst;
             break;
         }
         if (sblessed) {
-            register int x, y;
+            int x, y;
             boolean foundsdoor = FALSE;
             for (x = 1; x < COLNO; x++)
                 for (y = 0; y < ROWNO; y++)
@@ -3143,7 +3164,7 @@ struct monst* targetmonst;
         known = TRUE;
         /*FALLTHRU*/
     case SPE_MAGIC_MAPPING:
-        if (level.flags.nommap) {
+        if (is_levflag_nommap(&level.flags)) {
             Your_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s spins as %s blocks the spell!", body_part(HEAD),
                  something);
             play_sfx_sound(SFX_ACQUIRE_CONFUSION);
@@ -3162,7 +3183,7 @@ struct monst* targetmonst;
         }
         break;
     case SPE_DETECT_TRAPS:
-        if (level.flags.nommap) 
+        if (is_levflag_nommap(&level.flags)) 
         {
             Your_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s spins as %s blocks the spell!", body_part(HEAD),
                 something);
@@ -3261,8 +3282,11 @@ struct monst* targetmonst;
                 if (!already_known)
                     pline("This is a scroll of fire!");
                 pline("Where do you want to center the explosion?");
+                set_stinking_cloud_target_range(otyp);
                 getpos_sethilite(display_stinking_cloud_positions,
                                  get_invalid_stinking_cloud_pos);
+                getpos_set_targeting_area(TARGETING_AREA_SQUARE, 1, TARGETING_AREA_KIND_HARMFUL,
+                    TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO);
                 if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0)
                 {
                     if (!is_serviced_spell)
@@ -3303,7 +3327,7 @@ struct monst* targetmonst;
         if (!Is_really_rogue_level(&u.uz) && has_ceiling(&u.uz)
             && (!In_endgame(&u.uz) || Is_earthlevel(&u.uz))) 
         {
-            register int x, y;
+            int x, y;
             int nboulders = 0;
             boolean spef_on = FALSE;
             /* Identify the scroll */
@@ -3321,7 +3345,7 @@ struct monst* targetmonst;
                 }
                 delay_output_milliseconds(400);
             }
-            else if(!Levitation && !Flying)
+            else if(!Levitating && !Flying)
             {
                 You_feel_ex(ATR_NONE, CLR_MSG_WARNING, "the %s shaking %s you!", Underwater ? "water" : "earth", sblessed ? "around" : "above");
             }
@@ -3389,7 +3413,11 @@ struct monst* targetmonst;
         int trycnt = 0;
         while (trycnt < 10)
         {
-
+            set_targeted_position_range(otyp);
+            getpos_sethilite(display_targeted_positions, get_invalid_targeted_position);
+            getpos_set_targeting_area(TARGETING_AREA_SQUARE, 1, TARGETING_AREA_KIND_HARMFUL,
+                trycnt >= TARGETING_FALLBACK_TRYCNT ? TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO
+                    : TARGETING_AREA_FLAGS_NONE);
             if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0) 
             {
                 if (!is_serviced_spell)
@@ -3400,7 +3428,7 @@ struct monst* targetmonst;
             {
                 play_sfx_sound(SFX_GENERAL_NOT_AT_RIGHT_LOCATION);
                 pline_ex(ATR_NONE, CLR_MSG_FAIL, "Not a valid target position.");
-                if (trycnt > 4)
+                if (trycnt >= TARGETING_FALLBACK_TRYCNT)
                 {
                     cc.x = u.ux;
                     cc.y = u.uy;
@@ -3438,7 +3466,11 @@ struct monst* targetmonst;
 
         while (trycnt < 10)
         {
-
+            set_targeted_position_range(otyp);
+            getpos_sethilite(display_targeted_positions, get_invalid_targeted_position);
+            getpos_set_targeting_area(TARGETING_AREA_SQUARE, 1, TARGETING_AREA_KIND_HARMFUL,
+                trycnt >= TARGETING_FALLBACK_TRYCNT ? TARGETING_AREA_FLAGS_INVALID_FALLS_BACK_TO_HERO
+                    : TARGETING_AREA_FLAGS_NONE);
             if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0) 
             {
                 if (!is_serviced_spell)
@@ -3449,7 +3481,7 @@ struct monst* targetmonst;
             {
                 play_sfx_sound(SFX_GENERAL_NOT_AT_RIGHT_LOCATION);
                 pline_ex(ATR_NONE, CLR_MSG_FAIL, "Not a valid target position.");
-                if (trycnt > 4)
+                if (trycnt >= TARGETING_FALLBACK_TRYCNT)
                 {
                     cc.x = u.ux;
                     cc.y = u.uy;
@@ -3487,8 +3519,14 @@ struct monst* targetmonst;
               already_known ? "stinking " : "");
         cc.x = u.ux;
         cc.y = u.uy;
+        int bcs = bcsign(sobj);
+        int previewbcs = is_obj_bknown(sobj) ? bcs : 0; /* An unknown status previews as uncursed */
+        set_stinking_cloud_target_range(otyp);
         getpos_sethilite(display_stinking_cloud_positions,
                          get_invalid_stinking_cloud_pos);
+        /* create_gas_cloud(..., 3 + bcs, ...) covers |dx| + |dy| <= (3 + bcs) - 1 */
+        getpos_set_targeting_area(TARGETING_AREA_DIAMOND, 2 + previewbcs, TARGETING_AREA_KIND_HARMFUL,
+            TARGETING_AREA_FLAGS_GAS_CLOUD);
         if (getpos(&cc, TRUE, "the desired position", CURSOR_STYLE_SPELL_CURSOR) < 0) 
         {
             if (!is_serviced_spell)
@@ -3500,12 +3538,11 @@ struct monst* targetmonst;
         u.dx = cc.x - u.ux;
         update_u_facing(TRUE);
         u.dx = 0;
-        int durdice = objects[otyp].oc_spell_dur_dice;
-        int durdiesize = objects[otyp].oc_spell_dur_diesize;
-        int durplus = objects[otyp].oc_spell_dur_plus;
-        int durbucplus = objects[otyp].oc_spell_dur_buc_plus;
-        (void) create_gas_cloud(cc.x, cc.y, REGION_POISON_GAS, 3 + bcsign(sobj),
-            durdice, durdiesize, durplus + durbucplus * bcsign(sobj));
+        (void) create_gas_cloud(cc.x, cc.y, REGION_POISON_GAS, 3 + bcs,
+            objects[otyp].oc_spell_dur_dice, objects[otyp].oc_spell_dur_diesize,
+            objects[otyp].oc_spell_dur_plus + objects[otyp].oc_spell_dur_buc_plus * bcs,
+            objects[otyp].oc_spell_dmg_dice, objects[otyp].oc_spell_dmg_diesize,
+            objects[otyp].oc_spell_dmg_plus + STINKING_CLOUD_BUC_DAMAGE_BONUS * bcs);
         break;
     }
     default:
@@ -3525,8 +3562,7 @@ struct monst* targetmonst;
 
 
 void
-drop_boulder_on_player(confused, helmet_protects, byu, skip_uswallow)
-boolean confused, helmet_protects, byu, skip_uswallow;
+drop_boulder_on_player(boolean confused, boolean helmet_protects, boolean byu, boolean skip_uswallow)
 {
     int dmg;
     struct obj *otmp2;
@@ -3542,7 +3578,7 @@ boolean confused, helmet_protects, byu, skip_uswallow;
         return;
     otmp2->quan = confused ? rn1(5, 2) : 1;
     otmp2->owt = weight(otmp2);
-    if (!amorphous(youmonst.data) && !Passes_walls
+    if (!amorphous(youmonst.data) && !Passwall
         && !is_incorporeal(youmonst.data) && !unsolid(youmonst.data)) {
         dmg = weapon_total_dmg_value(otmp2, &youmonst, (struct monst*)0, 1) * (int)otmp2->quan;
         play_object_hit_sound(otmp2, HIT_SURFACE_SOURCE_MONSTER, monst_to_any(&youmonst), dmg, HMON_THROWN);
@@ -3575,12 +3611,10 @@ boolean confused, helmet_protects, byu, skip_uswallow;
 }
 
 boolean
-drop_boulder_on_monster(x, y, confused, byu)
-int x, y;
-boolean confused, byu;
+drop_boulder_on_monster(int x, int y, boolean confused, boolean byu)
 {
-    register struct obj *otmp2;
-    register struct monst *mtmp;
+    struct obj *otmp2;
+    struct monst *mtmp;
 
     /* Make the object(s) */
     otmp2 = mksobj(confused ? ROCK : BOULDER, FALSE, FALSE, FALSE);
@@ -3604,8 +3638,8 @@ boolean confused, byu;
             if (is_invisible(mtmp) && !canspotmon(mtmp))
                 map_invisible(mtmp->mx, mtmp->my);
         } else if (u.uswallow && mtmp == u.ustuck)
-            You_hear("something hit %s %s over your %s!",
-                     s_suffix(mon_nam(mtmp)), mbodypart(mtmp, STOMACH),
+            You_hear("something hit %s over your %s!",
+                     mon_nam_possessive(mtmp, mbodypart(mtmp, STOMACH)),
                      body_part(HEAD));
 
         if (helmet) {
@@ -3657,11 +3691,13 @@ boolean confused, byu;
     return TRUE;
 }
 
+/*
+ * Parameters:
+ *   chg: recharging
+ */
 /* overcharging any wand or zapping/engraving cursed wand */
 void
-wand_explode(obj, chg)
-struct obj *obj;
-int chg; /* recharging */
+wand_explode(struct obj *obj, int chg)
 {
     const char *expl = !chg ? "suddenly" : "vibrates violently and";
     int dmg, n, k;
@@ -3701,7 +3737,7 @@ int chg; /* recharging */
     }
     /* inflict damage and destroy the wand */
     dmg = d(n, k);
-    obj->in_use = TRUE; /* in case losehp() is fatal (or --More--^C) */
+    set_obj_in_use(obj, TRUE); /* in case losehp() is fatal (or --More--^C) */
     if (obj->oartifact)
     {
         play_sfx_sound(SFX_VANISHES_IN_PUFF_OF_SMOKE);
@@ -3725,21 +3761,19 @@ struct litmon {
     struct monst *mon;
     struct litmon *nxt;
 };
-STATIC_VAR struct litmon *gremlins = 0;
+static struct litmon *gremlins = 0;
 
 /*
  * Low-level lit-field update routine.
  */
-STATIC_PTR void
-set_lit(x, y, val)
-int x, y;
-genericptr_t val;
+static void
+set_lit(int x, int y, genericptr_t val)
 {
     struct monst *mtmp;
     struct litmon *gremlin;
 
     if (val) {
-        levl[x][y].lit = 1;
+        set_levl_lit(&levl[x][y], 1);
         if ((mtmp = m_at(x, y)) != 0 && mtmp->data == &mons[PM_GREMLIN]) {
             gremlin = (struct litmon *) alloc(sizeof *gremlin);
             gremlin->mon = mtmp;
@@ -3747,28 +3781,26 @@ genericptr_t val;
             gremlins = gremlin;
         }
     } else {
-        levl[x][y].lit = 0;
+        set_levl_lit(&levl[x][y], 0);
         snuff_light_source(x, y);
     }
 }
 
 void
-litroom(on, obj)
-register boolean on;
-struct obj *obj;
+litroom(boolean on, struct obj *obj)
 {
     char is_lit; /* value is irrelevant; we use its address
                     as a `not null' flag for set_lit() */
 
     /* first produce the text (provided you're not blind) */
     if (!on) {
-        register struct obj *otmp;
+        struct obj *otmp;
 
         if (!Blind) {
             if (u.uswallow) {
                 pline_ex(ATR_NONE, CLR_MSG_SPELL, "It seems even darker in here than before.");
             } else {
-                if (uwep && (artifact_light(uwep) || obj_shines_magical_light(uwep) || has_obj_mythic_magical_light(uwep)) && uwep->lamplit)
+                if (uwep && (artifact_light(uwep) || obj_shines_magical_light(uwep) || has_obj_mythic_magical_light(uwep)) && is_obj_lamplit(uwep))
                     pline_ex(ATR_NONE, CLR_MSG_SPELL, "Suddenly, the only light left comes from %s!",
                           the(xname(uwep)));
                 else
@@ -3778,15 +3810,14 @@ struct obj *obj;
 
         /* the magic douses lamps, et al, too */
         for (otmp = invent; otmp; otmp = otmp->nobj)
-            if (otmp->lamplit)
+            if (is_obj_lamplit(otmp))
                 (void) snuff_lit(otmp);
     } else { /* on */
         if (u.uswallow) {
             if (Blind)
                 ; /* no feedback */
             else if (is_animal(u.ustuck->data))
-                pline_ex(ATR_NONE, CLR_MSG_SPELL, "%s %s is lit.", s_suffix(Monnam(u.ustuck)),
-                      mbodypart(u.ustuck, STOMACH));
+                pline_ex(ATR_NONE, CLR_MSG_SPELL, "%s is lit.", Monnam_possessive(u.ustuck, mbodypart(u.ustuck, STOMACH)));
             else if (is_whirly(u.ustuck->data))
                 pline_ex(ATR_NONE, CLR_MSG_SPELL, "%s shines briefly.", Monnam(u.ustuck));
             else
@@ -3822,7 +3853,7 @@ struct obj *obj;
         /* hallways remain dark on the rogue level */
     } else
         do_clear_area(u.ux, u.uy,
-                      (obj && obj->oclass == SCROLL_CLASS && obj->blessed)
+                      (obj && obj->oclass == SCROLL_CLASS && is_obj_blessed(obj))
                          ? 9 : 5,
                       set_lit, (genericptr_t) (on ? &is_lit : (char *) 0));
 
@@ -3859,8 +3890,8 @@ struct obj *obj;
     }
 }
 
-STATIC_OVL void
-do_class_genocide()
+static void
+do_class_genocide(void)
 {
     int i, j, immunecnt, gonecnt, goodcnt, class, feel_dead = 0, ll_done = 0;
     char buf[BUFSZ] = DUMMY;
@@ -3884,7 +3915,7 @@ do_class_genocide()
                 int n, choice;
 
                 tmpwin = create_nhwindow(NHW_MENU);
-                start_menu_ex(tmpwin, GHMENU_STYLE_CHOOSE_SIMPLE);
+                start_menu_style(tmpwin, GHMENU_STYLE_CHOOSE_SIMPLE);
                 any = zeroany; /* zero out all bits */
 
                 char cbuf[BUFSZ];
@@ -3953,7 +3984,7 @@ do_class_genocide()
             else if (immunecnt || class == S_invisible)
                 You("aren't permitted to genocide such monsters.");
             else if (wizard && buf[0] == '*') {
-                register struct monst *mtmp, *mtmp2;
+                struct monst *mtmp, *mtmp2;
 
                 gonecnt = 0;
                 for (mtmp = fmon; mtmp; mtmp = mtmp2) 
@@ -4097,18 +4128,17 @@ do_class_genocide()
 #define REALLY 1
 #define PLAYER 2
 #define ONTHRONE 4
-void
-do_genocide(how)
-int how;
 /* 0 = no genocide; create monsters (cursed scroll) */
 /* 1 = normal genocide */
 /* 3 = forced genocide of player */
 /* 5 (4 | 1) = normal genocide from throne */
+void
+do_genocide(int how)
 {
     char buf[BUFSZ] = DUMMY;
-    register int i, killplayer = 0;
-    register int mndx;
-    register struct permonst *ptr;
+    int i, killplayer = 0;
+    int mndx;
+    struct permonst *ptr;
     const char *which;
 
     if (how & PLAYER)
@@ -4310,8 +4340,7 @@ int how;
 }
 
 void
-punish(sobj)
-struct obj *sobj;
+punish(struct obj *sobj)
 {
     if (!sobj)
         return;
@@ -4326,7 +4355,7 @@ struct obj *sobj;
     if (Punished)
     {
         Your_ex(ATR_NONE, CLR_MSG_NEGATIVE, "iron ball gets heavier.");
-        uball->owt += IRON_BALL_W_INCR * (1 + sobj->cursed);
+        uball->owt += IRON_BALL_W_INCR * (1 + is_obj_cursed(sobj));
         return;
     }
 
@@ -4363,7 +4392,7 @@ struct obj *sobj;
 
 /* remove the ball and chain */
 void
-unpunish()
+unpunish(void)
 {
     struct obj *savechain = uchain;
 
@@ -4381,10 +4410,7 @@ unpunish()
  * revive one, the disoriented creature becomes a zombie
  */
 boolean
-cant_revive(mtype, revival, from_obj)
-int *mtype;
-boolean revival;
-struct obj *from_obj;
+cant_revive(int *mtype, boolean revival, struct obj *from_obj)
 {
     /* SHOPKEEPERS can be revived now */
     if (*mtype == PM_GUARD || (*mtype == PM_SHOPKEEPER && !revival)
@@ -4418,9 +4444,7 @@ struct _create_particular_data {
 };
 
 boolean
-create_particular_parse(str, d)
-char *str;
-struct _create_particular_data *d;
+create_particular_parse(char *str, struct _create_particular_data *d)
 {
     char *bufp = str;
     char *tmpp;
@@ -4497,8 +4521,7 @@ struct _create_particular_data *d;
 }
 
 boolean
-create_particular_creation(d)
-struct _create_particular_data *d;
+create_particular_creation(struct _create_particular_data *d)
 {
     struct permonst *whichpm = NULL;
     int i, firstchoice = NON_PM;
@@ -4522,11 +4545,12 @@ struct _create_particular_data *d;
         whichpm = &mons[d->which];
     }
 
+    debugprint_pos();
     context.makemon_spef_idx = 0;
     for (i = 0; i <= multi; i++)
     {
         if (d->monclass != MAX_MONSTER_CLASSES)
-            whichpm = mkclass(d->monclass, 0);
+            whichpm = mkclass(d->monclass);
         else if (d->randmonst)
             whichpm = rndmonst();
 
@@ -4554,12 +4578,12 @@ struct _create_particular_data *d;
 
         if (d->maketame) 
         {
-            (void) tamedog(mtmp, (struct obj *) 0, TAMEDOG_FORCE_ALL, FALSE, 0, FALSE, FALSE);
+            (void) tamedog(mtmp, (struct obj *) 0, TAMEDOG_FORCE_ALL, FALSE, 0, FALSE, FALSE, "");
         } 
         else if (d->makepeaceful || d->makehostile) 
         {
             mtmp->mtame = 0; /* sanity precaution */
-            mtmp->mpeaceful = d->makepeaceful ? 1 : 0;
+            set_mon_mpeaceful(mtmp, d->makepeaceful ? 1 : 0);
             set_mhostility(mtmp);
             newsym(mtmp->mx, mtmp->my);
         }
@@ -4582,7 +4606,7 @@ struct _create_particular_data *d;
         }
 
         if (d->sleeping)
-            mtmp->msleeping = 1;
+            set_mon_msleeping(mtmp, 1);
 
         madeany = TRUE;
         /* in case we got a doppelganger instead of what was asked
@@ -4610,7 +4634,7 @@ struct _create_particular_data *d;
  * this code was also used for the scroll/spell in explore mode.
  */
 boolean
-create_particular()
+create_particular(void)
 {
     char buf[BUFSZ] = DUMMY, *bufp;
     int  tryct = 5;
@@ -4638,9 +4662,7 @@ create_particular()
 }
 
 void
-dragon_scales_to_scale_mail(otmp, sblessed, dopopup)
-struct obj* otmp;
-boolean sblessed, dopopup;
+dragon_scales_to_scale_mail(struct obj *otmp, boolean sblessed, boolean dopopup)
 {
     if (!otmp || !is_dragon_scales(otmp))
         return;
@@ -4665,17 +4687,17 @@ boolean sblessed, dopopup;
     if (sblessed)
     {
         otmp->enchantment++;
-        if (!otmp->blessed)
+        if (!is_obj_blessed(otmp))
             bless(otmp);
     }
-    else if (otmp->cursed)
+    else if (is_obj_cursed(otmp))
         uncurse(otmp);
-    otmp->known = 1;
+    set_obj_known(otmp, 1);
     
     if (worn)
         setworn(otmp, W_ARM);
     
-    if (otmp->unpaid)
+    if (is_obj_unpaid(otmp))
         alter_cost(otmp, 0L); /* shop bill */
 
     special_effect_wait_until_end(0);
@@ -4685,11 +4707,12 @@ boolean sblessed, dopopup;
 #define COST_alter (-2)
 #define COST_none (-1)
 
+/*
+ * Parameters:
+ *   confused: Is caster confused
+ */
 int
-bless_or_curse(sobj, mtmp, confused)
-struct obj* sobj;
-struct monst* mtmp;
-boolean confused; /* Is caster confused */
+bless_or_curse(struct obj *sobj, struct monst *mtmp, boolean confused)
 {
     if (!mtmp || !sobj)
         return 0;
@@ -4701,7 +4724,7 @@ boolean confused; /* Is caster confused */
     boolean is_serviced_spell = !!(sobj->speflags & SPEFLAGS_SERVICED_SPELL);
     const char* glowcolor = 0;
     int costchange = COST_none;
-    void FDECL((*func), (OBJ_P)) = 0;
+    void (*func)(struct obj *) = 0;
     boolean altfmt = FALSE;
     char effbuf[BUFSZ];
     int n;
@@ -4726,7 +4749,7 @@ boolean confused; /* Is caster confused */
             int textcolor = CLR_MSG_ATTENTION;
             if ((otyp == SPE_BLESS && (is_serviced_spell || !confused)) || (otyp == SPE_CURSE && !is_serviced_spell && confused))
             {
-                if (otmp->cursed)
+                if (is_obj_cursed(otmp))
                 {
                     func = uncurse;
                     textcolor = Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_POSITIVE;
@@ -4739,7 +4762,7 @@ boolean confused; /* Is caster confused */
                             livelog_printf(LL_CONDUCT, "rejected atheism by uncursing %s", doname(otmp));
                     }
                 }
-                else if (!otmp->blessed)
+                else if (!is_obj_blessed(otmp))
                 {
                     func = bless;
                     textcolor = Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_POSITIVE;
@@ -4756,7 +4779,7 @@ boolean confused; /* Is caster confused */
             }
             else
             { //Curse
-                if (otmp->blessed)
+                if (is_obj_blessed(otmp))
                 {
                     func = unbless;
                     textcolor = Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_WARNING;
@@ -4769,7 +4792,7 @@ boolean confused; /* Is caster confused */
                             livelog_printf(LL_CONDUCT, "rejected atheism by unblessing %s", doname(otmp));
                     }
                 }
-                else if (!otmp->cursed)
+                else if (!is_obj_cursed(otmp))
                 {
                     func = curse;
                     textcolor = Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_NEGATIVE;
@@ -4792,7 +4815,7 @@ boolean confused; /* Is caster confused */
                 special_effect_wait_until_action(0);
 
                 /* give feedback before altering the target object;
-                   this used to set obj->bknown even when not seeing
+                   this used to set is_obj_bknown(obj) even when not seeing
                    the effect; now hero has to see the glow, and bknown
                    is cleared instead of set if perception is distorted */
                 if (altfmt)
@@ -4806,10 +4829,10 @@ boolean confused; /* Is caster confused */
                         "%s %s.", isyou ? Yobjnam2(otmp, "glow") : Tobjnam(otmp, "glow"), hcolor_multi_buf1(glowcolor));
                 
                 iflags.last_msg = PLNMSG_OBJ_GLOWS;
-                otmp->bknown = !Hallucination;
+                set_obj_bknown(otmp, !Hallucination);
                 /* potions of water are the only shop goods whose price depends
                    on their curse/bless state */
-                if (otmp->unpaid && otmp->otyp == POT_WATER)
+                if (is_obj_unpaid(otmp) && otmp->otyp == POT_WATER)
                 {
                     if (costchange == COST_alter)
                         /* added blessing or cursing; update shop
@@ -4824,6 +4847,10 @@ boolean confused; /* Is caster confused */
                 (*func)(otmp);
 
                 special_effect_wait_until_end(0);
+            }
+            else
+            {
+                pline_ex1_popup(ATR_NONE, NO_COLOR, is_serviced_spell ? "Unfortunately, nothing happens." : nothing_happens, "No effect", is_serviced_spell);
             }
             if(isyou)
                 update_inventory();
@@ -4848,20 +4875,21 @@ boolean confused; /* Is caster confused */
     return 1;
 }
 
+/*
+ * Parameters:
+ *   confused: Is caster confused
+ */
 int
-remove_curse(sobj, mtmp, confused)
-struct obj* sobj;
-struct monst* mtmp;
-boolean confused; /* Is caster confused */
+remove_curse(struct obj *sobj, struct monst *mtmp, boolean confused)
 {
     if (!mtmp || !sobj)
         return 0;
 
-    boolean scursed = sobj->cursed;
-    boolean sblessed = sobj->blessed;
+    boolean scursed = is_obj_cursed(sobj);
+    boolean sblessed = is_obj_blessed(sobj);
     boolean isyou = (mtmp == &youmonst);
     struct obj* objchn = isyou ? invent : mtmp->minvent;
-    register struct obj* obj;
+    struct obj* obj;
     xchar tx = isyou ? u.ux : mtmp->mx;
     xchar ty = isyou ? u.uy : mtmp->my;
 
@@ -4930,11 +4958,11 @@ boolean confused; /* Is caster confused */
                 || (obj->otyp == LEASH && obj->leashmon))
             {
                 /* water price varies by curse/bless status */
-                boolean shop_h2o = (obj->unpaid && obj->otyp == POT_WATER);
+                boolean shop_h2o = (is_obj_unpaid(obj) && obj->otyp == POT_WATER);
 
                 if (confused)
                 {
-                    if (!(obj->blessed || obj->cursed))
+                    if (!(is_obj_blessed(obj) || is_obj_cursed(obj)))
                     {
                         if (!rn2(2))
                         {
@@ -4953,14 +4981,14 @@ boolean confused; /* Is caster confused */
                     //blessorcurse(obj, 2);
                     /* lose knowledge of this object's curse/bless
                         state (even if it didn't actually change) */
-                    obj->bknown = 0;
+                    set_obj_bknown(obj, 0);
                     /* blessorcurse() only affects uncursed items
                         so no need to worry about price of water
                         going down (hence no costly_alteration) */
-                    if (shop_h2o && (obj->cursed || obj->blessed))
+                    if (shop_h2o && (is_obj_cursed(obj) || is_obj_blessed(obj)))
                         alter_cost(obj, 0L); /* price goes up */
                 }
-                else if (obj->cursed)
+                else if (is_obj_cursed(obj))
                 {
                     if (shop_h2o)
                         costly_alteration(obj, COST_UNCURS);
@@ -4990,8 +5018,10 @@ boolean confused; /* Is caster confused */
 }
 
 void
-reset_read(VOID_ARGS)
+reset_read(void)
 {
     memset((genericptr_t)&gremlins, 0, sizeof(gremlins));
+    stinking_cloud_target_range = STINKING_CLOUD_DEFAULT_RANGE;
+    targeted_position_otyp = STRANGE_OBJECT;
 }
 /*read.c*/

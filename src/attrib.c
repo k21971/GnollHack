@@ -10,7 +10,7 @@
 #include <ctype.h>
 
 /* part of the output on gain or loss of attribute */
-STATIC_VAR const char
+static const char
     *const plusattr[] = { "strong", "smart", "wise",
                           "agile",  "tough", "charismatic" },
     *const minusattr[] = { "weak",    "stupid",
@@ -21,7 +21,7 @@ const char
     *const attrname[] = { "strength", "intelligence", "wisdom",
                           "dexterity", "constitution", "charisma" };
 
-STATIC_VAR const struct innate 
+static const struct innate 
   arc_abil[] = { { 1, STEALTH, "", "" }, /* &(HStealth) */
                  { 1, FAST, "", "" },
                  { 7, CORPSE_PROPERTY_APPRAISAL, "sensitive to corpses", "" },
@@ -44,10 +44,12 @@ STATIC_VAR const struct innate
                  { 14, SICK_RESISTANCE, "healthy", "" },
                  { 0, 0, 0, 0 } },
 
-  kni_abil[] = { { 7, FAST, "quick", "slow" },
+  kni_abil[] = { { 3, KNIGHT_JUMPING, "tactical", "" },
+                 { 7, FAST, "quick", "slow" },
                  { 11, WARN_UNDEAD, "sensitive to undead", "" },
                  { 15, WARN_DEMON, "sensitive to demons", "" },
                  { 19, CURSE_RESISTANCE, "holy", "less holy" },
+                 { 23, JUMPING, "jumpy", "" },
                  { 0, 0, 0, 0 } },
 
   mon_abil[] = { { 1, FAST, "", "" },
@@ -61,8 +63,9 @@ STATIC_VAR const struct innate
                  { 34, TELEPORT_CONTROL, "controlled", "uncontrolled" },
                  { 0, 0, 0, 0 } },
 
-  pri_abil[] = { {  4, CORPSE_PROPERTY_APPRAISAL, "sensitive to corpses", "" },
-                 {  7, WARN_UNDEAD, "sensitive to undead", "" },
+  pri_abil[] = { { 1, SEE_BLESSEDNESS, "", "" },
+                 { 4, CORPSE_PROPERTY_APPRAISAL, "sensitive to corpses", "" },
+                 { 7, WARN_UNDEAD, "sensitive to undead", "" },
                  { 10, WARN_DEMON, "sensitive to demons", "" },
                  { 13, WARN_ANGEL, "sensitive to angels", "" },
                  { 16, CURSE_RESISTANCE, "holy", "less holy" },
@@ -122,20 +125,23 @@ STATIC_VAR const struct innate
   hum_abil[] = { { 0, 0, 0, 0 } };
 
 
-STATIC_DCL void NDECL(exerper);
-STATIC_DCL void FDECL(postadjabil, (int));
+static void exerper(void);
+static void postadjabil(int);
 
 #if 0
-STATIC_DCL const struct innate *FDECL(check_innate_abil, (int64_t *, int64_t));
-STATIC_DCL int FDECL(innately, (int64_t *));
+static const struct innate *check_innate_abil(int64_t *, int64_t);
+static int innately(int64_t *);
 #endif
 
+/*
+ * Parameters:
+ *   msgflg: positive => no message, zero => message, and
+ *           negative => conditional (msg if change made)
+ */
 /* adjust an attribute; return TRUE if change is made, FALSE otherwise, +2 to the previous if a change would have reduced the attribute below its minimum (possibly implying character death in some cases) */
 uchar
-adjattrib(ndx, incr, msgflg)
-int ndx, incr;
-int msgflg; /* positive => no message, zero => message, and */
-{           /* negative => conditional (msg if change made) */
+adjattrib(int ndx, int incr, int msgflg)
+{
     int old_acurr, old_abase, old_amin, old_amax, decr;
     boolean abonflg;
     const char *attrstr;
@@ -249,10 +255,7 @@ int msgflg; /* positive => no message, zero => message, and */
 
 /* adjust monster's attribute; return TRUE if change is made, FALSE otherwise, +2 to previous if lower limit was exceeded */
 uchar
-m_adjattrib(mon, ndx, incr, verbose)
-struct monst* mon;
-int ndx, incr;
-boolean verbose;
+m_adjattrib(struct monst *mon, int ndx, int incr, boolean verbose)
 {           
     int old_acurr, /*old_abase, old_amin, old_amax,*/ decr;
     boolean limitexceeded = FALSE;
@@ -329,10 +332,7 @@ boolean verbose;
 
 
 void
-gainstr(otmp, incr, givemsg)
-struct obj *otmp;
-int incr;
-boolean givemsg;
+gainstr(struct obj *otmp, int incr, boolean givemsg)
 {
     int num = incr;
 
@@ -348,7 +348,7 @@ boolean givemsg;
             num = 1;
     }
 
-    if (adjattrib(A_STR, (otmp && otmp->cursed) ? -num : (otmp && otmp->blessed) ? num + rn2(2) : num,
+    if (adjattrib(A_STR, (otmp && is_obj_cursed(otmp)) ? -num : (otmp && is_obj_blessed(otmp)) ? num + rn2(2) : num,
         givemsg ? -1 : 1) == 1 && givemsg)
     {
         play_sfx_sound(SFX_GAIN_ABILITY);
@@ -357,8 +357,7 @@ boolean givemsg;
 
 /* may kill you; cause may be poison or monster like 'a' */
 void
-losestr(num)
-register int num;
+losestr(int num)
 {
     int ustr = ABASE(A_STR) - num;
 
@@ -380,8 +379,8 @@ register int num;
 }
 
 
-STATIC_VAR const struct poison_effect_message {
-    void VDECL((*delivery_func), (const char *, ...));
+static const struct poison_effect_message {
+    void (*delivery_func)(const char *, ...);
     const char *effect_msg;
 } poiseff[] = {
     { You_feel, "weaker" },             /* A_STR */
@@ -392,13 +391,16 @@ STATIC_VAR const struct poison_effect_message {
     { You, "break out in hives" }       /* A_CHA */
 };
 
+/*
+ * Parameters:
+ *   typ: which attribute
+ *   exclaim: emphasis
+ */
 /* feedback for attribute loss due to poisoning */
 void
-poisontell(typ, exclaim)
-int typ;         /* which attribute */
-boolean exclaim; /* emphasis */
+poisontell(int typ, boolean exclaim)
 {
-    void VDECL((*func), (const char *, ...)) = poiseff[typ].delivery_func;
+    void (*func)(const char *, ...) = poiseff[typ].delivery_func;
     const char *msg_txt = poiseff[typ].effect_msg;
 
     /*
@@ -416,15 +418,17 @@ boolean exclaim; /* emphasis */
     (*func)("%s%c", msg_txt, exclaim ? '!' : '.');
 }
 
+/*
+ * Parameters:
+ *   reason: controls what messages we display
+ *   pkiller: for score+log file if fatal
+ *   typ, fatal: if fatal is 0, limit damage to adjattrib
+ *   thrown_weapon: thrown weapons are less deadly
+ *   poison_strength: d6 per level damage
+ */
 /* called when an attack or trap has poisoned hero (used to be in mon.c) */
 void
-poisoned(reason, typ, pkiller, fatal, thrown_weapon, poison_strength, mattacker)
-const char *reason,    /* controls what messages we display */
-           *pkiller;   /* for score+log file if fatal */
-int typ, fatal;        /* if fatal is 0, limit damage to adjattrib */
-boolean thrown_weapon; /* thrown weapons are less deadly */
-int poison_strength;   /* d6 per level damage*/
-struct monst* mattacker;
+poisoned(const char *reason, int typ, const char *pkiller, int fatal, boolean thrown_weapon, int poison_strength, struct monst *mattacker)
 {
     int i, loss, kprefix = KILLED_BY_AN;
     double damage = 0;
@@ -532,14 +536,14 @@ struct monst* mattacker;
 }
 
 
+/*
+ * Parameters:
+ *   reason: controls what messages we display
+ *   pkiller: for score+log file if fatal
+ */
 /* called when an attack with elemental enchantment has hit the hero (used to be in mon.c) */
 void
-extra_enchantment_damage(reason, elemental_enchantment, pkiller, lifesavedalready, mattacker)
-const char* reason,    /* controls what messages we display */
-* pkiller;   /* for score+log file if fatal */
-uchar elemental_enchantment;
-boolean lifesavedalready;
-struct monst* mattacker;
+extra_enchantment_damage(const char *reason, uchar elemental_enchantment, const char *pkiller, boolean lifesavedalready, struct monst *mattacker)
 {
     int kprefix = KILLED_BY_AN;
     double damage = 0;
@@ -580,6 +584,7 @@ struct monst* mattacker;
             pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s%s %s burning hot!",
                 isupper((uchar)*reason) ? "" : "The ", reason,
                 plural ? "are" : "is");
+            burn_away_slime();
             if (Fire_immunity || Invulnerable)
             {
                 play_sfx_sound(SFX_GENERAL_UNAFFECTED);
@@ -655,9 +660,7 @@ struct monst* mattacker;
 
 
 void
-change_luck(n, verbose)
-int n;
-boolean verbose;
+change_luck(int n, boolean verbose)
 {
     if (!n)
         return;
@@ -709,20 +712,23 @@ boolean verbose;
 
 }
 
+/*
+ * Parameters:
+ *   uncursed_confers_extra_luck: So I can't think up of a good name.  So sue me. --KAA
+ */
 /* OBSOLETE -- JG */
 int
-stone_luck(uncursed_confers_extra_luck)
-boolean uncursed_confers_extra_luck; /* So I can't think up of a good name.  So sue me. --KAA */
+stone_luck(boolean uncursed_confers_extra_luck)
 {
-    register struct obj *otmp;
-    register int64_t bonchance = 0;
+    struct obj *otmp;
+    int64_t bonchance = 0;
 
     for (otmp = invent; otmp; otmp = otmp->nobj)
     {
         if (artifact_confers_luck(otmp) || confers_luck(otmp))
         {
            /* Note cursed luckstone is now handled in confers_unluck */
-            if (otmp->blessed)
+            if (is_obj_blessed(otmp))
                 bonchance += otmp->quan;
             else if (uncursed_confers_extra_luck)
                 bonchance += otmp->quan;
@@ -738,8 +744,7 @@ boolean uncursed_confers_extra_luck; /* So I can't think up of a good name.  So 
 }
 
 boolean
-object_uses_spellbook_wand_flags_and_properties(uitem)
-struct obj* uitem;
+object_uses_spellbook_wand_flags_and_properties(struct obj *uitem)
 {
     if (!uitem)
         return FALSE;
@@ -747,7 +752,7 @@ struct obj* uitem;
 }
 
 void
-update_extrinsics()
+update_extrinsics(void)
 {
     struct obj* uitem;
     int idx;
@@ -940,6 +945,9 @@ update_extrinsics()
     }
 
 
+    /* At-will invocations confer their spell effects unless paused */
+    sync_controlled_spell_effects();
+
     /* Check if any of the recurring properties should be cleared out */
     for (idx = 0; idx <= LAST_PROP; idx++)
     {
@@ -954,8 +962,7 @@ update_extrinsics()
 }
 
 boolean
-inappropriate_character_type(uitem)
-struct obj* uitem;
+inappropriate_character_type(struct obj *uitem)
 {
     int otyp = uitem->otyp;
     if (objects[otyp].oc_power_permissions != 0)
@@ -1039,9 +1046,7 @@ struct obj* uitem;
 
 
 boolean
-inappropriate_monster_character_type(monster, uitem)
-struct monst* monster;
-struct obj* uitem;
+inappropriate_monster_character_type(struct monst *monster, struct obj *uitem)
 {
     if (!uitem)
         return TRUE;
@@ -1064,8 +1069,8 @@ struct obj* uitem;
         if (objects[otyp].oc_power_permissions & PERMITTED_GENDER_MASK)
         {
             if (
-                ((objects[otyp].oc_power_permissions & PERMITTED_GENDER_FEMALE) && monster->female)
-                || ((objects[otyp].oc_power_permissions & PERMITTED_GENDER_MALE) && !monster->female)
+                ((objects[otyp].oc_power_permissions & PERMITTED_GENDER_FEMALE) && is_mon_female(monster))
+                || ((objects[otyp].oc_power_permissions & PERMITTED_GENDER_MALE) && !is_mon_female(monster))
                 )
             {
                 // Ok
@@ -1102,7 +1107,7 @@ struct obj* uitem;
                 || ((objects[otyp].oc_power_permissions & PERMITTED_ROLE_HEALER) && (monster->mnum == PM_HEALER || is_healer(monster->data)))
                 || ((objects[otyp].oc_power_permissions & PERMITTED_ROLE_KNIGHT) && (monster->mnum == PM_KNIGHT || is_knight(monster->data)))
                 || ((objects[otyp].oc_power_permissions & PERMITTED_ROLE_MONK) && (monster->mnum == PM_MONK || is_monk(monster->data)))
-                || ((objects[otyp].oc_power_permissions & PERMITTED_ROLE_PRIEST) && (monster->mnum == PM_PRIEST || monster->ispriest || is_priest(monster->data)))
+                || ((objects[otyp].oc_power_permissions & PERMITTED_ROLE_PRIEST) && (monster->mnum == PM_PRIEST || is_mon_ispriest(monster) || is_priest(monster->data)))
                 || ((objects[otyp].oc_power_permissions & PERMITTED_ROLE_TOURIST) && (monster->mnum == PM_TOURIST || is_tourist(monster->data)))
                 || ((objects[otyp].oc_power_permissions & PERMITTED_ROLE_VALKYRIE) && (monster->mnum == PM_VALKYRIE || is_valkyrie(monster->data)))
                 || ((objects[otyp].oc_power_permissions & PERMITTED_ROLE_WIZARD) && (monster->mnum == PM_WIZARD || is_wizard(monster->data)))
@@ -1137,9 +1142,7 @@ struct obj* uitem;
 
 
 boolean
-inappropriate_exceptionality(monster, uitem)
-struct monst* monster;
-struct obj* uitem;
+inappropriate_exceptionality(struct monst *monster, struct obj *uitem)
 {
     if (!uitem || !monster)
         return TRUE;
@@ -1222,7 +1225,7 @@ struct obj* uitem;
 /* there has just been an inventory change affecting a luck-granting item */
 /* OBSOLETE --JG */
 void
-set_moreluck()
+set_moreluck(void)
 {
     int luckbon = stone_luck(TRUE);
 
@@ -1235,7 +1238,7 @@ set_moreluck()
 }
 
 void
-restore_attrib()
+restore_attrib(void)
 {
     int i, equilibrium;;
 
@@ -1263,9 +1266,7 @@ restore_attrib()
 #define AVAL 50 /* tune value for exercise gains */
 
 void
-exercise(i, inc_or_dec)
-int i UNUSED;
-boolean inc_or_dec UNUSED;
+exercise(int i UNUSED, boolean inc_or_dec UNUSED)
 {
     /* exercise system has been deactivated -- JG */
 #if 0
@@ -1299,8 +1300,8 @@ boolean inc_or_dec UNUSED;
 #endif
 }
 
-STATIC_OVL void
-exerper()
+static void
+exerper(void)
 {
     if (!(moves % 10)) {
         /* Hunger Checks */
@@ -1370,7 +1371,7 @@ exerper()
 
 /* exercise/abuse text (must be in attribute order, not botl order);
    phrased as "You must have been [][0]." or "You haven't been [][1]." */
-STATIC_VAR NEARDATA const char *const exertext[A_MAX][2] = {
+static NEARDATA const char *const exertext[A_MAX][2] = {
     { "exercising diligently", "exercising properly" },           /* Str */
     { 0, 0 },                                                     /* Int */
     { "very observant", "paying attention" },                     /* Wis */
@@ -1380,7 +1381,7 @@ STATIC_VAR NEARDATA const char *const exertext[A_MAX][2] = {
 };
 
 void
-exerchk()
+exerchk(void)
 {
     int i, ax, mod_val, lolim, hilim;
 
@@ -1479,10 +1480,9 @@ exerchk()
 }
 
 void
-init_attr(np)
-register int np;
+init_attr(int np)
 {
-    register int i, x, tryct;
+    int i, x, tryct;
 
     for (i = 0; i < A_MAX; i++) 
     {
@@ -1535,9 +1535,9 @@ register int np;
 }
 
 void
-redist_attr()
+redist_attr(void)
 {
-    register int i, tmp;
+    int i, tmp;
 
     for (i = 0; i < A_MAX; i++) {
         if (i == A_INT || i == A_WIS)
@@ -1560,10 +1560,9 @@ redist_attr()
     (void) encumber_msg();
 }
 
-STATIC_OVL
+static
 void
-postadjabil(propid)
-int propid;
+postadjabil(int propid)
 {
     if (!propid)
         return;
@@ -1575,8 +1574,7 @@ int propid;
 }
 
 const struct innate *
-role_abil(r)
-int r;
+role_abil(int r)
 {
     /*
     const struct {
@@ -1656,8 +1654,7 @@ int r;
 }
 
 const struct innate*
-race_abil(r)
-int r;
+race_abil(int r)
 {
     const struct innate* rabil = (struct innate*)0;
     switch (r) {
@@ -1686,10 +1683,8 @@ int r;
 
 #if 0
 
-STATIC_OVL const struct innate *
-check_innate_abil(ability, frommask)
-int64_t *ability;
-int64_t frommask;
+static const struct innate *
+check_innate_abil(int64_t *ability, int64_t frommask)
 {
     const struct innate *abil = 0;
 
@@ -1738,9 +1733,8 @@ int64_t frommask;
 
 #if 0
 /* check whether particular ability has been obtained via innate attribute */
-STATIC_OVL int
-innately(ability)
-int64_t *ability;
+static int
+innately(int64_t *ability)
 {
     const struct innate *iptr;
 
@@ -1757,8 +1751,7 @@ int64_t *ability;
 #endif
 
 int
-is_innate(propidx)
-int propidx;
+is_innate(int propidx)
 {
     if (u.uprops[propidx].intrinsic & FROM_RACE)
         return A_FROM_RACE;
@@ -1777,9 +1770,12 @@ int propidx;
     return A_FROM_NONE;
 }
 
+/*
+ * Parameters:
+ *   propidx: OBSOLETE: special cases can have negative values
+ */
 char *
-from_what(propidx)
-int propidx; /* OBSOLETE: special cases can have negative values */
+from_what(int propidx)
 {
     static char buf[BUFSZ];
 
@@ -1789,7 +1785,7 @@ int propidx; /* OBSOLETE: special cases can have negative values */
      */
     //if (wizard) // Always true
     {
-        STATIC_VAR NEARDATA const char because_of[] = " because of %s";
+        static NEARDATA const char because_of[] = " because of %s";
 
         if (propidx >= 0) 
         {
@@ -1797,6 +1793,11 @@ int propidx; /* OBSOLETE: special cases can have negative values */
             struct obj *obj = (struct obj *) 0;
             int innateness = is_innate(propidx);
             boolean because_used = FALSE;
+            const struct spell_effect_control* sec = get_spell_effect_control_by_prop(propidx);
+            /* an item granting the invocation confers the effect with its own slot bits */
+            int conferring_prop = (sec && sec->effect_prop == propidx && sec->invocation_prop > 0
+                && (u.uprops[propidx].extrinsic & u.uprops[sec->invocation_prop].extrinsic))
+                ? sec->invocation_prop : 0;
 
             /*
              * Properties can be obtained from multiple sources and we
@@ -1845,6 +1846,11 @@ int propidx; /* OBSOLETE: special cases can have negative values */
                 Sprintf(buf, because_of, yname(obj));
                 because_used = TRUE;
             }
+            else if (conferring_prop > 0 && (obj = what_gives(conferring_prop, !wizard)) != 0)
+            {
+                Sprintf(buf, because_of, yname(obj));
+                because_used = TRUE;
+            }
             /*obj->oartifact
                                              ? bare_artifactname(obj)
                                              : ysimple_name(obj));
@@ -1871,7 +1877,12 @@ int propidx; /* OBSOLETE: special cases can have negative values */
                 int64_t dur = u.uprops[propidx].intrinsic & TIMEOUT;
                 if (*buf)
                     Strcat(buf, " and");
-                Sprintf(eos(buf), " %s%s (%lld turn%s left)", because_used ? "" : "because of ", "an effect", (long long)dur, plur(dur));
+                /* only the spell sets these timers */
+                boolean from_spell = (propidx == LEVITATION_FROM_SPELL || propidx == LEVITATION_INVOCATION
+                    || propidx == PASSES_WALLS_INVOCATION || propidx == INVISIBILITY_FROM_SPELL
+                    || propidx == PASSES_WALLS_FROM_SPELL);
+                Sprintf(eos(buf), " %s%s (%lld turn%s left)", because_used ? "" : "because of ",
+                    from_spell ? "a spell" : "an effect", (long long)dur, plur(dur));
             }
         }
         else { /* negative property index */
@@ -1903,10 +1914,9 @@ int propidx; /* OBSOLETE: special cases can have negative values */
 }
 
 void
-adjabil(oldlevel, newlevel)
-int oldlevel, newlevel;
+adjabil(int oldlevel, int newlevel)
 {
-    register const struct innate *abil, *rabil;
+    const struct innate *abil, *rabil;
     int64_t prevabil, mask = FROM_ROLE;
 
     abil = role_abil(Role_switch);
@@ -1962,7 +1972,7 @@ int oldlevel, newlevel;
 }
 
 int
-newhp()
+newhp(void)
 {
     int hp; // , conplus;
 
@@ -1987,14 +1997,18 @@ newhp()
         if (u.ulevel < urole.xlev) 
         {
             hp = urole.hpadv.lofix + urace.hpadv.lofix;
-            if (urole.hpadv.lornd + urace.hpadv.lornd > 0)
-                hp += rn2(urole.hpadv.lornd + urace.hpadv.lornd + 1);
-        } 
+            if (urole.hpadv.lornd > 0)
+                hp += rnd(urole.hpadv.lornd);
+            if (urace.hpadv.lornd > 0)
+                hp += rnd(urace.hpadv.lornd);
+        }
         else 
         {
             hp = urole.hpadv.hifix + urace.hpadv.hifix;
-            if (urole.hpadv.hirnd + urace.hpadv.hirnd > 0)
-                hp += rn2(urole.hpadv.hirnd + urace.hpadv.hirnd + 1);
+            if (urole.hpadv.hirnd > 0)
+                hp += rnd(urole.hpadv.hirnd);
+            if (urace.hpadv.hirnd > 0)
+                hp += rnd(urace.hpadv.hirnd);
         }
     }
     if (hp <= 0)
@@ -2005,16 +2019,13 @@ newhp()
 }
 
 int
-hpmaxadjustment(usemh)
-boolean usemh;
+hpmaxadjustment(boolean usemh)
 {
     return m_hpmaxadjustment(&youmonst, usemh);
 }
 
 int
-m_hpmaxadjustment(mon, usemh)
-struct monst* mon;
-boolean usemh;
+m_hpmaxadjustment(struct monst *mon, boolean usemh)
 {
     boolean is_you = (mon == &youmonst);
     int basehp = is_you ? u.ubasehpmax : mon->mbasehpmax;
@@ -2042,7 +2053,7 @@ boolean usemh;
                     )
                 )
             {
-                int multiplier = ((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && uitem->cursed) ||
+                int multiplier = ((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && is_obj_cursed(uitem)) ||
                     ((objects[otyp].oc_pflags & P1_HP_BONUS_NEGATIVE_TO_INAPPROPRIATE_CHARACTERS) && inappr) ? -1 : 1;
 
                 if (objects[otyp].oc_pflags & P1_HP_PERCENTAGE_BONUS)
@@ -2063,8 +2074,7 @@ boolean usemh;
 }
 
 void
-update_mon_maxhp(mon)
-struct monst* mon;
+update_mon_maxhp(struct monst *mon)
 {
     if (!mon)
         return;
@@ -2097,7 +2107,7 @@ struct monst* mon;
 }
 
 void
-updatemaxhp()
+updatemaxhp(void)
 {
     u.uhpmax = u.ubasehpmax + hpmaxadjustment(FALSE);
 
@@ -2120,15 +2130,52 @@ updatemaxhp()
     return;
 }
 
+static int adjust_str_bonus(int tmp, int bonus)
+{
+    int i;
+    if (bonus > 0) 
+    {
+        for (i = 0; i < bonus; i++) 
+        {
+            if (tmp >= 18 && tmp < STR18(100)) 
+            {
+                tmp += STR_BONUS_PERCENTAGE_ADDITION;
+                if (tmp > STR18(100)) 
+                    tmp = STR18(100);
+            } 
+            else 
+            {
+                tmp += 1;
+            }
+        }
+    } 
+    else 
+    {
+        for (i = 0; i > bonus; i--) 
+        {
+            if (tmp > 18 && tmp <= STR18(100)) 
+            {
+                tmp -= STR_BONUS_PERCENTAGE_ADDITION;
+                if (tmp < 18) 
+                    tmp = 18;
+            } 
+            else 
+            {
+                tmp -= 1;
+            }
+        }
+    }
+    return tmp;
+}
+
 void
-updateabon()
+updateabon(void)
 {
     update_mon_abon(&youmonst);
 }
 
 void
-update_mon_abon(mon)
-struct monst* mon;
+update_mon_abon(struct monst *mon)
 {
     if (!mon)
         return;
@@ -2250,7 +2297,7 @@ struct monst* mon;
     for (uitem = is_you ? invent : mon->minvent; uitem; uitem = uitem->nobj)
     {
         otyp = uitem->otyp;
-        boolean cursed_plus_cursed_good = uitem->cursed && cursed_are_good;
+        boolean cursed_plus_cursed_good = is_obj_cursed(uitem) && cursed_are_good;
         int64_t applicable_enchantment = (int64_t)(cursed_plus_cursed_good ? abs(uitem->enchantment) : uitem->enchantment);
         boolean worn = is_you ? is_obj_worn(uitem) :
             ((!is_wielded_item(uitem) && (uitem->owornmask & W_WORN_NOT_WIELDED) != 0)
@@ -2268,7 +2315,7 @@ struct monst* mon;
                     )
                 )
             {
-                int64_t multiplier = ((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && uitem->cursed) || 
+                int64_t multiplier = ((objects[otyp].oc_pflags & P1_CURSED_ITEM_YIELDS_NEGATIVE) && is_obj_cursed(uitem)) || 
                     ((objects[otyp].oc_pflags & P1_ATTRIBUTE_BONUS_NEGATIVE_TO_INAPPROPRIATE_CHARACTERS) && inappr) ? -1L : 1L;
 
                 for (int i = 0; i <= A_MAX + 7; i++)
@@ -2333,7 +2380,12 @@ struct monst* mon;
                                 {
                                     int64_t afixmaxcandidate = objects[otyp].oc_attribute_bonus;
                                     if (objects[otyp].oc_enchantable && !(objects[otyp].oc_bonus_attributes & IGNORE_ENCHANTMENT))
-                                        afixmaxcandidate += applicable_enchantment;
+                                    {
+                                        if (i == A_STR)
+                                            afixmaxcandidate = (int64_t)adjust_str_bonus((int)afixmaxcandidate, (int)applicable_enchantment);
+                                        else
+                                            afixmaxcandidate += applicable_enchantment;
+                                    }
 
                                     /* Take the lowest maximum (most constraining) */
                                     if (afixmaxcandidate < *afixmax_ptr[i])
@@ -2343,7 +2395,12 @@ struct monst* mon;
                                 {
                                     int64_t afixmincandidate = objects[otyp].oc_attribute_bonus;
                                     if (objects[otyp].oc_enchantable && !(objects[otyp].oc_bonus_attributes & IGNORE_ENCHANTMENT))
-                                        afixmincandidate += applicable_enchantment;
+                                    {
+                                        if (i == A_STR)
+                                            afixmincandidate = (int64_t)adjust_str_bonus((int)afixmincandidate, (int)applicable_enchantment);
+                                        else
+                                            afixmincandidate += applicable_enchantment;
+                                    }
 
                                     /* Take the highest minimum (most constraining) */
                                     if (afixmincandidate > *afixmin_ptr[i])
@@ -2415,7 +2472,7 @@ struct monst* mon;
         if (worn && has_obj_mythic_great_strength(uitem))
         {
             int64_t afixmincandidate = STR18(100);
-            afixmincandidate += applicable_enchantment;
+            afixmincandidate = (int64_t)adjust_str_bonus((int)afixmincandidate, (int)applicable_enchantment);
 
             /* Take the highest minimum (most constraining) */
             if (afixmincandidate > *afixmin_ptr[A_STR])
@@ -2442,7 +2499,7 @@ struct monst* mon;
             {
                 /* Note cursed luckstone is now handled in confers_unluck */
                 u.moreluck += uitem->quan;
-                if (uitem->blessed)
+                if (is_obj_blessed(uitem))
                     blessed_luck_count += uitem->quan;
                 //else
                 //    uncursed_luck_count += uitem->quan;
@@ -2451,7 +2508,7 @@ struct monst* mon;
             if ((artifact_confers_unluck(uitem) || confers_unluck(uitem)))
             {
                 u.moreluck -= uitem->quan;
-                if (uitem->cursed)
+                if (is_obj_cursed(uitem))
                     cursed_luck_count += uitem->quan;
                 //else
                 //    uncursed_luck_count -= uitem->quan;
@@ -2478,8 +2535,7 @@ struct monst* mon;
 
 }
 
-boolean is_obj_worn(uitem)
-struct obj* uitem;
+boolean is_obj_worn(struct obj *uitem)
 {
     return (
         (uitem == uwep && is_wielded_item(uitem))
@@ -2507,10 +2563,14 @@ struct obj* uitem;
 
 
 schar
-acurr(x)
-int x;
+acurr(int x)
 {
-    register int tmp = (u.abonus.a[x] + u.atemp.a[x] + u.acurr.a[x]);
+    int tmp;
+    if (x == A_STR && u.abonus.a[x] != 0) {
+        tmp = adjust_str_bonus(u.acurr.a[x] + u.atemp.a[x], u.abonus.a[x]);
+    } else {
+        tmp = (u.abonus.a[x] + u.atemp.a[x] + u.acurr.a[x]);
+    }
     
     if (u.afixmin.a[x] > 0 && u.afixmax.a[x] > 0 && u.afixmin.a[x] > u.afixmax.a[x])
     {
@@ -2543,14 +2603,17 @@ int x;
 }
 
 schar
-m_acurr(mon, x)
-struct monst* mon;
-int x;
+m_acurr(struct monst *mon, int x)
 {
     if (mon == &youmonst)
         return acurr(x);
 
-    register int tmp = (mon->abonus.a[x] + mon->atemp.a[x] + mon->acurr.a[x]);
+    int tmp;
+    if (x == A_STR && mon->abonus.a[x] != 0) {
+        tmp = adjust_str_bonus(mon->acurr.a[x] + mon->atemp.a[x], mon->abonus.a[x]);
+    } else {
+        tmp = (mon->abonus.a[x] + mon->atemp.a[x] + mon->acurr.a[x]);
+    }
 
     if (mon->afixmin.a[x] > 0 && mon->afixmax.a[x] > 0 && mon->afixmin.a[x] > mon->afixmax.a[x])
     {
@@ -2586,21 +2649,19 @@ int x;
 /* condense clumsy ACURR(A_STR) value into value that fits into game formulas
  */
 schar
-acurrstr()
+acurrstr(void)
 {
     return acurrstr_base(ACURR(A_STR));
 }
 
 schar
-m_acurrstr(mon)
-struct monst* mon;
+m_acurrstr(struct monst *mon)
 {
     return acurrstr_base(m_acurr(mon, A_STR));
 }
 
 schar
-acurrstr_base(str)
-int str;
+acurrstr_base(int str)
 {
     if (str <= 18)
         return (schar)str;
@@ -2614,8 +2675,7 @@ int str;
    to distinguish between observable +0 result and no-visible-effect
    due to an attribute not being able to exceed maximum or minimum */
 boolean
-extremeattr(attrindx) /* does attrindx's value match its max or min? */
-int attrindx;
+extremeattr(int attrindx) /* does attrindx's value match its max or min? */
 {
     /* Fixed_abil and racial MINATTR/MAXATTR aren't relevant here */
     int lolimit = 3, hilimit = (attrindx == A_STR ? STR19(25) : 25), curval = ACURR(attrindx);
@@ -2655,8 +2715,7 @@ int attrindx;
 /* avoid possible problems with alignment overflow, and provide a centralized
    location for any future alignment limits */
 void
-adjalign(n)
-int n;
+adjalign(int n)
 {
     int newalign = u.ualign.record + n;
 
@@ -2670,11 +2729,13 @@ int n;
     }
 }
 
+/*
+ * Parameters:
+ *   reason: 0==conversion, 1==helm-of-OA on, 2==helm-of-OA off
+ */
 /* change hero's alignment type, possibly losing use of artifacts */
 void
-uchangealign(newalign, reason)
-int newalign;
-int reason; /* 0==conversion, 1==helm-of-OA on, 2==helm-of-OA off */
+uchangealign(int newalign, int reason)
 {
     aligntyp oldalign = u.ualign.type;
 

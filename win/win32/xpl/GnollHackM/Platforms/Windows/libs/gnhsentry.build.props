@@ -1,0 +1,14 @@
+<!-- Written by Build-GnhSentry.ps1; checked by GnhSentryNative.targets. Do not edit. -->
+<Project>
+  <PropertyGroup>
+    <GnhSentryDllPackageVersion>7.1.0</GnhSentryDllPackageVersion>
+    <GnhSentryDllNativeVersion>0.17.7</GnhSentryDllNativeVersion>
+    <GnhSentryDllLibSha256>134AF8B015E36B50C2E3C581B601179E64CBE71E07892F5BA411BEDD0DFFA851</GnhSentryDllLibSha256>
+    <GnhSentryDllSourceSha256>EE50D0298CD9307D4F93D62A8C13352251B2CD5611989BBD8DE5E16742BB3F45</GnhSentryDllSourceSha256>
+    <GnhSentryDllSha256>132D1C0699CF490612C6A0E332F175576A63A234851647B870A6341F011BC8D6</GnhSentryDllSha256>
+    <GnhSentryDllPdbSha256>079997C2CB6D6C0DD5AC55AB9F0461122B29709A9DF71B7E13098F8301C0C724</GnhSentryDllPdbSha256>
+    <GnhSentryDllDebugId>226ecd6b-bde5-4ed5-9283-6f666430b4b6-7</GnhSentryDllDebugId>
+    <GnhSentryDllToolset>MSVC 14.52.37025, Windows SDK 10.0.28000.0</GnhSentryDllToolset>
+    <GnhSentryDllBuildArgsSha256>50DC5D33011E37CCEDBF34784A96E162B17B8F3309AD0A7DBB724AB8F47DE2D2</GnhSentryDllBuildArgsSha256>
+  </PropertyGroup>
+</Project>

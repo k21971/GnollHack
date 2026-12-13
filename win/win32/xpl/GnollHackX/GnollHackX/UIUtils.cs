@@ -1,9 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using SkiaSharp;
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Net;
 
 
 #if GNH_MAUI
@@ -18,12 +20,15 @@ using WinRT.Interop;
 #else
 using Xamarin.Forms;
 using Xamarin.Forms.PlatformConfiguration.AndroidSpecific;
+using System.Net.Http;
 #endif
 
 namespace GnollHackX
 {
     public static class UIUtils
     {
+        public static readonly SKColor ASCIIOutOfMapBoundsColor = new SKColor(32, 32, 32);
+
         private static readonly SKColor GHGray = new SKColor(128, 128, 128);
         private static readonly SKColor GHDarkGray = new SKColor(96, 96, 96);
         private static readonly SKColor GHVeryDarkGray = new SKColor(64, 64, 64);
@@ -51,8 +56,62 @@ namespace GnollHackX
 
         public static readonly SKColor GHSemiTransparentBlack = new SKColor(0 , 0, 0, 128);
 
+        /* Gamepad focus: a gold background behind LabeledImageButton, RowImageButton and other highlighted views */
+        public static readonly SKColor GamepadFocusBackgroundSKColor = new SKColor(0xFF, 0xBB, 0x00, 0x55);
+        public static readonly Color GamepadFocusTintColor = Color.FromRgba(1.0, (double)0xBB / 255.0, 0.0, (double)0x40 / 255.0);
+        public static readonly Color GamepadFocusRingColor = Color.FromRgba(1.0, (double)0xD2 / 255.0, (double)0x4D / 255.0, (double)0xE6 / 255.0);
+        public static readonly Color GamepadFocusBackgroundColor = Color.FromRgba(1.0, (double)0xBB / 255.0, 0.0, (double)0x55 / 255.0);
+        public static readonly Color GamepadDescriptionBackgroundColor = Color.FromRgba(0.0, 0.0, 0.0, 0.5);
+
         public static readonly SKColorFilter MapHighlightColorFilter = SKColorFilter.CreateLighting(new SKColor(255, 255, 255), new SKColor(10, 10, 10));
         public static readonly SKColorFilter LookHighlightColorFilter = SKColorFilter.CreateLighting(new SKColor(255, 245, 255), new SKColor(10, 0, 10));
+        public static readonly SKColor TargetingAreaHarmfulFillColor = new SKColor(213, 94, 0, 72);
+        public static readonly SKColor TargetingAreaHarmfulEdgeColor = new SKColor(240, 120, 30, 235);
+        public static readonly SKColor TargetingAreaCharmFillColor = new SKColor(86, 180, 233, 64);
+        public static readonly SKColor TargetingAreaCharmEdgeColor = new SKColor(110, 195, 245, 235);
+        public static readonly bool TargetingAreaEdgesShown = false; /* Outline around a targeting area's fill */
+        public static readonly SKColor TargetingWarningBadgeColor = new SKColor(240, 228, 66);
+        public static readonly SKColor TargetingWarningBadgeInkColor = new SKColor(40, 32, 0);
+
+        public const int TargetingPulseSteps = 6;
+        public const int TargetingPulseCycleMs = 1200;
+
+        /* Creatures in a targeting area pulse between two strengths of these tints */
+        public static readonly SKColorFilter[] TargetingHostileColorFilters = CreateTargetingPulseFilters(
+            new SKColor(255, 190, 160), new SKColor(255, 160, 120), new SKColor(70, 20, 0), new SKColor(110, 36, 0));
+        public static readonly SKColorFilter[] TargetingFriendlyColorFilters = CreateTargetingPulseFilters(
+            new SKColor(255, 245, 190), new SKColor(255, 245, 190), new SKColor(80, 70, 0), new SKColor(130, 115, 0));
+        public static readonly SKColorFilter[] TargetingCharmColorFilters = CreateTargetingPulseFilters(
+            new SKColor(200, 225, 255), new SKColor(200, 225, 255), new SKColor(0, 30, 70), new SKColor(0, 50, 110));
+
+        private static SKColorFilter[] CreateTargetingPulseFilters(SKColor mulFrom, SKColor mulTo, SKColor addFrom, SKColor addTo)
+        {
+            SKColorFilter[] filters = new SKColorFilter[TargetingPulseSteps];
+            int i;
+            for (i = 0; i < TargetingPulseSteps; i++)
+            {
+                float t = (float)i / (TargetingPulseSteps - 1);
+                filters[i] = SKColorFilter.CreateLighting(LerpColor(mulFrom, mulTo, t), LerpColor(addFrom, addTo, t));
+            }
+            return filters;
+        }
+
+        private static SKColor LerpColor(SKColor from, SKColor to, float t)
+        {
+            return new SKColor(
+                (byte)(from.Red + (to.Red - from.Red) * t + 0.5f),
+                (byte)(from.Green + (to.Green - from.Green) * t + 0.5f),
+                (byte)(from.Blue + (to.Blue - from.Blue) * t + 0.5f));
+        }
+
+        /* Index into a pulse filter array: rises through all steps and falls back once per TargetingPulseCycleMs */
+        public static int GetTargetingPulseStep(int tickCountMs)
+        {
+            int half = TargetingPulseCycleMs / 2;
+            int phase = (tickCountMs & int.MaxValue) % TargetingPulseCycleMs;
+            int rising = phase < half ? phase : TargetingPulseCycleMs - 1 - phase;
+            return Math.Min(TargetingPulseSteps - 1, rising * TargetingPulseSteps / half);
+        }
         public static readonly SKColorFilter HighlightColorFilter = SKColorFilter.CreateLighting(new SKColor(255, 255, 255), new SKColor(20, 20, 20));
         public static readonly SKColorFilter GrayedColorFilter = SKColorFilter.CreateColorMatrix(new float[]
                             {
@@ -61,10 +120,13 @@ namespace GnollHackX
                                 0.21f, 0.72f, 0.07f, 0, 0,
                                 0,     0,     0,     1, 0
                             });
-        public static readonly SKColorFilter InventoryLightWornColorFilter = SKColorFilter.CreateBlendMode(SKColors.SaddleBrown.WithAlpha(160), SKBlendMode.SrcIn);
+        /* Worn icon tint in the inventory; the dark one is also the background of a container's item count circle */
+        public static readonly SKColor InventoryLightWornColor = SKColors.SaddleBrown.WithAlpha(160);
+        public static readonly SKColor InventoryDarkWornColor = SKColors.Gray.WithAlpha(160);
+        public static readonly SKColorFilter InventoryLightWornColorFilter = SKColorFilter.CreateBlendMode(InventoryLightWornColor, SKBlendMode.SrcIn);
         public static readonly SKColorFilter InventoryLightUnwornColorFilter = SKColorFilter.CreateBlendMode(SKColors.SaddleBrown.WithAlpha(96), SKBlendMode.SrcIn);
         public static readonly SKColorFilter InventoryLightInactiveColorFilter = SKColorFilter.CreateBlendMode(SKColors.SaddleBrown.WithAlpha(48), SKBlendMode.SrcIn);
-        public static readonly SKColorFilter InventoryDarkWornColorFilter = SKColorFilter.CreateBlendMode(SKColors.Gray.WithAlpha(160), SKBlendMode.SrcIn);
+        public static readonly SKColorFilter InventoryDarkWornColorFilter = SKColorFilter.CreateBlendMode(InventoryDarkWornColor, SKBlendMode.SrcIn);
         public static readonly SKColorFilter InventoryDarkUnwornColorFilter = SKColorFilter.CreateBlendMode(SKColors.Gray.WithAlpha(96), SKBlendMode.SrcIn);
         public static readonly SKColorFilter InventoryDarkInactiveColorFilter = SKColorFilter.CreateBlendMode(SKColors.Gray.WithAlpha(48), SKBlendMode.SrcIn);
 
@@ -799,14 +861,14 @@ namespace GnollHackX
             }
         }
 
-        public static void ProcessAdjustedItems(List<GHPutStrItem> adjusted_list, List<GHPutStrItem> normal_list)
+        public static void ProcessAdjustedItems(List<GHPublishedWindowRow> adjusted_list, List<GHPublishedWindowRow> normal_list)
         {
             adjusted_list.Clear();
-            GHPutStrItem newpsi = null;
+            GHPublishedWindowRow newpsi = null;
 
             for (int cnt = 0; cnt < normal_list.Count; cnt++)
             {
-                GHPutStrItem psi = normal_list[cnt];
+                GHPublishedWindowRow psi = normal_list[cnt];
                 if (newpsi != null && (psi.Text == "" || psi.StartingSpaces != newpsi.PaddingAmount))
                 {
                     adjusted_list.Add(newpsi);
@@ -822,7 +884,7 @@ namespace GnollHackX
                     bool isnewpsi = false;
                     if (newpsi == null)
                     {
-                        newpsi = new GHPutStrItem(psi.Window, "");
+                        newpsi = new GHPublishedWindowRow(psi.Window, "");
                         isnewpsi = true;
                     }
 
@@ -883,7 +945,9 @@ namespace GnollHackX
                 case BorderStyles.SimpleTransformTopLeft:
                 case BorderStyles.SimpleAlternativeTransformTopLeft:
                 case BorderStyles.SimpleTransformTopRight:
+                case BorderStyles.SimpleStashTopRight:
                 case BorderStyles.SimpleAlternativeTransformTopRight:
+                case BorderStyles.SimpleAlternativeStashTopRight:
                     {
                         double bordermarginsmall = GetSmallBorderMargin(width, height);
                         double bordermarginx = bordermarginsmall + (width / GHConstants.BackgroundBorderDivisor - bordermarginsmall) / 2;
@@ -914,7 +978,9 @@ namespace GnollHackX
                 case BorderStyles.SimpleTransformTopLeft:
                 case BorderStyles.SimpleAlternativeTransformTopLeft:
                 case BorderStyles.SimpleTransformTopRight:
+                case BorderStyles.SimpleStashTopRight:
                 case BorderStyles.SimpleAlternativeTransformTopRight:
+                case BorderStyles.SimpleAlternativeStashTopRight:
                     {
                         double bordermarginx = (width / GHConstants.BackgroundBorderDivisor);
                         double bordermarginy = (height / GHConstants.BackgroundBorderDivisor);
@@ -949,7 +1015,9 @@ namespace GnollHackX
                 case BorderStyles.SimpleTransformTopLeft:
                 case BorderStyles.SimpleAlternativeTransformTopLeft:
                 case BorderStyles.SimpleTransformTopRight:
+                case BorderStyles.SimpleStashTopRight:
                 case BorderStyles.SimpleAlternativeTransformTopRight:
+                case BorderStyles.SimpleAlternativeStashTopRight:
                     {
                         double bordermarginx = (width / GHConstants.BackgroundBorderDivisor);
                         double bordermarginy = (height / GHConstants.BackgroundBorderDivisor);
@@ -992,6 +1060,7 @@ namespace GnollHackX
                 case BorderStyles.Simple:
                 case BorderStyles.SimpleTransformTopLeft:
                 case BorderStyles.SimpleTransformTopRight:
+                case BorderStyles.SimpleStashTopRight:
                     cornerbitmap = GHApp.SimpleFrameTopLeftCornerBitmap;
                     break;
                 case BorderStyles.Small:
@@ -1000,6 +1069,7 @@ namespace GnollHackX
                 case BorderStyles.SimpleAlternative:
                 case BorderStyles.SimpleAlternativeTransformTopLeft:
                 case BorderStyles.SimpleAlternativeTransformTopRight:
+                case BorderStyles.SimpleAlternativeStashTopRight:
                     cornerbitmap = GHApp.SimpleFrame2TopLeftCornerBitmap;
                     break;
                 case BorderStyles.SmallAlternative:
@@ -1030,6 +1100,7 @@ namespace GnollHackX
                 case BorderStyles.Simple:
                 case BorderStyles.SimpleTransformTopLeft:
                 case BorderStyles.SimpleTransformTopRight:
+                case BorderStyles.SimpleStashTopRight:
                     borderhorizontal = GHApp.SimpleFrameTopHorizontalBitmap;
                     bordervertical = GHApp.SimpleFrameLeftVerticalBitmap;
                     cornerbitmap = GHApp.SimpleFrameTopLeftCornerBitmap;
@@ -1042,6 +1113,7 @@ namespace GnollHackX
                 case BorderStyles.SimpleAlternative:
                 case BorderStyles.SimpleAlternativeTransformTopLeft:
                 case BorderStyles.SimpleAlternativeTransformTopRight:
+                case BorderStyles.SimpleAlternativeStashTopRight:
                     borderhorizontal = GHApp.SimpleFrame2TopHorizontalBitmap;
                     bordervertical = GHApp.SimpleFrame2LeftVerticalBitmap;
                     cornerbitmap = GHApp.SimpleFrame2TopLeftCornerBitmap;
@@ -1065,89 +1137,90 @@ namespace GnollHackX
             return cornerbitmap.Width * borderscale;
         }
 
-        public static uint GetMainCanvasAnimationInterval(MapRefreshRateStyle mapRefreshRate)
+        /* mapRefreshSetting is the Map FPS setting: frames per second, or -1 for the default */
+        public static uint GetMainCanvasAnimationInterval(int mapRefreshSetting)
         {
-            return GetMainCanvasAnimationInterval(mapRefreshRate, GHApp.DisplayRefreshRate);
+            return GetMainCanvasAnimationInterval(mapRefreshSetting, GHApp.RoundedReconciledRefreshRate);
         }
 
-        public static uint GetMainCanvasAnimationInterval(MapRefreshRateStyle mapRefreshRate, float screenRefreshRate)
+        public static uint GetMainCanvasAnimationInterval(int mapRefreshSetting, int roundedScreenRefreshRate)
         {
-            if (screenRefreshRate >= 144.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS144)
-                return 7;
-            else if (screenRefreshRate >= 120.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS120)
-                return 8;
-            else if (screenRefreshRate >= 90.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS90)
-                return 11;
-            else if (screenRefreshRate >= 80.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS80)
-                return 13;
-            else if (screenRefreshRate >= 72.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS72)
-                return 14;
-            else if (screenRefreshRate >= 60.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS60)
-                return 16;
-            else if (screenRefreshRate >= 40.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS40)
-                return 25;
-            else if (screenRefreshRate >= 30.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS30)
-                return 33;
-            else if (screenRefreshRate >= 20.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS20)
-                return 50;
-            else
-                return 100;
+            return GHMapFps.GetIntervalMs(GetMainCanvasAnimationFrequency(mapRefreshSetting, roundedScreenRefreshRate));
 
             //return GHConstants.MainCanvasAnimationInterval;
         }
 
-        public static int GetMainCanvasAnimationFrequency(MapRefreshRateStyle mapRefreshRate)
+        public static int GetMainCanvasAnimationFrequency(int mapRefreshSetting)
         {
-            return GetMainCanvasAnimationFrequency(mapRefreshRate, GHApp.DisplayRefreshRate);
+            return GetMainCanvasAnimationFrequency(mapRefreshSetting, GHApp.RoundedReconciledRefreshRate);
         }
 
-        public static int GetMainCanvasAnimationFrequency(MapRefreshRateStyle mapRefreshRate, float screenRefreshRate)
+        /* The setting when the refresh rate offers it, otherwise the default */
+        public static int GetMainCanvasAnimationFrequency(int mapRefreshSetting, int roundedScreenRefreshRate)
         {
-            if (screenRefreshRate >= 144.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS144)
-                return 144;
-            else if (screenRefreshRate >= 120.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS120)
-                return 120;
-            else if (screenRefreshRate >= 90.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS90)
-                return 90;
-            else if (screenRefreshRate >= 80.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS80)
-                return 80;
-            else if (screenRefreshRate >= 72.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS72)
-                return 72;
-            else if (screenRefreshRate >= 60.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS60)
-                return 60;
-            else if (screenRefreshRate >= 40.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS40)
-                return 40;
-            else if (screenRefreshRate >= 30.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS30)
-                return 30;
-            else if (screenRefreshRate >= 20.0f && mapRefreshRate >= MapRefreshRateStyle.MapFPS20)
-                return 20;
-            else
-                return 10;
+            return GHMapFps.GetEffectiveFps(mapRefreshSetting, GetEffectiveRefreshRate(roundedScreenRefreshRate), GHApp.UsePlatformRenderLoop);
         }
 
-        public static MapRefreshRateStyle GetDefaultMapFPS()
+        public static int GetDefaultMapFPS()
         {
-            float screenRefreshRate = GHApp.DisplayRefreshRate;
+            int roundedScreenRefreshRate = GHApp.RoundedReconciledRefreshRate;
             bool platformLoop = GHApp.UsePlatformRenderLoop;
-            return GetDefaultMapFPS(screenRefreshRate, platformLoop);
-        }
-        public static MapRefreshRateStyle GetDefaultMapFPS(float screenRefreshRate, bool platformLoop)
-        {
-            if (platformLoop && screenRefreshRate >= 80f && screenRefreshRate % 80 == 0)
-                return MapRefreshRateStyle.MapFPS80;
-            else if (platformLoop && screenRefreshRate >= 72f && screenRefreshRate % 72 == 0)
-                return MapRefreshRateStyle.MapFPS72;
-            else if (screenRefreshRate >= 60f)
-                return MapRefreshRateStyle.MapFPS60;
-            else if (screenRefreshRate >= 40f)
-                return MapRefreshRateStyle.MapFPS40;
-            else
-                return MapRefreshRateStyle.MapFPS30;
+            return GetDefaultMapFPS(roundedScreenRefreshRate, platformLoop);
         }
 
-        public static uint GetAuxiliaryCanvasAnimationInterval(MapRefreshRateStyle mapRefreshRateStyle)
+        public static int GetDefaultMapFPS(int roundedScreenRefreshRate, bool platformLoop)
         {
-            uint mainInterval = GetMainCanvasAnimationInterval(mapRefreshRateStyle);
+            return GHMapFps.GetDefaultFps(GetEffectiveRefreshRate(roundedScreenRefreshRate), platformLoop);
+        }
+
+        /* The Map FPS values offered at a refresh rate, ascending */
+        public static List<int> GetOfferedMapFPS(int roundedScreenRefreshRate)
+        {
+            return GHMapFps.GetOfferedFps(GetEffectiveRefreshRate(roundedScreenRefreshRate));
+        }
+
+#if GNH_AVALONIA
+        private static int _isSteamDeckOled = -1; /* -1 until checked */
+
+        /* A Steam Deck OLED (DMI Valve Galileo), whose panel runs at 90 Hz; the LCD model, Jupiter, runs at 60 Hz */
+        private static bool IsSteamDeckOled
+        {
+            get
+            {
+                if (_isSteamDeckOled < 0)
+                {
+                    bool res = false;
+                    try
+                    {
+                        res = string.Equals(Microsoft.Maui.Devices.DeviceInfo.Manufacturer, "Valve", StringComparison.OrdinalIgnoreCase)
+                            && string.Equals(Microsoft.Maui.Devices.DeviceInfo.Model, "Galileo", StringComparison.OrdinalIgnoreCase);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine(ex.Message);
+                    }
+                    _isSteamDeckOled = res ? 1 : 0;
+                }
+                return _isSteamDeckOled == 1;
+            }
+        }
+#endif
+
+        /* The refresh rate the Map FPS values are derived from: snapped to a standard rate and at least 60,
+           so that the 60 Hz values stay offered when the rate is misread low; on a Steam Deck OLED 90 unless
+           clearly lower, since the Avalonia estimate can read above 90 there */
+        public static int GetEffectiveRefreshRate(int roundedScreenRefreshRate)
+        {
+#if GNH_AVALONIA
+            if (IsSteamDeckOled && roundedScreenRefreshRate >= 85)
+                return 90;
+#endif
+            return Math.Max(60, GHMapFps.SnapRefreshRate(roundedScreenRefreshRate));
+        }
+
+        public static uint GetAuxiliaryCanvasAnimationInterval(int mapRefreshSetting)
+        {
+            uint mainInterval = GetMainCanvasAnimationInterval(mapRefreshSetting);
             return Math.Min(16, mainInterval); /* SkiaSharp may not support much better values */
 
             //if (GHApp.BatterySavingMode)
@@ -1161,15 +1234,15 @@ namespace GnollHackX
             //    return 16;
         }
 
-        public static int GetAuxiliaryCanvasAnimationFrequency(MapRefreshRateStyle mapRefreshRateStyle, float screenRefreshRate)
+        public static int GetAuxiliaryCanvasAnimationFrequency(int mapRefreshSetting, int roundedScreenRefreshRate)
         {
-            int mainInterval = GetMainCanvasAnimationFrequency(mapRefreshRateStyle, screenRefreshRate);
+            int mainInterval = GetMainCanvasAnimationFrequency(mapRefreshSetting, roundedScreenRefreshRate);
             return Math.Max(60, mainInterval);
         }
 
-        public static int GetAuxiliaryCanvasAnimationFrequency(MapRefreshRateStyle mapRefreshRateStyle)
+        public static int GetAuxiliaryCanvasAnimationFrequency(int mapRefreshSetting)
         {
-            int mainInterval = GetMainCanvasAnimationFrequency(mapRefreshRateStyle);
+            int mainInterval = GetMainCanvasAnimationFrequency(mapRefreshSetting);
             return Math.Max(60, mainInterval);
         }
 
@@ -1237,12 +1310,17 @@ namespace GnollHackX
 
             SKColor oldColor = paint.Color;
             SKPaintStyle oldStyle = paint.Style;
-            using (new SKAutoCanvasRestore(canvas, true))
+            canvas.Save();
+            try
             {
                 canvas.Translate(x, y);
                 canvas.Scale(scale);
                 canvas.RotateDegrees((float)((generalcounterdiff * 10) % 360));
+#if GNH_MAUI && !SKIASHARP_3119
+                using (SKPathBuilder path = new SKPathBuilder())
+#else
                 using (SKPath path = new SKPath())
+#endif
                 {
                     path.MoveTo(-0.1f, -0.1f);
                     path.LineTo(0f, -1f);
@@ -1256,11 +1334,100 @@ namespace GnollHackX
                     path.Close();
                     paint.Style = SKPaintStyle.Fill;
                     paint.Color = SKColors.White.WithAlpha((byte)(255 * _sparkleAnimation[generalcounterdiff % numRows, 1]));
+#if GNH_MAUI && !SKIASHARP_3119
+                    using (var finalPath = path.Detach())
+                        canvas.DrawPath(finalPath, paint);
+#else
                     canvas.DrawPath(path, paint);
+#endif
                 }
+            }
+            finally
+            {
+                canvas.Restore();
             }
             paint.Style = oldStyle;
             paint.Color = oldColor;
+        }
+
+        private static SKPath _itemTwinklePath = null;
+
+        /* Unit four-point star; built once, drawn scaled. Published atomically, so that two paint
+           threads racing on the first call share one path and the loser's is disposed. */
+        private static SKPath GetItemTwinklePath()
+        {
+            SKPath existing = System.Threading.Volatile.Read(ref _itemTwinklePath);
+            if (existing != null)
+                return existing;
+
+            SKPath created;
+#if GNH_MAUI && !SKIASHARP_3119
+            using (SKPathBuilder path = new SKPathBuilder())
+#else
+            SKPath path = new SKPath();
+#endif
+            {
+                path.MoveTo(-0.1f, -0.1f);
+                path.LineTo(0f, -1f);
+                path.LineTo(0.1f, -0.1f);
+                path.LineTo(1f, 0f);
+                path.LineTo(0.1f, 0.1f);
+                path.LineTo(0f, 1f);
+                path.LineTo(-0.1f, 0.1f);
+                path.LineTo(-1f, 0f);
+                path.LineTo(-0.1f, -0.1f);
+                path.Close();
+#if GNH_MAUI && !SKIASHARP_3119
+                created = path.Detach();
+#else
+                created = path;
+#endif
+            }
+
+            existing = System.Threading.Interlocked.CompareExchange(ref _itemTwinklePath, created, null);
+            if (existing != null)
+            {
+                created.Dispose();
+                return existing;
+            }
+            return created;
+        }
+
+        /* Draws an item twinkle centered at (x, y). The paint is the caller's dedicated white fill
+           paint with no filter or shader; only its alpha is changed. Paint thread only. */
+        public static void DrawItemTwinkle(SKCanvas canvas, SKPaint paint, float x, float y, float radius, float envelope, float rotationDegrees)
+        {
+            if (envelope <= 0f || radius <= 0f)
+                return;
+
+            SKPath star = GetItemTwinklePath();
+            float r = radius * envelope;
+            canvas.Save();
+            try
+            {
+                canvas.Translate(x, y);
+                canvas.RotateDegrees(rotationDegrees);
+
+                canvas.Save();
+                canvas.Scale(r);
+                paint.Color = SKColors.White.WithAlpha((byte)(235f * envelope));
+                canvas.DrawPath(star, paint);
+                canvas.Restore();
+
+                canvas.Save();
+                canvas.RotateDegrees(45f);
+                canvas.Scale(0.5f * r);
+                paint.Color = SKColors.White.WithAlpha((byte)(150f * envelope));
+                canvas.DrawPath(star, paint);
+                canvas.Restore();
+
+                paint.Color = SKColors.White.WithAlpha((byte)(255f * envelope));
+                canvas.DrawCircle(0f, 0f, 0.12f * r, paint);
+            }
+            finally
+            {
+                canvas.Restore();
+            }
         }
 
         private static List<SKPoint> sparkleList = new List<SKPoint>();
@@ -1297,6 +1464,39 @@ namespace GnollHackX
             return usingDesktopButtons ? 9 : 7;
         }
 
+        public static void MaybeFixRects(ref SKRect source, ref SKRect dest, float targetscale, bool usingGL, bool fixRects, bool fixFiltering)
+        {
+            /* Requires only high quality filter to be on; can happen on GL and non-GL */
+            if (fixFiltering && source.Height > 1.02f)
+            {
+                /* Note that many horizontal artifacts in menus may be caused by Improved Menu Images and its high quality filtering that expands beyond the source bitmap */
+                source.Top += 0.51f;
+                source.Bottom -= 0.51f;
+                source.Left += 0.51f;
+                source.Right -= 0.51f;
+            }
+
+            if ((usingGL || GHApp.IsWindows) && fixRects)
+            {
+                //if (targetscale <= 0)
+                //    targetscale = 1.0f;
+
+                if (!fixFiltering && source.Width > 0.02f)
+                {
+                    source.Left += 0.01f;
+                    source.Right -= 0.01f;
+                }
+                if (!fixFiltering && source.Height > 0.02f)
+                {
+                    source.Top += 0.01f;
+                    source.Bottom -= 0.01f;
+                }
+
+                dest.Right += 1.0f;
+                dest.Bottom += 1.0f;
+            }
+        }
+
         public static bool UseTwoButtonRows(double width, double height, double buttonWidth, bool usingDesktopButtons, bool usingSimpleLayout)
         {
             int buttonsPerRow = LandscapeButtonsInRow(usingDesktopButtons, usingSimpleLayout);
@@ -1305,14 +1505,14 @@ namespace GnollHackX
             return useTwoRows;
         }
 
-        public static void AdjustRootLayout(Layout layout)
-        {
-            /* Hopefully a temporary workaround for Maui Windows modal bug */
-#if WINDOWS
-            if (!GHApp.WindowedMode)
-                layout.Margin = new(0, -32, 0, 0);
-#endif
-        }
+//        public static void AdjustRootLayout(Layout layout)
+//        {
+//            /* Hopefully a temporary workaround for Maui Windows modal bug */
+//#if WINDOWS
+//            if (!GHApp.WindowedMode)
+//                layout.Margin = new(0, -32, 0, 0);
+//#endif
+//        }
 
         public static void ChangeElementCursor(View layout, GameCursorType cursorType)
         {
@@ -1337,6 +1537,23 @@ namespace GnollHackX
                     {
                         Debug.WriteLine(ex.Message);
                     }
+                }
+            });
+#elif GNH_AVALONIA
+            Avalonia.Input.Cursor usedCursor = cursorType == GameCursorType.Normal ? GHApp.AvaloniaCursor : GHApp.AvaloniaInfoCursor;
+            if (usedCursor == null || layout == null)
+                return;
+
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                try
+                {
+                    if (layout.Handler?.PlatformView is Avalonia.Input.InputElement element)
+                        element.Cursor = usedCursor;
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex.Message);
                 }
             });
 #endif
@@ -1445,20 +1662,20 @@ namespace GnollHackX
 
         private static float _cachedStatusBarHeight = -1;
         private static float _cachedTextScale = -1;
-        
+        private static GHSkiaFontPaint _statusBarMeasurePaint = null;
+
         public static float CalculateStatusBarSkiaHeight(float textScale)
         {
             if(_cachedStatusBarHeight > 0 && _cachedTextScale == textScale)
                 return _cachedStatusBarHeight;
 
-            float statusbarheight;
-            using (GHSkiaFontPaint textPaint = new GHSkiaFontPaint())
-            {
-                textPaint.Typeface = GHApp.LatoRegular;
-                textPaint.TextSize = GHConstants.StatusBarBaseFontSize * textScale;
-                float rowheight = textPaint.FontSpacing;
-                statusbarheight = rowheight * 2 + GHConstants.StatusBarVerticalMargin * 2 + GHConstants.StatusBarRowMargin;
-            }
+            if (_statusBarMeasurePaint == null)
+                _statusBarMeasurePaint = new GHSkiaFontPaint();
+
+            _statusBarMeasurePaint.Typeface = GHApp.LatoRegular;
+            _statusBarMeasurePaint.TextSize = GHConstants.StatusBarBaseFontSize * textScale;
+            float rowheight = _statusBarMeasurePaint.FontSpacing;
+            float statusbarheight = rowheight * 2 + GHConstants.StatusBarVerticalMargin * 2 + GHConstants.StatusBarRowMargin;
             _cachedStatusBarHeight = statusbarheight;
             _cachedTextScale = textScale;
             return statusbarheight;
@@ -1510,6 +1727,81 @@ namespace GnollHackX
             return Math.Max(1.0f, Math.Min(possibleScaling, Math.Min(GHConstants.WindowMessageFontSizeMaxMultiplier, (float)relevantScale)));
         }
 
+        public static void SetMarkdownText(Label label, string markdown, bool isDarkMode)
+        {
+            if (label == null) return;
+            if (string.IsNullOrEmpty(markdown))
+            {
+                label.Text = "";
+                return;
+            }
+
+            string pattern = @"(\*\*(.*?)\*\*|\*(.*?)\*|`(.*?)`|\[\[(.*?)\]\])";
+            var matches = Regex.Matches(markdown, pattern);
+            if (matches == null || matches.Count == 0)
+            {
+                label.Text = markdown;
+                return;
+            }
+
+            int currentIndex = 0;
+            var formattedString = new FormattedString();
+            foreach (Match match in matches)
+            {
+                if (match.Index > currentIndex)
+                {
+                    string unformatted = markdown.Substring(currentIndex, match.Index - currentIndex);
+                    formattedString.Spans.Add(new Span { Text = unformatted });
+                }
+
+                if (match.Groups[1].Value.StartsWith("**"))
+                {
+                    formattedString.Spans.Add(new Span { Text = match.Groups[2].Value, FontAttributes = FontAttributes.Bold });
+                }
+                else if (match.Groups[1].Value.StartsWith("*"))
+                {
+                    formattedString.Spans.Add(new Span { Text = match.Groups[3].Value, FontAttributes = FontAttributes.Italic });
+                }
+                else if (match.Groups[1].Value.StartsWith("`"))
+                {
+                    formattedString.Spans.Add(new Span { Text = match.Groups[4].Value, FontFamily = "DejaVuSansMono", TextColor = isDarkMode ? GHColors.LighterGray : GHColors.DarkerGray });
+                }
+                else if (match.Groups[1].Value.StartsWith("[["))
+                {
+                    formattedString.Spans.Add(new Span { Text = match.Groups[5].Value, TextColor = GHColors.TitleGoldColor, TextDecorations = TextDecorations.Underline });
+                }
+
+                currentIndex = match.Index + match.Length;
+            }
+
+            if (currentIndex < markdown.Length)
+            {
+                formattedString.Spans.Add(new Span { Text = markdown.Substring(currentIndex) });
+            }
+
+            label.FormattedText = formattedString;
+        }
+
+        /* Closes the picker's own dropdown list if it is open; true if it was. WinUI and Avalonia only */
+        public static bool ClosePickerDropDown(Picker picker)
+        {
+#if GNH_AVALONIA
+            Avalonia.Controls.ComboBox comboBox = picker?.Handler?.PlatformView as Avalonia.Controls.ComboBox;
+            if (comboBox == null || !comboBox.IsDropDownOpen)
+                return false;
+            comboBox.IsDropDownOpen = false;
+            return true;
+#elif WINDOWS
+            Microsoft.UI.Xaml.Controls.ComboBox comboBox = picker?.Handler?.PlatformView as Microsoft.UI.Xaml.Controls.ComboBox;
+            if (comboBox == null || !comboBox.IsDropDownOpen)
+                return false;
+            comboBox.IsDropDownOpen = false;
+            return true;
+#else
+            return false;
+#endif
+        }
+
         public static void SetPageTheme(Page page, bool isDarkTheme)
         {
 #if WINDOWS
@@ -1529,36 +1821,154 @@ namespace GnollHackX
             {
                 page.HandlerChanged += (sender, e) =>
                 {
-                    if (sender != null && sender is Page)
+                    if (sender is Page senderPage)
                     {
-                        SetPageTheme((Page)sender, isDarkTheme);
-                        if (!(page is MainPage))
-                        {
-                            Microsoft.UI.Xaml.Controls.Panel p = page?.Handler?.PlatformView as Microsoft.UI.Xaml.Controls.Panel;
-                            if (p != null)
-                            {
-                                p.Transitions = new Microsoft.UI.Xaml.Media.Animation.TransitionCollection()
-                                {
-                                    new Microsoft.UI.Xaml.Media.Animation.EntranceThemeTransition()
-                                };
-                            }
-                        }
+                        SetPageThemeAndTransitions(senderPage, isDarkTheme);
                     }
                 };
             }
 #endif
         }
 
+        public static void SetPageThemeAndTransitions(Page page, bool isDarkTheme)
+        {
+            if (page != null)
+            {
+                SetPageTheme(page, isDarkTheme);
+#if WINDOWS
+                if (!(page is MainPage))
+                {
+                    Microsoft.UI.Xaml.Controls.Panel p = page?.Handler?.PlatformView as Microsoft.UI.Xaml.Controls.Panel;
+                    if (p != null)
+                    {
+                        p.Transitions = new Microsoft.UI.Xaml.Media.Animation.TransitionCollection()
+                        {
+                            new Microsoft.UI.Xaml.Media.Animation.EntranceThemeTransition()
+                        };
+                    }
+                }
+#endif
+            }
+        }
+
         public static void SetViewCursorOnHandler(View layout, GameCursorType cursorType)
         {
-#if WINDOWS
+#if WINDOWS || GNH_AVALONIA
             if (layout != null)
             {
                 layout.HandlerChanged += (sender, e) =>
                 {
-                    UIUtils.ChangeElementCursor(layout, cursorType);
+                    ChangeElementCursor(layout, cursorType);
                 };
             }
+#endif
+        }
+
+#if WINDOWS
+        private static readonly Microsoft.UI.Xaml.Media.SolidColorBrush _toolTipBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 255, 255));
+        private static readonly Microsoft.UI.Xaml.Media.SolidColorBrush _toolTipBackgroundBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(0xE0, 0x2A, 0x2A, 0x2A));
+        private static readonly Microsoft.UI.Xaml.Media.SolidColorBrush _toolTipBorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x00, 0x00, 0x00));
+        private static Microsoft.UI.Xaml.Media.FontFamily _toolTipFont = null;
+        //private Microsoft.UI.Xaml.Media.FontFamily _toolTipFont = new Microsoft.UI.Xaml.Media.FontFamily("ms-appx:///Assets/Immortal-Regular.ttf#ImmortalDiablo");
+        public static void SetStyledToolTip(View element, string text, Microsoft.UI.Xaml.Media.SolidColorBrush foreground)
+        {
+            element.HandlerChanged += (s, e) =>
+            {
+                if (element.Handler?.PlatformView is Microsoft.UI.Xaml.FrameworkElement nativeView)
+                {
+                    if (_toolTipFont == null)
+                        _toolTipFont = new Microsoft.UI.Xaml.Media.FontFamily("ms-appx:///Assets/uwch.ttf#Underwood Champion");
+                    var textBlock = new Microsoft.UI.Xaml.Controls.TextBlock
+                    {
+                        Text = text,
+                        TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
+                        Foreground = foreground,
+                        FontFamily = _toolTipFont,
+                        FontSize = 15
+                    };
+                    var toolTip = new Microsoft.UI.Xaml.Controls.ToolTip
+                    {
+                        Content = textBlock,
+                        Background = _toolTipBackgroundBrush,
+                        BorderBrush = _toolTipBorderBrush,
+                        BorderThickness = new Microsoft.UI.Xaml.Thickness(1),
+                        Padding = new Microsoft.UI.Xaml.Thickness(12)
+                    };
+                    Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(nativeView, toolTip);
+                }
+            };
+        }
+#elif GNH_AVALONIA
+        /* Immutable brushes, since these statics may be initialized off the UI thread */
+        private static readonly Avalonia.Media.IBrush _toolTipBrush = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromArgb(255, 255, 255, 255));
+        private static readonly Avalonia.Media.IBrush _toolTipBackgroundBrush = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromArgb(0xE0, 0x2A, 0x2A, 0x2A));
+        private static readonly Avalonia.Media.IBrush _toolTipBorderBrush = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Avalonia.Media.Color.FromArgb(0xFF, 0x00, 0x00, 0x00));
+        private static Avalonia.Media.FontFamily _toolTipFont = null;
+        public static void SetStyledToolTip(View element, string text, Avalonia.Media.IBrush foreground)
+        {
+            element.HandlerChanged += (s, e) =>
+            {
+                if (element.Handler?.PlatformView is Avalonia.Controls.Control nativeView)
+                {
+                    /* Resolved through ACM's font manager, as for a MAUI FontFamily of "Underwood" */
+                    if (_toolTipFont == null && element.Handler.MauiContext?.Services?.GetService(typeof(Microsoft.Maui.IFontManager)) is Microsoft.Maui.IFontManager fontManager)
+                        _toolTipFont = Avalonia.Controls.Maui.FontManagerExtensions.GetFontFamily(fontManager, Microsoft.Maui.Font.OfSize("Underwood", 15));
+                    var textBlock = new Avalonia.Controls.TextBlock
+                    {
+                        Text = text,
+                        TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                        Foreground = foreground,
+                        FontSize = 15
+                    };
+                    if (_toolTipFont != null)
+                        textBlock.FontFamily = _toolTipFont;
+                    var toolTip = new Avalonia.Controls.ToolTip
+                    {
+                        Content = textBlock,
+                        Background = _toolTipBackgroundBrush,
+                        BorderBrush = _toolTipBorderBrush,
+                        BorderThickness = new Avalonia.Thickness(1),
+                        Padding = new Avalonia.Thickness(12)
+                    };
+                    Avalonia.Point? lastPointer = null;
+                    nativeView.AddHandler(Avalonia.Input.InputElement.PointerMovedEvent, (object sender, Avalonia.Input.PointerEventArgs pe) =>
+                    {
+                        lastPointer = pe.GetPosition(nativeView);
+                    }, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
+                    Avalonia.Controls.ToolTip.SetPlacement(nativeView, Avalonia.Controls.PlacementMode.Custom);
+                    Avalonia.Controls.ToolTip.SetCustomPopupPlacementCallback(nativeView, placement =>
+                    {
+                        PlaceToolTipAbovePointer(placement, nativeView, lastPointer);
+                    });
+                    Avalonia.Controls.ToolTip.SetTip(nativeView, toolTip);
+                }
+            };
+        }
+
+        /* Above the label at the pointer's x; where that does not fit, the vertical flip puts it 20 units below the
+           pointer, as Avalonia's pointer placement does */
+        private static void PlaceToolTipAbovePointer(Avalonia.Controls.Primitives.PopupPositioning.CustomPopupPlacement placement, Avalonia.Controls.Control target, Avalonia.Point? pointer)
+        {
+            const double pointerOffset = 20.0;
+            Avalonia.Rect targetRect = placement.AnchorRectangle;
+            Avalonia.Size targetSize = target.Bounds.Size;
+            double scaleX = targetSize.Width > 0 ? targetRect.Width / targetSize.Width : 1.0;
+            double scaleY = targetSize.Height > 0 ? targetRect.Height / targetSize.Height : 1.0;
+            Avalonia.Point localPointer = pointer ?? new Avalonia.Point(0, targetSize.Height);
+            double x = targetRect.X + localPointer.X * scaleX;
+            double top = targetRect.Top;
+            double bottom = Math.Max(top, targetRect.Y + (localPointer.Y + pointerOffset) * scaleY);
+            placement.AnchorRectangle = new Avalonia.Rect(x, top, 1, bottom - top);
+            placement.Anchor = Avalonia.Controls.Primitives.PopupPositioning.PopupAnchor.TopLeft;
+            placement.Gravity = Avalonia.Controls.Primitives.PopupPositioning.PopupGravity.TopRight;
+            placement.Offset = default(Avalonia.Point);
+        }
+#endif
+
+        public static void SetStyledToolTip(View element, string text)
+        {
+#if WINDOWS || GNH_AVALONIA
+            SetStyledToolTip(element, text, _toolTipBrush);
 #endif
         }
 
@@ -1632,6 +2042,114 @@ namespace GnollHackX
                     break;
             }
         }
+
+        /// <summary>
+        /// Checks whether the given URL points to a local or private network address.
+        /// Used to determine whether SSL certificate validation should be bypassed
+        /// (for development/testing with self-signed certificates).
+        /// </summary>
+        public static bool IsLocalUrl(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+                return false;
+
+            try
+            {
+                Uri uri = new Uri(url);
+                string host = uri.Host;
+
+                if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                if (string.Equals(host, "::1", StringComparison.Ordinal))
+                    return true;
+
+                if (IPAddress.TryParse(host, out IPAddress ip))
+                {
+                    /* 127.0.0.0/8 */
+                    byte[] bytes = ip.GetAddressBytes();
+                    if (bytes.Length == 4)
+                    {
+                        if (bytes[0] == 127)
+                            return true;
+                        /* 10.0.0.0/8 */
+                        if (bytes[0] == 10)
+                            return true;
+                        /* 172.16.0.0/12 */
+                        if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+                            return true;
+                        /* 192.168.0.0/16 */
+                        if (bytes[0] == 192 && bytes[1] == 168)
+                            return true;
+                    }
+                }
+
+                return false;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+#if DEBUG
+        /* These two helpers can disable TLS certificate validation, so they are compiled
+           into DEBUG builds only. Their sole caller -- the local Overseer development
+           address in OverseerPage -- is DEBUG-only as well, and a release binary has no
+           business carrying a certificate-validation bypass one call away from a request
+           that sends the player's password. IsLocalUrl above stays outside the guard: the
+           Android and iOS web view clients call it in release builds. */
+
+        /// <summary>
+        /// Creates an HttpClientHandler that bypasses SSL certificate validation
+        /// for local/private URLs. Returns null for production URLs.
+        /// </summary>
+        public static HttpClientHandler CreateHttpClientHandlerForUrl(string url)
+        {
+            if (!IsLocalUrl(url))
+                return null;
+
+            return new HttpClientHandler
+            {
+                ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => true
+            };
+        }
+
+        /// <summary>
+        /// Creates an HttpClient appropriate for the given URL.
+        /// For local/private URLs, SSL certificate validation is bypassed.
+        /// </summary>
+        public static HttpClient CreateHttpClientForUrl(string url, TimeSpan timeout)
+        {
+            HttpClientHandler handler = CreateHttpClientHandlerForUrl(url);
+            HttpClient client;
+            if (handler != null)
+                client = new HttpClient(handler, disposeHandler: true);
+            else
+                client = new HttpClient();
+
+            client.Timeout = timeout;
+            return client;
+        }
+#endif
+
+
+        public static void CleanUp()
+        {
+            try
+            {
+                GHSkiaFontPaint ghsfp = _statusBarMeasurePaint;
+                if (ghsfp != null)
+                {
+                    _statusBarMeasurePaint = null;
+                    ghsfp.Dispose();
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex.Message);
+            }
+        }
     }
 
     public class TouchEntry
@@ -1660,25 +2178,22 @@ namespace GnollHackX
         public float Duration;
         public DateTime TimeStamp;
 
-        public TouchSpeedRecord()
-        {
-
-        }
         public TouchSpeedRecord(float distance, float duration, DateTime time)
         {
-            Distance = distance;
-            Duration = duration;
+            Distance = float.IsNaN(distance) || float.IsInfinity(distance) ? 0.0f : distance;
+            Duration = float.IsNaN(duration) || float.IsInfinity(duration) ? 0.0f : duration;
             TimeStamp = time;
         }
     }
 
-#if WINDOWS
+#if WINDOWS || WINDOWS_AVALONIA
 
     public static class DisplaySettingsHelper
     {
         private const int ENUM_CURRENT_SETTINGS = -1;
         private const int CDS_UPDATEREGISTRY = 0x01;
         private const int CDS_TEST = 0x02;
+        private const int CDS_FULLSCREEN = 0x04;
         private const int DISP_CHANGE_SUCCESSFUL = 0;
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
@@ -1763,7 +2278,12 @@ namespace GnollHackX
             dm.dmDisplayFrequency = refreshRate;
             dm.dmFields = 0x00080000 | 0x00100000 | 0x400000; // DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY
 
+#if WINDOWS_AVALONIA
+            /* A temporary mode, which Windows reverts when the process ends */
+            int result = ChangeDisplaySettings(ref dm, CDS_FULLSCREEN);
+#else
             int result = ChangeDisplaySettings(ref dm, CDS_UPDATEREGISTRY);
+#endif
             if (result == DISP_CHANGE_SUCCESSFUL)
             {
                 GHApp.CurrentScreenResolution = GetScreenResolution("Current", dm);
@@ -1832,7 +2352,9 @@ namespace GnollHackX
         }
 
     }
+#endif
 
+#if WINDOWS
     public static class WindowFocusHelper
     {
         [DllImport("user32.dll")]
@@ -1848,6 +2370,32 @@ namespace GnollHackX
             var foregroundHwnd = GetForegroundWindow();
 
             return hwnd == foregroundHwnd;
+        }
+
+        [DllImport("user32.dll")]
+        static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        private static readonly uint _currentProcessId = (uint)Environment.ProcessId;
+
+        /* True when the foreground window, including this app's own popups and dialogs, belongs to this process */
+        public static bool IsOwnProcessForeground()
+        {
+            IntPtr foregroundHwnd = GetForegroundWindow();
+            if (foregroundHwnd == IntPtr.Zero)
+                return false;
+            GetWindowThreadProcessId(foregroundHwnd, out uint processId);
+            return processId == _currentProcessId;
+        }
+
+        public static string DescribeForeground(Microsoft.UI.Xaml.Window nativeWindow)
+        {
+            IntPtr foregroundHwnd = GetForegroundWindow();
+            if (foregroundHwnd == IntPtr.Zero)
+                return "none";
+            if (nativeWindow != null && foregroundHwnd == WindowNative.GetWindowHandle(nativeWindow))
+                return "main window";
+            GetWindowThreadProcessId(foregroundHwnd, out uint processId);
+            return processId == _currentProcessId ? "own process" : "other process";
         }
     }
 #endif

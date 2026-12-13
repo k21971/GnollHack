@@ -355,26 +355,26 @@ struct material_definition {
     enum material_phase phase;
     enum hit_surface_types hit_surface_mapping;
     enum floor_surface_types floor_surface_mapping;
-    Bitfield(flammable, 1);
-    Bitfield(rustprone, 1);
-    Bitfield(corrodeable, 1);
-    Bitfield(rottable, 1);
+    uchar flammable;
+    uchar rustprone;
+    uchar corrodeable;
+    uchar rottable;
 
-    Bitfield(melts_in_fire, 1);        /* Solids melt, liquids boil */
-    Bitfield(death_enchantable, 1);
-    Bitfield(flimsy, 1);
-    Bitfield(metallic, 1);
-    Bitfield(mineral, 1);
+    uchar melts_in_fire;        /* Solids melt, liquids boil */
+    uchar death_enchantable;
+    uchar flimsy;
+    uchar metallic;
+    uchar mineral;
 
-    Bitfield(gemstone, 1);
-    Bitfield(organic, 1);
-    Bitfield(edible, 1);
-    Bitfield(slurpable, 1);
+    uchar gemstone;
+    uchar organic;
+    uchar edible;
+    uchar slurpable;
 
-    Bitfield(fragile, 1);
-    Bitfield(destroyed_in_lava, 1);
-    Bitfield(wishable, 1);
-    Bitfield(scratchable, 1);
+    uchar fragile;
+    uchar destroyed_in_lava;
+    uchar wishable;
+    uchar scratchable;
 
     const char* foodword;
     const char* streakword;
@@ -422,9 +422,9 @@ struct objclass {
     char *oc_uname;                 /* called by user */
     uchar oc_name_known;     /* discovered */
     uchar oc_merge;          /* merge otherwise equal objects */
-    uchar oc_uses_known;     /* obj->known affects full description;
-                                       otherwise, obj->dknown and obj->bknown
-                                       tell all, and obj->known should always
+    uchar oc_uses_known;     /* is_obj_known(obj) affects full description;
+                                       otherwise, is_obj_dknown(obj) and is_obj_bknown(obj)
+                                       tell all, and is_obj_known(obj) should always
                                        be set for proper merging behavior. */
     uchar oc_pre_discovered; /* Already known at start of game;
                                        won't be listed as a discovery. */
@@ -853,7 +853,7 @@ struct objclass {
     int oc_critical_strike_percentage;    /* percentage to be used with A1_CRITICAL_STRIKE; can be used for other purposes for a S1_ flag, too */
 #define oc_effect_probability oc_critical_strike_percentage /* comestibles: probability of edible effect taking place */
     uchar oc_multigen_type;                 /* class number multi multigen_type */
-    enum object_soundset_types oc_soundset;
+    int32_t /* enum object_soundset_types */ oc_soundset;
 
 /* oc_dir_subtypes for spells */
 #define RAY_WND_MAGIC_MISSILE 0 
@@ -1111,6 +1111,11 @@ struct objclass {
 #define O6_ALWAYS_FULL_INK_COST        0x00000008UL
 #define O6_THROWING_REQUIRES_STR_18_00 0x00000010UL
 #define O6_SEX_CHANGE_AND_DISINTEGRATE 0x00000020UL
+#define O6_BELT_OF_GIANT_STRENGTH      0x00000040UL
+#define O6_SPECIAL_WISHING_CHANCE      0x00000080UL
+#define O6_EFFECT_IS_POLYMORPH         0x00000100UL
+#define O6_MODRON_ITEM                 0x00000200UL
+#define O6_EFFECT_DURATION_DOES_NOT_STACK 0x00000400UL /* Each use is a separate effect; no maximum duration */
 
 
 /* flag values for CONFERS_POWERS_TO_SPECIFIED_CHARACTERS_ONLY in nonspell_oc7 */
@@ -1190,7 +1195,7 @@ struct objdescr {
     const char *oc_name;                /* actual name */
     const char *oc_descr;               /* description when name unknown */
     const char* oc_content_name;        /* true description of contents (jars) */
-    const char* oc_content_description; /* unknown description of contents (spellbooks, jars) */
+    const char* oc_content_description; /* unknown description of contents (jars); short description (spells) */
     const char* oc_item_description;    /* description of the item */
     int oc_tile_floor_height;           /* (scaled) height of the item tile in pixels when it appears on the floor */
     uint64_t oc_descr_flags;

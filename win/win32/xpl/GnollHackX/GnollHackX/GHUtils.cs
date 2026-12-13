@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -46,30 +46,24 @@ namespace GnollHackX
             return !IsMeta(c) ? c : (c & ~0x80);
         }
 
-        private static StringBuilder _stringBuilder = new StringBuilder(50);
+        /* Called from both the UI thread and the game thread, so it must not share a buffer between calls */
+        private static string GetShortcutPrefix(bool btnCtrl, bool btnMeta)
+        {
+            if (btnMeta)
+                return btnCtrl ? "Alt+Ctrl+" : "Alt+";
+            return btnCtrl ? "Ctrl+" : "";
+        }
         public static string ConstructShortcutText(char btnLetter, bool btnCtrl, bool btnMeta)
         {
             if (btnLetter == (char)0)
                 return GHApp.IsiOS ? " " : "";
-            _stringBuilder.Clear();
-            if (btnMeta)
-                _stringBuilder.Append("Alt+");
-            if (btnCtrl)
-                _stringBuilder.Append("Ctrl+");
-            _stringBuilder.Append(btnLetter);
-            return _stringBuilder.ToString();
+            return GetShortcutPrefix(btnCtrl, btnMeta) + btnLetter.ToString();
         }
         public static string ConstructShortcutText(string btnLetterString, bool btnCtrl, bool btnMeta)
         {
             if (string.IsNullOrEmpty(btnLetterString))
                 return GHApp.IsiOS ? " " : "";
-            _stringBuilder.Clear();
-            if (btnMeta)
-                _stringBuilder.Append("Alt+");
-            if (btnCtrl)
-                _stringBuilder.Append("Ctrl+");
-            _stringBuilder.Append(btnLetterString);
-            return _stringBuilder.ToString();
+            return GetShortcutPrefix(btnCtrl, btnMeta) + btnLetterString;
         }
 
         public static string ConstructShortcutText(int command)
@@ -104,6 +98,12 @@ namespace GnollHackX
                 return false;
 
             return true;
+        }
+
+        /* Milliseconds between the displayed steps of the run or travel that printed these flags; 0 when not running */
+        public static int GetRunStepIntervalMs(ulong monster_flags)
+        {
+            return (int)((monster_flags & (ulong)LayerMonsterFlags.LMFLAGS_RUN_STEP_INTERVAL_MASK) >> GHConstants.RunStepIntervalShift);
         }
 
         //public static string GetIndentationString(string usedtext, int usedattributes)
@@ -193,6 +193,9 @@ namespace GnollHackX
                     case (int)MenuItemAttributes.IndentPeriod:
                         cstr = ".";
                         break;
+                    case (int)MenuItemAttributes.IndentPlus:
+                        cstr = "+";
+                        break;
                     case (int)MenuItemAttributes.IndentDash:
                         cstr = "-";
                         break;
@@ -239,6 +242,16 @@ namespace GnollHackX
             return;
         }
 
+        /* Engine text is UTF-8; GHConstants.GHStringMarshallingType says the same for delegate parameters */
+        public static string PtrToEngineString(IntPtr ptr)
+        {
+#if GNH_MAUI
+            return Marshal.PtrToStringUTF8(ptr);
+#else
+            return Marshal.PtrToStringAnsi(ptr);
+#endif
+        }
+
         public static List<string> GetAllStringsFromZeroTerminatedArray(IntPtr ptr)
         {
             return GetAllStringsFromZeroTerminatedArray(ptr, 0);
@@ -255,7 +268,7 @@ namespace GnollHackX
                 {
                     if (maxsize > 0 && cnt >= maxsize)
                         break;
-                    list.Add(Marshal.PtrToStringAnsi(strPtr));
+                    list.Add(PtrToEngineString(strPtr));
                     ptr = new IntPtr(ptr.ToInt64() + IntPtr.Size);
                     cnt++;
                 }
@@ -273,12 +286,27 @@ namespace GnollHackX
                     IntPtr strPtr = (IntPtr)Marshal.PtrToStructure(ptr, typeof(IntPtr));
                     if (strPtr != IntPtr.Zero)
                     {
-                        list.Add(Marshal.PtrToStringAnsi(strPtr));
+                        list.Add(PtrToEngineString(strPtr));
                     }
                     ptr = new IntPtr(ptr.ToInt64() + IntPtr.Size);
                 }
             }
             return list;
+        }
+
+        /// <summary>
+        /// Renders a secret safe to write to a log or the debug output, revealing only
+        /// whether it is set and how long it is.
+        /// </summary>
+        /// <param name="secret">The secret to mask. Never appears in the result.</param>
+        /// <returns>A placeholder describing the secret without disclosing it.</returns>
+        public static string MaskSecret(string secret)
+        {
+            if (secret == null)
+                return "(null)";
+            if (secret.Length == 0)
+                return "(empty)";
+            return "***(len=" + secret.Length + ")";
         }
 
         public static string EncryptString(string key, string plainText)

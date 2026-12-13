@@ -1,11 +1,12 @@
-﻿using GnollHackX;
+using GnollHackX;
+using GnollHackX.Performance;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-#if !(__ANDROID__ || __IOS__ || WINDOWS)
+#if !(__ANDROID__ || __IOS__ || WINDOWS || GNH_AVALONIA)
 namespace GnollHackM
 {
     public class PlatformService : IPlatformService
@@ -72,6 +73,11 @@ namespace GnollHackM
             throw new NotImplementedException();
         }
 
+        public GHPreviousProcessExit GetPreviousProcessExit()
+        {
+            throw new NotImplementedException();
+        }
+
         public ulong GetDeviceTotalDiskSpaceInBytes()
         {
             throw new NotImplementedException();
@@ -103,6 +109,11 @@ namespace GnollHackM
         }
 
         public void InitializePlatform()
+        {
+            throw new NotImplementedException();
+        }
+
+        public void EnsureWindowFocus()
         {
             throw new NotImplementedException();
         }
@@ -139,7 +150,11 @@ namespace GnollHackM
         public void HideKeyboard()
         {
             throw new NotImplementedException();
-        }    
+        }
+        public void SetAdjustResize(bool adjustResize)
+        {
+
+        }
         public void HideOsNavigationBar()
         {
             throw new NotImplementedException();
@@ -155,6 +170,26 @@ namespace GnollHackM
         public bool GetKeyboardConnected()
         {
             return false;
+        }
+        public GHThermalReading GetThermalReading()
+        {
+            return GHThermalProbe.Unknown;
+        }
+        public bool SetSustainedPerformanceMode(bool enabled)
+        {
+            return false;
+        }
+        public bool TryGetSystemLoadSample(ref GHSystemLoadSample sample)
+        {
+            return false;
+        }
+        public bool TryCollectProcessInterval(bool begin, List<GHProcessLoad> rows, out float otherGpuPct)
+        {
+            otherGpuPct = float.NaN;
+            return false;
+        }
+        public void AddEnvironmentFingerprint(Dictionary<string, string> fingerprint, bool refresh)
+        {
         }
     }
 }

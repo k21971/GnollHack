@@ -17,50 +17,55 @@
 
 #ifdef MFLOPPY
 int64_t bytes_counted;
-STATIC_VAR int count_only;
+static int count_only;
 #endif
 
 #ifdef MICRO
 int dotcnt, dotrow; /* also used in restore */
 #endif
 
-STATIC_DCL boolean FDECL(precheck_save_file_tracking, (const char*));
-
-STATIC_DCL void FDECL(savelevchn, (int, int));
-STATIC_DCL void FDECL(savedamage, (int, int));
-STATIC_DCL void FDECL(saveobj, (int, struct obj *));
-STATIC_DCL void FDECL(saveobjchn, (int, struct obj *, int));
-STATIC_DCL void FDECL(savemon, (int, struct monst *));
-STATIC_DCL void FDECL(savemonchn, (int, struct monst *, int));
-STATIC_DCL void FDECL(savetrapchn, (int, struct trap *, int));
-STATIC_DCL void FDECL(savegamestate, (int, int, int64_t));
-STATIC_DCL void FDECL(save_msghistory, (int, int));
-STATIC_DCL void FDECL(save_gamelog, (int, int));
-#ifdef MFLOPPY
-STATIC_DCL void FDECL(savelev0, (int, XCHAR_P, int));
-STATIC_DCL boolean NDECL(swapout_oldest);
-STATIC_DCL void FDECL(copyfile, (char *, char *));
-#endif /* MFLOPPY */
-STATIC_DCL void FDECL(savelevl, (int fd, BOOLEAN_P));
-STATIC_DCL void FDECL(def_bufon, (int));
-STATIC_DCL void FDECL(def_bufoff, (int));
-STATIC_DCL void FDECL(def_bflush, (int));
-STATIC_DCL void FDECL(def_bwrite, (int, genericptr_t, size_t));
-#ifdef ZEROCOMP
-STATIC_DCL void FDECL(zerocomp_bufon, (int));
-STATIC_DCL void FDECL(zerocomp_bufoff, (int));
-STATIC_DCL void FDECL(zerocomp_bflush, (int));
-STATIC_DCL void FDECL(zerocomp_bwrite, (int, genericptr_t, size_t));
-STATIC_DCL void FDECL(zerocomp_bputc, (int));
+static boolean precheck_save_file_tracking(const char*);
+#ifdef GNH_MOBILE
+static void offer_unsaveable_game_choices(void);
+static void restore_backup_after_failed_save(void);
 #endif
 
-STATIC_VAR struct save_procs {
+static void savelevchn(int, int);
+static void savedamage(int, int);
+static void saveobj(int, struct obj *);
+static void saveobjchn(int, struct obj *, int);
+static void savemon(int, struct monst *);
+static void savemonchn(int, struct monst *, int);
+static void savetrapchn(int, struct trap *, int);
+static void savegamestate(int, int, int64_t);
+static void save_msghistory(int, int);
+static void save_gamelog(int, int);
+static void check_steed_on_level(const char *);
+#ifdef MFLOPPY
+static void savelev0(int, xchar, int);
+static boolean swapout_oldest(void);
+static void copyfile(char *, char *);
+#endif /* MFLOPPY */
+static void savelevl(int fd, boolean);
+static void def_bufon(int);
+static void def_bufoff(int);
+static void def_bflush(int);
+static void def_bwrite(int, genericptr_t, size_t);
+#ifdef ZEROCOMP
+static void zerocomp_bufon(int);
+static void zerocomp_bufoff(int);
+static void zerocomp_bflush(int);
+static void zerocomp_bwrite(int, genericptr_t, size_t);
+static void zerocomp_bputc(int);
+#endif
+
+static struct save_procs {
     const char *name;
-    void FDECL((*save_bufon), (int));
-    void FDECL((*save_bufoff), (int));
-    void FDECL((*save_bflush), (int));
-    void FDECL((*save_bwrite), (int, genericptr_t, size_t));
-    void FDECL((*save_bclose), (int));
+    void (*save_bufon)(int);
+    void (*save_bufoff)(int);
+    void (*save_bflush)(int);
+    void (*save_bwrite)(int, genericptr_t, size_t);
+    void (*save_bclose)(int);
 } saveprocs = {
 #if !defined(ZEROCOMP) || (defined(COMPRESS) || defined(ZLIB_COMP))
     "externalcomp", def_bufon, def_bufoff, def_bflush, def_bwrite, def_bclose,
@@ -77,13 +82,16 @@ STATIC_VAR struct save_procs {
 #endif
 
 /* need to preserve these during save to avoid accessing freed memory */
-STATIC_VAR unsigned ustuck_id = 0, usteed_id = 0;
+static unsigned ustuck_id = 0, usteed_id = 0;
+/* one report per game; a steed that is off the level stays off it at every later save */
+static boolean steed_off_level_reported = FALSE;
+static boolean save_precheck_failed = FALSE; /* the last dosave0() was refused by its precheck */
 boolean saving = FALSE;
 boolean check_pointing = FALSE;
 boolean ignore_onsleep_autosave = FALSE;
 
 int
-dosave()
+dosave(void)
 {
     if (iflags.debug_fuzzer)
         return 0;
@@ -147,26 +155,133 @@ dosave()
             nh_terminate(EXIT_SUCCESS);
         }
         else
+        {
+#ifdef GNH_MOBILE
+            if (save_precheck_failed)
+                offer_unsaveable_game_choices(); /* returns only if the player keeps playing */
+#endif
             (void) doredraw();
+        }
     }
     return 0;
 }
 
+#ifdef GNH_MOBILE
+/* After the precheck has refused to save, offers the ways out of a game that can be neither
+   saved nor closed: quitting, or, outside tournament mode, continuing later from the backup as
+   a non-scoring game. Each is confirmed; returns if the player keeps playing. */
+static void
+offer_unsaveable_game_choices(void)
+{
+    boolean can_restore;
+    char ans;
+
+    /* Only classic and modern games lack a save file here; casual, wizard and explore keep theirs */
+    can_restore = !TournamentMode && !check_existing_save_file() && check_has_backup_savefile();
+    if (can_restore)
+        ans = yn_function_core(YN_STYLE_GENERAL, ATR_NONE, CLR_MSG_NEGATIVE, NO_GLYPH, "Cannot Save",
+                               "Some of this game's level files are missing, so it cannot be saved. "
+                               "You can keep playing, quit, or continue later from the backup made "
+                               "when you last loaded the game, as a non-scoring game.",
+                               "nqr", 'n', "Keep Playing\nQuit\nRestore Backup", (const char *) 0, 0UL);
+    else
+        ans = yn_function_core(YN_STYLE_GENERAL, ATR_NONE, CLR_MSG_NEGATIVE, NO_GLYPH, "Cannot Save",
+                               "Some of this game's level files are missing, so it cannot be saved. "
+                               "You can keep playing or quit.",
+                               "nq", 'n', "Keep Playing\nQuit", (const char *) 0, 0UL);
+
+    if (ans == 'q')
+    {
+        issue_breadcrumb("dosave: quit chosen after a failed save");
+        (void) done2(); /* asks "Confirm Quit"; returns if declined */
+    }
+    else if (ans == 'r')
+    {
+        restore_backup_after_failed_save();
+    }
+}
+
+/* Ends the session without saving and leaves the backup as an imported, non-scoring save, after
+   a confirmation. Returns if the player declines or the backup cannot be moved. */
+static void
+restore_backup_after_failed_save(void)
+{
+    int res;
+
+    if (!paranoid_query_ex(ATR_NONE, CLR_MSG_NEGATIVE, ParanoidQuit, "Restore Backup",
+                           "This ends the session without saving. The game continues later from the "
+                           "backup made when you last loaded it, and it stays non-scoring for good. "
+                           "Continue?"))
+        return;
+
+    res = restore_backup_as_imported_savefile();
+    if (res != 0)
+    {
+        debugprint("dosave: backup restore failed (%d)", res);
+        pline("The backup could not be restored.");
+        return;
+    }
+    debugprint("dosave: backup restored as a non-scoring imported save");
+    issue_breadcrumb("dosave: backup restored as a non-scoring imported save");
+    clearlocks();
+    u.uhp = -1; /* universal game's over indicator */
+    exit_nhwindows((char *) 0);
+    nh_terminate(EXIT_SUCCESS);
+}
+#endif
+
 char saved_dgnlvl_name_buf[BUFSZ * 2] = "";
+
+/* report a u.usteed that is not on the level's monster chain; compares
+   pointers only, since such a steed may already have been freed */
+static void
+check_steed_on_level(const char *caller)
+{
+    struct monst *mtmp;
+    const char *where = "nowhere";
+
+    if (!u.usteed || program_state.panicking)
+        return;
+
+    for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
+    {
+        if (mtmp == u.usteed)
+            return;
+    }
+    for (mtmp = mydogs; mtmp; mtmp = mtmp->nmon)
+    {
+        if (mtmp == u.usteed)
+            where = "mydogs";
+    }
+    for (mtmp = migrating_mons; mtmp; mtmp = mtmp->nmon)
+    {
+        if (mtmp == u.usteed)
+            where = "migrating_mons";
+    }
+
+    debugprint("%s: usteed not on fmon (%s), uz=%d/%d, u=<%d,%d>, moves=%lld, chkpt=%d",
+               caller, where, (int) u.uz.dnum, (int) u.uz.dlevel, (int) u.ux, (int) u.uy,
+               (long long) moves, (int) check_pointing);
+    if (!steed_off_level_reported)
+    {
+        steed_off_level_reported = TRUE;
+        silent_impossible("Saving with a steed that is not on the level");
+    }
+}
 
 /* returns 1 if save successful */
 int
-dosave0(quietly)
-boolean quietly;
+dosave0(boolean quietly)
 {
     const char *fq_save;
-    register int fd, ofd;
+    int fd, ofd;
     xchar ltmp;
     d_level uz_save;
-    char whynot[BUFSZ];
+    char whynot[BUFSZ] = "";
     Strcpy(saved_dgnlvl_name_buf, "");
     debugprint("dosave0");
     issue_breadcrumb("Start dosave0");
+    save_precheck_failed = FALSE;
 
 #ifdef WHEREIS_FILE
     delete_whereis();
@@ -191,7 +306,7 @@ boolean quietly;
 
 #if !defined(ANDROID) && !defined(GNH_MOBILE)
 #if defined(UNIX) || defined(VMS)
-    sethanguphandler((void FDECL((*), (int))) SIG_IGN);
+    sethanguphandler((void (*)(int)) SIG_IGN);
 #endif
 #endif
 #ifndef NO_SIGNAL
@@ -227,6 +342,58 @@ boolean quietly;
 #endif
 
     HUP mark_synch(); /* flush any buffered screen output */
+
+    /* Every other level file is folded into the save after the in-core level
+       and game state have been released, so a file that cannot be opened at
+       that point leaves nothing to return to. Check them while the game is
+       still intact. */
+    {
+        xchar chklev;
+        xchar chkmax = maxledgerno();
+        int chkfd, n_missing = 0, first_missing = 0;
+        char missbuf[BUFSZ * 2] = "";
+
+        for (chklev = (xchar) 1; chklev <= chkmax; chklev++)
+        {
+            if (chklev == ledger_no(&u.uz))
+                continue;
+            if (!(level_info[chklev].flags & LFILE_EXISTS))
+                continue;
+            chkfd = open_levelfile(chklev, n_missing ? (char *) 0 : whynot);
+            if (chkfd >= 0)
+            {
+                (void) nhclose(chkfd);
+                continue;
+            }
+            if (!n_missing)
+                first_missing = (int) chklev;
+            if (strlen(missbuf) < sizeof missbuf - 8)
+                Sprintf(eos(missbuf), " %d", (int) chklev);
+            n_missing++;
+        }
+        if (n_missing)
+        {
+            char diagbuf[BUFSZ] = "";
+
+#ifdef GNH_MOBILE
+            Sprintf(diagbuf, "; level 0 %s, save %s, instance lock %s", describe_level0_file(),
+                    describe_savefile_recoveries(), describe_game_instance_lock());
+#endif
+            debugprint("dosave0 precheck: %s Missing:%s of max %d", whynot, missbuf, (int) chkmax);
+            HUP pline1(whynot);
+            if (quietly)
+                silent_nonfatal_error(
+                    "dosave0 precheck: %d level file(s) cannot be opened (first ledger %d, player on %d/%d)%s",
+                    n_missing, first_missing, (int) u.uz.dnum, (int) u.uz.dlevel, diagbuf);
+            else
+                nonfatal_error(
+                    "dosave0 precheck: %d level file(s) cannot be opened (first ledger %d, player on %d/%d)%s",
+                    n_missing, first_missing, (int) u.uz.dnum, (int) u.uz.dlevel, diagbuf);
+            save_precheck_failed = TRUE;
+            saving = FALSE;
+            return 0;
+        }
+    }
 
     fd = create_savefile();
     if (fd < 0) {
@@ -294,8 +461,15 @@ boolean quietly;
     store_savefileinfo(fd);
     store_plname_in_file(fd);
     store_save_game_stats_in_file(fd, time_stamp);
+    check_steed_on_level("dosave0");
     ustuck_id = (u.ustuck ? u.ustuck->m_id : 0);
     usteed_id = (u.usteed ? u.usteed->m_id : 0);
+    /* Guard for a spurious u.usteed location */
+    if (u.usteed)
+    {
+        u.usteed->mx = u.ux;
+        u.usteed->my = u.uy;
+    }
     savelev(fd, ledger_no(&u.uz), WRITE_SAVE | FREE_SAVE);
     savegamestate(fd, WRITE_SAVE | FREE_SAVE, time_stamp);
 
@@ -329,13 +503,29 @@ boolean quietly;
         }
         mark_synch();
 #endif
+        debugprint("dosave0: opening level %d", (int)ltmp);
         ofd = open_levelfile(ltmp, whynot);
-        if (ofd < 0) {
+        if (ofd < 0)
+        {
+            /* The in-core level and game state were released above, so there
+               is nothing to return to. whynot names the level and the errno;
+               on mobile open_levelfile has already appended the descriptor
+               limits to it if the failure was EMFILE. */
             HUP pline1(whynot);
-            (void) nhclose(fd);
+            /* fd was handed to fdopen() by def_bufon() via store_version()
+               above, so it belongs to bw_FILE. Closing it with a plain
+               close() is a fatal fdsan violation on Android; bclose()
+               routes it to fclose() instead. */
+            bclose(fd);
             (void) delete_savefile();
+#ifdef GNH_MOBILE
+            fatal_error("dosave0: %s (ledger %d of %d, player on %d/%d)",
+                        whynot, (int) ltmp, (int) maxnoofledgers,
+                        (int) uz_save.dnum, (int) uz_save.dlevel);
+#else
             HUP Strcpy(killer.name, whynot);
             HUP done(TRICKED);
+#endif
             saving = FALSE;
             return 0;
         }
@@ -352,7 +542,11 @@ boolean quietly;
     u.uz = uz_save;
 
     /* get rid of all the level files after all is done --jgm and JG */
-    for (ltmp = (xchar)1; ltmp <= maxnoofledgers; ltmp++) {
+    /* level 0 first: recover_savefile() rebuilds a save from it and whichever
+       level files remain, so it must not outlive any of them */
+    delete_levelfile(0);
+    for (ltmp = (xchar)1; ltmp <= maxnoofledgers; ltmp++)
+    {
         if (ltmp == ledger_no(&u.uz))
             continue;
         if (!(level_info[ltmp].flags & LFILE_EXISTS))
@@ -360,7 +554,7 @@ boolean quietly;
         delete_levelfile(ltmp);
     }
     delete_levelfile(ledger_no(&u.uz));
-    delete_levelfile(0);
+    set_levelfile_name(lock, 0);
 
     /* this should probably come sooner... */
     program_state.something_worth_saving = 0;
@@ -372,11 +566,10 @@ boolean quietly;
     return 1;
 }
 
-STATIC_OVL boolean
-precheck_save_file_tracking(fq_save)
-const char* fq_save;
+static boolean
+precheck_save_file_tracking(const char *fq_save)
 {
-    if (wizard || discover || CasualMode || iflags.save_file_secure || !iflags.save_file_tracking_supported)
+    if (wizard || discover || CasualMode || flags.non_scoring || iflags.save_file_secure || !iflags.save_file_tracking_supported)
         return TRUE;
 
     if (!flags.save_file_tracking_migrated) /* Migrate older versions; this should already be handled in restore, but here just in case */
@@ -403,11 +596,9 @@ const char* fq_save;
 }
 
 void 
-track_new_save_file(filename, time_stamp)
-const char* filename;
-int64_t time_stamp;
+track_new_save_file(const char *filename, int64_t time_stamp)
 {
-    if (wizard || discover || CasualMode || iflags.save_file_secure || !iflags.save_file_tracking_supported)
+    if (wizard || discover || CasualMode || flags.non_scoring || iflags.save_file_secure || !iflags.save_file_tracking_supported)
         return;
 
     if (iflags.save_file_tracking_needed && iflags.save_file_tracking_on && flags.save_file_tracking_value == SAVEFILETRACK_VALID)
@@ -425,9 +616,8 @@ int64_t time_stamp;
     }
 }
 
-STATIC_OVL void
-save_gamelog(fd, mode)
-int fd, mode;
+static void
+save_gamelog(int fd, int mode)
 {
     struct gamelog_line* tmp = gamelog, * tmp2;
     int slen;
@@ -455,10 +645,8 @@ int fd, mode;
         gamelog = 0;
 }
 
-STATIC_OVL void
-savegamestate(fd, mode, time_stamp)
-register int fd, mode;
-int64_t time_stamp;
+static void
+savegamestate(int fd, int mode, int64_t time_stamp)
 {
     uint64_t uid;
 
@@ -539,27 +727,30 @@ int64_t time_stamp;
 }
 
 boolean
-tricked_fileremoved(fd, whynot)
-int fd;
-char *whynot;
+tricked_fileremoved(int fd, char *whynot)
 {
     if (fd < 0) {
+#ifndef GNH_MOBILE
         program_state.in_tricked = 1;
         pline1(whynot);
         pline("Probably someone removed it.");
         Strcpy(killer.name, whynot);
         done(TRICKED);
         program_state.in_tricked = 0;
+#else
+        fatal_error("Cannot continue this game: %s Probably someone removed it.", whynot);
+#endif
         return TRUE;
     }
     return FALSE;
 }
 
-STATIC_VAR boolean havestate = TRUE;
+static boolean havestate = TRUE;
 
 #ifdef INSURANCE
-void
-savestateinlock()
+/* Writes level 0's temporary file; FALSE if there is none to move into place */
+static boolean
+write_state_to_level0_temp(void)
 {
     int fd, hpid;
     char whynot[BUFSZ];
@@ -575,61 +766,93 @@ savestateinlock()
      * noop pid rewriting will take place on the first "checkpoint" after
      * the game is started or restored, if checkpointing is off.
      */
-    if (flags.ins_chkpt || havestate) {
-        /* save the rest of the current game state in the lock file,
-         * following the original int pid, the current level number,
-         * and the current savefile name, which should not be subject
-         * to any internal compression schemes since they must be
-         * readable by an external utility
-         */
-        fd = open_levelfile(0, whynot);
-        if (tricked_fileremoved(fd, whynot))
-            return;
+    /* save the rest of the current game state in the lock file,
+     * following the original int pid, the current level number,
+     * and the current savefile name, which should not be subject
+     * to any internal compression schemes since they must be
+     * readable by an external utility
+     */
+    fd = open_levelfile(0, whynot);
+    if (tricked_fileremoved(fd, whynot))
+        return FALSE;
 
-        (void) read(fd, (genericptr_t) &hpid, (readLenType)sizeof(hpid));
-        if (hackpid != hpid) {
-            Sprintf(whynot, "Level #0 pid (%d) doesn't match ours (%d)!",
-                    hpid, hackpid);
-            pline1(whynot);
-            Strcpy(killer.name, whynot);
-            done(TRICKED);
-        }
-        (void) nhclose(fd);
-
-        fd = create_levelfile(0, whynot);
-        if (fd < 0) {
-            pline1(whynot);
-            Strcpy(killer.name, whynot);
-            done(TRICKED);
-            return;
-        }
-        (void) write(fd, (genericptr_t) &hackpid, sizeof(hackpid));
-        if (flags.ins_chkpt) {
-            int currlev = ledger_no(&u.uz);
-            int64_t time_stamp = (int64_t)getnow();
-
-            (void) write(fd, (genericptr_t) &currlev, sizeof(currlev));
-            save_savefile_name(fd);
-            store_version(fd);
-            store_savefileinfo(fd);
-            store_plname_in_file(fd);
-            store_save_game_stats_in_file(fd, time_stamp);
-            ustuck_id = (u.ustuck ? u.ustuck->m_id : 0);
-            usteed_id = (u.usteed ? u.usteed->m_id : 0);
-            savegamestate(fd, WRITE_SAVE, time_stamp);
-        }
-        bclose(fd);
+    IGNORE_RESULT read(fd, (genericptr_t) &hpid, (readLenType)sizeof(hpid));
+    if (hackpid != hpid)
+    {
+        Sprintf(whynot, "Level #0 pid (%d) doesn't match ours (%d)!",
+                hpid, hackpid);
+        pline1(whynot);
+#ifdef GNH_MOBILE
+        debugprint("savestateinlock: %s", whynot);
+        nonfatal_error("savestateinlock: level 0 belongs to another process");
+        (void)nhclose(fd);
+        return FALSE;
+#else
+        Strcpy(killer.name, whynot);
+        done(TRICKED);
+#endif
     }
-    havestate = flags.ins_chkpt;
+    (void) nhclose(fd);
+
+    fd = create_levelfile_temp(0, whynot);
+    if (fd < 0)
+    {
+        pline1(whynot);
+#ifdef GNH_MOBILE
+        nonfatal_error("savestateinlock: %s", whynot);
+        return FALSE;
+#else
+        Strcpy(killer.name, whynot);
+        done(TRICKED);
+        return FALSE;
+#endif
+    }
+    IGNORE_RESULT write(fd, (genericptr_t) &hackpid, sizeof(hackpid));
+    if (flags.ins_chkpt)
+    {
+        int currlev = ledger_no(&u.uz);
+        int64_t time_stamp = (int64_t)getnow();
+
+        IGNORE_RESULT write(fd, (genericptr_t) &currlev, sizeof(currlev));
+        save_savefile_name(fd);
+        store_version(fd);
+        store_savefileinfo(fd);
+        store_plname_in_file(fd);
+        store_save_game_stats_in_file(fd, time_stamp);
+        check_steed_on_level("savestateinlock");
+        ustuck_id = (u.ustuck ? u.ustuck->m_id : 0);
+        usteed_id = (u.usteed ? u.usteed->m_id : 0);
+        savegamestate(fd, WRITE_SAVE, time_stamp);
+    }
+    bclose(fd);
+    return TRUE;
+}
+
+/* Moves the current level's temporary file, if pending_ledger names one, and level 0's over their
+   files one right after the other. Level 0 stays as it was if the current level could not be stored,
+   because a checkpoint must not name a level whose latest state is not on disk. */
+void
+savestateinlock(int pending_ledger)
+{
+    boolean write_state = (boolean) (flags.ins_chkpt || havestate);
+    boolean written = write_state && write_state_to_level0_temp();
+
+    if (pending_ledger > 0 && !commit_levelfile_temp(pending_ledger))
+    {
+        if (written)
+            delete_levelfile_temp(0);
+        return;
+    }
+    if (written)
+        (void) commit_levelfile_temp(0);
+    if (written || !write_state)
+        havestate = flags.ins_chkpt;
 }
 #endif
 
 #ifdef MFLOPPY
 boolean
-savelev(fd, lev, mode)
-int fd;
-xchar lev;
-int mode;
+savelev(int fd, xchar lev, int mode)
 {
     if (mode & COUNT_SAVE) {
         bytes_counted = 0;
@@ -655,25 +878,16 @@ int mode;
     return TRUE;
 }
 
-STATIC_OVL void
-savelev0(fd, lev, mode)
+static void
+savelev0(int fd, xchar lev, int mode)
 #else
 void
-savelev(fd, lev, mode)
+savelev(int fd, xchar lev, int mode)
 #endif
-int fd;
-xchar lev;
-int mode;
 {
 #ifdef TOS
     short tlev;
 #endif
-
-    /* if we're tearing down the current level without saving anything
-       (which happens upon entrance to the endgame or after an aborted
-       restore attempt) then we don't want to do any actual I/O */
-    if (mode == FREE_SAVE)
-        goto skip_lots;
 
     /* purge any dead monsters (necessary if we're starting
        a panic save rather than a normal one, or sometimes
@@ -681,6 +895,12 @@ int mode;
        create statue trap then immediately level teleport) */
     if (iflags.purge_monsters)
         dmonsfree();
+
+    /* if we're tearing down the current level without saving anything
+       (which happens upon entrance to the endgame or after an aborted
+       restore attempt) then we don't want to do any actual I/O */
+    if (mode == FREE_SAVE)
+        goto skip_lots;
 
     if (fd < 0)
     {
@@ -757,10 +977,8 @@ skip_lots:
         bflush(fd);
 }
 
-STATIC_OVL void
-savelevl(fd, rlecomp)
-int fd;
-boolean rlecomp;
+static void
+savelevl(int fd, boolean rlecomp)
 {
 #ifdef RLECOMP
     struct rm *prm, *rgrm;
@@ -778,11 +996,11 @@ boolean rlecomp;
                 prm = &levl[x][y];
                 if (prm->glyph == rgrm->glyph && prm->typ == rgrm->typ
                     && prm->seenv == rgrm->seenv
-                    && prm->horizontal == rgrm->horizontal
-                    && prm->flags == rgrm->flags && prm->lit == rgrm->lit
-                    && prm->waslit == rgrm->waslit
-                    && prm->roomno == rgrm->roomno && prm->edge == rgrm->edge
-                    && prm->candig == rgrm->candig) {
+                    && is_levl_horizontal(prm) == is_levl_horizontal(rgrm)
+                    && prm->flags == rgrm->flags && is_levl_lit(prm) == is_levl_lit(rgrm)
+                    && is_levl_waslit(prm) == is_levl_waslit(rgrm)
+                    && prm->roomno == rgrm->roomno && is_levl_edge(prm) == is_levl_edge(rgrm)
+                    && is_levl_candig(prm) == is_levl_candig(rgrm)) {
                     match++;
                     if (match > 254) {
                         match = 254; /* undo this match */
@@ -815,8 +1033,7 @@ boolean rlecomp;
 
 /*ARGSUSED*/
 void
-bufon(fd)
-int fd;
+bufon(int fd)
 {
     (*saveprocs.save_bufon)(fd);
     return;
@@ -824,8 +1041,7 @@ int fd;
 
 /*ARGSUSED*/
 void
-bufoff(fd)
-int fd;
+bufoff(int fd)
 {
     (*saveprocs.save_bufoff)(fd);
     return;
@@ -833,38 +1049,32 @@ int fd;
 
 /* flush run and buffer */
 void
-bflush(fd)
-register int fd;
+bflush(int fd)
 {
     (*saveprocs.save_bflush)(fd);
     return;
 }
 
 void
-bwrite(fd, loc, num)
-int fd;
-genericptr_t loc;
-register size_t num;
+bwrite(int fd, genericptr_t loc, size_t num)
 {
     (*saveprocs.save_bwrite)(fd, loc, num);
     return;
 }
 
 void
-bclose(fd)
-int fd;
+bclose(int fd)
 {
     (*saveprocs.save_bclose)(fd);
     return;
 }
 
-STATIC_VAR int bw_fd = -1;
-STATIC_VAR FILE *bw_FILE = 0;
-STATIC_VAR boolean buffering = FALSE;
+static int bw_fd = -1;
+static FILE *bw_FILE = 0;
+static boolean buffering = FALSE;
 
-STATIC_OVL void
-def_bufon(fd)
-int fd;
+static void
+def_bufon(int fd)
 {
 #ifdef UNIX
     if (bw_fd != fd) {
@@ -884,17 +1094,15 @@ int fd;
     buffering = TRUE;
 }
 
-STATIC_OVL void
-def_bufoff(fd)
-int fd;
+static void
+def_bufoff(int fd)
 {
     def_bflush(fd);
     buffering = FALSE;
 }
 
-STATIC_OVL void
-def_bflush(fd)
-int fd;
+static void
+def_bflush(int fd)
 {
 #ifdef UNIX
     if (fd == bw_fd) {
@@ -905,11 +1113,8 @@ int fd;
     return;
 }
 
-STATIC_OVL void
-def_bwrite(fd, loc, num)
-register int fd;
-register genericptr_t loc;
-register size_t num;
+static void
+def_bwrite(int fd, genericptr_t loc, size_t num)
 {
     boolean failed;
 
@@ -947,8 +1152,7 @@ register size_t num;
 }
 
 void
-def_bclose(fd)
-int fd;
+def_bclose(int fd)
 {
     bufoff(fd);
 #ifdef UNIX
@@ -977,20 +1181,19 @@ int fd;
 #ifndef ZEROCOMP_BUFSIZ
 #define ZEROCOMP_BUFSIZ BUFSZ
 #endif
-STATIC_VAR NEARDATA unsigned char outbuf[ZEROCOMP_BUFSIZ];
-STATIC_VAR NEARDATA unsigned short outbufp = 0;
-STATIC_VAR NEARDATA short outrunlength = -1;
-STATIC_VAR NEARDATA int bwritefd;
-STATIC_VAR NEARDATA boolean compressing = FALSE;
+static NEARDATA unsigned char outbuf[ZEROCOMP_BUFSIZ];
+static NEARDATA unsigned short outbufp = 0;
+static NEARDATA short outrunlength = -1;
+static NEARDATA int bwritefd;
+static NEARDATA boolean compressing = FALSE;
 
 /*dbg()
 {
     HUP printf("outbufp %d outrunlength %d\n", outbufp,outrunlength);
 }*/
 
-STATIC_OVL void
-zerocomp_bputc(c)
-int c;
+static void
+zerocomp_bputc(int c)
 {
 #ifdef MFLOPPY
     bytes_counted++;
@@ -1005,18 +1208,16 @@ int c;
 }
 
 /*ARGSUSED*/
-void STATIC_OVL
-zerocomp_bufon(fd)
-int fd;
+static void
+zerocomp_bufon(int fd)
 {
     compressing = TRUE;
     return;
 }
 
 /*ARGSUSED*/
-STATIC_OVL void
-zerocomp_bufoff(fd)
-int fd;
+static void
+zerocomp_bufoff(int fd)
 {
     if (outbufp) {
         outbufp = 0;
@@ -1028,9 +1229,8 @@ int fd;
 }
 
 /* flush run and buffer */
-STATIC_OVL void
-zerocomp_bflush(fd)
-register int fd;
+static void
+zerocomp_bflush(int fd)
 {
     bwritefd = fd;
     if (outrunlength >= 0) { /* flush run */
@@ -1054,13 +1254,10 @@ register int fd;
     }
 }
 
-STATIC_OVL void
-zerocomp_bwrite(fd, loc, num)
-int fd;
-genericptr_t loc;
-register size_t num;
+static void
+zerocomp_bwrite(int fd, genericptr_t loc, size_t num)
 {
-    register unsigned char *bp = (unsigned char *) loc;
+    unsigned char *bp = (unsigned char *) loc;
 
     if (!compressing) {
 #ifdef MFLOPPY
@@ -1094,8 +1291,7 @@ register size_t num;
 }
 
 void
-zerocomp_bclose(fd)
-int fd;
+zerocomp_bclose(int fd)
 {
     zerocomp_bufoff(fd);
     (void) nhclose(fd);
@@ -1103,9 +1299,8 @@ int fd;
 }
 #endif /* ZEROCOMP */
 
-STATIC_OVL void
-savelevchn(fd, mode)
-register int fd, mode;
+static void
+savelevchn(int fd, int mode)
 {
     s_level *tmplev, *tmplev2;
     int cnt = 0;
@@ -1128,10 +1323,7 @@ register int fd, mode;
 
 /* used when saving a level and also when saving dungeon overview data */
 void
-savecemetery(fd, mode, cemeteryaddr)
-int fd;
-int mode;
-struct cemetery **cemeteryaddr;
+savecemetery(int fd, int mode, struct cemetery **cemeteryaddr)
 {
     struct cemetery *thisbones, *nextbones;
     int flag;
@@ -1151,11 +1343,10 @@ struct cemetery **cemeteryaddr;
         *cemeteryaddr = 0;
 }
 
-STATIC_OVL void
-savedamage(fd, mode)
-register int fd, mode;
+static void
+savedamage(int fd, int mode)
 {
-    register struct damage *damageptr, *tmp_dam;
+    struct damage *damageptr, *tmp_dam;
     unsigned int xl = 0;
 
     damageptr = level.damagelist;
@@ -1176,10 +1367,8 @@ register int fd, mode;
         level.damagelist = 0;
 }
 
-STATIC_OVL void
-saveobj(fd, otmp)
-int fd;
-struct obj *otmp;
+static void
+saveobj(int fd, struct obj *otmp)
 {
     size_t buflen, zerobuf = 0;
 
@@ -1235,12 +1424,10 @@ struct obj *otmp;
     }
 }
 
-STATIC_OVL void
-saveobjchn(fd, otmp, mode)
-register int fd, mode;
-register struct obj *otmp;
+static void
+saveobjchn(int fd, struct obj *otmp, int mode)
 {
-    register struct obj *otmp2;
+    struct obj *otmp2;
     //int minusone = -1;
     size_t zero = 0;
 
@@ -1274,8 +1461,8 @@ register struct obj *otmp;
             otmp->nobj = NULL;      /* nobj saved into otmp2 */
             otmp->cobj = NULL;      /* contents handled above */
             otmp->timed = 0;        /* not timed any more */
-            otmp->lamplit = 0;      /* caller handled lights */
-            otmp->makingsound = 0;  /* caller handled sounds */
+            set_obj_lamplit(otmp, 0);      /* caller handled lights */
+            set_obj_makingsound(otmp, 0);  /* caller handled sounds */
             dealloc_obj(otmp);
         }
         otmp = otmp2;
@@ -1284,10 +1471,8 @@ register struct obj *otmp;
         bwrite(fd, (genericptr_t) &zero, sizeof(zero));
 }
 
-STATIC_OVL void
-savemon(fd, mtmp)
-int fd;
-struct monst *mtmp;
+static void
+savemon(int fd, struct monst *mtmp)
 {
     size_t buflen, zerobuf = 0;
 
@@ -1384,12 +1569,10 @@ struct monst *mtmp;
     }
 }
 
-STATIC_OVL void
-savemonchn(fd, mtmp, mode)
-register int fd, mode;
-register struct monst *mtmp;
+static void
+savemonchn(int fd, struct monst *mtmp, int mode)
 {
-    register struct monst *mtmp2;
+    struct monst *mtmp2;
     //int minusone = -1;
     size_t zero = 0;
 
@@ -1397,11 +1580,11 @@ register struct monst *mtmp;
         mtmp2 = mtmp->nmon;
         if (perform_bwrite(mode)) {
             mtmp->mnum = monsndx(mtmp->data);
-            if (mtmp->ispriest)
+            if (is_mon_ispriest(mtmp))
                 forget_temple_entry(mtmp); /* EPRI() */
-            if (mtmp->issmith)
+            if (is_mon_issmith(mtmp))
                 forget_smithy_entry(mtmp); /* ESMI() */
-            if (mtmp->isnpc)
+            if (is_mon_isnpc(mtmp))
                 forget_npc_entry(mtmp); /* ENPC() */
             savemon(fd, mtmp);
         }
@@ -1425,14 +1608,11 @@ register struct monst *mtmp;
 
 
 /* save traps; ftrap is the only trap chain so the 2nd arg is superfluous */
-STATIC_OVL void
-savetrapchn(fd, trap, mode)
-int fd;
-register struct trap *trap;
-int mode;
+static void
+savetrapchn(int fd, struct trap *trap, int mode)
 {
     static const struct trap zerotrap;
-    register struct trap *trap2;
+    struct trap *trap2;
 
     while (trap) {
         trap2 = trap->ntrap;
@@ -1452,11 +1632,10 @@ int mode;
  * level routine marks nonexistent fruits by making the fid negative.
  */
 void
-savefruitchn(fd, mode)
-int fd, mode;
+savefruitchn(int fd, int mode)
 {
     static const struct fruit zerofruit = { { 0 }, 0, 0 };
-    register struct fruit *f2, *f1;
+    struct fruit *f2, *f1;
 
     f1 = ffruit;
     while (f1) {
@@ -1474,15 +1653,14 @@ int fd, mode;
 }
 
 void
-reset_fruitchn(VOID_ARGS)
+reset_fruitchn(void)
 {
     savefruitchn(0, FREE_SAVE);
 
 }
 
 void
-store_plname_in_file(fd)
-int fd;
+store_plname_in_file(int fd)
 {
     int plsiztmp = PL_NSIZ;
 
@@ -1497,9 +1675,7 @@ int fd;
 
 
 void
-store_save_game_stats_in_file(fd, time_stamp)
-int fd;
-int64_t time_stamp;
+store_save_game_stats_in_file(int fd, int64_t time_stamp)
 {
     struct save_game_stats gamestats = { 0 };
     gamestats.glyph = abs(u_to_glyph());
@@ -1516,7 +1692,7 @@ int64_t time_stamp;
     if (slev)
         mptr = find_mapseen(&u.uz);
 
-    if (slev && mptr && mptr->flags.special_level_true_nature_known)
+    if (slev && mptr && is_msflag_special_level_true_nature_known(&mptr->flags))
     {
         Sprintf(gamestats.level_name, "%s", slev->name);
     }
@@ -1531,7 +1707,7 @@ int64_t time_stamp;
     gamestats.casual_mode = CasualMode;
     gamestats.save_flags = 
         (flags.non_scoring ? SAVEFLAGS_NON_SCORING : 0) | (TournamentMode ? SAVEFLAGS_TOURNAMENT_MODE : 0) |
-        SAVEFLAGS_FILETRACK_SUPPORT | (flags.save_file_tracking_value ? SAVEFLAGS_FILETRACK_ON : 0);
+        (flags.save_file_tracking_value ? SAVEFLAGS_FILETRACK_VALID : 0);
     gamestats.time_stamp = time_stamp;
     gamestats.num_recoveries = n_game_recoveries;
 
@@ -1543,9 +1719,8 @@ int64_t time_stamp;
     return;
 }
 
-STATIC_OVL void
-save_msghistory(fd, mode)
-int fd, mode;
+static void
+save_msghistory(int fd, int mode)
 {
     char *msg, *attrs, *colors;
     //int msgcount = 0;
@@ -1577,8 +1752,7 @@ int fd, mode;
 }
 
 void
-store_savefileinfo(fd)
-int fd;
+store_savefileinfo(int fd)
 {
     /* sfcap (decl.c) describes the savefile feature capabilities
      * that are supported by this port/platform build.
@@ -1601,8 +1775,7 @@ int fd;
 }
 
 void
-set_savepref(suitename)
-const char *suitename;
+set_savepref(const char *suitename)
 {
     if (!strcmpi(suitename, "externalcomp")) {
         saveprocs.name = "externalcomp";
@@ -1638,7 +1811,7 @@ const char *suitename;
 
 /* also called by prscore(); this probably belongs in dungeon.c... */
 void
-free_dungeons(VOID_ARGS)
+free_dungeons(void)
 {
 #ifdef FREE_ALL_MEMORY
     savelevchn(0, FREE_SAVE);
@@ -1648,7 +1821,7 @@ free_dungeons(VOID_ARGS)
 }
 
 void
-free_dynamic_data_A(VOID_ARGS)
+free_dynamic_data_A(void)
 {
 #if defined(UNIX) && defined(MAIL)
     free_maildata();
@@ -1662,7 +1835,7 @@ free_dynamic_data_A(VOID_ARGS)
 }
 
 void
-free_dynamic_data_B(VOID_ARGS)
+free_dynamic_data_B(void)
 {
 #define free_animals() mon_animal_list(FALSE)
     free_animals();
@@ -1691,7 +1864,7 @@ free_dynamic_data_B(VOID_ARGS)
 }
 
 void
-free_dynamic_data_C(VOID_ARGS)
+free_dynamic_data_C(void)
 {
 #if defined (DUMPLOG) || defined (DUMPHTML)
     dumplogfreemessages();
@@ -1703,7 +1876,7 @@ free_dynamic_data_C(VOID_ARGS)
 }
 
 void
-freedynamicdata(VOID_ARGS)
+freedynamicdata(void)
 {
     free_dynamic_data_A();
     tmp_at(DISP_FREEMEM, 0); /* temporary display effects */
@@ -1772,7 +1945,7 @@ freedynamicdata(VOID_ARGS)
 }
 
 void
-reset_save(VOID_ARGS)
+reset_save(void)
 {
     havestate = TRUE;
 
@@ -1782,6 +1955,7 @@ reset_save(VOID_ARGS)
 
     ustuck_id = 0;
     usteed_id = 0;
+    steed_off_level_reported = FALSE;
 
 #ifdef MFLOPPY
     bytes_counted = 0;
@@ -1804,8 +1978,7 @@ reset_save(VOID_ARGS)
 
 #ifdef MFLOPPY
 boolean
-swapin_file(lev)
-int lev;
+swapin_file(int lev)
 {
     char to[PATHLEN], from[PATHLEN];
 
@@ -1828,8 +2001,8 @@ int lev;
     return TRUE;
 }
 
-STATIC_OVL boolean
-swapout_oldest()
+static boolean
+swapout_oldest(void)
 {
     char to[PATHLEN], from[PATHLEN];
     int i, oldest;
@@ -1859,9 +2032,8 @@ swapout_oldest()
     return TRUE;
 }
 
-STATIC_OVL void
-copyfile(from, to)
-char *from, *to;
+static void
+copyfile(char *from, char *to)
 {
 #ifdef TOS
     if (_copyfile(from, to))
@@ -1888,7 +2060,7 @@ char *from, *to;
 
 /* see comment in bones.c */
 void
-co_false()
+co_false(void)
 {
     count_only = FALSE;
     return;

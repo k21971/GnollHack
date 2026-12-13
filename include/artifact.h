@@ -166,7 +166,7 @@ struct artifact {
     char acolor;        /* color to use if artifact 'glows' */
     char ocolor;        /* color used for object instead of its normal color */
     int tile_floor_height;
-    enum object_soundset_types soundset;
+    int32_t /* enum object_soundset_types */ soundset;
 
     short stand_animation;
     short enlargement;
@@ -210,6 +210,10 @@ enum invoke_prop_types {
 #define NUM_ARTINVOKES (MAX_ARTINVOKES - FIRST_ARTINVOKE)
 
 extern const char* artifact_invoke_names[NUM_ARTINVOKES];
+extern const char* artifact_invoke_descriptions[NUM_ARTINVOKES];
 extern NEARDATA struct artifact artilist[];
+
+#define MITRE_OF_HOLINESS_MIN_BOOST 12
+#define MITRE_OF_HOLINESS_MAX_BOOST 240
 
 #endif /* ARTIFACT_H */

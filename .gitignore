@@ -7,26 +7,22 @@
 Makefile
 */Makefile
 *.o
-dat/bogusmon
-dat/data
-dat/engrave
-dat/epitaph
 dat/gitinfo.txt
 dat/nhdat
-dat/oracles
+dat/data
+dat/bogusmon
 dat/engrave
 dat/epitaph
-dat/quest_levs
+dat/oracles
 dat/rumors
+dat/quest_levs
 dat/spec_levs
 doc/Guidebook
-include/dgn_comp.h
-include/lev_comp.h
-include/vis_tab.h
 src/GnollHack
 src/gnollhack
-src/Sysunix
+src/monstr.c
 src/vis_tab.c
+src/Sysunix
 src/config.h-t
 src/hack.h-t
 util/dgn_comp
@@ -46,9 +42,11 @@ dat/options
 dat/quest.dat
 dat/dungeon.pdf
 include/date.h
+include/dgn_comp.h
 include/lev_comp.h
 include/onames.h
 include/pm.h
+include/vis_tab.h
 include/animoff.h
 include/animtotals.h
 *.sjson
@@ -62,7 +60,11 @@ win/win32/vs/dumplog/*.*
 *.vcxproj.FileListAbsolute.txt
 *assetpack.zip
 libgnollhackdroid.so*
+win/win32/xpl/GnollHackM/Platforms/Linux/libs/libgnollhacklinux.so
 libgnollhackios.a
+libgnollhacklinux.so*
+libgnollhackmac.dylib
+libgnollhackmac.dylib.dSYM/
 gnollhackwin.dll
 gnollhackwin.lib
 gnollhackwin.exp
@@ -102,14 +104,19 @@ win/win32/xpl/GnollHackM/Platforms/Windows/gnh/nhdat
 win/win32/xpl/GnollHackM/Platforms/Windows/gnh/sysconf
 win/win32/xpl/GnollHackM/Platforms/Windows/gnh/defaults.gnh
 win/win32/xpl/GnollHackM/Platforms/Windows/gnh/record
+win/win32/xpl/GnollHackM/Platforms/Windows/gnh/recover.exe
 dat/dlb.lst
 win/win32/xpl/gnollhackdroid/date*.h
+win/win32/xpl/gnollhacklinux/date_unix.h
+win/win32/xpl/gnollhackmac/date_unix.h
 win/win32/xpl/gnollhackios/date*.h
 win/win32/xpl/gnollhackios/download*.bat
+win/win32/xpl/gnollhacklinux/date*.h
 win/win32/xpl/GnollHackM/.maui/*
 win/win32/xpl/GnollHackM/.meteor/*
 *.lastbuildstate
 *.csv
+!win/win32/xpl/GnollHackTests/**/TestData/**/*.csv
 *.wav
 *.mp3
 # *.mp4
@@ -121,6 +128,14 @@ enc_temp_folder
 _Isincrementalbuild
 *.payload.desc
 *.ps1
+!DEVEL/performance/scripts/*.ps1
+!DEVEL/workarounds/*.ps1
+!win/win32/xpl/GnollHackM/Platforms/Linux/Packaging/*.ps1
+!win/win32/xpl/GnollHackM/Platforms/MacOS/Packaging/*.ps1
+!win/win32/xpl/GnollHackM/Platforms/Windows/Packaging/*.ps1
+!win/win32/xpl/GnollHackM/Platforms/WindowsAvalonia/Packaging/*.ps1
+!win/win32/xpl/gnhsentrywin/*.ps1
+!win/win32/xpl/libapple/*.ps1
 
 # User-specific files
 *.suo
@@ -454,7 +469,20 @@ ASALocalRun/
 .mfractor/
 
 # Other
+*.py
 *.nettrace
 *.gcdump
 !win/win32/xpl/GnollHackX/GnollHackX.Android/libs/*
 !*.json
+*_tilemanifest.json
+gnh_*.png
+gnh_*.ghpng
+
+# Performance run records and analyzer reports saved inside the test projects; the
+# TestData fixtures are named run.json, not run_*.json
+win/win32/xpl/GnollHackTests/**/run_*.json
+win/win32/xpl/GnollHackTests/**/*.md
+
+# Fallback location for AI planning documents when hyvanmielenpelit/plans is
+# unreachable, plus pre-migration history. Never committed.
+.plans/

@@ -53,9 +53,9 @@ typedef HWND(WINAPI *GETCONSOLEWINDOW)();
 static HWND GetConsoleHandle(void);
 static HWND GetConsoleHwnd(void);
 #if !defined(TTY_GRAPHICS)
-extern void NDECL(backsp);
+extern void backsp(void);
 #endif
-int NDECL(windows_console_custom_nhgetch);
+int windows_console_custom_nhgetch(void);
 
 /* The function pointer nt_kbhit contains a kbhit() equivalent
  * which varies depending on which window port is active.
@@ -68,7 +68,7 @@ int def_kbhit(void);
 int (*nt_kbhit)() = def_kbhit;
 
 char
-switchar()
+switchar(void)
 {
     /* Could not locate a WIN32 API call for this- MJA */
     return '-';
@@ -76,8 +76,7 @@ switchar()
 
 
 int64_t
-freediskspace(path)
-char *path;
+freediskspace(char *path)
 {
     char tmppath[4];
     DWORD SectorsPerCluster = 0;
@@ -98,8 +97,7 @@ char *path;
  * Functions to get filenames using wildcards
  */
 int
-findfirst(path)
-const char *path;
+findfirst(const char *path)
 {
     if (ffhandle) {
         FindClose(ffhandle);
@@ -110,20 +108,19 @@ const char *path;
 }
 
 int
-findnext()
+findnext(void)
 {
     return FindNextFile(ffhandle, &ffd) ? 1 : 0;
 }
 
 char *
-foundfile_buffer()
+foundfile_buffer(void)
 {
     return &ffd.cFileName[0];
 }
 
 int64_t
-filesize(file)
-const char *file;
+filesize(const char *file)
 {
     if (findfirst(file)) {
         return ((int64_t) ffd.nFileSizeLow);
@@ -135,8 +132,7 @@ const char *file;
  * Chdrive() changes the default drive.
  */
 void
-chdrive(str)
-char *str;
+chdrive(char *str)
 {
     char *ptr;
     char drive;
@@ -147,7 +143,7 @@ char *str;
 }
 
 static int
-max_filename()
+max_filename(void)
 {
     DWORD maxflen;
     int status = 0;
@@ -161,7 +157,7 @@ max_filename()
 }
 
 int
-def_kbhit()
+def_kbhit(void)
 {
     return 0;
 }
@@ -170,8 +166,7 @@ def_kbhit()
  * Strip out troublesome file system characters.
  */
 
-void nt_regularize(s) /* normalize file name */
-register char *s;
+void nt_regularize(char *s) /* normalize file name */
 {
     register unsigned char *lp;
 
@@ -186,8 +181,7 @@ register char *s;
  * This is used in nhlan.c to implement some of the LAN_FEATURES.
  */
 char *
-get_username(lan_username_size)
-size_t *lan_username_size;
+get_username(size_t *lan_username_size)
 {
     static TCHAR username_buffer[BUFSZ];
     unsigned int status;
@@ -205,7 +199,7 @@ size_t *lan_username_size;
 }
 
 #if 0
-char *getxxx()
+char *getxxx(void)
 {
 char     szFullPath[MAX_PATH] = "";
 HMODULE  hInst = NULL;      /* NULL gets the filename of this module */
@@ -219,25 +213,25 @@ return &szFullPath[0];
 /* fatal error */
 /*VARARGS1*/
 void error
-VA_DECL(const char *, s)
+(const char *s, ...)
 {
     char buf[BUFSZ];
-    VA_START(s);
-    VA_INIT(s, const char *);
+    va_list the_args;
+    va_start(the_args, s);
     /* error() may get called before tty is initialized */
     if (iflags.window_inited)
         end_screen();
     if (WINDOWPORT("tty")) {
         buf[0] = '\n';
-        (void) vsprintf(&buf[1], s, VA_ARGS);
+        (void) vsprintf(&buf[1], s, the_args);
         Strcat(buf, "\n");
         msmsg(buf);
     } else {
-        (void) vsprintf(buf, s, VA_ARGS);
+        (void) vsprintf(buf, s, the_args);
         Strcat(buf, "\n");
         raw_printf(buf);
     }
-    VA_END();
+    va_end(the_args);
     gnollhack_exit(EXIT_FAILURE);
 }
 #endif
@@ -249,7 +243,7 @@ Delay(int ms)
 }
 
 void
-win32_abort()
+win32_abort(void)
 {
     boolean is_tty = FALSE;
 
@@ -289,11 +283,7 @@ static char interjection_buf[INTERJECTION_TYPES][1024];
 static int interjection[INTERJECTION_TYPES];
 
 void
-interject_assistance(num, interjection_type, ptr1, ptr2)
-int num;
-int interjection_type;
-genericptr_t ptr1;
-genericptr_t ptr2;
+interject_assistance(int num, int interjection_type, genericptr_t ptr1, genericptr_t ptr2)
 {
     switch (num) {
     case 1: {
@@ -338,8 +328,7 @@ genericptr_t ptr2;
 }
 
 void
-interject(interjection_type)
-int interjection_type;
+interject(int interjection_type)
 {
     if (interjection_type >= 0 && interjection_type < INTERJECTION_TYPES)
         msmsg(interjection_buf[interjection_type]);
@@ -347,8 +336,7 @@ int interjection_type;
 
 #ifdef RUNTIME_PASTEBUF_SUPPORT
 
-void port_insert_pastebuf(buf)
-char *buf;
+void port_insert_pastebuf(char *buf)
 {
     /* This implementation will utilize the windows clipboard
      * to accomplish this.
@@ -482,8 +470,7 @@ GetConsoleHwnd(void)
 #endif
 
 char *
-get_port_id(buf)
-char *buf;
+get_port_id(char *buf)
 {
     Strcpy(buf, TARGET_PORT);
     return buf;
@@ -504,13 +491,119 @@ void nhassert_failed(const char * exp, const char * file, int line)
 
     // strip off the newline
     message[strlen(message) - 1] = '\0';
-    error(message);
+    fatal_error("%s", message);
+}
+
+#ifdef GNH_WIN
+/* A named mutex per level 0 file: its full path names both the install's data folder and the
+   character, and the mutex exists for as long as some process has it open */
+static HANDLE game_instance_mutex = NULL;
+static char game_instance_mutex_name[64] = "";
+
+/* "Local\GnollHackGame-" and the FNV-1a 64 hash of the full path, lowercased like the file
+   system. fqname() gives a name relative to the data folder, which is the working directory. */
+static void
+make_game_instance_mutex_name(const char *fq_level0, char *buf)
+{
+    char fullpath[FQN_MAX_FILENAME + BUFSZ];
+    const char *path = fq_level0;
+    DWORD len;
+    uint64_t h = 14695981039346656037ULL;
+    const unsigned char *p;
+
+    len = GetFullPathNameA(fq_level0, (DWORD) sizeof fullpath, fullpath, (LPSTR *) 0);
+    if (len > 0 && len < (DWORD) sizeof fullpath)
+        path = fullpath;
+    for (p = (const unsigned char *) path; *p; p++)
+    {
+        h ^= (uint64_t) (*p < 128 ? tolower(*p) : *p);
+        h *= 1099511628211ULL;
+    }
+    Sprintf(buf, "Local\\GnollHackGame-%016llx", (unsigned long long) h);
 }
 
 void
-gnollhack_exit(code)
-int code;
+release_game_instance_lock(void)
 {
+    if (game_instance_mutex)
+    {
+        (void) CloseHandle(game_instance_mutex);
+        game_instance_mutex = NULL;
+    }
+    game_instance_mutex_name[0] = '\0';
+}
+
+int
+acquire_game_instance_lock(const char *fq_level0)
+{
+    char name[64];
+    HANDLE h;
+    DWORD err;
+
+    /* One game runs per process, so a handle still held belongs to a finished game */
+    release_game_instance_lock();
+    make_game_instance_mutex_name(fq_level0, name);
+    SetLastError(0);
+    h = CreateMutexA((LPSECURITY_ATTRIBUTES) 0, FALSE, name);
+    err = GetLastError();
+    if (!h)
+    {
+        /* Access denied: created by a process at another integrity level */
+        if (err == ERROR_ACCESS_DENIED)
+            return GAME_INSTANCE_LOCK_ELSEWHERE;
+        debugprint("acquire_game_instance_lock: CreateMutex failed (%lu)", (unsigned long) err);
+        issue_breadcrumb("acquire_game_instance_lock: unavailable");
+        return GAME_INSTANCE_LOCK_UNSUPPORTED;
+    }
+    if (err == ERROR_ALREADY_EXISTS)
+    {
+        (void) CloseHandle(h);
+        return GAME_INSTANCE_LOCK_ELSEWHERE;
+    }
+    game_instance_mutex = h;
+    Strcpy(game_instance_mutex_name, name);
+    return GAME_INSTANCE_LOCK_ACQUIRED;
+}
+
+int
+probe_game_instance_lock(const char *fq_level0)
+{
+    char name[64];
+    HANDLE h;
+    DWORD err;
+
+    make_game_instance_mutex_name(fq_level0, name);
+    if (game_instance_mutex && !strcmp(name, game_instance_mutex_name))
+        return GAME_INSTANCE_LOCK_FREE;
+    h = OpenMutexA(SYNCHRONIZE, FALSE, name);
+    if (h)
+    {
+        (void) CloseHandle(h);
+        return GAME_INSTANCE_LOCK_ELSEWHERE;
+    }
+    err = GetLastError();
+    if (err == ERROR_FILE_NOT_FOUND)
+        return GAME_INSTANCE_LOCK_FREE;
+    if (err == ERROR_ACCESS_DENIED)
+        return GAME_INSTANCE_LOCK_ELSEWHERE;
+    debugprint("probe_game_instance_lock: OpenMutex failed (%lu)", (unsigned long) err);
+    return GAME_INSTANCE_LOCK_UNSUPPORTED;
+}
+
+int
+game_instance_lock_state(void)
+{
+    return game_instance_mutex ? GAME_INSTANCE_LOCK_ACQUIRED : GAME_INSTANCE_LOCK_NOT_HELD;
+}
+#endif /* GNH_WIN */
+
+void
+gnollhack_exit(int code)
+{
+#ifdef GNH_WIN
+    /* Before exit_hack(), which may start the next game on a new thread */
+    release_game_instance_lock();
+#endif
     /* Only if we started from the GUI, not the command prompt,
      * we need to get one last return, so the score board does
      * not vanish instantly after being created.
@@ -532,6 +625,7 @@ int code;
     _CrtDumpMemoryLeaks();
 #endif
 #if defined(WIN32) && defined(EXIT_THREAD_ON_EXIT)
+    /* Ends only the calling thread; the frontend starts the next game on a new thread */
     ExitThread(code);
 #else
     exit(code);
@@ -543,15 +637,14 @@ int code;
 #include <conio.h>
 
 int
-windows_console_custom_nhgetch(VOID_ARGS)
+windows_console_custom_nhgetch(void)
 {
     return _getch();
 }
 
 
 void
-getreturn(str)
-const char *str;
+getreturn(const char *str)
 {
     char buf[BUFSZ];
 
@@ -565,7 +658,7 @@ const char *str;
 
 /* GnollHack_enter_winnt() is called from main immediately after
    initializing the window port */
-void GnollHack_enter_winnt()
+void GnollHack_enter_winnt(void)
 {
     if (WINDOWPORT("tty"))
         GnollHack_enter_nttty();
@@ -660,8 +753,7 @@ BOOL winos_font_support_cp437(HFONT hFont)
 }
 
 int
-windows_early_options(window_opt)
-const char *window_opt;
+windows_early_options(const char *window_opt)
 {
     /*
      * If you return 2, the game will exit before it begins.
@@ -684,8 +776,7 @@ const char *window_opt;
  * be room for the \
  */
 void
-append_slash(name)
-char *name;
+append_slash(char *name)
 {
     char *ptr;
 
@@ -712,7 +803,7 @@ char *name;
 #endif
 
 uint64_t
-sys_random_seed(VOID_ARGS)
+sys_random_seed(void)
 {
     uint64_t ourseed = 0UL;
     BCRYPT_ALG_HANDLE hRa = (BCRYPT_ALG_HANDLE) 0;

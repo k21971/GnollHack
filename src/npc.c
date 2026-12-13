@@ -4,8 +4,8 @@
 
 #include "hack.h"
 
-STATIC_DCL boolean FDECL(his_npc_room_at, (struct monst*, XCHAR_P, XCHAR_P));
-STATIC_DCL boolean FDECL(has_npc_room, (struct monst*));
+static boolean his_npc_room_at(struct monst*, xchar, xchar);
+static boolean has_npc_room(struct monst*);
 
 
 struct npc_subtype_definition npc_subtype_definitions[MAX_NPC_SUBTYPES] = 
@@ -101,7 +101,7 @@ struct npc_subtype_definition npc_subtype_definitions[MAX_NPC_SUBTYPES] =
         NPC_FLAGS_NO_GENERATION | NPC_FLAGS_DISPLAY_NAME_ONLY | NPC_FLAGS_LIGHTS_ON | NPC_FLAGS_NO_ADVICE | NPC_FLAGS_NO_ITEMS | NPC_FLAGS_COMMENTS_ON_REVIVAL | NPC_FLAGS_HAS_STANDARD_DISTANT_SOUNDS | NPC_FLAGS_MAY_HAVE_PAINTINGS
     },
     {
-        PM_ORC_SHAMAN,
+        PM_ORC_HERMIT,
         NPC_GEHENNOM_STANDARD,
         "orcish hermit",
         "lounge",
@@ -148,7 +148,7 @@ struct npc_subtype_definition npc_subtype_definitions[MAX_NPC_SUBTYPES] =
 };
 
 schar
-min_npc_appearance_depth()
+min_npc_appearance_depth(void)
 {
     schar minlvl = -1;
     int i;
@@ -161,10 +161,9 @@ min_npc_appearance_depth()
 }
 
 void
-forget_npc_entry(npc)
-struct monst* npc;
+forget_npc_entry(struct monst *npc)
 {
-    struct enpc* enpc_p = npc->isnpc ? ENPC(npc) : 0;
+    struct enpc* enpc_p = is_mon_isnpc(npc) ? ENPC(npc) : 0;
 
     if (!enpc_p) {
         impossible("attempting to manipulate NPC data for non-NPC?");
@@ -175,12 +174,11 @@ struct monst* npc;
 }
 
 /*
- * npc_move: return 1: moved  0: didn't  -1: let m_move do it  -2: died
+ * npc_move: return 1: moved  0: didn't  3: attacked, no move  -1: let m_move do it  -2: died
  */
-int npc_move(npc)
-register struct monst* npc;
+int npc_move(struct monst *npc)
 {
-    register xchar gx, gy, omx, omy;
+    xchar gx, gy, omx, omy;
     schar npc_room;
     boolean avoid = FALSE; /* FALSE to avoid being stuck on a square in small rooms */
 
@@ -213,8 +211,9 @@ register struct monst* npc;
         {
             if (Displaced)
                 Your("displaced image doesn't fool %s!", mon_nam(npc));
-            (void)mattacku(npc);
-            return 0;
+            if (mattacku(npc))
+                return -2;
+            return M_MOVE_NOMOVE_NO_ATTACK;
         }
         else if (index(u.urooms, npc_room))
         {
@@ -234,13 +233,12 @@ register struct monst* npc;
 }
 
 
-STATIC_OVL boolean
-has_npc_room(npc)
-struct monst* npc;
+static boolean
+has_npc_room(struct monst *npc)
 {
     struct enpc* enpc_p;
 
-    if (!npc || !npc->isnpc)
+    if (!npc || !is_mon_isnpc(npc))
         return FALSE;
 
     enpc_p = ENPC(npc);
@@ -253,22 +251,19 @@ struct monst* npc;
     return TRUE;
 }
 
-STATIC_OVL boolean
-his_npc_room_at(npc, x, y)
-register struct monst* npc;
-register xchar x, y;
+static boolean
+his_npc_room_at(struct monst *npc, xchar x, xchar y)
 {
-    return (boolean)(npc && npc->isnpc
+    return (boolean)(npc && is_mon_isnpc(npc)
         && (ENPC(npc)->npc_room == *in_rooms(x, y, NPCROOM))
         && on_level(&(ENPC(npc)->npc_room_level), &u.uz));
 }
 
 boolean
-in_his_npc_room(npc)
-struct monst* npc;
+in_his_npc_room(struct monst *npc)
 {
     /* make sure we have an npc */
-    if (!npc || !npc->isnpc)
+    if (!npc || !is_mon_isnpc(npc))
         return FALSE;
 
     /* npc must be on right level and in right room */
@@ -280,15 +275,14 @@ struct monst* npc;
 }
 
 struct monst*
-findnpc(roomno)
-char roomno;
+findnpc(char roomno)
 {
-    register struct monst* mtmp;
+    struct monst* mtmp;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
         if (DEADMONSTER(mtmp))
             continue;
-        if (mtmp->isnpc && (ENPC(mtmp)->npc_room == roomno)
+        if (is_mon_isnpc(mtmp) && (ENPC(mtmp)->npc_room == roomno)
             && his_npc_room_at(mtmp, mtmp->mx, mtmp->my))
             return mtmp;
     }
@@ -297,9 +291,7 @@ char roomno;
 
 /* called from check_special_room() when the player enters the residence */
 void
-in_npc_room(roomno, ignore_already_there)
-int roomno;
-boolean ignore_already_there;
+in_npc_room(int roomno, boolean ignore_already_there)
 {
     struct monst* npc;
     struct enpc* enpc_p;
@@ -332,10 +324,10 @@ boolean ignore_already_there;
                 enpc_p->enter_time = 0L;
             }
 
-            if (context.reviving && !npc->mpeaceful)
+            if (context.reviving && !is_mon_mpeaceful(npc))
             {
                 /* Revival pacifies nearby NPCs */
-                npc->mpeaceful = 1;
+                set_mon_mpeaceful(npc, 1);
                 newsym(npc->mx, npc->my);
             }
 
@@ -387,10 +379,9 @@ boolean ignore_already_there;
 }
 
 char
-npc_room_occupied(array)
-register char* array;
+npc_room_occupied(char *array)
 {
-    register char* ptr;
+    char* ptr;
 
     for (ptr = array; *ptr; ptr++)
         if (rooms[*ptr - ROOMOFFSET].rtype == NPCROOM)
@@ -400,12 +391,7 @@ register char* array;
 
 /* exclusively for mknpcroom() */
 void
-npcini(lvl, sroom, sx, sy, npctype, mtype)
-d_level* lvl;
-struct mkroom* sroom;
-int sx, sy;
-uchar npctype;
-int mtype;
+npcini(d_level *lvl, struct mkroom *sroom, int sx, int sy, uchar npctype, int mtype)
 {
     if (!sroom)
         return;
@@ -491,9 +477,9 @@ int mtype;
         ENPC(npc)->npc_typ = npctype;
         assign_level(&(ENPC(npc)->npc_room_level), lvl);
         npc->mtrapseen = ~0; /* traps are known */
-        npc->mpeaceful = 1;
-        npc->isnpc = 1;
-        npc->msleeping = 0;
+        set_mon_mpeaceful(npc, 1);
+        set_mon_isnpc(npc, 1);
+        set_mon_msleeping(npc, 0);
         set_mhostility(npc); /* mpeaceful may have changed */
 
         if ((npc_subtype_definitions[npctype].start_money_d > 0 && npc_subtype_definitions[npctype].start_money_n > 0) || npc_subtype_definitions[npctype].start_money_p > 0)
@@ -518,16 +504,22 @@ int mtype;
             }
 
             /* Random ores */
-            for (i = 0; i < 24; i++)
+            int num_ores = rnd(6) + 18;
+            for (i = 0; i < num_ores; i++)
             {
                 mongets(npc, rnd_class(NUGGET_OF_IRON_ORE, NUGGET_OF_MITHRIL_ORE));
             }
 
             /* Random gems */
-            for (i = 0; i < 24; i++)
+            boolean has_seeing = !rn2(Inhell ? 5 : 20);
+            int num_gems = rnd(6) + 18 - (has_seeing ? 1 : 0);
+            for (i = 0; i < num_gems; i++)
             {
                 mongets(npc, rnd_class(FIRST_GEM, LAST_GEM));
             }
+
+            if (has_seeing)
+                mongets(npc, GEM_OF_SEEING);
 
             /* Manual */
             struct obj* otmp = mksobj_with_flags(SPE_MANUAL, TRUE, FALSE, MKOBJ_TYPE_NPC_SELLING, npc,  MAT_NONE, MANUAL_CATALOGUE_OF_GEMS_AND_STONES, 0L, MKOBJ_FLAGS_PARAM_IS_TITLE);
@@ -691,7 +683,7 @@ int mtype;
             {
                 if (otmp->enchantment < 5)
                     otmp->enchantment = 5 + rn2(3);
-                if (otmp->cursed)
+                if (is_obj_cursed(otmp))
                     uncurse(otmp);
                 otmp = uoname(otmp, "Xanbane");
                 if (otmp)
@@ -732,7 +724,7 @@ int mtype;
             {
                 if (otmp->enchantment < 5)
                     otmp->enchantment = 5 + rn2(3);
-                if (otmp->cursed)
+                if (is_obj_cursed(otmp))
                     uncurse(otmp);
                 otmp = uoname(otmp, "Xanbane");
                 if (otmp)
@@ -916,7 +908,7 @@ int mtype;
                 }
                 if (cnt < MAX_SPECIAL_TEACH_SPELLS)
                 {
-                    ENPC(npc)->special_teach_spells[cnt] = !rn2(3) ? SPE_POLYMORPH : !rn2(2) ? SPE_CREATE_STONE_GOLEM : SPE_FLESH_TO_STONE;
+                    ENPC(npc)->special_teach_spells[cnt] = !rn2(3) ? SPE_POLYMORPH_OTHER : !rn2(2) ? SPE_CREATE_STONE_GOLEM : SPE_FLESH_TO_STONE;
                     cnt++;
                 }
 
@@ -1026,17 +1018,17 @@ int mtype;
                 }
                 if ((!rn2(2) && cnt < MAX_SPECIAL_TEACH_SPELLS) || cnt == 0)
                 {
-                    ENPC(npc)->special_teach_spells[cnt] = rn2(2) ? SPE_RAISE_SKELETON_KING : SPE_RAISE_SKELETON_LORD;
+                    ENPC(npc)->special_teach_spells[cnt] = rn2(2) ? SPE_CREATE_SKELETON_KING : SPE_CREATE_SKELETON_LORD;
                     cnt++;
                 }
                 if (!rn2(6) && cnt < MAX_SPECIAL_TEACH_SPELLS)
                 {
-                    ENPC(npc)->special_teach_spells[cnt] = SPE_CREATE_DRACOLICH;
+                    ENPC(npc)->special_teach_spells[cnt] = SPE_RAISE_DRACOLICH;
                     cnt++;
                 }
                 if (!rn2(6) && cnt < MAX_SPECIAL_TEACH_SPELLS)
                 {
-                    ENPC(npc)->special_teach_spells[cnt] = SPE_CREATE_ELDER_DRACOLICH;
+                    ENPC(npc)->special_teach_spells[cnt] = SPE_RAISE_ELDER_DRACOLICH;
                     cnt++;
                 }
             }
@@ -1094,8 +1086,7 @@ int mtype;
 }
 
 void
-newenpc(mtmp)
-struct monst* mtmp;
+newenpc(struct monst *mtmp)
 {
     if (!mtmp->mextra)
         mtmp->mextra = newmextra();
@@ -1106,38 +1097,40 @@ struct monst* mtmp;
 }
 
 void
-free_enpc(mtmp)
-struct monst* mtmp;
+free_enpc(struct monst *mtmp)
 {
     if (has_enpc(mtmp))
     {
         free((genericptr_t)ENPC(mtmp));
         ENPC(mtmp) = (struct enpc*)0;
     }
-    mtmp->isnpc = 0;
+    set_mon_isnpc(mtmp, 0);
 }
 
 /* munge NPC-specific structure when restoring -dlc */
 void
-restnpc(mtmp, ghostly)
-register struct monst* mtmp;
-boolean ghostly;
+restnpc(struct monst *mtmp, boolean ghostly)
 {
-    if (u.uz.dlevel) {
+    if (u.uz.dlevel) 
+    {
         if (ghostly)
+        {
             assign_level(&(ENPC(mtmp)->npc_room_level), &u.uz);
+            if (ANGRY(mtmp))
+                set_mon_mpeaceful(mtmp, TRUE);
+        }
     }
 }
 
 void
-clearnpcs()
+clearnpcs(void)
 {
     struct monst* mtmp;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
         if (DEADMONSTER(mtmp))
             continue;
-        if (mtmp->isnpc && !on_level(&(ENPC(mtmp)->npc_room_level), &u.uz))
+        if (is_mon_isnpc(mtmp) && !on_level(&(ENPC(mtmp)->npc_room_level), &u.uz))
             mongone(mtmp);
     }
 }

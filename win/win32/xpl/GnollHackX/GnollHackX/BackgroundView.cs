@@ -1,4 +1,4 @@
-﻿using SkiaSharp;
+using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -164,6 +164,20 @@ namespace GnollHackX
                             bordertlspecial = GHApp.DarkModeSimpleFrame2TransformBitmap;
                             borderspecialloc = 1;
                             break;
+                        case BorderStyles.SimpleStashTopRight:
+                            bordertl = GHApp.DarkModeSimpleFrameTopLeftCornerBitmap;
+                            borderhorizontal = GHApp.DarkModeSimpleFrameTopHorizontalBitmap;
+                            bordervertical = GHApp.DarkModeSimpleFrameLeftVerticalBitmap;
+                            bordertlspecial = GHApp.DarkModeSimpleFrameStashAllBitmap;
+                            borderspecialloc = 1;
+                            break;
+                        case BorderStyles.SimpleAlternativeStashTopRight:
+                            bordertl = GHApp.DarkModeSimpleFrame2TopLeftCornerBitmap;
+                            borderhorizontal = GHApp.DarkModeSimpleFrame2TopHorizontalBitmap;
+                            bordervertical = GHApp.DarkModeSimpleFrame2LeftVerticalBitmap;
+                            bordertlspecial = GHApp.DarkModeSimpleFrame2StashAllBitmap;
+                            borderspecialloc = 1;
+                            break;
                         case BorderStyles.Custom:
                             bordertl = CustomBorderTopLeftCorner;
                             borderhorizontal = CustomBorderTopHorizontal;
@@ -225,6 +239,20 @@ namespace GnollHackX
                             bordertlspecial = GHApp.SimpleFrame2TransformBitmap;
                             borderspecialloc = 1;
                             break;
+                        case BorderStyles.SimpleStashTopRight:
+                            bordertl = GHApp.SimpleFrameTopLeftCornerBitmap;
+                            borderhorizontal = GHApp.SimpleFrameTopHorizontalBitmap;
+                            bordervertical = GHApp.SimpleFrameLeftVerticalBitmap;
+                            bordertlspecial = GHApp.SimpleFrameStashAllBitmap;
+                            borderspecialloc = 1;
+                            break;
+                        case BorderStyles.SimpleAlternativeStashTopRight:
+                            bordertl = GHApp.SimpleFrame2TopLeftCornerBitmap;
+                            borderhorizontal = GHApp.SimpleFrame2TopHorizontalBitmap;
+                            bordervertical = GHApp.SimpleFrame2LeftVerticalBitmap;
+                            bordertlspecial = GHApp.SimpleFrame2StashAllBitmap;
+                            borderspecialloc = 1;
+                            break;
                         case BorderStyles.Custom:
                             bordertl = CustomBorderTopLeftCorner;
                             borderhorizontal = CustomBorderTopHorizontal;
@@ -267,7 +295,11 @@ namespace GnollHackX
                                         source_rect.Top = 0;
                                         source_rect.Right = target_rect.Width;
                                         source_rect.Bottom = target_rect.Height;
-                                        canvas.DrawImage(bmp, source_rect, target_rect);
+                                        canvas.DrawImage(bmp, source_rect, target_rect
+#if GNH_MAUI
+                                        , SKSamplingOptions.Default
+#endif
+                                        );
                                     }
                                 }
                             }
@@ -281,7 +313,11 @@ namespace GnollHackX
                             target_rect.Top = 0;
                             target_rect.Right = canvaswidth;
                             target_rect.Bottom = canvasheight;
-                            canvas.DrawImage(bmp, target_rect);
+                            canvas.DrawImage(bmp, target_rect
+#if GNH_MAUI
+                            , SKSamplingOptions.Default
+#endif
+                            );
                         }
                         break;
                     default:
@@ -320,7 +356,11 @@ namespace GnollHackX
                                     target_rect.Top = padding;
                                     target_rect.Bottom = target_rect.Top + target_bmpheight;
                                 }
-                                canvas.DrawImage(bmp, target_rect);
+                                canvas.DrawImage(bmp, target_rect
+#if GNH_MAUI
+                                , SKSamplingOptions.Default
+#endif
+                                );
                             }
                         }
                         break;
@@ -336,7 +376,8 @@ namespace GnollHackX
                         float tx = 0, ty = 0;
                         bool hflip = false, vflip = false;
                         bool specialMatch = i == borderspecialloc && bordertlspecial != null;
-                        using (SKAutoCanvasRestore res = new SKAutoCanvasRestore(canvas, true))
+                        canvas.Save();
+                        try
                         {
                             switch (i)
                             {
@@ -376,13 +417,18 @@ namespace GnollHackX
 #endif
                                 paint);
                         }
+                        finally
+                        {
+                            canvas.Restore();
+                        }
                     }
 
                     for (int i = 0; i < 2; i++)
                     {
                         float tx = bordertl.Width * borderscale, ty = 0;
                         bool hflip = false, vflip = false;
-                        using (SKAutoCanvasRestore res = new SKAutoCanvasRestore(canvas, true))
+                        canvas.Save();
+                        try
                         {
                             if (i == 1)
                             {
@@ -402,13 +448,18 @@ namespace GnollHackX
 #endif
                                 paint);
                         }
+                        finally
+                        {
+                            canvas.Restore();
+                        }
                     }
 
                     for (int i = 0; i < 2; i++)
                     {
                         float tx = 0, ty = bordertl.Height * borderscale;
                         bool hflip = false, vflip = false;
-                        using (SKAutoCanvasRestore res = new SKAutoCanvasRestore(canvas, true))
+                        canvas.Save();
+                        try
                         {
                             if (i == 1)
                             {
@@ -427,6 +478,10 @@ namespace GnollHackX
                                 new SKSamplingOptions(SKFilterMode.Linear),
 #endif
                                 paint);
+                        }
+                        finally
+                        {
+                            canvas.Restore();
                         }
                     }
                 }

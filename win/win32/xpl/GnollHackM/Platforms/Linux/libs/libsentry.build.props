@@ -1,0 +1,10 @@
+<!-- Written by Build-LinuxSentryNative.ps1; checked by GnhSentryNative.targets. Do not edit. -->
+<Project>
+  <PropertyGroup>
+    <GnhLibSentryNativeVersion>0.17.7</GnhLibSentryNativeVersion>
+    <GnhLibSentryCommit>f54577da0a7a128ef6e4d6dd148e828716976ce9</GnhLibSentryCommit>
+    <GnhLibSentryHeaderSha256>D2D55DB53A3C2F1E475106D23199ABE25AD9DDA58DE5C88D3B3F538C22C41489</GnhLibSentryHeaderSha256>
+    <GnhLibSentrySha256>772332D24BC95FDBEE777EDB7275A8220FFB262E5822B9CE58FCB61FB26F9EE5</GnhLibSentrySha256>
+    <GnhLibSentryBuildId>d7aab6b88a98492dc098672e865dec856a96511e</GnhLibSentryBuildId>
+  </PropertyGroup>
+</Project>

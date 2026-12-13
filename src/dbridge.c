@@ -21,24 +21,29 @@
 
 #include "hack.h"
 
-STATIC_DCL void FDECL(get_wall_for_db, (int *, int *));
-STATIC_DCL struct entity *FDECL(e_at, (int, int));
-STATIC_DCL void FDECL(m_to_e, (struct monst *, int, int, struct entity *));
-STATIC_DCL void FDECL(u_to_e, (struct entity *));
-STATIC_DCL void FDECL(set_entity, (int, int, struct entity *));
-STATIC_DCL const char *FDECL(e_nam, (struct entity *));
-STATIC_DCL const char *FDECL(E_phrase, (struct entity *, const char *));
-STATIC_DCL boolean FDECL(e_survives_at, (struct entity *, int, int));
-STATIC_DCL void FDECL(e_died, (struct entity *, int, int));
-STATIC_OVL void FDECL(e_damage, (struct entity*, int, int, uint64_t, const char*, int));
-STATIC_DCL boolean FDECL(automiss, (struct entity *));
-STATIC_DCL boolean FDECL(e_missed, (struct entity *, BOOLEAN_P));
-STATIC_DCL boolean FDECL(e_jumps, (struct entity *));
-STATIC_DCL void FDECL(do_entity, (struct entity *));
+static void get_wall_for_db(int *, int *);
+static struct entity *e_at(int, int);
+static void m_to_e(struct monst *, int, int, struct entity *);
+static void u_to_e(struct entity *);
+static void set_entity(int, int, struct entity *);
+static const char *e_nam(struct entity *);
+static const char *E_phrase(struct entity *, const char *);
+static boolean e_survives_at(struct entity *, int, int);
+static void e_died(struct entity *, int, int);
+static boolean e_sync_monster(struct entity *);
+static boolean e_kill_monster(struct entity *, int);
+static boolean e_damage(struct entity *, int, const char *, int, int);
+static void e_eject(struct entity *);
+static boolean automiss(struct entity *);
+static boolean e_missed(struct entity *, boolean);
+static boolean e_jumps(struct entity *);
+static void do_entity(struct entity *);
+
+/* Damage from being struck by a falling drawbridge or portcullis */
+#define DRAWBRIDGE_CRUSH_DAMAGE d(12, 10)
 
 boolean
-is_pool(x, y)
-int x, y;
+is_pool(int x, int y)
 {
     schar ltyp;
 
@@ -54,8 +59,7 @@ int x, y;
 }
 
 boolean
-is_lava(x, y)
-int x, y;
+is_lava(int x, int y)
 {
     schar ltyp;
 
@@ -70,8 +74,7 @@ int x, y;
 }
 
 boolean
-is_pool_or_lava(x, y)
-int x, y;
+is_pool_or_lava(int x, int y)
 {
     if (is_pool(x, y) || is_lava(x, y))
         return TRUE;
@@ -80,8 +83,7 @@ int x, y;
 }
 
 boolean
-is_ice(x, y)
-int x, y;
+is_ice(int x, int y)
 {
     schar ltyp;
 
@@ -95,8 +97,7 @@ int x, y;
 }
 
 boolean
-is_moat(x, y)
-int x, y;
+is_moat(int x, int y)
 {
     schar ltyp;
 
@@ -112,8 +113,7 @@ int x, y;
 }
 
 schar
-db_under_typ(mask)
-int mask;
+db_under_typ(int mask)
 {
     switch (mask & DB_UNDER) {
     case DB_ICE:
@@ -135,8 +135,7 @@ int mask;
  */
 
 int
-is_drawbridge_wall(x, y)
-int x, y;
+is_drawbridge_wall(int x, int y)
 {
     struct rm *lev;
 
@@ -166,8 +165,7 @@ int x, y;
  * (instead of UP or DOWN, as with is_drawbridge_wall).
  */
 boolean
-is_db_wall(x, y)
-int x, y;
+is_db_wall(int x, int y)
 {
     return (boolean) (levl[x][y].typ == DBWALL);
 }
@@ -177,8 +175,7 @@ int x, y;
  * a drawbridge or drawbridge wall.
  */
 boolean
-find_drawbridge(x, y)
-int *x, *y;
+find_drawbridge(int *x, int *y)
 {
     int dir;
 
@@ -208,9 +205,8 @@ int *x, *y;
 /*
  * Find the drawbridge wall associated with a drawbridge.
  */
-STATIC_OVL void
-get_wall_for_db(x, y)
-int *x, *y;
+static void
+get_wall_for_db(int *x, int *y)
 {
     switch (levl[*x][*y].drawbridgemask & DB_DIR) {
     case DB_NORTH:
@@ -234,9 +230,7 @@ int *x, *y;
  *     flag must be put to TRUE if we want the drawbridge to be opened.
  */
 boolean
-create_drawbridge(x, y, dir, flag)
-int x, y, dir;
-boolean flag;
+create_drawbridge(int x, int y, int dir, boolean flag)
 {
     int x2, y2;
     boolean horiz;
@@ -308,12 +302,11 @@ struct entity {
 
 #define ENTITIES 2
 
-STATIC_VAR NEARDATA struct entity occupants[ENTITIES];
+static NEARDATA struct entity occupants[ENTITIES];
 
-STATIC_OVL
+static
 struct entity *
-e_at(x, y)
-int x, y;
+e_at(int x, int y)
 {
     int entitycnt;
 
@@ -329,11 +322,8 @@ int x, y;
                                    : &(occupants[entitycnt]);
 }
 
-STATIC_OVL void
-m_to_e(mtmp, x, y, etmp)
-struct monst *mtmp;
-int x, y;
-struct entity *etmp;
+static void
+m_to_e(struct monst *mtmp, int x, int y, struct entity *etmp)
 {
     etmp->emon = mtmp;
     if (mtmp) {
@@ -347,9 +337,8 @@ struct entity *etmp;
         etmp->edata = (struct permonst *) 0;
 }
 
-STATIC_OVL void
-u_to_e(etmp)
-struct entity *etmp;
+static void
+u_to_e(struct entity *etmp)
 {
     etmp->emon = &youmonst;
     etmp->ex = u.ux;
@@ -357,17 +346,18 @@ struct entity *etmp;
     etmp->edata = youmonst.data;
 }
 
-STATIC_OVL void
-set_entity(x, y, etmp)
-int x, y;
-struct entity *etmp;
+static void
+set_entity(int x, int y, struct entity *etmp)
 {
     if ((x == u.ux) && (y == u.uy))
         u_to_e(etmp);
     else if (MON_AT(x, y))
         m_to_e(m_at(x, y), x, y, etmp);
     else
+    {
+        etmp->emon = (struct monst *) 0;
         etmp->edata = (struct permonst *) 0;
+    }
 }
 
 #define is_u(etmp) (etmp->emon == &youmonst)
@@ -381,9 +371,8 @@ struct entity *etmp;
 
 /* #define e_strg(etmp, func) (is_u(etmp)? (char *)0 : func(etmp->emon)) */
 
-STATIC_OVL const char *
-e_nam(etmp)
-struct entity *etmp;
+static const char *
+e_nam(struct entity *etmp)
 {
     return is_u(etmp) ? "you" : mon_nam(etmp->emon);
 }
@@ -392,10 +381,8 @@ struct entity *etmp;
  * Generates capitalized entity name, makes 2nd -> 3rd person conversion on
  * verb, where necessary.
  */
-STATIC_OVL const char *
-E_phrase(etmp, verb)
-struct entity *etmp;
-const char *verb;
+static const char *
+E_phrase(struct entity *etmp, const char *verb)
 {
     static char wholebuf[80];
 
@@ -413,56 +400,121 @@ const char *verb;
 /*
  * Simple-minded "can it be here?" routine
  */
-STATIC_OVL boolean
-e_survives_at(etmp, x, y)
-struct entity *etmp;
-int x, y;
+static boolean
+e_survives_at(struct entity *etmp, int x, int y)
 {
     if (is_incorporeal(etmp->edata))
         return TRUE;
     if (is_pool(x, y))
         return (boolean) ((is_u(etmp) && (Walks_on_water || Amphibious || Swimming
-                                          || Flying || Levitation))
+                                          || Flying || Levitating))
                           || is_swimmer(etmp->edata)
                           || is_flyer(etmp->edata)
-                          || is_floater(etmp->edata));
+                          || is_floater(etmp->edata)
+                          || (!is_u(etmp)
+                              && (is_flying(etmp->emon) || is_levitating(etmp->emon)
+                                  || mon_clings_on_water(etmp->emon)
+                                  || mon_walks_on_water(etmp->emon)
+                                  || has_swimming(etmp->emon)
+                                  || has_magical_breathing(etmp->emon)
+                                  || amphibious(etmp->emon->data))));
     /* must force call to lava_effects in e_died if is_u */
     if (is_lava(x, y))
         return (boolean) ((is_u(etmp) && Moves_above_ground)
                           || likes_lava(etmp->edata)
-                          || is_flyer(etmp->edata));
+                          || is_flyer(etmp->edata)
+                          || (!is_u(etmp)
+                              && (is_flying(etmp->emon) || is_levitating(etmp->emon)
+                                  || is_clinger(etmp->emon->data))));
     if (is_db_wall(x, y))
-        return (boolean) (is_u(etmp) ? Passes_walls
+        return (boolean) (is_u(etmp) ? Passwall
                           : passes_walls(etmp->edata));
     return TRUE;
 }
 
-STATIC_OVL void
-e_died(etmp, xkill_flags, how)
-struct entity *etmp;
-int xkill_flags, how;
+/* Refreshes a monster entity after it may have died, revived or moved; TRUE if it is still on the level */
+static boolean
+e_sync_monster(struct entity *etmp)
 {
-    if (is_u(etmp)) {
-        if (how == DROWNING) {
+    int entitycnt;
+
+    if (!DEADMONSTER(etmp->emon) && etmp->emon->mx)
+    {
+        if (etmp->emon->wormno && (etmp->ex != etmp->emon->mx || etmp->ey != etmp->emon->my))
+        {
+            /* a tail entity keeps its square while its segment is still there */
+            if (m_at(etmp->ex, etmp->ey) == etmp->emon)
+                etmp->edata = &mons[get_worm_tail_mnum(etmp->emon->data)];
+            else
+                etmp->edata = (struct permonst *) 0;
+            return TRUE;
+        }
+        etmp->edata = etmp->emon->data;
+        etmp->ex = etmp->emon->mx;
+        etmp->ey = etmp->emon->my;
+        return TRUE;
+    }
+
+    etmp->edata = (struct permonst *) 0;
+
+    /* dead long worm handling */
+    for (entitycnt = 0; entitycnt < ENTITIES; entitycnt++)
+    {
+        if (etmp != &(occupants[entitycnt])
+            && etmp->emon == occupants[entitycnt].emon)
+            occupants[entitycnt].edata = (struct permonst *) 0;
+    }
+    return FALSE;
+}
+
+/* Returns TRUE if the monster is gone; life saving or vampire revival keeps it */
+static boolean
+e_kill_monster(struct entity *etmp, int xkill_flags)
+{
+    killer.name[0] = 0;
+    killer.hint_idx = 0;
+    /* if monsters are moving, one of them caused the destruction */
+    if (context.mon_moving)
+        monkilled(etmp->emon, ((xkill_flags & XKILL_NOMSG) != 0) ? (char*)0 : "", AD_PHYS, xkill_flags);
+    else /* you caused it */
+        xkilled(etmp->emon, xkill_flags);
+
+    return !e_sync_monster(etmp);
+}
+
+static void
+e_died(struct entity *etmp, int xkill_flags, int how)
+{
+    if (is_u(etmp))
+    {
+        if (how == DROWNING)
+        {
             killer.name[0] = 0; /* drown() sets its own killer */
             killer.hint_idx = 0;
             (void) drown();
-        } else if (how == BURNING) {
+        }
+        else if (how == BURNING)
+        {
             killer.name[0] = 0; /* lava_effects() sets own killer */
             killer.hint_idx = 0;
             (void) lava_effects();
-        } else {
+        }
+        else
+        {
             coord xy;
 
             /* use more specific killer if specified */
-            if (!killer.name[0]) {
+            if (!killer.name[0])
+            {
                 killer.format = KILLED_BY_AN;
                 Strcpy(killer.name, "falling drawbridge");
             }
             done(how);
             /* So, you didn't die */
-            if (!e_survives_at(etmp, etmp->ex, etmp->ey)) {
-                if (enexto(&xy, etmp->ex, etmp->ey, etmp->edata)) {
+            if (!e_survives_at(etmp, etmp->ex, etmp->ey))
+            {
+                if (enexto(&xy, etmp->ex, etmp->ey, etmp->edata))
+                {
                     pline("A %s force teleports you away...",
                           Hallucination ? "normal" : "strange");
                     teleds_with_effects(xy.x, xy.y, FALSE, FALSE);
@@ -474,74 +526,110 @@ int xkill_flags, how;
         }
         /* we might have crawled out of the moat to survive */
         etmp->ex = u.ux, etmp->ey = u.uy;
-    } else {
-        int entitycnt;
-
-        killer.name[0] = 0;
-        killer.hint_idx = 0;
-        /* fake "digested to death" damage-type suppresses corpse */
-        /* if monsters are moving, one of them caused the destruction */
-        if (context.mon_moving)
-            monkilled(etmp->emon, ((xkill_flags & XKILL_NOMSG) != 0) ? (char*)0 : "", AD_PHYS, xkill_flags);
-        else /* you caused it */
-            xkilled(etmp->emon, xkill_flags);
-        etmp->edata = (struct permonst *) 0;
-
-        /* dead long worm handling */
-        for (entitycnt = 0; entitycnt < ENTITIES; entitycnt++) {
-            if (etmp != &(occupants[entitycnt])
-                && etmp->emon == occupants[entitycnt].emon)
-                occupants[entitycnt].edata = (struct permonst *) 0;
-        }
     }
+    else if (how == DROWNING || how == BURNING)
+    {
+        (void) minliquid(etmp->emon);
+        (void) e_sync_monster(etmp);
+    }
+    else
+        (void) e_kill_monster(etmp, xkill_flags);
 }
 
-STATIC_OVL void
-e_damage(etmp, basedmg, adtyp, ad_flags, knam, k_format)
-struct entity* etmp;
-int basedmg, adtyp;
-uint64_t ad_flags;
-const char* knam;
-int k_format;
+/* Returns TRUE if a monster entity is gone; the hero's death is handled by losehp() */
+static boolean
+e_damage(struct entity *etmp, int basedmg, const char *knam, int k_format, int xkill_flags)
 {
-    if (!etmp || !etmp->emon)
+    if (!etmp || !etmp->edata || !etmp->emon)
+        return FALSE;
+
+    if (is_u(etmp))
+    {
+        if (u.uundetected)
+        {
+            u.uundetected = 0;
+            newsym(u.ux, u.uy);
+        }
+        losehp(adjust_damage(basedmg, (struct monst *) 0, &youmonst, AD_PHYS, ADFLAGS_NONE), knam, k_format);
+        /* lifesaving or rehumanizing may have changed the hero's form */
+        etmp->edata = youmonst.data;
+        return FALSE;
+    }
+
+    deduct_monster_hp(etmp->emon, adjust_damage(basedmg, (struct monst *) 0, etmp->emon, AD_PHYS, ADFLAGS_NONE));
+    if (DEADMONSTER(etmp->emon))
+        return e_kill_monster(etmp, xkill_flags);
+
+    if (is_mon_mundetected(etmp->emon))
+    {
+        set_mon_mundetected(etmp->emon, 0);
+        newsym(etmp->emon->mx, etmp->emon->my);
+    }
+    /* a drawbridge the hero operates counts as the hero's attack */
+    wakeup(etmp->emon, !context.mon_moving);
+    return FALSE;
+}
+
+/* Moves a surviving entity out of a square it cannot occupy */
+static void
+e_eject(struct entity *etmp)
+{
+    coord xy;
+
+    if (!etmp->edata || e_survives_at(etmp, etmp->ex, etmp->ey))
         return;
 
-    if (etmp->emon == &youmonst)
-        losehp(adjust_damage(basedmg, (struct monst*)0, &youmonst, adtyp, ad_flags), knam, k_format);
-    else
+    if (is_u(etmp))
     {
-        deduct_monster_hp(etmp->emon, adjust_damage(basedmg, (struct monst*)0, etmp->emon, adtyp, ad_flags));
-        if (DEADMONSTER(etmp->emon))
+        if (enexto(&xy, u.ux, u.uy, youmonst.data))
         {
-            if (canspotmon(etmp->emon))
-                pline("%s is %s!", Monnam(etmp->emon),
-                    (is_not_living(etmp->emon->data) || is_vampshifter(etmp->emon))
-                    ? "destroyed" : "killed");
-
-            monkilled(etmp->emon, canspotmon(etmp->emon) ? knam : 0, adtyp, 0);
+            You_ex(ATR_NONE, CLR_MSG_WARNING, "are ejected by the portcullis.");
+            teleds(xy.x, xy.y, FALSE, FALSE);
         }
+        /* otherwise there is nowhere else to go, as in e_died() */
+        etmp->ex = u.ux;
+        etmp->ey = u.uy;
     }
+    else if (etmp->emon->wormno && (etmp->ex != etmp->emon->mx || etmp->ey != etmp->emon->my))
+    {
+        /* a long worm's tail is re-laid from the head, which stays in place */
+        xchar mx = etmp->emon->mx, my = etmp->emon->my;
+
+        remove_worm(etmp->emon);
+        place_monster(etmp->emon, mx, my);
+        place_worm_tail_randomly(etmp->emon, mx, my);
+        update_monster_region(etmp->emon);
+        newsym(mx, my);
+        etmp->edata = (struct permonst *) 0;
+    }
+    else if (enexto(&xy, etmp->ex, etmp->ey, etmp->emon->data))
+    {
+        rloc_to(etmp->emon, xy.x, xy.y);
+        if (canseemon(etmp->emon))
+            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is ejected by the portcullis.", Monnam(etmp->emon));
+        etmp->ex = etmp->emon->mx;
+        etmp->ey = etmp->emon->my;
+        etmp->edata = etmp->emon->data;
+    }
+    else
+        (void) e_kill_monster(etmp, XKILL_NOCORPSE | XKILL_NOMSG);
 }
 
 /*
  * These are never directly affected by a bridge or portcullis.
  */
-STATIC_OVL boolean
-automiss(etmp)
-struct entity *etmp;
+static boolean
+automiss(struct entity *etmp)
 {
-    return (boolean) ((is_u(etmp) ? Passes_walls : passes_walls(etmp->edata))
+    return (boolean) ((is_u(etmp) ? Passwall : passes_walls(etmp->edata))
                       || is_incorporeal(etmp->edata));
 }
 
 /*
  * Does falling drawbridge or portcullis miss etmp?
  */
-STATIC_OVL boolean
-e_missed(etmp, chunks)
-struct entity *etmp;
-boolean chunks;
+static boolean
+e_missed(struct entity *etmp, boolean chunks)
 {
     int misses;
 
@@ -551,13 +639,14 @@ boolean chunks;
     if (automiss(etmp))
         return TRUE;
 
-    if (is_flyer(etmp->edata)
+    if ((is_u(etmp) ? (Flying || is_flyer(youmonst.data))
+                    : (is_flyer(etmp->edata) || is_flying(etmp->emon)))
         && (is_u(etmp) ? !Unaware
                        : mon_can_move(etmp->emon)))
         /* flying requires mobility */
         misses = 5; /* out of 8 */
     else if (is_floater(etmp->edata)
-             || (is_u(etmp) && Levitation)) /* doesn't require mobility */
+             || (is_u(etmp) ? Levitating : is_levitating(etmp->emon))) /* doesn't require mobility */
         misses = 3;
     else if (chunks && is_pool(etmp->ex, etmp->ey))
         misses = 2; /* sitting ducks */
@@ -575,9 +664,8 @@ boolean chunks;
 /*
  * Can etmp jump from death?
  */
-STATIC_OVL boolean
-e_jumps(etmp)
-struct entity *etmp;
+static boolean
+e_jumps(struct entity *etmp)
 {
     int tmp = 4; /* out of 10 */
 
@@ -599,9 +687,8 @@ struct entity *etmp;
     return (tmp >= rnd(10)) ? TRUE : FALSE;
 }
 
-STATIC_OVL void
-do_entity(etmp)
-struct entity *etmp;
+static void
+do_entity(struct entity *etmp)
 {
     int newx, newy, at_portcullis, oldx, oldy;
     boolean must_jump = FALSE, relocates = FALSE, e_inview;
@@ -652,23 +739,19 @@ struct entity *etmp;
     }
     else 
     {
-        if (crm->typ == DRAWBRIDGE_DOWN) 
+        if (crm->typ == DRAWBRIDGE_DOWN)
         {
-            if (is_u(etmp)) 
-            {
-                killer.format = NO_KILLER_PREFIX;
-                Strcpy(killer.name,
-                       "crushed to death underneath a drawbridge");
-            }
-            pline_ex(ATR_NONE, is_u(etmp) ? CLR_MSG_NEGATIVE : CLR_MSG_WARNING, "%s crushed underneath the drawbridge.",
-                  E_phrase(etmp, "are"));             /* no jump */
-            e_died(etmp,
-                   XKILL_NOCORPSE | (e_inview ? XKILL_GIVEMSG : XKILL_NOMSG),
-                   CRUSHING); /* no corpse */
+            if (e_inview)
+                pline_ex(ATR_NONE, is_u(etmp) ? CLR_MSG_NEGATIVE : CLR_MSG_WARNING,
+                         "%s hit by the falling drawbridge!", E_phrase(etmp, "are")); /* no jump */
+            if (!e_damage(etmp, DRAWBRIDGE_CRUSH_DAMAGE, "crushed to death underneath a drawbridge", NO_KILLER_PREFIX,
+                          XKILL_NOCORPSE | (e_inview ? XKILL_GIVEMSG : XKILL_NOMSG))
+                && is_u(etmp))
+                spoteffects(FALSE); /* out of the water, onto the bridge */
             return;       /* Note: Beyond this point, we know we're  */
         }                 /* not at an opened drawbridge, since all  */
         must_jump = TRUE; /* *missable* creatures survive on the     */
-    }                     /* square, and all the unmissed ones die.  */
+    }                     /* square, all the unmissed ones are hit.  */
 
     if (must_jump) 
     {
@@ -682,15 +765,14 @@ struct entity *etmp;
             else 
             {
                 if (e_inview)
-                    pline_ex(ATR_NONE, is_u(etmp) ? CLR_MSG_NEGATIVE : CLR_MSG_WARNING, "%s crushed by the falling portcullis!",
+                    pline_ex(ATR_NONE, is_u(etmp) ? CLR_MSG_NEGATIVE : CLR_MSG_WARNING, "%s hit by the falling portcullis!",
                           E_phrase(etmp, "are"));
                 else if (!Deaf)
                     You_hear_ex(ATR_NONE, CLR_MSG_ATTENTION, "a crushing sound.");
 
-                e_died(etmp,
-                       XKILL_NOCORPSE | (e_inview ? XKILL_GIVEMSG
-                                                  : XKILL_NOMSG),
-                       CRUSHING);
+                if (!e_damage(etmp, DRAWBRIDGE_CRUSH_DAMAGE, "falling portcullis", KILLED_BY_AN,
+                              XKILL_NOCORPSE | (e_inview ? XKILL_GIVEMSG : XKILL_NOMSG)))
+                    e_eject(etmp);
                 /* no corpse */
                 return;
             }
@@ -737,7 +819,14 @@ struct entity *etmp;
         {
             debugpline1("Handling %s", e_nam(other));
             while ((e_at(newx, newy) != 0) && (e_at(newx, newy) != etmp))
+            {
                 do_entity(other);
+                if (e_at(newx, newy) == other)
+                {
+                    relocates = FALSE; /* "other" survived in place */
+                    break;
+                }
+            }
             debugpline1("Checking existence of %s", e_nam(etmp));
 #ifdef D_DEBUG
             wait_synch();
@@ -759,8 +848,14 @@ struct entity *etmp;
         debugpline1("Moving %s", e_nam(etmp));
         if (!is_u(etmp)) 
         {
-            remove_monster(etmp->ex, etmp->ey);
+            debugprint_pos();
+            if (etmp->emon->wormno)
+                remove_worm(etmp->emon);
+            else
+                remove_monster(etmp->ex, etmp->ey);
             place_monster(etmp->emon, newx, newy);
+            if (etmp->emon->wormno)
+                place_worm_tail_randomly(etmp->emon, etmp->emon->mx, etmp->emon->my);
             update_monster_region(etmp->emon);
         }
         else 
@@ -797,11 +892,10 @@ struct entity *etmp;
                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s behind the drawbridge.",
                       E_phrase(etmp, "disappear"));
         }
-        if (!e_survives_at(etmp, etmp->ex, etmp->ey)) 
+        if (!e_survives_at(etmp, etmp->ex, etmp->ey))
         {
-            killer.format = KILLED_BY_AN;
-            Strcpy(killer.name, "closing drawbridge");
-            e_died(etmp, XKILL_NOMSG, CRUSHING);
+            if (!e_damage(etmp, DRAWBRIDGE_CRUSH_DAMAGE, "closing drawbridge", KILLED_BY_AN, XKILL_NOCORPSE | XKILL_NOMSG))
+                e_eject(etmp);
             return;
         }
         debugpline1("%s in here", E_phrase(etmp, "survive"));
@@ -815,12 +909,17 @@ struct entity *etmp;
         if (e_survives_at(etmp, etmp->ex, etmp->ey))
         {
             if (e_inview && !is_flyer(etmp->edata)
-                && !is_floater(etmp->edata))
+                && !is_floater(etmp->edata)
+                && (is_u(etmp) ? !(Flying || Levitating)
+                               : !(is_flying(etmp->emon) || is_levitating(etmp->emon))))
                 pline_ex(ATR_NONE, is_u(etmp) ? CLR_MSG_WARNING : CLR_MSG_ATTENTION, "%s from the bridge.", E_phrase(etmp, "fall"));
             return;
         }
         debugpline1("%s cannot survive on the drawbridge square",
                     E_phrase(etmp, NULL));
+        if (!is_u(etmp) && etmp->emon->wormno
+            && (etmp->ex != etmp->emon->mx || etmp->ey != etmp->emon->my))
+            return; /* a long worm's tail is held up by the rest of the worm */
         if (is_pool(etmp->ex, etmp->ey) || is_lava(etmp->ex, etmp->ey))
             if (e_inview && !is_u(etmp))
             {
@@ -850,11 +949,9 @@ struct entity *etmp;
 #define nokiller() (killer.name[0] = '\0', killer.format = 0)
 
 void
-maybe_close_drawbridge(x, y, by_u_intentionally)
-int x, y;
-boolean by_u_intentionally;
+maybe_close_drawbridge(int x, int y, boolean by_u_intentionally)
 {
-    register struct rm* lev1;
+    struct rm* lev1;
     int x2, y2;
 
     lev1 = &levl[x][y];
@@ -878,7 +975,7 @@ boolean by_u_intentionally;
     }
     else if (u.ux == x && u.uy == y)
     {
-        if (!Flying && !Levitation && !is_incorporeal(youmonst.data) && !passes_walls(youmonst.data) && youmonst.data->cwt >= WT_ELF)
+        if (!Flying && !Levitating && !is_incorporeal(youmonst.data) && !passes_walls(youmonst.data) && youmonst.data->cwt >= WT_ELF)
         {
             play_sfx_sound_at_location(SFX_DRAWBRIDGE_STARTS_TO_RISE, x2, y2);
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "The drawbridge starts to rise, but your weight keeps it down.");
@@ -917,11 +1014,9 @@ boolean by_u_intentionally;
  * Close the drawbridge located at x,y
  */
 void
-close_drawbridge(x, y, by_u_intentionally)
-int x, y;
-boolean by_u_intentionally;
+close_drawbridge(int x, int y, boolean by_u_intentionally)
 {
-    register struct rm *lev1, *lev2;
+    struct rm *lev1, *lev2;
     struct trap *t;
     int x2, y2;
 
@@ -941,7 +1036,7 @@ boolean by_u_intentionally;
     else /* "5 gears turn" for castle drawbridge tune */
         You_hear_ex(ATR_NONE, CLR_MSG_ATTENTION, "chains rattling and gears turning.");
 
-    full_location_transform(x, y, DRAWBRIDGE_UP, lev1->subtyp, lev1->vartyp, lev1->flags, 0, 0, 0, 0, 0, 0, 0, 0, lev1->floortyp, lev1->floorsubtyp, lev1->floorvartyp, lev1->facing_right, lev1->horizontal, 0, 0, FALSE);
+    full_location_transform(x, y, DRAWBRIDGE_UP, lev1->subtyp, lev1->vartyp, lev1->flags, 0, 0, 0, 0, 0, 0, 0, 0, lev1->floortyp, lev1->floorsubtyp, lev1->floorvartyp, is_levl_facing_right(lev1), is_levl_horizontal(lev1), 0, 0, FALSE);
 
     lev2 = &levl[x2][y2];
     boolean lhoriz = FALSE;
@@ -955,7 +1050,7 @@ boolean by_u_intentionally;
         lhoriz = FALSE;
         break;
     }
-    full_location_transform(x2, y2, DBWALL, 0, 0, W_NONDIGGABLE, 0, 0, 0, 0, 0, 0, 0, 0, lev2->floortyp, lev2->floorsubtyp, lev2->floorvartyp, lev2->facing_right, lhoriz, 0, 0, FALSE);
+    full_location_transform(x2, y2, DBWALL, 0, 0, W_NONDIGGABLE, 0, 0, 0, 0, 0, 0, 0, 0, lev2->floortyp, lev2->floorsubtyp, lev2->floorvartyp, is_levl_facing_right(lev2), lhoriz, 0, 0, FALSE);
 
     set_entity(x, y, &(occupants[0]));
     set_entity(x2, y2, &(occupants[1]));
@@ -984,11 +1079,9 @@ boolean by_u_intentionally;
  * Open the drawbridge located at x,y
  */
 void
-open_drawbridge(x, y, by_u_intentionally)
-int x, y;
-boolean by_u_intentionally;
+open_drawbridge(int x, int y, boolean by_u_intentionally)
 {
-    register struct rm *lev1, *lev2;
+    struct rm *lev1, *lev2;
     struct trap *t;
     int x2, y2;
 
@@ -1005,9 +1098,9 @@ boolean by_u_intentionally;
     else /* "5 gears turn" for castle drawbridge tune */
         You_hear_ex(ATR_NONE, CLR_MSG_ATTENTION, "gears turning and chains rattling.");
 
-    full_location_transform(x, y, DRAWBRIDGE_DOWN, lev1->subtyp, lev1->vartyp, lev1->flags, 0, 0, 0, 0, 0, 0, 0, 0, lev1->floortyp, lev1->floorsubtyp, lev1->floorvartyp, lev1->facing_right, lev1->horizontal, 0, 0, FALSE);
+    full_location_transform(x, y, DRAWBRIDGE_DOWN, lev1->subtyp, lev1->vartyp, lev1->flags, 0, 0, 0, 0, 0, 0, 0, 0, lev1->floortyp, lev1->floorsubtyp, lev1->floorvartyp, is_levl_facing_right(lev1), is_levl_horizontal(lev1), 0, 0, FALSE);
     lev2 = &levl[x2][y2];
-    full_location_transform(x2, y2, DOOR, 0, 0, D_PORTCULLIS, 0, 0, 0, 0, 0, 0, 0, 0, lev2->floortyp, lev2->floorsubtyp, lev2->floorvartyp, lev2->facing_right, lev2->horizontal, 0, 0, FALSE);
+    full_location_transform(x2, y2, DOOR, 0, 0, D_PORTCULLIS, 0, 0, 0, 0, 0, 0, 0, 0, lev2->floortyp, lev2->floorsubtyp, lev2->floorvartyp, is_levl_facing_right(lev2), is_levl_horizontal(lev2), 0, 0, FALSE);
 
     set_entity(x, y, &(occupants[0]));
     set_entity(x2, y2, &(occupants[1]));
@@ -1028,7 +1121,7 @@ boolean by_u_intentionally;
     play_sfx_sound_at_location(SFX_OPEN_DRAWBRIDGE, x, y);
 
     if (Is_stronghold(&u.uz))
-        u.uevent.uopened_dbridge = TRUE;
+        set_uevent_uopened_dbridge(TRUE);
     nokiller();
 }
 
@@ -1036,11 +1129,9 @@ boolean by_u_intentionally;
  * Let's destroy the drawbridge located at x,y
  */
 void
-destroy_drawbridge(x, y, is_disintegrated)
-int x, y;
-boolean is_disintegrated;
+destroy_drawbridge(int x, int y, boolean is_disintegrated)
 {
-    register struct rm *lev1, *lev2;
+    struct rm *lev1, *lev2;
     struct trap *t;
     struct obj *otmp;
     int x2, y2, i;
@@ -1107,7 +1198,7 @@ boolean is_disintegrated;
         full_location_transform(x, y, trtyp, trsubtyp, trvartyp, ((lev1->drawbridgemask & DB_ICE) ? ICED_MOAT : 0), 0, 0, 0, 0, 0, 0, 0, 0, lev1->floortyp, lev1->floorsubtyp, lev1->floorvartyp, FALSE, FALSE, 0, 0, FALSE);
     }
     wake_nearto(x, y, 500);
-    full_location_transform(x2, y2, DOOR, 0, 0, D_PORTCULLIS, 0, 0, 0, 0, 0, 0, 0, 0, lev2->floortyp, lev2->floorsubtyp, lev2->floorvartyp, lev2->facing_right, lev2->horizontal, 0, 0, FALSE);
+    full_location_transform(x2, y2, DOOR, 0, 0, D_PORTCULLIS, 0, 0, 0, 0, 0, 0, 0, 0, lev2->floortyp, lev2->floorsubtyp, lev2->floorvartyp, is_levl_facing_right(lev2), is_levl_horizontal(lev2), 0, 0, FALSE);
     if ((t = t_at(x, y)) != 0)
         deltrap(t);
     if ((t = t_at(x2, y2)) != 0)
@@ -1133,7 +1224,7 @@ boolean is_disintegrated;
     if (!does_block(x2, y2, lev2))
         unblock_vision_and_hearing_at_point(x2, y2); /* vision */
     if (Is_stronghold(&u.uz))
-        u.uevent.uopened_dbridge = TRUE;
+        set_uevent_uopened_dbridge(TRUE);
 
     set_entity(x2, y2, etmp2); /* currently only automissers can be here */
     if (etmp2->edata)
@@ -1145,13 +1236,14 @@ boolean is_disintegrated;
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s hit by flying debris.",
                       E_phrase(etmp2, "are"));
 
-            e_damage(etmp2, d(10, 8), AD_PHYS, ADFLAGS_NONE, "flying debris from a collapsing drawbridge", KILLED_BY);
+            (void) e_damage(etmp2, d(10, 8), "flying debris from a collapsing drawbridge", KILLED_BY,
+                            e_inview ? XKILL_GIVEMSG : XKILL_NOMSG);
             //killer.format = KILLED_BY_AN;
             //Strcpy(killer.name, "exploding drawbridge");
             //e_died(etmp2,
             //       XKILL_NOCORPSE | (e_inview ? XKILL_GIVEMSG : XKILL_NOMSG),
             //       CRUSHING); /*no corpse*/
-        } /* nothing which is vulnerable can survive this */
+        } /* vulnerable creatures take heavy damage */
     }
     set_entity(x, y, etmp1);
     if (etmp1->edata)
@@ -1160,11 +1252,6 @@ boolean is_disintegrated;
         if (e_missed(etmp1, TRUE))
         {
             debugpline1("%s spared!", E_phrase(etmp1, "are"));
-            /* if there is water or lava here, fall in now */
-            if (is_u(etmp1))
-                spoteffects(FALSE);
-            else
-                (void) minliquid(etmp1->emon);
         }
         else 
         {
@@ -1188,7 +1275,8 @@ boolean is_disintegrated;
                     debugpline1("%s from shrapnel", E_phrase(etmp1, "die"));
                 }
             }
-            e_damage(etmp2, d(10, 8), AD_PHYS, ADFLAGS_NONE, "flying debris from a collapsing drawbridge", KILLED_BY);
+            (void) e_damage(etmp1, d(10, 8), "collapsing drawbridge", KILLED_BY_AN,
+                            e_inview ? XKILL_GIVEMSG : XKILL_NOMSG);
             //killer.format = KILLED_BY_AN;
             //Strcpy(killer.name, "collapsing drawbridge");
             //e_died(etmp1,
@@ -1197,13 +1285,21 @@ boolean is_disintegrated;
             //if (levl[etmp1->ex][etmp1->ey].typ == MOAT)
             //    do_entity(etmp1);
         }
+        /* if there is water or lava here, fall in now */
+        if (etmp1->edata)
+        {
+            if (is_u(etmp1))
+                spoteffects(FALSE);
+            else
+                (void) minliquid(etmp1->emon);
+        }
     }
     nokiller();
 }
 
 
 void
-reset_drawbridge(VOID_ARGS)
+reset_drawbridge(void)
 {
     memset((genericptr_t)&occupants, 0, sizeof(occupants));
 }

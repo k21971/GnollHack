@@ -7,40 +7,42 @@
 
 #include "hack.h"
 
-STATIC_PTR int NDECL(eatmdone);
-STATIC_PTR int NDECL(eatfood);
-STATIC_PTR struct obj *FDECL(costly_tin, (int));
-STATIC_PTR int NDECL(opentin);
-STATIC_PTR int NDECL(unfaint);
+static int eatmdone(void);
+static int eatfood(void);
+static struct obj *costly_tin(int);
+static int opentin(void);
+static int unfaint(void);
 
-STATIC_DCL const char *FDECL(food_xname, (struct obj *, BOOLEAN_P));
-STATIC_DCL void FDECL(choke, (struct obj *));
-STATIC_DCL void NDECL(recalc_wt);
-STATIC_DCL struct obj *FDECL(touchfood, (struct obj *));
-STATIC_DCL void NDECL(do_reset_eat);
-STATIC_DCL void FDECL(done_eating, (BOOLEAN_P));
-STATIC_DCL void FDECL(corpse_pre_effect, (int, UCHAR_P));
-STATIC_DCL void FDECL(givit, (int, struct permonst *));
-STATIC_DCL void FDECL(temporary_givit, (int, int));
-STATIC_DCL void FDECL(corpse_after_effect, (int, UCHAR_P));
-STATIC_DCL void FDECL(consume_tin, (const char *));
-STATIC_DCL void FDECL(start_tin, (struct obj *));
-STATIC_DCL int FDECL(eatcorpse, (struct obj *));
-STATIC_DCL void FDECL(start_eating, (struct obj *, BOOLEAN_P));
-STATIC_DCL void FDECL(food_pre_effect, (struct obj *));
-STATIC_DCL void FDECL(food_after_effect, (struct obj *));
-STATIC_DCL int NDECL(bite);
-STATIC_DCL int FDECL(edibility_prompts, (struct obj *));
-STATIC_DCL int FDECL(rottenfood, (struct obj *));
-STATIC_DCL void NDECL(eatspecial);
-STATIC_DCL int FDECL(bounded_increase, (int, int, int));
-STATIC_DCL void FDECL(accessory_has_effect, (struct obj *));
-STATIC_DCL void FDECL(eataccessory, (struct obj *));
-STATIC_DCL const char *FDECL(foodword, (struct obj *));
-STATIC_DCL int FDECL(tin_variety, (struct obj *, BOOLEAN_P));
-STATIC_DCL boolean FDECL(maybe_cannibal, (int, BOOLEAN_P));
-STATIC_DCL int FDECL(get_corpse_reqtime, (struct obj*));
-STATIC_DCL int FDECL(get_food_nmod, (struct obj*, int));
+static const char *food_xname(struct obj *, boolean);
+static void choke(struct obj *);
+static void recalc_wt(void);
+static struct obj *touchfood(struct obj *);
+static void do_reset_eat(void);
+static void done_eating(boolean);
+static void corpse_pre_effect(int, uchar);
+static void givit(int, struct permonst *);
+static void temporary_givit(int, int);
+static void corpse_after_effect(int, uchar);
+static void consume_tin(const char *);
+static void start_tin(struct obj *);
+static int eatcorpse(struct obj *);
+static void start_eating(struct obj *, boolean);
+static void food_pre_effect(struct obj *);
+static void food_after_effect(struct obj *);
+static int bite(void);
+static int edibility_prompts(struct obj *);
+static int rottenfood(struct obj *);
+static void eatspecial(void);
+static int bounded_increase(int, int, int);
+static void accessory_has_effect(struct obj *);
+static void eataccessory(struct obj *);
+static const char *foodword(struct obj *);
+static int tin_variety(struct obj *, boolean);
+static boolean maybe_cannibal(int, boolean);
+static int get_corpse_reqtime(struct obj*);
+static int get_food_nmod(struct obj*, int);
+static void add_nutrition_term(char *, size_t, boolean *, const char *, double, const char *);
+static void add_nutrition_item_term(char *, size_t, boolean *, int *, struct obj *);
 
 
 char msgbuf[BUFSZ];
@@ -52,31 +54,32 @@ char msgbuf[BUFSZ];
    will be sure to reach the stage of eating where that meal is fatal */
 /* non-rotting non-corpses; unlike lizard corpses, these items will behave
    as if rotten if they are cursed (fortune cookies handled elsewhere) */
-STATIC_OVL NEARDATA const char comestibles[] = { FOOD_CLASS, REAGENT_CLASS, 0 };
-STATIC_OVL NEARDATA const char offerfodder[] = { FOOD_CLASS, AMULET_CLASS,
+static NEARDATA const char comestibles[] = { FOOD_CLASS, REAGENT_CLASS, 0 };
+static NEARDATA const char offerfodder[] = { FOOD_CLASS, AMULET_CLASS,
                                                  0 };
 
 /* Gold must come first for getobj(). */
-STATIC_OVL NEARDATA const char allobj[] = {
+static NEARDATA const char allobj[] = {
     COIN_CLASS,   WEAPON_CLASS, ARMOR_CLASS,  POTION_CLASS,
     SCROLL_CLASS, WAND_CLASS,   RING_CLASS,   AMULET_CLASS, MISCELLANEOUS_CLASS,
     FOOD_CLASS,   REAGENT_CLASS,  TOOL_CLASS,   GEM_CLASS, ART_CLASS,
     ROCK_CLASS,      BALL_CLASS,   CHAIN_CLASS,  SPBOOK_CLASS, 0
 };
 
-STATIC_OVL boolean force_save_hs = FALSE;
+static boolean force_save_hs = FALSE;
 
 /* see hunger states in hack.h - texts used on bottom line */
 const char *hu_stat[] = { "Satiated", "        ", "Hungry  ", "Weak    ",
                           "Fainting", "Fainted ", "Starved " };
+
+extern const char *const enc_stat[]; /* defined in botl.c */
 
 /*
  * Decide whether a particular object can be eaten by the possibly
  * polymorphed character.  Not used for monster checks.
  */
 boolean
-is_edible(obj)
-register struct obj *obj;
+is_edible(struct obj *obj)
 {
     /* protect invocation tools but not Rider corpses (handled elsewhere)*/
     /* if (obj->oclass != FOOD_CLASS && obj_resists(obj, 0, 0)) */
@@ -129,9 +132,7 @@ register struct obj *obj;
 }
 
 const char*
-is_nonedible_corpse_material(ptr, obj)
-struct permonst* ptr;
-struct obj* obj;
+is_nonedible_corpse_material(struct permonst *ptr, struct obj *obj)
 {
     if (!ptr || !obj || obj->otyp != CORPSE)
         return (const char*)0;
@@ -145,8 +146,8 @@ struct obj* obj;
             return (const char*)0;
         else if (rust_causing_and_ironvorous(ptr) && is_rustprone(obj))
         {
-            //if (obj->oerodeproof)
-            //    return obj->rknown ? "rustproof" : "not tasty metal";
+            //if (is_obj_oerodeproof(obj))
+            //    return is_obj_rknown(obj) ? "rustproof" : "not tasty metal";
             //else
             return (const char*)0;
         }
@@ -198,8 +199,7 @@ struct obj* obj;
 }
 
 void
-display_nutrition_floating_text(x, y, nutr)
-int x, y, nutr;
+display_nutrition_floating_text(int x, int y, int nutr)
 {
     if (!isok(x, y))
         return;
@@ -213,8 +213,7 @@ int x, y, nutr;
 }
 
 void
-display_famine_floating_text(x, y, nutrloss)
-int x, y, nutrloss;
+display_famine_floating_text(int x, int y, int nutrloss)
 {
     if (!isok(x, y))
         return;
@@ -230,7 +229,7 @@ int x, y, nutrloss;
 /* used for hero init, life saving (if choking), and prayer results of fix
    starving, fix weak from hunger, or golden glow boon (if u.uhunger < 900) */
 void
-init_uhunger()
+init_uhunger(void)
 {
     context.botl = (u.uhs != NOT_HUNGRY || ATEMP(A_STR) < 0);
     u.uhunger = 900;
@@ -242,7 +241,7 @@ init_uhunger()
 }
 
 /* tin types [SPINACH_TIN = -1, overrides corpsenm, nut==600] */
-STATIC_VAR const struct {
+static const struct {
     const char *txt;                      /* description */
     int nut;                              /* nutrition */
     boolean fodder;                  /* stocked by health food shops */
@@ -265,11 +264,11 @@ STATIC_VAR const struct {
                 { "", 0, 0, 0 } };
 #define TTSZ SIZE(tintxts)
 
-STATIC_VAR char *eatmbuf = 0; /* set by corpse_after_effect() */
+static char *eatmbuf = 0; /* set by corpse_after_effect() */
 
 /* called after mimicing is over */
-STATIC_PTR int
-eatmdone(VOID_ARGS)
+static int
+eatmdone(void)
 {
     /* release `eatmbuf' */
     if (eatmbuf) {
@@ -291,7 +290,7 @@ eatmdone(VOID_ARGS)
 
 /* called when hallucination is toggled */
 void
-eatmupdate()
+eatmupdate(void)
 {
     const char *altmsg = 0;
     int altapp = 0; /* lint suppression */
@@ -329,10 +328,8 @@ eatmupdate()
 }
 
 /* ``[the(] singular(food, xname) [)]'' */
-STATIC_OVL const char *
-food_xname(food, the_pfx)
-struct obj *food;
-boolean the_pfx;
+static const char *
+food_xname(struct obj *food, boolean the_pfx)
 {
     const char *result;
 
@@ -359,9 +356,8 @@ boolean the_pfx;
  *
  * To a full belly all food is bad. (It.)
  */
-STATIC_OVL void
-choke(food)
-struct obj *food;
+static void
+choke(struct obj *food)
 {
     /* only happens if you were satiated */
     if (u.uhs != SATIATED) {
@@ -408,8 +404,8 @@ struct obj *food;
 }
 
 /* modify object wt. depending on time spent consuming it */
-STATIC_OVL void
-recalc_wt()
+static void
+recalc_wt(void)
 {
     struct obj *piece = context.victual.piece;
     if (!piece) {
@@ -425,7 +421,7 @@ recalc_wt()
 
 /* called when eating interrupted by an event */
 void
-reset_eat(VOID_ARGS)
+reset_eat(void)
 {
     /* we only set a flag here - the actual reset process is done after
      * the round is spent eating.
@@ -469,10 +465,7 @@ reset_eat(VOID_ARGS)
 //}
 
 unsigned
-mon_nutrition_factor(otmp, mtmp, is_numerator)
-struct obj* otmp;
-struct monst* mtmp;
-boolean is_numerator;
+mon_nutrition_factor(struct obj *otmp, struct monst *mtmp, boolean is_numerator)
 {
     if (!mtmp || !otmp)
         return 1U;
@@ -543,8 +536,7 @@ boolean is_numerator;
 
 /* base nutrition of a food-class object */
 unsigned
-obj_nutrition(otmp)
-struct obj* otmp;
+obj_nutrition(struct obj *otmp)
 {
     if (!otmp || (otmp->otyp == CORPSE && otmp->corpsenm < LOW_PM))
         return 0;
@@ -552,7 +544,7 @@ struct obj* otmp;
     //boolean isyou = mtmp == &youmonst;
     unsigned nut = (otmp->otyp == CORPSE && otmp->corpsenm >= LOW_PM) ? mons[otmp->corpsenm].cnutrit
         : (otmp->otyp == STATUE) ? (unsigned)((otmp->owt * objects[ROCK].oc_nutrition) / (max(1, otmp->quan * objects[ROCK].oc_weight)))
-                      : otmp->globby ? otmp->owt
+                      : is_obj_globby(otmp) ? otmp->owt
                          : objects[otmp->otyp].oc_nutrition;
 
     /* Moved elsewhere to be just a multiplier on gained nutrition; oeaten now always corresponds to the original */
@@ -595,9 +587,7 @@ struct obj* otmp;
 }
 
 unsigned
-mon_obj_nutrition_value(otmp, mtmp)
-struct obj* otmp;
-struct monst* mtmp;
+mon_obj_nutrition_value(struct obj *otmp, struct monst *mtmp)
 {
     if (!otmp)
         return 0U;
@@ -612,10 +602,7 @@ struct monst* mtmp;
 }
 
 int
-adjust_nutrition_base_value(basevalue, otmp, mtmp)
-int basevalue;
-struct obj* otmp;
-struct monst* mtmp;
+adjust_nutrition_base_value(int basevalue, struct obj *otmp, struct monst *mtmp)
 {
     if (!otmp || !mtmp)
         return basevalue;
@@ -625,9 +612,7 @@ struct monst* mtmp;
 }
 
 unsigned
-mon_obj_oeaten_value(otmp, mtmp)
-struct obj* otmp;
-struct monst* mtmp;
+mon_obj_oeaten_value(struct obj *otmp, struct monst *mtmp)
 {
     if (!otmp)
         return 0U;
@@ -639,9 +624,9 @@ struct monst* mtmp;
     return (nut * mult) / divisor;
 }
 
-STATIC_OVL struct obj *
-touchfood(otmp)
-struct obj *otmp;
+/* returns the piece to eat, or null if it had to be dropped and did not stay on the floor */
+static struct obj *
+touchfood(struct obj *otmp)
 {
     if (otmp->quan > 1L) {
         if (!carried(otmp))
@@ -656,16 +641,28 @@ struct obj *otmp;
         otmp->oeaten = obj_nutrition(otmp);
     }
 
-    if (carried(otmp)) {
+    if (carried(otmp))
+    {
         freeinv(otmp);
-        if (inv_cnt(FALSE) >= 52) {
+        if (inv_cnt(FALSE) >= 52)
+        {
+            boolean gone;
+
             sellobj_state(SELL_DONTSELL);
-            (void)dropyf(otmp);
+            set_obj_nomerge(otmp, 1); /* the piece stays a single object on the floor */
+            gone = dropyf(otmp);
             sellobj_state(SELL_NORMAL);
-        } else {
-            otmp->nomerge = 1; /* used to prevent merge */
+            if (gone)
+                return (struct obj *) 0; /* burned in lava, or digested by an engulfer */
+            set_obj_nomerge(otmp, 0);
+            if (otmp->where != OBJ_FLOOR)
+                return (struct obj *) 0; /* an engulfer holds it */
+        }
+        else
+        {
+            set_obj_nomerge(otmp, 1); /* used to prevent merge */
             otmp = addinv(otmp);
-            otmp->nomerge = 0;
+            set_obj_nomerge(otmp, 0);
         }
     }
     return otmp;
@@ -677,12 +674,15 @@ struct obj *otmp;
  * in do_reset_eat().
  */
 void
-food_disappears(obj)
-struct obj *obj;
+food_disappears(struct obj *obj)
 {
     if (obj == context.victual.piece) {
         context.victual.piece = (struct obj *) 0;
         context.victual.o_id = 0;
+    }
+    if (obj == context.tin.tin) {
+        context.tin.tin = (struct obj *) 0;
+        context.tin.o_id = 0;
     }
     if (obj->timed)
         obj_stop_timers(obj);
@@ -692,8 +692,7 @@ struct obj *obj;
    so the sequence start eating/opening, get interrupted, name the food,
    resume eating/opening would restart from scratch */
 void
-food_substitution(old_obj, new_obj)
-struct obj *old_obj, *new_obj;
+food_substitution(struct obj *old_obj, struct obj *new_obj)
 {
     if (old_obj == context.victual.piece) {
         context.victual.piece = new_obj;
@@ -705,8 +704,8 @@ struct obj *old_obj, *new_obj;
     }
 }
 
-STATIC_OVL void
-do_reset_eat(VOID_ARGS)
+static void
+do_reset_eat(void)
 {
     debugpline0("do_reset_eat...");
     if (context.victual.piece) {
@@ -728,8 +727,8 @@ do_reset_eat(VOID_ARGS)
 }
 
 /* called each move during eating process */
-STATIC_PTR int
-eatfood(VOID_ARGS)
+static int
+eatfood(void)
 {
     if (!context.victual.piece
         || (!carried(context.victual.piece)
@@ -751,13 +750,12 @@ eatfood(VOID_ARGS)
     }
 }
 
-STATIC_OVL void
-done_eating(message)
-boolean message;
+static void
+done_eating(boolean message)
 {
     struct obj *piece = context.victual.piece;
 
-    piece->in_use = TRUE;
+    set_obj_in_use(piece, TRUE);
     occupation = 0; /* do this early, so update_hunger_status() knows we're done */
     update_hunger_status(FALSE);
     if (nomovemsg) {
@@ -787,7 +785,7 @@ boolean message;
 
     if (carried(piece))
     {
-        if (!(piece->speflags & SPEFLAGS_ADDED_TO_YOUR_BILL) && piece->unpaid && costly_spot(u.ux, u.uy))
+        if (!(piece->speflags & SPEFLAGS_ADDED_TO_YOUR_BILL) && is_obj_unpaid(piece) && costly_spot(u.ux, u.uy))
         {
             struct monst* shkp = 0;
             boolean billable_food = FALSE;
@@ -821,8 +819,7 @@ boolean message;
 }
 
 void
-eating_conducts(pd)
-struct permonst *pd;
+eating_conducts(struct permonst *pd)
 {
     //u.uconduct.food++;
     //if (!vegan(pd))
@@ -848,12 +845,13 @@ struct permonst *pd;
     }
 }
 
+/*
+ * Parameters:
+ *   dmg_p: for dishing out extra damage in lieu of Int loss
+ */
 /* handle side-effects of tentacled one's tentacle attack */
 int
-eat_brains(magr, mdef, visflag, dmg_p)
-struct monst *magr, *mdef;
-boolean visflag;
-double *dmg_p; /* for dishing out extra damage in lieu of Int loss */
+eat_brains(struct monst *magr, struct monst *mdef, boolean visflag, double *dmg_p)
 {
     struct permonst *pd = mdef->data;
     boolean give_nutrit = FALSE;
@@ -863,16 +861,15 @@ double *dmg_p; /* for dishing out extra damage in lieu of Int loss */
 
     if (is_incorporeal(pd)) {
         if (visflag)
-            pline("%s brain is unharmed.",
-                  (mdef == &youmonst) ? "Your" : s_suffix(Monnam(mdef)));
+            pline("%s is unharmed.", Name_possessive2((mdef == &youmonst) ? "your" : mon_nam(mdef), "brain"));
         return MM_MISS; /* side-effects can't occur */
     } else if (magr == &youmonst) {
-        You("eat %s brain!", s_suffix(mon_nam(mdef)));
+        You("eat %s!", mon_nam_possessive(mdef, "brain"));
     } else if (mdef == &youmonst) {
         Your_ex(ATR_NONE, CLR_MSG_WARNING, "brain is being eaten!");
     } else { /* monster against monster */
         if (visflag && canspotmon(mdef))
-            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s brain is eaten!", s_suffix(Monnam(mdef)));
+            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is eaten!", Monnam_possessive(mdef, "brain"));
     }
 
     if (!magr || !mdef)
@@ -993,7 +990,7 @@ double *dmg_p; /* for dishing out extra damage in lieu of Int loss */
 
         if (adjresult >= 2)
         {
-            STATIC_VAR NEARDATA const char brainlessness[] = "brainlessness";
+            static NEARDATA const char brainlessness[] = "brainlessness";
 
             if (Lifesaved)
             {
@@ -1052,12 +1049,12 @@ double *dmg_p; /* for dishing out extra damage in lieu of Int loss */
 
             give_nutrit = TRUE;
             if (*dmg_p >= mdef->mhp && visflag && canspotmon(mdef))
-                pline("%s last thought fades away...",
-                      s_suffix(Monnam(mdef)));
+                pline("%s fades away...",
+                      Monnam_possessive(mdef, "last thought"));
         }
     }
 
-    if (give_nutrit && magr->mtame && !magr->isminion)
+    if (give_nutrit && magr->mtame && !is_mon_isminion(magr))
     {
         EDOG(magr)->hungrytime += rnd(60);
         magr->mprops[CONFUSION] &= ~M_INTRINSIC_ACQUIRED;
@@ -1066,13 +1063,11 @@ double *dmg_p; /* for dishing out extra damage in lieu of Int loss */
     return result;
 }
 
-STATIC_VAR NEARDATA int64_t ate_brains = 0L;
+static NEARDATA int64_t ate_brains = 0L;
 
 /* eating a corpse or egg of one's own species is usually naughty */
-STATIC_OVL boolean
-maybe_cannibal(pm, allowmsg)
-int pm;
-boolean allowmsg;
+static boolean
+maybe_cannibal(int pm, boolean allowmsg)
 {
     struct permonst *fptr = &mons[pm]; /* food type */
 
@@ -1103,10 +1098,12 @@ boolean allowmsg;
     return FALSE;
 }
 
-STATIC_OVL void
-corpse_pre_effect(pm, gender)
-register int pm;
-uchar gender; /* 0 = male, 1 = female, 2 = unknown */
+/*
+ * Parameters:
+ *   gender: 0 = male, 1 = female, 2 = unknown
+ */
+static void
+corpse_pre_effect(int pm, uchar gender)
 {
     if (pm < LOW_PM)
         return;
@@ -1203,7 +1200,7 @@ uchar gender; /* 0 = male, 1 = female, 2 = unknown */
 }
 
 void
-fix_petrification()
+fix_petrification(void)
 {
     char buf[BUFSZ];
 
@@ -1230,18 +1227,14 @@ fix_petrification()
 
 /* intrinsic_possible() returns TRUE iff a monster can give an intrinsic. */
 boolean
-intrinsic_possible(type, ptr)
-int type;
-register struct permonst *ptr;
+intrinsic_possible(int type, struct permonst *ptr)
 {
     uint64_t conveyed = prop_to_conveyed(type);
     return !!(ptr->mconveys & conveyed);
 }
 
-STATIC_OVL void
-temporary_givit(type, duration)
-int type;
-int duration;
+static void
+temporary_givit(int type, int duration)
 {
     if (duration <= 0)
         return;
@@ -1270,14 +1263,12 @@ int duration;
 /* givit() tries to give you an intrinsic based on the monster's level
  * and what type of intrinsic it is trying to give you.
  */
-STATIC_OVL void
-givit(type, ptr)
-int type;
-register struct permonst *ptr;
+static void
+givit(int type, struct permonst *ptr)
 {
     if (ptr)
     {
-        register int chance;
+        int chance;
 
         debugpline1("Attempting to give intrinsic %d", type);
         /* some intrinsics are easier to get than others */
@@ -1489,11 +1480,13 @@ register struct permonst *ptr;
     }
 }
 
+/*
+ * Parameters:
+ *   gender: 0 = male, 1 = female, 2 = unknown
+ */
 /* called after completely consuming a corpse */
-STATIC_OVL void
-corpse_after_effect(pm, gender)
-int pm;
-uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
+static void
+corpse_after_effect(int pm, uchar gender UNUSED)
 {
     int tmp = 0;
     int catch_lycanthropy = NON_PM;
@@ -1506,6 +1499,9 @@ uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
 
     if (pm < LOW_PM || pm >= NUM_MONSTERS)
         return;
+
+    /* Gain knowledge of the corpse properties by eating */
+    mvitals[pm].mvflags |= MV_KNOWS_CORPSE;
 
     struct permonst* ptr = &mons[pm];
     boolean donotcheckfurther = FALSE;
@@ -1552,16 +1548,16 @@ uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
         if (!Invis)
         {
             //First temporary
-            set_itimeout(&HInvis, (int64_t)rn1(100, 50));
+            set_itimeout(&HInvisibility, (int64_t)rn1(100, 50));
             if (!Blind && !Blocks_Invisibility)
                 self_invis_message();
         }
         else
         {
             //Then permanent
-            if (!(HInvis & INTRINSIC))
+            if (!(HInvisibility & INTRINSIC))
                 You_feel("hidden!");
-            HInvis |= FROM_ACQUIRED;
+            HInvisibility |= FROM_ACQUIRED;
             HSee_invisible |= FROM_ACQUIRED;
         }
         refresh_u_tile_gui_info(FALSE);
@@ -1573,6 +1569,18 @@ uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
     {
         flush_screen(1);
         return;
+    }
+
+    if (has_polymorphing_corpse(ptr))
+    {
+        if (Unchanging || Polymorph_resistance || Protection_from_shape_changers) {
+            You_feel("momentarily different."); /* same as poly trap */
+        }
+        else {
+            You_feel("a change coming over you.");
+            polyself(0);
+        }
+        standard_hint("Some corpses cause to polymorph. You can check this out by using a wand of probing.", &u.uhint.ate_polymorphing_corpse);
     }
 
     switch (pm) {
@@ -1629,7 +1637,7 @@ uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
         /*FALLTHRU*/
     case PM_SMALL_MIMIC:
         tmp += 20;
-        if (!is_mimic(youmonst.data) && !Unchanging) {
+        if (!is_mimic(youmonst.data) && !Unchanging && !Polymorph_resistance && !Protection_from_shape_changers) {
             char buf[BUFSZ];
             issue_achievement(GUI_ACHIEVEMENT_POLYMORPHED_FORM);
             if (!u.uconduct.polyselfs++) /* you're changing form */
@@ -1682,37 +1690,12 @@ uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
         if ((HConfusion & TIMEOUT) > 2)
             make_confused(2L, FALSE);
         break;
-    case PM_CHAMELEON:
-    case PM_DOPPELGANGER:
-    case PM_SANDESTIN: /* moot--they don't leave corpses */
-        if (Unchanging || Polymorph_resistance) {
-            You_feel("momentarily different."); /* same as poly trap */
-        } else {
-            You_feel("a change coming over you.");
-            polyself(0);
-        }
-        standard_hint("Some corpses cause to polymorph. You can check this out by using a wand of probing.", &u.uhint.ate_polymorphing_corpse);
-        break;
     case PM_DISENCHANTER:
         /* picks an intrinsic at random and removes it; there's
            no feedback if hero already lacks the chosen ability */
         debugpline0("using attrcurse to strip an intrinsic");
         attrcurse();
         break;
-#if 0
-    case PM_TENTACLED_ONE:
-    case PM_ELDER_TENTACLED_ONE:
-        if (ABASE(A_INT) < ATTRMAX(A_INT)) {
-            if (!rn2(2)) {
-                pline("Yum!  That was real brain food!");
-                (void) adjattrib(A_INT, 1, FALSE);
-                break; /* don't give them telepathy, too */
-            }
-        } else {
-            pline("For some reason, that tasted bland.");
-        }
-    /*FALLTHRU*/
-#endif
     default:
         check_intrinsics = TRUE;
         break;
@@ -1722,6 +1705,7 @@ uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
     if (conveys_level(ptr))
     {
         pluslvl(FALSE);
+        (void) u_grow_up((struct monst *) 0);
         check_intrinsics = FALSE;
     }
 
@@ -1891,7 +1875,7 @@ uchar gender UNUSED; /* 0 = male, 1 = female, 2 = unknown */
 }
 
 void
-violated_vegetarian()
+violated_vegetarian(void)
 {
     u.uconduct.unvegetarian++;
     if (Role_if(PM_MONK)) {
@@ -1902,16 +1886,19 @@ violated_vegetarian()
     return;
 }
 
+/*
+ * Parameters:
+ *   alter_type: COST_xxx
+ */
 /* common code to check and possibly charge for 1 context.tin.tin,
  * will split() context.tin.tin if necessary */
-STATIC_PTR struct obj *
-costly_tin(alter_type)
-int alter_type; /* COST_xxx */
+static struct obj *
+costly_tin(int alter_type)
 {
     struct obj *tin = context.tin.tin;
 
-    if (carried(tin) ? tin->unpaid
-                     : (costly_spot(tin->ox, tin->oy) && !tin->no_charge)) {
+    if (carried(tin) ? is_obj_unpaid(tin)
+                     : (costly_spot(tin->ox, tin->oy) && !is_obj_no_charge(tin))) {
         if (tin->quan > 1L) {
             tin = context.tin.tin = splitobj(tin, 1L);
             context.tin.o_id = tin->o_id;
@@ -1922,9 +1909,7 @@ int alter_type; /* COST_xxx */
 }
 
 int
-tin_variety_txt(s, tinvariety)
-char *s;
-int *tinvariety;
+tin_variety_txt(char *s, int *tinvariety)
 {
     int k, l;
 
@@ -1947,10 +1932,7 @@ int *tinvariety;
  * as is the case with caller xname().
  */
 void
-tin_details(obj, mnum, buf)
-struct obj *obj;
-int mnum;
-char *buf;
+tin_details(struct obj *obj, int mnum, char *buf)
 {
     char buf2[BUFSZ];
     int r = tin_variety(obj, TRUE);
@@ -1961,7 +1943,7 @@ char *buf;
         else if (mnum == NON_PM)
             Strcpy(buf, "empty tin");
         else {
-            if ((obj->cknown || iflags.override_ID) && obj->special_quality < 0) {
+            if ((is_obj_cknown(obj) || iflags.override_ID) && obj->special_quality < 0) {
                 if (r == ROTTEN_TIN || r == HOMEMADE_TIN) {
                     /* put these before the word tin */
                     Sprintf(buf2, "%s %s of ", tintxts[r].txt, buf);
@@ -1981,11 +1963,9 @@ char *buf;
 }
 
 void
-set_tin_variety(obj, forcetype)
-struct obj *obj;
-int forcetype;
+set_tin_variety(struct obj *obj, int forcetype)
 {
-    register int r;
+    int r;
 
     if (forcetype == SPINACH_TIN
         || (forcetype == HEALTHY_TIN
@@ -1998,7 +1978,7 @@ int forcetype;
         r = tin_variety(obj, FALSE);
         if (r < 0 || r >= TTSZ)
             r = ROTTEN_TIN; /* shouldn't happen */
-        while ((r == ROTTEN_TIN && !obj->cursed) || !tintxts[r].fodder)
+        while ((r == ROTTEN_TIN && !is_obj_cursed(obj)) || !tintxts[r].fodder)
             r = rn2(TTSZ - 1);
     } else if (forcetype >= 0 && forcetype < TTSZ - 1) {
         r = forcetype;
@@ -2010,16 +1990,18 @@ int forcetype;
     obj->special_quality = -(r + 1); /* offset by 1 to allow index 0 */
 }
 
-STATIC_OVL int
-tin_variety(obj, disp)
-struct obj *obj;
-boolean disp; /* we're just displaying so leave things alone */
+/*
+ * Parameters:
+ *   disp: we're just displaying so leave things alone
+ */
+static int
+tin_variety(struct obj *obj, boolean disp)
 {
-    register int r;
+    int r;
 
     if (obj->special_quality == 1) {
         r = SPINACH_TIN;
-    } else if (obj->cursed || obj->orotten) {
+    } else if (is_obj_cursed(obj) || obj->orotten) {
         r = ROTTEN_TIN; /* always rotten if cursed */
     } else if (obj->special_quality < 0) {
         r = -(obj->special_quality);
@@ -2027,7 +2009,7 @@ boolean disp; /* we're just displaying so leave things alone */
     } else
         r = rn2(TTSZ - 1);
 
-    if (!disp && r == HOMEMADE_TIN && !obj->blessed && !rn2(7))
+    if (!disp && r == HOMEMADE_TIN && !is_obj_blessed(obj) && !rn2(7))
         r = ROTTEN_TIN; /* some homemade tins go bad */
 
     if (r == ROTTEN_TIN && obj->corpsenm != NON_PM && nonrotting_corpse(obj->corpsenm))
@@ -2035,16 +2017,15 @@ boolean disp; /* we're just displaying so leave things alone */
     return r;
 }
 
-STATIC_OVL void
-consume_tin(mesg)
-const char *mesg;
+static void
+consume_tin(const char *mesg)
 {
     const char *what;
     int which, mnum, r;
     struct obj *tin = context.tin.tin;
 
     r = tin_variety(tin, FALSE);
-    if (tin->otrapped || (tin->cursed && r != HOMEMADE_TIN && !rn2(8))) 
+    if (is_obj_otrapped(tin) || (is_obj_cursed(tin) && r != HOMEMADE_TIN && !rn2(8))) 
     {
         b_trapped("tin", 0, u.ux, u.uy);
         tin = costly_tin(COST_DSTROY);
@@ -2059,7 +2040,8 @@ const char *mesg;
         if (mnum == NON_PM) 
         {
             pline("It turns out to be empty.");
-            tin->dknown = tin->known = 1;
+            set_obj_dknown(tin, 1);
+            set_obj_known(tin, 1);
             tin = costly_tin(COST_OPEN);
             goto use_up_tin;
         }
@@ -2095,12 +2077,15 @@ const char *mesg;
         pline1(smellsbuf);
 
         //if (yn_query("Eat it?") == 'n') 
-        if (yn_function_es(YN_STYLE_GENERAL, ATR_NONE, chokewarn ? CLR_MSG_WARNING : CLR_MSG_ATTENTION, "Tin Opened", eatit, ynchars, 'n', yndescs, smellsbuf) != 'y')
+        if (yn_function_es(YN_STYLE_GENERAL, ATR_NONE, chokewarn ? CLR_MSG_WARNING : CLR_MSG_ATTENTION, "Tin Opened", eatit, ynchars, 'n', yndescs, smellsbuf) != 'y'
+            || check_vegan_food(tin) == 1)
         {
             if (flags.verbose)
                 You("discard the open tin.");
-            if (!Hallucination)
-                tin->dknown = tin->known = 1;
+            if (!Hallucination) {
+                set_obj_dknown(tin, 1);
+                set_obj_known(tin, 1);
+            }
             tin = costly_tin(COST_OPEN);
             play_simple_object_sound(tin, OBJECT_SOUND_TYPE_GENERAL_EFFECT);
             goto use_up_tin;
@@ -2117,7 +2102,8 @@ const char *mesg;
 
         eating_conducts(&mons[mnum]);
 
-        tin->dknown = tin->known = 1;
+        set_obj_dknown(tin, 1);
+        set_obj_known(tin, 1);
         corpse_pre_effect(mnum, 2);
         corpse_after_effect(mnum, 2);
 
@@ -2147,15 +2133,15 @@ const char *mesg;
     else
     { /* spinach... */
         char containsbuf[BUFSZ];
-        int nutr = tin->blessed
+        int nutr = is_obj_blessed(tin)
             ? 600                   /* blessed */
-            : !tin->cursed
+            : !is_obj_cursed(tin)
             ? (400 + rnd(200))   /* uncursed */
             : (200 + rnd(400)); /* cursed */
         nutr = adjust_nutrition_base_value(nutr, tin, &youmonst);
         boolean chokewarn = u.uhs == SATIATED && u.uhunger >= NUTRITION_CHOKE_AMOUNT - nutr;
         const char* eatit = chokewarn ? "However, you are feeling very full; eat it nevertheless?" : "Eat it?";
-        if (tin->cursed)
+        if (is_obj_cursed(tin))
         {
             Sprintf(containsbuf, "It contains some decaying%s%s substance.",
                   Blind ? "" : " ", Blind ? "" : hcolor(NH_GREEN));
@@ -2163,7 +2149,8 @@ const char *mesg;
         else 
         {
             Strcpy(containsbuf, "It contains spinach.");
-            tin->dknown = tin->known = 1;
+            set_obj_dknown(tin, 1);
+            set_obj_known(tin, 1);
         }
 
         pline1(containsbuf);
@@ -2185,7 +2172,7 @@ const char *mesg;
         play_occupation_immediate_sound(objects[tin->otyp].oc_soundset, OCCUPATION_EATING, OCCUPATION_SOUND_TYPE_START);
         if (!u.uconduct.food++)
             livelog_printf(LL_CONDUCT, "%s", "ate for the first time (spinach)");
-        if (!tin->cursed)
+        if (!is_obj_cursed(tin))
             pline_ex(ATR_NONE, CLR_MSG_POSITIVE, "This makes you feel like %s!",
                   /* "Swee'pea" is a character from the Popeye cartoons */
                   Hallucination ? "Swee'pea"
@@ -2216,16 +2203,29 @@ use_up_tin:
 }
 
 /* called during each move whilst opening a tin */
-STATIC_PTR int
-opentin(VOID_ARGS)
+static int
+opentin(void)
 {
     /* perhaps it was stolen (although that should cause interruption) */
+    if (!context.tin.tin
+        || context.tin.tin->o_id != context.tin.o_id)
+    {
+        context.tin.tin = (struct obj *) 0;
+        context.tin.o_id = 0;
+        return 0;
+    }
     if (!carried(context.tin.tin)
         && (!obj_here(context.tin.tin, u.ux, u.uy) || !can_reach_floor(TRUE)))
-        return 0; /* %% probably we should use tinoid */
+    {
+        context.tin.tin = (struct obj *) 0;
+        context.tin.o_id = 0;
+        return 0;
+    }
     if (context.tin.usedtime++ >= 50) {
         play_sfx_sound(SFX_GENERAL_TRIED_ACTION_BUT_IT_FAILED);
         You_ex(ATR_NONE, CLR_MSG_FAIL, "give up your attempt to open the tin.");
+        context.tin.tin = (struct obj *) 0;
+        context.tin.o_id = 0;
         return 0;
     }
     if (context.tin.usedtime < context.tin.reqtime)
@@ -2236,12 +2236,11 @@ opentin(VOID_ARGS)
 }
 
 /* called when starting to open a tin */
-STATIC_OVL void
-start_tin(otmp)
-struct obj *otmp;
+static void
+start_tin(struct obj *otmp)
 {
     const char *mesg = 0;
-    register int tmp;
+    int tmp;
 
     if (metallivorous(youmonst.data)) 
     {
@@ -2254,14 +2253,14 @@ struct obj *otmp;
         You_ex(ATR_NONE, CLR_MSG_FAIL, "cannot handle the tin properly to open it.");
         return;
     } 
-    else if (otmp->blessed) 
+    else if (is_obj_blessed(otmp)) 
     {
         /* 50/50 chance for immediate access vs 1 turn delay (unless
            wielding blessed tin opener which always yields immediate
            access); 1 turn delay case is non-deterministic:  getting
            interrupted and retrying might yield another 1 turn delay
            or might open immediately on 2nd (or 3rd, 4th, ...) try */
-        tmp = (uwep && uwep->blessed && uwep->otyp == TIN_OPENER) ? 0 : rn2(2);
+        tmp = (uwep && is_obj_blessed(uwep) && uwep->otyp == TIN_OPENER) ? 0 : rn2(2);
         if (!tmp)
             mesg = "The tin opens like magic!";
         else
@@ -2273,7 +2272,7 @@ struct obj *otmp;
         {
         case TIN_OPENER:
             mesg = "You easily open the tin."; /* iff tmp==0 */
-            tmp = rn2(uwep->cursed ? 3 : !uwep->blessed ? 2 : 1);
+            tmp = rn2(is_obj_cursed(uwep) ? 3 : !is_obj_blessed(uwep) ? 2 : 1);
             break;
         case DAGGER:
         case ELVEN_DAGGER:
@@ -2328,7 +2327,7 @@ struct obj *otmp;
 
 /* called when waking up after fainting */
 int
-Hear_again(VOID_ARGS)
+Hear_again(void)
 {
     /* Chance of deafness going away while fainted/sleeping/etc. */
     if (!rn2(2)) {
@@ -2339,9 +2338,8 @@ Hear_again(VOID_ARGS)
 }
 
 /* called on the "first bite" of rotten food */
-STATIC_OVL int
-rottenfood(obj)
-struct obj *obj;
+static int
+rottenfood(struct obj *obj)
 {
     pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Blecch!  Rotten %s!", foodword(obj));
     if (!rn2(4))
@@ -2373,7 +2371,7 @@ struct obj *obj;
 
         if (!Blind)
             what = "goes", where = "dark";
-        else if (Levitation || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz))
+        else if (Levitating || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz))
             what = "you lose control of", where = "yourself";
         else
             what = "you slap against the",
@@ -2395,9 +2393,8 @@ struct obj *obj;
 }
 
 /* called when a corpse is selected as food */
-STATIC_OVL int
-eatcorpse(otmp)
-struct obj *otmp;
+static int
+eatcorpse(struct obj *otmp)
 {
     int retcode = 0, tp = 0, mnum = otmp->corpsenm, ll_conduct = 0;
 
@@ -2408,7 +2405,7 @@ struct obj *otmp;
                          && !poly_when_stoned(youmonst.data)),
             slimeable = (mnum == PM_GREEN_SLIME && !Slimed && !Unchanging && !Slime_resistance
                          && !slimeproof(youmonst.data)),
-            glob = otmp->globby ? TRUE : FALSE;
+            glob = is_obj_globby(otmp) ? TRUE : FALSE;
 
     int64_t rotted = get_rotted_status(otmp);
 
@@ -2432,9 +2429,9 @@ struct obj *otmp;
     //    int64_t age = peek_at_iced_corpse_age(otmp);
 
     //    rotted = (monstermoves - age) / (CORPSE_ROTTING_SPEED + 0 /*rn2(CORPSE_ROTTING_SPEED_VARIATION)*/);
-    //    if (otmp->cursed)
+    //    if (is_obj_cursed(otmp))
     //        rotted += 2L;
-    //    else if (otmp->blessed)
+    //    else if (is_obj_blessed(otmp))
     //        rotted -= 2L;
     //}
 
@@ -2500,7 +2497,8 @@ struct obj *otmp;
 
             make_sick(sick_time, corpse_xname(otmp, "", CXN_NORMAL), TRUE, HINT_KILLED_SICKENING_CORPSE);
 
-            (void)touchfood(otmp);
+            if (!touchfood(otmp))
+                return 2; /* the piece is gone */
             standard_hint("Some corpses are inflicted by terminal illness. You can check this out by using a wand of probing.", &u.uhint.ate_sickening_corpse);
             return 1;
         }
@@ -2519,12 +2517,14 @@ struct obj *otmp;
             play_sfx_sound(SFX_CATCH_MUMMY_ROT);
             make_mummy_rotted(-1L, corpse_xname(otmp, "", CXN_NORMAL), TRUE, HINT_KILLED_MUMMY_ROTTED_CORPSE);
 
-            (void)touchfood(otmp);
+            if (!touchfood(otmp))
+                return 2; /* the piece is gone */
             standard_hint("Some corpses are inflicted by mummy rot. You can check this out by using a wand of probing.", &u.uhint.ate_mummy_rotted_corpse);
             return 1;
         }
     }
-    else if (has_acidic_corpse(&mons[mnum]) && !Acid_immunity && !Acid_resistance)
+    else if (has_acidic_corpse(&mons[mnum]) && !Acid_immunity
+             && !(Improved_acid_resistance && (Upolyd ? u.mh : u.uhp) >= 5) && !(Acid_resistance && (Upolyd ? u.mh : u.uhp) >= 10))
     {
         tp++;
         You_ex(ATR_NONE, CLR_MSG_WARNING, "have a very bad case of stomach acid.");   /* not body_part() */
@@ -2565,7 +2565,9 @@ struct obj *otmp;
         if (rottenfood(otmp)) 
         {
             otmp->orotten = TRUE;
-            (void) touchfood(otmp);
+            otmp = touchfood(otmp);
+            if (!otmp)
+                return 2; /* the piece is gone */
             retcode = 1;
         }
 
@@ -2624,10 +2626,8 @@ struct obj *otmp;
 }
 
 /* called as you start to eat */
-STATIC_OVL void
-start_eating(otmp, resume)
-struct obj *otmp;
-boolean resume;
+static void
+start_eating(struct obj *otmp, boolean resume)
 {
     const char *old_nomovemsg, *save_nomovemsg;
 
@@ -2685,9 +2685,8 @@ boolean resume;
  * called on "first bite" of (non-corpse) food.
  * used for non-rotten non-tin non-corpse food
  */
-STATIC_OVL void
-food_pre_effect(otmp)
-struct obj *otmp;
+static void
+food_pre_effect(struct obj *otmp)
 {
     switch (otmp->otyp) {
     case FOOD_RATION:
@@ -2745,12 +2744,12 @@ struct obj *otmp;
         }
         /*FALLTHRU*/
     default:
-        if (otmp->otyp == SLIME_MOLD && !otmp->cursed
+        if (otmp->otyp == SLIME_MOLD && !is_obj_cursed(otmp)
             && otmp->special_quality == context.current_fruit) {
             pline("My, that was a %s %s!",
                   Hallucination ? "primo" : "yummy",
                   singular(otmp, xname));
-        } else if (otmp->otyp == APPLE && otmp->cursed && !Sleep_resistance) {
+        } else if (otmp->otyp == APPLE && is_obj_cursed(otmp) && !Sleep_resistance) {
             ; /* skip core joke; feedback deferred til food_after_effect() */
 
 #if defined(MAC) || defined(MACOSX)
@@ -2788,7 +2787,7 @@ struct obj *otmp;
         } else {
         give_feedback:
             pline("This %s is %s", singular(otmp, xname),
-                  otmp->cursed
+                  is_obj_cursed(otmp)
                      ? (Hallucination ? "grody!" : "terrible!")
                      : (otmp->otyp == CRAM_RATION
                         || otmp->otyp == K_RATION
@@ -2801,9 +2800,8 @@ struct obj *otmp;
 }
 
 /* increment a combat intrinsic with limits on its growth */
-STATIC_OVL int
-bounded_increase(old, inc, typ)
-int old, inc, typ;
+static int
+bounded_increase(int old, int inc, int typ)
 {
     int absold, absinc, sgnold, sgninc;
 
@@ -2839,17 +2837,15 @@ int old, inc, typ;
     return old + inc;
 }
 
-STATIC_OVL void
-accessory_has_effect(otmp)
-struct obj *otmp;
+static void
+accessory_has_effect(struct obj *otmp)
 {
     pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, "Magic spreads through your body as you digest the %s.",
           (otmp->oclass == RING_CLASS) ? "ring" : (otmp->oclass == AMULET_CLASS) ? "amulet" : cxname(otmp));
 }
 
-STATIC_OVL void
-eataccessory(otmp)
-struct obj *otmp;
+static void
+eataccessory(struct obj *otmp)
 {
     int typ = otmp->otyp;
     int usedprop = objects[typ].oc_oprop;
@@ -2870,7 +2866,8 @@ struct obj *otmp;
         if (u.uhp <= 0)
             return; /* died from sink fall */
     }
-    otmp->known = otmp->dknown = 1; /* by taste */
+    set_obj_known(otmp, 1);
+    set_obj_dknown(otmp, 1); /* by taste */
     if (!rn2(otmp->oclass == RING_CLASS ? 3 : 5)) 
     {
         switch (otmp->otyp) 
@@ -2882,17 +2879,18 @@ struct obj *otmp;
             if (!(u.uprops[usedprop].intrinsic & FROM_ACQUIRED))
                 accessory_has_effect(otmp);
 
-            boolean was_seeing_invisible = See_invisible;
+            boolean was_seeing_invisible = Can_see_invisible;
             boolean was_invisible = Invis;
 
             u.uprops[usedprop].intrinsic |= FROM_ACQUIRED;
 
             switch (usedprop) 
             {
+            case TRUE_SEEING:
             case SEE_INVISIBLE:
                 set_mimic_blocking();
                 see_monsters();
-                if (Invis && !was_seeing_invisible && See_invisible && !Blind) 
+                if (Invis && !was_seeing_invisible && Can_see_invisible && !Blind) 
                 {
                     newsym(u.ux, u.uy);
                     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Suddenly you can see yourself.");
@@ -2904,7 +2902,7 @@ struct obj *otmp;
 
                 /* FALLTHRU */
             case INVISIBILITY:
-                if (!was_invisible && Invis && !See_invisible && !Blind) 
+                if (!was_invisible && Invis && !Can_see_invisible && !Blind) 
                 {
                     newsym(u.ux, u.uy);
                     Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "body takes on a %s transparency...",
@@ -2918,7 +2916,7 @@ struct obj *otmp;
             case LEVITATION:
                 /* undo the `.intrinsic |= FROM_ACQUIRED' done above */
                 u.uprops[LEVITATION].intrinsic = oldprop;
-                if (!Levitation) 
+                if (!Levitating) 
                 {
                     float_up();
                     incr_itimeout(&HLevitation, d(10, 20));
@@ -3072,9 +3070,8 @@ struct obj *otmp;
     }
 }
 
-STATIC_OVL boolean
-eat_statue(obj)
-struct obj* obj;
+static boolean
+eat_statue(struct obj *obj)
 {
     if (pre_break_statue(obj))
     {
@@ -3091,8 +3088,8 @@ struct obj* obj;
 }
 
 /* called after eating non-food */
-STATIC_OVL void
-eatspecial()
+static void
+eatspecial(void)
 {
     struct obj *otmp = context.victual.piece;
 
@@ -3124,11 +3121,11 @@ eatspecial()
 #endif
         if (otmp->otyp == SCR_SCARE_MONSTER)
             /* to eat scroll, hero is currently polymorphed into a monster */
-            pline("Yuck%c", otmp->blessed ? '!' : '.');
+            pline("Yuck%c", is_obj_blessed(otmp) ? '!' : '.');
         else if (otmp->oclass == SCROLL_CLASS
                  /* check description after checking for specific scrolls */
                  && !strcmpi(OBJ_DESCR(objects[otmp->otyp]), "YUM YUM"))
-            pline("Yum%c", otmp->blessed ? '!' : '.');
+            pline("Yum%c", is_obj_blessed(otmp) ? '!' : '.');
         else
             pline("Needs salt...");
     }
@@ -3142,13 +3139,13 @@ eatspecial()
     }
 
     /* KMH -- idea by "Tommy the Terrorist" */
-    if (is_trident(otmp) && !otmp->cursed) {
+    if (is_trident(otmp) && !is_obj_cursed(otmp)) {
         /* sugarless chewing gum which used to be heavily advertised on TV */
         pline(Hallucination ? "Four out of five dentists agree."
                             : "That was pure chewing satisfaction!");
         exercise(A_WIS, TRUE);
     }
-    if (otmp->otyp == FLINT && !otmp->cursed) {
+    if (otmp->otyp == FLINT && !is_obj_cursed(otmp)) {
         /* chewable vitamin for kids based on "The Flintstones" TV cartoon */
         pline("Yabba-dabba delicious!");
         exercise(A_CON, TRUE);
@@ -3177,9 +3174,8 @@ eatspecial()
         useupf(otmp, 1L);
 }
 
-STATIC_OVL const char *
-foodword(otmp)
-struct obj *otmp;
+static const char *
+foodword(struct obj *otmp)
 {
     if (!otmp)
         return "invalid item";
@@ -3190,15 +3186,14 @@ struct obj *otmp;
         return food;
 
     if (otmp->oclass == GEM_CLASS && (otmp->material == MAT_GLASS || otmp->material == MAT_CRYSTAL)
-        && otmp->dknown)
+        && is_obj_dknown(otmp))
         makeknown(otmp->otyp);
     return material_definitions[otmp->material].foodword;
 }
 
 /* called after consuming (non-corpse) food */
-STATIC_OVL void
-food_after_effect(otmp)
-struct obj *otmp;
+static void
+food_after_effect(struct obj *otmp)
 {
     if (!is_obj_normally_edible(otmp))
         return;
@@ -3244,7 +3239,7 @@ struct obj *otmp;
         /* This stuff seems to be VERY healthy! */
         gainstr(otmp, 1, TRUE);
         if (Upolyd) {
-            u.mh += otmp->cursed ? -rnd(20) : rnd(20);
+            u.mh += is_obj_cursed(otmp) ? -rnd(20) : rnd(20);
             if (u.mh > u.mhmax) {
                 if (!rn2(17))
                     u.basemhmax++;
@@ -3254,7 +3249,7 @@ struct obj *otmp;
                 rehumanize();
             }
         } else {
-            u.uhp += otmp->cursed ? -rnd(20) : rnd(20);
+            u.uhp += is_obj_cursed(otmp) ? -rnd(20) : rnd(20);
             if (u.uhp > u.uhpmax) {
                 if (!rn2(17))
                     u.ubasehpmax++;
@@ -3266,7 +3261,7 @@ struct obj *otmp;
                 done(POISONING);
             }
         }
-        if (!otmp->cursed)
+        if (!is_obj_cursed(otmp))
             heal_legs(0);
         break;
     case EDIBLEFX_GAIN_STRENGTH:
@@ -3279,27 +3274,27 @@ struct obj *otmp;
         gainstr(otmp, 1, TRUE);
         break;
     case EDIBLEFX_GAIN_DEXTERITY:
-        if(adjattrib(A_DEX, (otmp && otmp->cursed) ? -1 : (otmp && otmp->blessed) ? rnd(2) : 1,
+        if(adjattrib(A_DEX, (otmp && is_obj_cursed(otmp)) ? -1 : (otmp && is_obj_blessed(otmp)) ? rnd(2) : 1,
             TRUE ? -1 : 1))
             play_sfx_sound(SFX_GAIN_ABILITY);
         break;
     case EDIBLEFX_GAIN_CONSTITUTION:
-        if(adjattrib(A_CON, (otmp && otmp->cursed) ? -1 : (otmp && otmp->blessed) ? rnd(2) : 1,
+        if(adjattrib(A_CON, (otmp && is_obj_cursed(otmp)) ? -1 : (otmp && is_obj_blessed(otmp)) ? rnd(2) : 1,
             TRUE ? -1 : 1))
             play_sfx_sound(SFX_GAIN_ABILITY);
         break;
     case EDIBLEFX_GAIN_INTELLIGENCE:
-        if(adjattrib(A_INT, (otmp && otmp->cursed) ? -1 : (otmp && otmp->blessed) ? rnd(2) : 1,
+        if(adjattrib(A_INT, (otmp && is_obj_cursed(otmp)) ? -1 : (otmp && is_obj_blessed(otmp)) ? rnd(2) : 1,
             TRUE ? -1 : 1))
             play_sfx_sound(SFX_GAIN_ABILITY);
         break;
     case EDIBLEFX_GAIN_WISDOM:
-        if(adjattrib(A_WIS, (otmp && otmp->cursed) ? -1 : (otmp && otmp->blessed) ? rnd(2) : 1,
+        if(adjattrib(A_WIS, (otmp && is_obj_cursed(otmp)) ? -1 : (otmp && is_obj_blessed(otmp)) ? rnd(2) : 1,
             TRUE ? -1 : 1))
             play_sfx_sound(SFX_GAIN_ABILITY);
         break;
     case EDIBLEFX_GAIN_CHARISMA:
-        if(adjattrib(A_CHA, (otmp && otmp->cursed) ? -1 : (otmp && otmp->blessed) ? rnd(2) : 1,
+        if(adjattrib(A_CHA, (otmp && is_obj_cursed(otmp)) ? -1 : (otmp && is_obj_blessed(otmp)) ? rnd(2) : 1,
             TRUE ? -1 : 1))
             play_sfx_sound(SFX_GAIN_ABILITY);
         break;
@@ -3307,8 +3302,8 @@ struct obj *otmp;
     {
         int otyp = POT_RESTORE_ABILITY;
         struct obj* pseudo = mksobj(otyp, FALSE, FALSE, FALSE);
-        pseudo->blessed = otmp->blessed;
-        pseudo->cursed = otmp->cursed;
+        set_obj_blessed(pseudo, is_obj_blessed(otmp));
+        set_obj_cursed(pseudo, is_obj_cursed(otmp));
         pseudo->quan = 20L; /* do not let useup get it */
         (void)peffects(pseudo);
         debugprint("food_after_effect: %d", pseudo->otyp);
@@ -3317,10 +3312,10 @@ struct obj *otmp;
     }
     case EDIBLEFX_GAIN_LEVEL:
     {
-        int otyp = otmp->cursed ? POT_POISON : POT_GAIN_LEVEL;
+        int otyp = is_obj_cursed(otmp) ? POT_POISON : POT_GAIN_LEVEL;
         struct obj* pseudo = mksobj(otyp, FALSE, FALSE, FALSE);
-        pseudo->blessed = otmp->blessed;
-        pseudo->cursed = FALSE;
+        set_obj_blessed(pseudo, is_obj_blessed(otmp));
+        set_obj_cursed(pseudo, FALSE);
         pseudo->quan = 20L; /* do not let useup get it */
         (void)peffects(pseudo);
         debugprint("food_after_effect2: %d", pseudo->otyp);
@@ -3344,27 +3339,27 @@ struct obj *otmp;
     case EDIBLEFX_CURE_SICKNESS:
     {
         boolean cured = FALSE;
-        if (Sick && !otmp->cursed)
+        if (Sick && !is_obj_cursed(otmp))
         {
             cured = TRUE;
             make_sick(0L, (char*)0, TRUE, 0);
         }
-        if (FoodPoisoned && !otmp->cursed)
+        if (FoodPoisoned && !is_obj_cursed(otmp))
         {
             cured = TRUE;
             make_food_poisoned(0L, (char*)0, TRUE, 0);
         }
-        if (MummyRot && !otmp->cursed)
+        if (MummyRot && !is_obj_cursed(otmp))
         {
             cured = TRUE;
             make_mummy_rotted(0L, (char*)0, TRUE, 0);
         }
-        if (Vomiting && !otmp->cursed)
+        if (Vomiting && !is_obj_cursed(otmp))
         {
             cured = TRUE;
             make_vomiting(0L, TRUE);
         }
-        if (Slimed && !otmp->cursed)
+        if (Slimed && !is_obj_cursed(otmp))
         {
             cured = TRUE;
             make_slimed(0L, "The slime disappears!", 0, (char*)0, 0);
@@ -3374,7 +3369,7 @@ struct obj *otmp;
         break;
     }
     case EDIBLEFX_APPLE:
-        if (otmp->cursed && !Sleep_resistance) {
+        if (is_obj_cursed(otmp) && !Sleep_resistance) {
             /* Snow White; 'poisoned' applies to [a subset of] weapons,
                not food, so we substitute cursed; fortunately our hero
                won't have to wait for a prince to be rescued/revived */
@@ -3394,7 +3389,7 @@ struct obj *otmp;
         }
         break;
     case EDIBLEFX_CURE_PETRIFICATION:
-        if (!otmp->cursed)
+        if (!is_obj_cursed(otmp))
         {
             if (Stoned)
                 fix_petrification();
@@ -3409,7 +3404,7 @@ struct obj *otmp;
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Ulch! That %s had a nasty slimy texture.", cxname(otmp));
         break;
     case EDIBLEFX_CURE_TELEPORTITIS:
-        if (!otmp->cursed)
+        if (!is_obj_cursed(otmp))
         {
             if (HTeleportation)
             {
@@ -3428,7 +3423,7 @@ struct obj *otmp;
     case EDIBLEFX_CURE_HALLUCINATION:
     {
         boolean cured = FALSE;
-        if (Hallucination && !otmp->cursed)
+        if (Hallucination && !is_obj_cursed(otmp))
         {
             cured = TRUE;
             make_hallucinated(0L, TRUE, 0);
@@ -3445,11 +3440,10 @@ struct obj *otmp;
 /* intended for eating a spellbook while polymorphed, but not used;
    "leather" applied to appearance, not composition, and has been
    changed to "leathery" to reflect that */
-STATIC_DCL boolean FDECL(leather_cover, (struct obj *));
+static boolean leather_cover(struct obj *);
 
-STATIC_OVL boolean
-leather_cover(otmp)
-struct obj *otmp;
+static boolean
+leather_cover(struct obj *otmp)
 {
     const char *odesc = OBJ_DESCR(objects[otmp->otyp]);
 
@@ -3462,8 +3456,7 @@ struct obj *otmp;
 #endif
 
 int64_t
-get_rotted_status(obj)
-struct obj* obj;
+get_rotted_status(struct obj *obj)
 {
     if (!obj || !is_obj_rotting_corpse(obj) || obj->corpsenm < LOW_PM || obj->corpsenm >= NUM_MONSTERS)
         return 0;
@@ -3477,22 +3470,21 @@ struct obj* obj;
         /* worst case rather than random
             in this calculation to force prompt */
         rotted = (monstermoves - age) / (CORPSE_ROTTING_SPEED + 0 /* was rn2(CORPSE_ROTTING_SPEED_VARIATION) */);
-        if (obj->cursed)
+        if (is_obj_cursed(obj))
             rotted += 2L;
-        else if (obj->blessed)
+        else if (is_obj_blessed(obj))
             rotted -= 2L;
     }
 
-    return rotted;
+    return max(0, rotted);
 }
 /*
  * return 0 if the food was not dangerous.
  * return 1 if the food was dangerous and you chose to stop.
  * return 2 if the food was dangerous and you chose to eat it anyway.
  */
-STATIC_OVL int
-edibility_prompts(otmp)
-struct obj *otmp;
+static int
+edibility_prompts(struct obj *otmp)
 {
     /* Blessed food detection grants hero a one-use
      * ability to detect food that is unfit for consumption
@@ -3500,7 +3492,7 @@ struct obj *otmp;
      */
     char buf[BUFSZ], foodsmell[BUFSZ],
          it_or_they[QBUFSZ], eat_it_anyway[QBUFSZ];
-    boolean cadaver = is_obj_rotting_corpse(otmp), // (otmp->otyp == CORPSE || otmp->globby),
+    boolean cadaver = is_obj_rotting_corpse(otmp), // (otmp->otyp == CORPSE || is_obj_globby(otmp)),
             stoneorslime = FALSE;
     int material = otmp->material, mnum = otmp->corpsenm;
     int64_t rotted = 0L;
@@ -3522,15 +3514,15 @@ struct obj *otmp;
         if (cadaver && mnum >= LOW_PM && !nonrotting_corpse(mnum))
         {
             rotted = get_rotted_status(otmp);
-            otmp->rotknown = 1;
+            set_obj_rotknown(otmp, 1);
             //int64_t age = peek_at_iced_corpse_age(otmp);
 
             ///* worst case rather than random
             //   in this calculation to force prompt */
             //rotted = (monstermoves - age) / (CORPSE_ROTTING_SPEED + 0 /* was rn2(CORPSE_ROTTING_SPEED_VARIATION) */);
-            //if (otmp->cursed)
+            //if (is_obj_cursed(otmp))
             //    rotted += 2L;
-            //else if (otmp->blessed)
+            //else if (is_obj_blessed(otmp))
             //    rotted -= 2L;
         }
     }
@@ -3558,6 +3550,52 @@ struct obj *otmp;
             Sprintf(buf, "%s like %s could be something very dangerous!  %s",
                 foodsmell, it_or_they, eat_it_anyway);
             if (yn_function_es(YN_STYLE_GENERAL, ATR_NONE, CLR_MSG_NEGATIVE, (const char*)0, buf, ynchars, 'n', yndescs, (const char*)0) == 'n')
+                return 1;
+            else
+                return 2;
+        }
+
+        if (cadaver && mnum >= LOW_PM && is_were(&mons[mnum]) && !Lycanthropy_resistance)
+        {
+            /* lycanthropy */
+            Sprintf(buf, "%s like %s could be infected with lycanthropy!  %s", foodsmell,
+                it_or_they, eat_it_anyway);
+            if (yn_function_es(YN_STYLE_GENERAL, ATR_NONE, CLR_MSG_NEGATIVE, (const char*)0, buf, ynchars, 'n', yndescs, (const char*)0) == 'n')
+                return 1;
+            else
+                return 2;
+        }
+
+        if (cadaver && mnum >= LOW_PM && has_polymorphing_corpse(&mons[mnum])
+            && !Unchanging && !Polymorph_resistance && !Protection_from_shape_changers)
+        {
+            /* polymorphing */
+            Sprintf(buf, "%s like %s could cause polymorph!  %s", foodsmell,
+                it_or_they, eat_it_anyway);
+            if (yn_function_es(YN_STYLE_GENERAL, ATR_NONE, CLR_MSG_NEGATIVE, (const char*)0, buf, ynchars, 'n', yndescs, (const char*)0) == 'n')
+                return 1;
+            else
+                return 2;
+        }
+
+        if (cadaver && mnum >= LOW_PM && is_mimic(&mons[mnum])
+            && !Unchanging && !Polymorph_resistance && !Protection_from_shape_changers)
+        {
+            /* mimicking */
+            Sprintf(buf, "%s like %s could cause mimicking!  %s", foodsmell,
+                it_or_they, eat_it_anyway);
+            if (yn_function_es(YN_STYLE_GENERAL, ATR_NONE, CLR_MSG_NEGATIVE, (const char*)0, buf, ynchars, 'n', yndescs, (const char*)0) == 'n')
+                return 1;
+            else
+                return 2;
+        }
+
+        if (cadaver && mnum >= LOW_PM && has_hallucinating_corpse(&mons[mnum]) && !Halluc_resistance)
+        {
+            /* hallucinating */
+            Sprintf(buf, "%s like %s could cause hallucination!  %s", foodsmell,
+                it_or_they, eat_it_anyway);
+            if (yn_function_es(YN_STYLE_GENERAL, ATR_NONE, CLR_MSG_WARNING, (const char*)0, buf, ynchars, 'n', yndescs, (const char*)0) == 'n')
                 return 1;
             else
                 return 2;
@@ -3596,7 +3634,7 @@ struct obj *otmp;
                 return 2;
         }
 
-        if (otmp->otyp == APPLE && otmp->cursed && !Sleep_resistance)
+        if (otmp->otyp == APPLE && is_obj_cursed(otmp) && !Sleep_resistance)
         {
             /* causes sleep, for long enough to be dangerous */
             Sprintf(buf, "%s like %s might have been poisoned.  %s", foodsmell,
@@ -3615,7 +3653,8 @@ struct obj *otmp;
         }
 
         if ((objects[otmp->otyp].oc_edible_subtype == EDIBLETYPE_ACIDIC
-            || (cadaver && mnum >= LOW_PM && has_acidic_corpse(&mons[mnum]))) && !Acid_immunity && !Acid_resistance)
+            || (cadaver && mnum >= LOW_PM && has_acidic_corpse(&mons[mnum])))
+            && !Acid_immunity && !(Improved_acid_resistance && (Upolyd ? u.mh : u.uhp) >= 5) && !(Acid_resistance && (Upolyd ? u.mh : u.uhp) >= 10))
         {
             Sprintf(buf, "%s rather acidic.  %s", foodsmell, eat_it_anyway);
             if (yn_function_es(YN_STYLE_GENERAL, ATR_NONE, CLR_MSG_WARNING, (const char*)0, buf, ynchars, 'n', yndescs, (const char*)0) == 'n')
@@ -3626,7 +3665,7 @@ struct obj *otmp;
     }
 
     if (Upolyd && rust_causing_and_ironvorous(youmonst.data) && is_metallic(otmp)
-        && otmp->oerodeproof) 
+        && is_obj_oerodeproof(otmp)) 
     {
         Sprintf(buf, "%s disgusting to you right now.  %s", foodsmell,
                 eat_it_anyway);
@@ -3679,8 +3718,7 @@ struct obj *otmp;
 }
 
 int
-magic_nutrition(otmp)
-struct obj* otmp;
+magic_nutrition(struct obj *otmp)
 {
     if (!otmp)
         return 0;
@@ -3709,9 +3747,52 @@ struct obj* otmp;
     return basenutrit;
 }
 
+boolean
+is_obj_vegan_food(struct obj *otmp)
+{
+    if (!otmp)
+        return TRUE;
+
+    if (otmp->otyp == CORPSE && otmp->corpsenm >= LOW_PM)
+        return vegan(&mons[otmp->corpsenm]);
+
+    if (otmp->otyp == TIN && otmp->corpsenm >= LOW_PM)
+        return vegan(&mons[otmp->corpsenm]);
+
+    switch (otmp->material)
+    {
+    case MAT_ORGANIC:
+    case MAT_FLESH:
+    case MAT_WAX:
+        return FALSE;
+    default:
+        if (otmp->otyp == PANCAKE || otmp->otyp == FORTUNE_COOKIE /*eggs*/
+            || otmp->otyp == CREAM_PIE || otmp->otyp == CANDY_BAR /*milk*/
+            || otmp->otyp == LUMP_OF_ROYAL_JELLY)
+        {
+            return FALSE;
+        }
+        break;
+    }
+
+    return TRUE;
+}
+
+int
+check_vegan_food(struct obj *otmp)
+{
+    if (!u.uconduct.unvegan && ParanoidVegan && !is_obj_vegan_food(otmp))
+    {
+        if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Non-Vegan Food", 
+            "You are about to start eating non-vegan food. Continue?") == 'n')
+            return 1;
+    }
+    return 0;
+}
+
 /* 'e' command */
 int
-doeat()
+doeat(void)
 {
     struct obj *otmp;
     int basenutrit; /* nutrition of full item */
@@ -3739,7 +3820,7 @@ doeat()
     if (check_capacity((char *) 0))
         return 0;
 
-    if (maybe_polyd(is_gnoll(youmonst.data), Race_if(PM_GNOLL)) || Edibility_appraisal)
+    if (u_innate_edibility_appraisal() || Edibility_appraisal)
     {
         int res = edibility_prompts(otmp);
 
@@ -3752,13 +3833,188 @@ doeat()
     {
         int res = edibility_prompts(otmp);
 
-        if (res) {
+        if (res) 
+        {
             Your(
                "%s stops tingling and your sense of smell returns to normal.",
                  body_part(NOSE));
             u.uedibility = 0;
             if (res == 1)
                 return 0;
+        }
+    }
+    else if (is_obj_rotting_corpse(otmp) && ParanoidCorpse && !is_nonedible_corpse_material(youmonst.data, otmp) && otmp->corpsenm >= LOW_PM)
+    {
+        /* Paranoid corpse check */
+        boolean corpseknown = u_know_corpsenm(otmp->corpsenm);
+        boolean corpseknown_or_partly_eaten = corpseknown || otmp->oeaten;
+        boolean is_corpse_age_safe_known = (monstermoves - peek_at_iced_corpse_age(otmp)) / CORPSE_ROTTING_SPEED + (is_obj_bknown(otmp) ? (is_obj_blessed(otmp) ? -2L : is_obj_cursed(otmp) ? 2L : 0L) : 2L) <= 3L;
+        boolean is_corpse_age_safe_actual = get_rotted_status(otmp) <= 3L;
+        boolean death_time_known_ok = (otmp->item_flags & ITEM_FLAGS_DEATH_TIMING_KNOWN) != 0 && is_corpse_age_safe_known;
+        boolean death_time_known_not_ok = (otmp->item_flags & ITEM_FLAGS_DEATH_TIMING_KNOWN) != 0 && (is_obj_bknown(otmp) ? !is_corpse_age_safe_known : (monstermoves - otmp->age) / CORPSE_ROTTING_SPEED - 2L > 3L);
+        boolean partly_eaten_fresh_ok = otmp->oeaten && is_corpse_age_safe_actual;
+        boolean maybe_unfresh = !is_obj_rotknown(otmp) && !nonrotting_corpse(otmp->corpsenm) && !death_time_known_ok && !partly_eaten_fresh_ok;
+        boolean known_unfresh = !is_obj_rotknown(otmp) && !nonrotting_corpse(otmp->corpsenm) && death_time_known_not_ok;
+        boolean known_rotten = is_obj_rotknown(otmp) && (otmp->orotten || !is_corpse_age_safe_actual);
+        boolean known_stunning_corpse = corpseknown && has_stunning_corpse(&mons[otmp->corpsenm]) && !Stun_resistance;
+        boolean known_acidic_corpse = corpseknown && has_acidic_corpse(&mons[otmp->corpsenm])
+            && !Acid_immunity && !(Improved_acid_resistance && (Upolyd ? u.mh : u.uhp) >= 5) && !(Acid_resistance && (Upolyd ? u.mh : u.uhp) >= 10);
+        boolean known_poisonous_corpse = corpseknown && has_poisonous_corpse(&mons[otmp->corpsenm]) && !Poison_resistance;
+        boolean known_hallucinating_corpse = corpseknown && has_hallucinating_corpse(&mons[otmp->corpsenm]) && !Halluc_resistance;
+        boolean known_sickening_corpse = corpseknown && has_sickening_corpse(&mons[otmp->corpsenm]) && !Sick_resistance;
+        boolean known_mummyrotted_corpse = corpseknown && has_mummy_rotted_corpse(&mons[otmp->corpsenm]) && !Sick_resistance;
+        boolean known_lycanthropy_corpse = is_were(&mons[otmp->corpsenm]) && !Lycanthropy_resistance;
+        boolean known_mimic_corpse = corpseknown && is_mimic(&mons[otmp->corpsenm]) && !Unchanging && !Polymorph_resistance && !Protection_from_shape_changers;
+        boolean known_polymorphing_corpse = corpseknown && has_polymorphing_corpse(&mons[otmp->corpsenm]) && !Unchanging && !Polymorph_resistance && !Protection_from_shape_changers;
+        boolean known_petrifying_corpse = corpseknown && flesh_petrifies(&mons[otmp->corpsenm]) && !Stone_resistance && !poly_when_stoned(youmonst.data);
+        boolean known_sliming_corpse = corpseknown && (otmp->corpsenm == PM_GREEN_SLIME || otmp->otyp == GLOB_OF_GREEN_SLIME) && !Unchanging && !Slime_resistance && !slimeproof(youmonst.data);
+        boolean ask_rotten = TRUE;
+        char cbuf[BUFSZ], rottext[BUFSZ] = "";
+        const char* verb = otense(otmp, "are");
+        const char* obj_its = otmp->quan == 1 ? "its" : "their";
+        if (!corpseknown)
+        {
+            if (known_rotten)
+                Sprintf(rottext, ", %s rotten, and %s properties are unknown", verb, obj_its);
+            else if (known_unfresh)
+                Sprintf(rottext, ", %s unfresh, and %s properties are unknown", verb, obj_its);
+            else if (maybe_unfresh)
+                Sprintf(rottext, " and %s properties and freshness are unknown", obj_its);
+            else
+                Sprintf(rottext, " and %s properties are unknown", obj_its);
+        }
+        else
+        {
+            if (known_rotten)
+                Sprintf(rottext, " and %s rotten", verb);
+            else if (known_unfresh)
+                Sprintf(rottext, " and %s unfresh", verb);
+            else if (maybe_unfresh)
+                Strcpy(rottext, " and may not be fresh");
+        }
+
+        if (known_petrifying_corpse)
+        {
+            Sprintf(cbuf, "%s %s petrifying%s. Continue?", The(cxname(otmp)), verb, rottext);
+            if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Petrifying Corpse", cbuf) == 'n')
+                return 0;
+            ask_rotten = FALSE;
+        }
+        else if (known_sliming_corpse)
+        {
+            Sprintf(cbuf, "%s %s sliming%s. Continue?", The(cxname(otmp)), otense(otmp, "cause"), rottext);
+            if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Sliming Corpse", cbuf) == 'n')
+                return 0;
+            ask_rotten = FALSE;
+        }
+        else if (known_sickening_corpse)
+        {
+            Sprintf(cbuf, "%s %s infected with terminal illness%s. Continue?", The(cxname(otmp)), verb, rottext);
+            if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Infected Corpse", cbuf) == 'n')
+                return 0;
+            ask_rotten = FALSE;
+        }
+        else if (known_mummyrotted_corpse)
+        {
+            Sprintf(cbuf, "%s %s infected with mummy rot%s. Continue?", The(cxname(otmp)), verb, rottext);
+            if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Corpse with Mummy Rot", cbuf) == 'n')
+                return 0;
+            ask_rotten = FALSE;
+        }
+        else if (known_lycanthropy_corpse)
+        {
+            Sprintf(cbuf, "%s %s infected with lycanthropy%s. Continue?", The(cxname(otmp)), verb, rottext);
+            if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Corpse with Lycanthropy", cbuf) == 'n')
+                return 0;
+            ask_rotten = FALSE;
+        }
+        else if (known_polymorphing_corpse)
+        {
+            Sprintf(cbuf, "%s %s polymorph%s. Continue?", The(cxname(otmp)), otense(otmp, "cause"), rottext);
+            if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Polymorphing Corpse", cbuf) == 'n')
+                return 0;
+            ask_rotten = FALSE;
+        }
+        else if (known_mimic_corpse)
+        {
+            Sprintf(cbuf, "%s %s mimicking%s. Continue?", The(cxname(otmp)), otense(otmp, "cause"), rottext);
+            if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Corpse Causes Mimicking", cbuf) == 'n')
+                return 0;
+            ask_rotten = FALSE;
+        }
+        else if (known_hallucinating_corpse)
+        {
+            Sprintf(cbuf, "%s %s hallucination%s. Continue?", The(cxname(otmp)), otense(otmp, "cause"), rottext);
+            if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Hallucinating Corpse", cbuf) == 'n')
+                return 0;
+            ask_rotten = FALSE;
+        }
+        else if (known_poisonous_corpse)
+        {
+            Sprintf(cbuf, "%s %s poisonous%s. Continue?", The(cxname(otmp)), verb, rottext);
+            if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Poisonous Corpse", cbuf) == 'n')
+                return 0;
+            ask_rotten = FALSE;
+        }
+        else if (known_stunning_corpse)
+        {
+            Sprintf(cbuf, "%s %s stunning%s. Continue?", The(cxname(otmp)), verb, rottext);
+            if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Stunning Corpse", cbuf) == 'n')
+                return 0;
+            ask_rotten = FALSE;
+        }
+        else if (known_acidic_corpse)
+        {
+            Sprintf(cbuf, "%s %s acidic%s. Continue?", The(cxname(otmp)), verb, rottext);
+            if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Acidic Corpse", cbuf) == 'n')
+                return 0;
+            ask_rotten = FALSE;
+        }
+
+        if (ask_rotten)
+        {
+            if (known_rotten)
+            {
+                *rottext = 0;
+                if (!corpseknown)
+                    Sprintf(rottext, " and %s properties are unknown", obj_its);
+                Sprintf(cbuf, "%s %s rotten%s. Continue?", The(cxname(otmp)), verb, rottext);
+                if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Rotten Corpse", cbuf) == 'n')
+                    return 0;
+            }
+            else if (known_unfresh)
+            {
+                *rottext = 0;
+                if (!corpseknown)
+                    Sprintf(rottext, " and %s properties are unknown", obj_its);
+                Sprintf(cbuf, "%s %s unfresh%s. Continue?", The(cxname(otmp)), verb, rottext);
+                if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Unfresh Corpse", cbuf) == 'n')
+                    return 0;
+            }
+            else
+            {
+                if (!corpseknown_or_partly_eaten || maybe_unfresh)
+                {
+                    if (!corpseknown_or_partly_eaten && maybe_unfresh)
+                    {
+                        Sprintf(cbuf, "The freshness and properties of %s are unknown. Continue?", thecxname(otmp));
+                        if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Unknown Corpse Qualities", cbuf) == 'n')
+                            return 0;
+                    }
+                    else if (!corpseknown_or_partly_eaten)
+                    {
+                        Sprintf(cbuf, "The properties of %s are unknown. Continue?", thecxname(otmp));
+                        if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Unknown Corpse Qualities", cbuf) == 'n')
+                            return 0;
+                    }
+                    else
+                    {
+                        Sprintf(cbuf, "The freshness of %s is unknown. Continue?", thecxname(otmp));
+                        if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Unknown Corpse Freshness", cbuf) == 'n')
+                            return 0;
+                    }
+                }
+            }
         }
     }
 
@@ -3795,6 +4051,9 @@ doeat()
 
     if (otmp->otyp != TIN) //Tins are treated separately, since you do not know their nutrition before
     {
+        if (check_vegan_food(otmp))
+            return 0;
+
         int total_nutrition = (int)obj_nutrition(otmp);
         int nutrition_left = otmp->oeaten ? (int)otmp->oeaten : total_nutrition;
         int reqtime = otmp->otyp == CORPSE ? get_corpse_reqtime(otmp) : is_obj_normally_edible(otmp) && objects[otmp->otyp].oc_delay && total_nutrition > 0 ? rounddiv((int)objects[otmp->otyp].oc_delay * nutrition_left, total_nutrition) : 1;
@@ -3814,9 +4073,9 @@ doeat()
     }
 
     if (is_metallic(otmp) && rust_causing_and_ironvorous(youmonst.data)
-        && otmp->oerodeproof)
+        && is_obj_oerodeproof(otmp))
     {
-        otmp->rknown = TRUE;
+        set_obj_rknown(otmp, TRUE);
         if (otmp->quan > 1L)
         {
             if (!carried(otmp))
@@ -3829,7 +4088,7 @@ doeat()
 
         pline_ex(ATR_NONE, CLR_MSG_WARNING, "Ulch - that %s was rustproofed!", xname(otmp));
         /* The regurgitated object's rustproofing is gone now */
-        otmp->oerodeproof = 0;
+        set_obj_oerodeproof(otmp, 0);
         if (!Stunned)
             play_sfx_sound(SFX_ACQUIRE_STUN);
         make_stunned((HStun & TIMEOUT) + (int64_t) rn2(10), TRUE);
@@ -3838,9 +4097,9 @@ doeat()
          * or wearing cursed rings which were rustproofed, but guard
          * against the possibility just in case.
          */
-        if (welded(otmp, &youmonst) || (otmp->cursed && (otmp->owornmask & W_RING)))
+        if (welded(otmp, &youmonst) || (is_obj_cursed(otmp) && (otmp->owornmask & W_RING)))
         {
-            otmp->bknown = 1; /* for ring; welded() does this for weapon */
+            set_obj_bknown(otmp, 1); /* for ring; welded() does this for weapon */
             You("spit out %s.", the(xname(otmp)));
         }
         else 
@@ -3874,7 +4133,7 @@ doeat()
         Strcpy(dcbuf, "This ring is indigestible!");
         pline1(dcbuf);
         (void) rottenfood(otmp);
-        if (otmp->dknown && !objects[otmp->otyp].oc_name_known
+        if (is_obj_dknown(otmp) && !objects[otmp->otyp].oc_name_known
             && !objects[otmp->otyp].oc_uname)
             docall(otmp, dcbuf);
         return 1;
@@ -3942,7 +4201,7 @@ doeat()
             }
         }
 
-        if (!magiceaten && otmp->cursed)
+        if (!magiceaten && is_obj_cursed(otmp))
         {
             play_occupation_immediate_sound(objects[otmp->otyp].oc_soundset, OCCUPATION_EATING, OCCUPATION_SOUND_TYPE_START);
             (void) rottenfood(otmp);
@@ -3961,7 +4220,7 @@ doeat()
             exercise(A_WIS, FALSE);
         }
 
-        if (otmp->oclass == WEAPON_CLASS && otmp->opoisoned) 
+        if (otmp->oclass == WEAPON_CLASS && is_obj_opoisoned(otmp)) 
         {
             play_occupation_immediate_sound(objects[otmp->otyp].oc_soundset, OCCUPATION_EATING, OCCUPATION_SOUND_TYPE_START);
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Ecch - that must have been poisonous!");
@@ -4003,8 +4262,13 @@ doeat()
             context.victual.canchoke = FALSE;
         context.victual.o_id = 0;
         context.victual.piece = touchfood(otmp);
-        if (context.victual.piece)
-            context.victual.o_id = context.victual.piece->o_id;
+        if (!context.victual.piece)
+        {
+            /* the piece was dropped and is gone; nothing to resume */
+            do_reset_eat();
+            return 1;
+        }
+        context.victual.o_id = context.victual.piece->o_id;
         You("resume your meal.");
         start_eating(context.victual.piece, TRUE);
         return 1;
@@ -4019,17 +4283,22 @@ doeat()
         return 1;
     }
 
+    context.victual.o_id = 0;
+    context.victual.piece = otmp = touchfood(otmp);
+    if (!otmp)
+    {
+        /* the piece was dropped and is gone before the first bite */
+        return 1;
+    }
+    context.victual.o_id = otmp->o_id;
+
     /* KMH, conduct */
-    if (!u.uconduct.food++) {
+    if (!u.uconduct.food++)
+    {
         livelog_printf(LL_CONDUCT, "ate for the first time - %s",
             food_xname(otmp, FALSE));
         ll_conduct++;
     }
-
-    context.victual.o_id = 0;
-    context.victual.piece = otmp = touchfood(otmp);
-    if (context.victual.piece)
-        context.victual.o_id = context.victual.piece->o_id;
     context.victual.usedtime = 0;
 
     /* Now we need to calculate delay and nutritional info.
@@ -4125,7 +4394,8 @@ doeat()
 
             return 2;
         }
-        else if (objects[otmp->otyp].oc_edible_subtype == EDIBLETYPE_ACIDIC && !Acid_immunity && !Acid_resistance) 
+        else if (objects[otmp->otyp].oc_edible_subtype == EDIBLETYPE_ACIDIC && !Acid_immunity
+                 && !(Improved_acid_resistance && (Upolyd ? u.mh : u.uhp) >= 5) && !(Acid_resistance && (Upolyd ? u.mh : u.uhp) >= 10)) 
         {
             You_ex(ATR_NONE, CLR_MSG_WARNING, "have a very bad case of stomach acid.");   /* not body_part() */
             losehp(adjust_damage(rnd(15), (struct monst*)0, &youmonst, AD_ACID, FALSE), "acidic food",
@@ -4200,8 +4470,8 @@ doeat()
             consume_oeaten(otmp, 2); /* oeaten >>= 2 */
         }
         else if (otmp->otyp != FORTUNE_COOKIE
-            && (otmp->cursed || otmp->orotten || objects[otmp->otyp].oc_edible_subtype == EDIBLETYPE_ROTTEN 
-                || (!nonrotting_food(otmp->otyp) && (monstermoves - otmp->age) > (otmp->blessed ? BLESSED_ROTTING_THRESHOLD : ROTTING_THRESHOLD)
+            && (is_obj_cursed(otmp) || otmp->orotten || objects[otmp->otyp].oc_edible_subtype == EDIBLETYPE_ROTTEN 
+                || (!nonrotting_food(otmp->otyp) && (monstermoves - otmp->age) > (is_obj_blessed(otmp) ? BLESSED_ROTTING_THRESHOLD : ROTTING_THRESHOLD)
                                  && (otmp->orotten || !rn2(7))
                    )
                )) 
@@ -4248,8 +4518,7 @@ doeat()
 }
 
 int
-use_tin_opener(obj)
-struct obj *obj;
+use_tin_opener(struct obj *obj)
 {
     struct obj *otmp;
     int res = 0;
@@ -4260,7 +4529,7 @@ struct obj *obj;
     }
 
     if (obj != uwep) {
-        if (obj->cursed && obj->bknown) {
+        if (is_obj_cursed(obj) && is_obj_bknown(obj)) {
             char qbuf[QBUFSZ];
 
             if (yn_query(safe_qbuf(qbuf, "Really wield ", "?",
@@ -4283,8 +4552,8 @@ struct obj *obj;
 /* Take a single bite from a piece of food, checking for choking and
  * modifying usedtime.  Returns 1 if they choked and survived, 0 otherwise.
  */
-STATIC_OVL int
-bite()
+static int
+bite(void)
 {
     if (context.victual.canchoke && u.uhunger >= NUTRITION_CHOKE_AMOUNT)
     {
@@ -4318,57 +4587,160 @@ bite()
     return 0;
 }
 
+/* Append "<label> <value><suffix>" to termsbuf, comma separated.  Room for
+   ", ..." is always kept: a term that does not fit is replaced by it, and
+   *cut makes every later term a no-op. */
+static void
+add_nutrition_term(char *termsbuf, size_t termsbufsz, boolean *cut, const char *label, double value, const char *suffix)
+{
+    char termbuf[BUFSZ];
+    size_t len;
+
+    if (!termsbuf || !cut || *cut || !label || !suffix)
+        return;
+
+    Sprintf(termbuf, "%s%.200s %.2f%.40s", *termsbuf ? ", " : "", label, value, suffix);
+    len = strlen(termsbuf);
+    if (len + strlen(termbuf) + 5 < termsbufsz)
+    {
+        Strcpy(termsbuf + len, termbuf);
+    }
+    else
+    {
+        if (len + 5 < termsbufsz)
+            Strcpy(termsbuf + len, ", ...");
+        *cut = TRUE;
+    }
+}
+
+/* A 0.05 term for a worn item, or for the carried Amulet of Yendor if obj is null */
+static void
+add_nutrition_item_term(char *termsbuf, size_t termsbufsz, boolean *cut, int *item_terms, struct obj *obj)
+{
+    if (item_terms)
+        (*item_terms)++;
+    if (termsbuf)
+        add_nutrition_term(termsbuf, termsbufsz, cut, obj ? simpleonames(obj) : "Amulet of Yendor (carried)", 0.05, "");
+}
+
 /* calculate the nutrition consumption rate */
 double
-calchungry(known_props)
-boolean* known_props;
+calchungry(boolean *known_props)
 {
+    return calchungry_ex(known_props, (char *) 0, 0, (int *) 0);
+}
+
+/* calculate the nutrition consumption rate; if termsbuf is given, also list
+   its terms there, in the order they are added, and if item_terms is given,
+   count the 0.05 item terms */
+double
+calchungry_ex(boolean *known_props, char *termsbuf, size_t termsbufsz, int *item_terms)
+{
+    boolean cut = FALSE;
+    int enc;
+
+    if (termsbuf && termsbufsz > 0)
+        *termsbuf = '\0';
+    else
+        termsbuf = (char *) 0;
+    if (item_terms)
+        *item_terms = 0;
+
     if (!known_props)
         return 0.0;
 
     double res = 0.0;
+    const char *basenote = "";
     if (!is_non_eater(youmonst.data) && (!known_props[SLOW_DIGESTION] || !Slow_digestion))
     {
         if (known_props[HALF_SLOW_DIGESTION] && Half_slow_digestion)
         {
             res = 0.5;
+            basenote = Unaware ? " (half slow digestion, unaware)" : " (half slow digestion)";
         }
         else
         {
             res = 1;
+            basenote = Unaware ? " (unaware)" : "";
         }
         if (Unaware)
             res /= 10;
     }
+    else
+    {
+        basenote = is_non_eater(youmonst.data) ? " (your form does not eat)" : " (slow digestion)";
+    }
+    add_nutrition_term(termsbuf, termsbufsz, &cut, "base rate", res, basenote);
 
     if (known_props[HUNGER] && Hunger)
+    {
         res += 1;
+        add_nutrition_term(termsbuf, termsbufsz, &cut, "Hunger property", 1.0, "");
+    }
 
     if (known_props[REGENERATION] && ((HRegeneration & ~FROM_FORM) || (ERegeneration & ~(W_ARTIFACT_INVOKED | W_WEP))))
+    {
         res += 0.5;
-    if (near_capacity() > SLT_ENCUMBER)
+        add_nutrition_term(termsbuf, termsbufsz, &cut, "Regeneration", 0.5, "");
+    }
+    enc = near_capacity();
+    if (enc > SLT_ENCUMBER)
+    {
         res += 0.5;
+        add_nutrition_term(termsbuf, termsbufsz, &cut, enc_stat[enc], 0.5, "");
+    }
     if (known_props[CONFLICT] && (HConflict || (EConflict & (~W_ARTIFACT_INVOKED))))
+    {
         res += 0.5;
+        add_nutrition_term(termsbuf, termsbufsz, &cut, "Conflict", 0.5, "");
+    }
 
+    /* worn items in the order of the 20-turn cycle in gethungry() */
     if (umisc && objects[umisc->otyp].oc_name_known && obj_consumes_nutrition_every_20_turns(umisc))
+    {
         res += 0.05;
+        add_nutrition_item_term(termsbuf, termsbufsz, &cut, item_terms, umisc);
+    }
     if (uleft && objects[uleft->otyp].oc_name_known && objects[uleft->otyp].oc_magic && (uleft->enchantment || !objects[uleft->otyp].oc_enchantable))
+    {
         res += 0.05;
+        add_nutrition_item_term(termsbuf, termsbufsz, &cut, item_terms, uleft);
+    }
     if (umisc2 && objects[umisc2->otyp].oc_name_known && obj_consumes_nutrition_every_20_turns(umisc2))
+    {
         res += 0.05;
+        add_nutrition_item_term(termsbuf, termsbufsz, &cut, item_terms, umisc2);
+    }
     if (uamul && objects[uamul->otyp].oc_name_known && objects[uamul->otyp].oc_magic)
+    {
         res += 0.05;
+        add_nutrition_item_term(termsbuf, termsbufsz, &cut, item_terms, uamul);
+    }
     if (umisc3 && objects[umisc3->otyp].oc_name_known && obj_consumes_nutrition_every_20_turns(umisc3))
+    {
         res += 0.05;
+        add_nutrition_item_term(termsbuf, termsbufsz, &cut, item_terms, umisc3);
+    }
     if (uright && objects[uright->otyp].oc_name_known && objects[uright->otyp].oc_magic && (uright->enchantment || !objects[uright->otyp].oc_enchantable))
+    {
         res += 0.05;
+        add_nutrition_item_term(termsbuf, termsbufsz, &cut, item_terms, uright);
+    }
     if (umisc4 && objects[umisc4->otyp].oc_name_known && obj_consumes_nutrition_every_20_turns(umisc4))
+    {
         res += 0.05;
-    if (objects[AMULET_OF_YENDOR].oc_name_known && u.uhave.amulet)
+        add_nutrition_item_term(termsbuf, termsbufsz, &cut, item_terms, umisc4);
+    }
+    if (objects[AMULET_OF_YENDOR].oc_name_known && is_uhave_amulet())
+    {
         res += 0.05;
+        add_nutrition_item_term(termsbuf, termsbufsz, &cut, item_terms, (struct obj *) 0);
+    }
     if (umisc5 && objects[umisc5->otyp].oc_name_known && obj_consumes_nutrition_every_20_turns(umisc5))
+    {
         res += 0.05;
+        add_nutrition_item_term(termsbuf, termsbufsz, &cut, item_terms, umisc5);
+    }
 
     return res;
 }
@@ -4376,7 +4748,7 @@ boolean* known_props;
 
 /* as time goes by - called by moveloop(every move) & domove(melee attack) */
 void
-gethungry()
+gethungry(void)
 {
     if (u.uinvulnerable)
         return; /* you don't feel hungrier */
@@ -4453,7 +4825,7 @@ gethungry()
                 u.uhunger--;
             break;
         case 16:
-            if (u.uhave.amulet)
+            if (is_uhave_amulet())
                 u.uhunger--;
             break;
         case 18:
@@ -4469,8 +4841,7 @@ gethungry()
 
 /* called after vomiting and after performing feats of magic */
 void
-morehungry(num)
-int num;
+morehungry(int num)
 {
     u.uhunger -= num;
     update_hunger_status(TRUE);
@@ -4478,8 +4849,7 @@ int num;
 
 /* called after eating (and after drinking fruit juice) */
 void
-lesshungry(num)
-int num;
+lesshungry(int num)
 {
     /* See comments in update_hunger_status() for discussion on force_save_hs */
     boolean iseating = (occupation == eatfood) || force_save_hs;
@@ -4549,9 +4919,9 @@ int num;
     update_hunger_status(FALSE);
 }
 
-STATIC_PTR
+static
 int
-unfaint(VOID_ARGS)
+unfaint(void)
 {
     (void) Hear_again();
     if (u.uhs > FAINTING)
@@ -4562,24 +4932,24 @@ unfaint(VOID_ARGS)
 }
 
 boolean
-is_fainted()
+is_fainted(void)
 {
     return (boolean) (u.uhs == FAINTED);
 }
 
 /* call when a faint must be prematurely terminated */
 void
-reset_faint()
+reset_faint(void)
 {
     if (afternmv == unfaint)
         unmul_ex(ATR_NONE, CLR_MSG_ATTENTION, "You revive.");
 }
 
-STATIC_VAR unsigned save_hs;
-STATIC_VAR boolean saved_hs = FALSE;
+static unsigned save_hs;
+static boolean saved_hs = FALSE;
 
 void
-reset_hunger_status(VOID_ARGS)
+reset_hunger_status(void)
 {
     save_hs = 0;
     saved_hs = FALSE;
@@ -4588,8 +4958,7 @@ reset_hunger_status(VOID_ARGS)
 
 /* compute and comment on your (new?) hunger status */
 void
-update_hunger_status(incr)
-boolean incr;
+update_hunger_status(boolean incr)
 {
     unsigned newhs;
     int h = u.uhunger;
@@ -4660,7 +5029,7 @@ boolean incr;
                 nomovemsg_color = CLR_MSG_ATTENTION;
                 afternmv = unfaint;
                 newhs = FAINTED;
-                if (!Levitation)
+                if (!Levitating)
                     selftouch("Falling, you");
             }
 
@@ -4754,15 +5123,17 @@ boolean incr;
     }
 }
 
+/*
+ * Parameters:
+ *   corpsecheck: 0, no check, 1, corpses, 2, tinnable corpses
+ */
 /* Returns an object representing food.
  * Object may be either on floor or in inventory.
  */
 struct obj *
-floorfood(verb, corpsecheck)
-const char *verb;
-int corpsecheck; /* 0, no check, 1, corpses, 2, tinnable corpses */
+floorfood(const char *verb, int corpsecheck)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     char qbuf[QBUFSZ];
     char c;
     boolean feeding = !strcmp(verb, "eat"),    /* corpsecheck==0 */
@@ -4882,7 +5253,7 @@ skipfloor:
 /* Side effects of vomiting */
 /* added nomul (MRS) - it makes sense, you're too busy being sick! */
 void
-vomit() /* A good idea from David Neves */
+vomit(void) /* A good idea from David Neves */
 {
     if (cantvomit(youmonst.data)) 
     {
@@ -4916,9 +5287,7 @@ vomit() /* A good idea from David Neves */
 }
 
 int
-eaten_stat(base, obj)
-int base;
-struct obj *obj;
+eaten_stat(int base, struct obj *obj)
 {
     unsigned uneaten_amt, full_amount;
 
@@ -4937,9 +5306,7 @@ struct obj *obj;
 
 /* reduce obj's oeaten field, making sure it never hits or passes 0 */
 void
-consume_oeaten(obj, amt)
-struct obj *obj;
-int amt;
+consume_oeaten(struct obj *obj, int amt)
 {
     /*
      * This is a hack to try to squelch several long standing mystery
@@ -4989,8 +5356,7 @@ int amt;
 /* called when eatfood occupation has been interrupted,
    or in the case of theft, is about to be interrupted */
 boolean
-maybe_finished_meal(stopping)
-boolean stopping;
+maybe_finished_meal(boolean stopping)
 {
     /* in case consume_oeaten() has decided that the food is all gone */
     if (occupation == eatfood)
@@ -5028,8 +5394,7 @@ boolean stopping;
    effects there take place on first bite rather than at end of occupation.
    [Popeye the Sailor gets out of trouble by eating tins of spinach. :-] */
 boolean
-Popeye(threat)
-int threat;
+Popeye(int threat)
 {
     struct obj *otin;
     int mndx;
@@ -5042,7 +5407,7 @@ int threat;
         && (!obj_here(otin, u.ux, u.uy) || !can_reach_floor(TRUE)))
         return FALSE;
     /* unknown tin is assumed to be helpful */
-    if (!otin->known)
+    if (!is_obj_known(otin))
         return TRUE;
     /* known tin is helpful if it will stop life-threatening problem */
     mndx = otin->corpsenm;
@@ -5067,20 +5432,17 @@ int threat;
     return FALSE;
 }
 
-STATIC_OVL
-int get_corpse_reqtime(otmp)
-struct obj* otmp;
+static
+int get_corpse_reqtime(struct obj *otmp)
 {
     if (!otmp || otmp->corpsenm < LOW_PM || otmp->corpsenm >= NUM_MONSTERS)
         return 0;
 
-    return 3 + ((!otmp->globby ? mons[otmp->corpsenm].cwt : otmp->owt) >> 6);
+    return 3 + ((!is_obj_globby(otmp) ? mons[otmp->corpsenm].cwt : otmp->owt) >> 6);
 }
 
-STATIC_OVL
-int get_food_nmod(otmp, reqtime)
-struct obj* otmp;
-int reqtime;
+static
+int get_food_nmod(struct obj *otmp, int reqtime)
 {
     if (!otmp)
         return 0;

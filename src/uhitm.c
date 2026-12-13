@@ -8,23 +8,25 @@
 #include "hack.h"
 #include <math.h>
 
-STATIC_DCL boolean FDECL(known_hitum, (struct monst *, struct obj *, int *,
-                                       int, int, struct attack *, int));
-STATIC_DCL boolean FDECL(theft_petrifies, (struct obj *));
-STATIC_DCL void FDECL(steal_it, (struct monst *, struct attack *));
-STATIC_DCL boolean FDECL(hitum_cleave, (struct monst *, struct attack *, struct obj*));
-STATIC_DCL boolean FDECL(hitum, (struct monst *, struct attack *));
-STATIC_DCL boolean FDECL(hmon_hitmon, (struct monst *, struct obj *, int,
-                                       int, boolean *));
-STATIC_DCL int FDECL(joust, (struct monst *, struct obj *));
-STATIC_DCL void NDECL(demonpet);
-STATIC_DCL int FDECL(explum, (struct monst *, struct attack *));
-STATIC_DCL void FDECL(start_engulf, (struct monst *));
-STATIC_DCL void NDECL(end_engulf);
-STATIC_DCL int FDECL(gulpum, (struct monst *, struct attack *));
-STATIC_DCL boolean FDECL(hmonas, (struct monst *));
-STATIC_DCL void FDECL(nohandglow, (struct monst *));
-STATIC_DCL boolean FDECL(shade_aware, (struct obj *));
+static boolean known_hitum(struct monst *, struct obj *, int *,
+                                       int, int, struct attack *, int);
+static boolean theft_petrifies(struct obj *);
+static void steal_it(struct monst *, struct attack *);
+static boolean hitum_cleave(struct monst *, struct attack *, struct obj*);
+static boolean hitum(struct monst *, struct attack *);
+static boolean hmon_hitmon(struct monst *, struct obj *, int,
+                                       int, boolean *);
+static int joust(struct monst *, struct obj *);
+static void demonpet(void);
+static int explum(struct monst *, struct attack *);
+static void start_engulf(struct monst *);
+static void end_engulf(void);
+static int gulpum(struct monst *, struct attack *);
+static boolean hmonas(struct monst *);
+static boolean apply_weapon_special_effects(struct monst *, struct obj *,
+    double, int, int, int);
+static void nohandglow(struct monst *);
+static boolean shade_aware(struct obj *);
 
 extern boolean notonhead; /* for long worms */
 
@@ -34,9 +36,7 @@ static boolean override_confirmation = FALSE;
 #define PROJECTILE(obj) ((obj) && is_ammo(obj))
 
 void
-erode_armor(mdef, hurt)
-struct monst *mdef;
-int hurt;
+erode_armor(struct monst *mdef, int hurt)
 {
     struct obj *target;
 
@@ -97,11 +97,13 @@ int hurt;
     }
 }
 
+/*
+ * Parameters:
+ *   wep: uwep for attack(), null for kick_monster()
+ */
 /* FALSE means it's OK to attack */
 boolean
-attack_checks(mtmp, wep)
-register struct monst *mtmp;
-struct obj *wep; /* uwep for attack(), null for kick_monster() */
+attack_checks(struct monst *mtmp, struct obj *wep)
 {
     int glyph;
 
@@ -142,7 +144,11 @@ struct obj *wep; /* uwep for attack(), null for kick_monster() */
      */
     if (!canspotmon(mtmp)
         && !glyph_is_warning(glyph) && !glyph_is_invisible(glyph)
-        && !(!Blind && mtmp->mundetected && hides_under(mtmp->data))) {
+        /* a submerged hero's map shows nothing out of the water, so an 'I'
+           remembered from an earlier bump is not on display */
+        && !(Underwater && !Is_waterlevel(&u.uz)
+             && glyph_is_invisible(levl[bhitpos.x][bhitpos.y].hero_memory_layers.glyph))
+        && !(!Blind && is_mon_mundetected(mtmp) && hides_under(mtmp->data))) {
         pline_ex(ATR_NONE, CLR_MSG_WARNING, "Wait!  There's %s there you can't see!", something);
         map_invisible(bhitpos.x, bhitpos.y);
         /* if it was an invisible mimic, treat it as if we stumbled
@@ -168,24 +174,28 @@ struct obj *wep; /* uwep for attack(), null for kick_monster() */
         return TRUE;
     }
 
-    if (M_AP_TYPE(mtmp) && !Protection_from_shape_changers && !sensemon(mtmp)
-        && !glyph_is_warning(glyph)) {
+    if (M_AP_TYPE(mtmp) && !Can_detect_mimic(mtmp) && !glyph_is_warning(glyph)) 
+    {
         /* If a hidden mimic was in a square where a player remembers
          * some (probably different) unseen monster, the player is in
          * luck--he attacks it even though it's hidden.
          */
-        if (glyph_is_invisible(glyph)) {
+        if (glyph_is_invisible(glyph)) 
+        {
             seemimic(mtmp);
             return FALSE;
         }
+        if (has_illusory_appearance(mtmp->data))
+            seemimic(mtmp);
         stumble_onto_mimic(mtmp);
         return TRUE;
     }
 
-    if (mtmp->mundetected && !canseemon(mtmp)
+    if (is_mon_mundetected(mtmp) && !canseemon(mtmp)
         && !glyph_is_warning(glyph)
         && (hides_under(mtmp->data) || mtmp->data->mlet == S_EEL)) {
-        mtmp->mundetected = mtmp->msleeping = 0;
+        set_mon_msleeping(mtmp, 0);
+                set_mon_mundetected(mtmp, 0);
         newsym(mtmp->mx, mtmp->my);
         if (glyph_is_invisible(glyph)) {
             seemimic(mtmp);
@@ -196,12 +206,12 @@ struct obj *wep; /* uwep for attack(), null for kick_monster() */
 
             play_sfx_sound(SFX_WAS_HIDING);
             if (!Blind && Hallucination)
-                pline("A %s %s appeared!",
-                      is_tame(mtmp) ? (call_mon_tame(mtmp) ? "allied" : "tame") : "wild", l_monnam(mtmp));
+                pline_ex(ATR_NONE, CLR_MSG_HALLUCINATED, "A %s %s appeared!",
+                      is_tame(mtmp) ? (call_mon_tame(mtmp) ? "tame" : "allied") : "wild", l_monnam(mtmp));
             else if (Blind || (is_pool(mtmp->mx, mtmp->my) && !Underwater))
-                pline("Wait!  There's a hidden monster there!");
+                pline_ex(ATR_NONE, CLR_MSG_WARNING, "Wait!  There's a hidden monster there!");
             else if ((obj = level.objects[mtmp->mx][mtmp->my]) != 0)
-                pline("Wait!  There's %s hiding under %s!",
+                pline_ex(ATR_NONE, CLR_MSG_WARNING, "Wait!  There's %s hiding under %s!",
                       an(l_monnam(mtmp)), doname(obj));
             return TRUE;
         }
@@ -211,8 +221,8 @@ struct obj *wep; /* uwep for attack(), null for kick_monster() */
      * make sure to wake up a monster from the above cases if the
      * hero can sense that the monster is there.
      */
-    if ((mtmp->mundetected || M_AP_TYPE(mtmp)) && sensemon(mtmp)) {
-        mtmp->mundetected = 0;
+    if ((is_mon_mundetected(mtmp) || M_AP_TYPE(mtmp)) && sensemon(mtmp)) {
+        set_mon_mundetected(mtmp, 0);
         wakeup(mtmp, TRUE);
     }
 
@@ -242,15 +252,14 @@ struct obj *wep; /* uwep for attack(), null for kick_monster() */
  * It is unchivalrous for a knight to attack the defenseless or from behind.
  */
 void
-check_caitiff(mtmp)
-struct monst *mtmp;
+check_caitiff(struct monst *mtmp)
 {
     if (u.ualign.record <= -10)
         return;
 
     if (Role_if(PM_KNIGHT) && u.ualign.type == A_LAWFUL
         && (!mon_can_move(mtmp)
-            || (is_fleeing(mtmp) && !mtmp->mavenge && mtmp != u.ustuck))) 
+            || (is_fleeing(mtmp) && !is_mon_mavenge(mtmp) && mtmp != u.ustuck))) 
     {
         play_sfx_sound(SFX_CAITIFF);
         You_ex(ATR_NONE, CLR_MSG_WARNING, "caitiff!");
@@ -265,12 +274,13 @@ struct monst *mtmp;
     }
 }
 
+/*
+ * Parameters:
+ *   aatyp: usually AT_WEAP or AT_KICK
+ *   weapon: uwep or uarms or NULL
+ */
 int
-find_roll_to_hit(mtmp, aatyp, weapon, attk_count, role_roll_penalty)
-register struct monst *mtmp;
-uchar aatyp;        /* usually AT_WEAP or AT_KICK */
-struct obj *weapon; /* uwep or uarms or NULL */
-int *attk_count, *role_roll_penalty;
+find_roll_to_hit(struct monst *mtmp, uchar aatyp, struct obj *weapon, int *attk_count, int *role_roll_penalty)
 {
     int tmp, tmp2;
     int polytmp = 0, nonpolytmp = 0;
@@ -294,7 +304,7 @@ int *attk_count, *role_roll_penalty;
     }
     *role_roll_penalty = 0; /* default is `none' */
 
-    polytmp = youmonst.data->mlevel;
+    polytmp = (int)youmonst.data->mlevel;
     nonpolytmp = (int)(skill_multiplier * (double)u.ulevel);
     tmp = 1 + Luck + u_strdex_to_hit_bonus() + find_mac(mtmp) + u.ubasehitinc + u.uhitinc;
 
@@ -320,19 +330,19 @@ int *attk_count, *role_roll_penalty;
             tmp += 2;
 
         boolean refresh = FALSE;
-        if (mtmp->msleeping)
+        if (is_mon_msleeping(mtmp))
         {
-            mtmp->msleeping = 0;
+            set_mon_msleeping(mtmp, 0);
             refresh = TRUE;
             tmp += 2;
         }
 
-        if (!mtmp->mcanmove)
+        if (!is_mon_mcanmove(mtmp))
         {
             tmp += 4;
             if (!rn2(10))
             {
-                mtmp->mcanmove = 1;
+                set_mon_mcanmove(mtmp, 1);
                 mtmp->mfrozen = 0;
                 refresh = TRUE;
             }
@@ -371,7 +381,7 @@ int *attk_count, *role_roll_penalty;
             tmp += weapon_to_hit_value(weapon, mtmp, &youmonst, 0);
         else if(uarmg)
             tmp += weapon_to_hit_value(uarmg, mtmp, &youmonst, 0);
-        nonpolytmp += weapon_skill_hit_bonus(weapon, P_NONE, FALSE, TRUE, TRUE, 0, TRUE, FALSE);
+        nonpolytmp += weapon_skill_hit_bonus(weapon, P_NONE, FALSE, TRUE, TRUE, 0, TRUE, FALSE, FALSE, TRUE);
     } 
     else if (aatyp == AT_KICK && martial_bonus()) 
     {
@@ -379,7 +389,7 @@ int *attk_count, *role_roll_penalty;
             tmp += weapon_to_hit_value(weapon, mtmp, &youmonst, 0);
         else if (uarmf)
             tmp += weapon_to_hit_value(uarmf, mtmp, &youmonst, 0);
-        nonpolytmp += weapon_skill_hit_bonus((struct obj *) 0, P_NONE, FALSE, TRUE, TRUE, 0, TRUE, FALSE);
+        nonpolytmp += weapon_skill_hit_bonus((struct obj *) 0, P_NONE, FALSE, TRUE, TRUE, 0, TRUE, FALSE, FALSE, TRUE);
     }
 
     tmp += maybe_polyd(max(polytmp, nonpolytmp), nonpolytmp);
@@ -390,15 +400,14 @@ int *attk_count, *role_roll_penalty;
 /* try to attack; return False if monster evaded;
    u.dx and u.dy must be set */
 boolean
-attack(mtmp)
-register struct monst *mtmp;
+attack(struct monst *mtmp)
 {
     if (!mtmp)
         return FALSE;
 
     update_u_facing(TRUE);
 
-    register struct permonst *mdat = mtmp->data;
+    struct permonst *mdat = mtmp->data;
 
     /* This section of code provides protection against accidentally
      * hitting peaceful (like '@') and tame (like 'd') monsters.
@@ -410,7 +419,7 @@ register struct monst *mtmp;
      * you'll usually just swap places if this is a movement command
      */
     /* Intelligent chaotic weapons (Stormbringer) want blood */
-    if ((is_safepet(mtmp) || is_displaceable_peaceful(mtmp) || is_stopping_peaceful(mtmp)) && !context.forcefight)
+    if ((is_safepet(mtmp) || is_displaceable_peaceful(mtmp) || is_stopping_peaceful(mtmp)) && !context.forcefight && mtmp != u.ustuck)
     {
         //if (1) //!uwep || !(uwep->oartifact && artifact_has_flag(uwep, AF_BLOODTHIRSTY)))  // Always true
         {
@@ -628,15 +637,13 @@ register struct monst *mtmp;
     return TRUE;
 }
 
+/*
+ * Parameters:
+ *   rollneeded, armorpenalty: for monks
+ */
 /* really hit target monster; returns TRUE if it still lives */
-STATIC_OVL boolean
-known_hitum(mon, weapon, mhit, rollneeded, armorpenalty, uattk, dieroll)
-register struct monst *mon;
-struct obj *weapon;
-int *mhit;
-int rollneeded, armorpenalty; /* for monks */
-struct attack *uattk;
-int dieroll;
+static boolean
+known_hitum(struct monst *mon, struct obj *weapon, int *mhit, int rollneeded, int armorpenalty, struct attack *uattk, int dieroll)
 {
     boolean malive = TRUE,
             /* hmon() might destroy weapon; remember aspect for cutworm */
@@ -699,20 +706,23 @@ int dieroll;
     return malive;
 }
 
+/* swings will be delivered in alternate directions; with consecutive
+   attacks it will simulate normal swing and backswing; when swings
+   are non-consecutive, hero will sometimes start a series of attacks
+   with a backswing--that doesn't impact actual play, just spoils the
+   simulation attempt a bit */
+static boolean cleave_clockwise = FALSE;
+
+/*
+ * Parameters:
+ *   target: non-Null; forcefight at nothing doesn't cleave...
+ *   uattk: ... but we don't enforce that here; Null works ok
+ */
 /* hit the monster next to you and the monsters to the left and right of it;
    return False if the primary target is killed, True otherwise */
-STATIC_OVL boolean
-hitum_cleave(target, uattk, weapon)
-struct monst *target; /* non-Null; forcefight at nothing doesn't cleave... */
-struct attack *uattk; /* ... but we don't enforce that here; Null works ok */
-struct obj* weapon;
+static boolean
+hitum_cleave(struct monst *target, struct attack *uattk, struct obj *weapon)
 {
-    /* swings will be delivered in alternate directions; with consecutive
-       attacks it will simulate normal swing and backswing; when swings
-       are non-consecutive, hero will sometimes start a series of attacks
-       with a backswing--that doesn't impact actual play, just spoils the
-       simulation attempt a bit */
-    static boolean clockwise = FALSE;
     unsigned i;
     coord save_bhitpos;
     int count, umort, x = u.ux, y = u.uy;
@@ -729,7 +739,7 @@ struct obj* weapon;
     /* adjust direction by two so that loop's increment (for clockwise)
        or decrement (for counter-clockwise) will point at the spot next
        to primary target */
-    i = (i + (clockwise ? 6 : 2)) % 8;
+    i = (i + (cleave_clockwise ? 6 : 2)) % 8;
     umort = u.umortality; /* used to detect life-saving */
     save_bhitpos = bhitpos;
 
@@ -746,7 +756,7 @@ struct obj* weapon;
         int tx, ty, tmp, dieroll, mhit, attknum, armorpenalty;
 
         /* ++i, wrap 8 to i=0 /or/ --i, wrap -1 to i=7 */
-        i = (i + (clockwise ? 1 : 7)) % 8;
+        i = (i + (cleave_clockwise ? 1 : 7)) % 8;
 
         tx = x + xdir[i], ty = y + ydir[i]; /* current target location */
         if (!isok(tx, ty))
@@ -776,7 +786,7 @@ struct obj* weapon;
             break;
     }
     /* set up for next time */
-    clockwise = !clockwise; /* alternate */
+    cleave_clockwise = !cleave_clockwise; /* alternate */
     bhitpos = save_bhitpos; /* in case somebody relies on bhitpos
                              * designating the primary target */
 
@@ -786,10 +796,8 @@ struct obj* weapon;
 }
 
 /* hit target monster; returns TRUE if it still lives */
-STATIC_OVL boolean
-hitum(mon, uattk)
-struct monst *mon;
-struct attack *uattk;
+static boolean
+hitum(struct monst *mon, struct attack *uattk)
 {
     boolean malive = TRUE, wep_was_destroyed = FALSE;
     int armorpenalty, attknum = 0, x = u.ux + u.dx, y = u.uy + u.dy;
@@ -962,35 +970,33 @@ struct attack *uattk;
     return malive;
 }
 
+/*
+ * Parameters:
+ *   thrown: HMON_xxx (0 => hand-to-hand, other => ranged)
+ */
 /* general "damage monster" routine; return True if mon still alive */
 boolean
-hmon(mon, obj, thrown, dieroll, obj_destroyed)
-struct monst *mon;
-struct obj *obj;
-int thrown; /* HMON_xxx (0 => hand-to-hand, other => ranged) */
-int dieroll;
-boolean* obj_destroyed;
+hmon(struct monst *mon, struct obj *obj, int thrown, int dieroll, boolean *obj_destroyed)
 {
     boolean result, anger_guards;
 
     anger_guards = (is_peaceful(mon)
-                    && (mon->ispriest || mon->isshk || mon->issmith || mon->isnpc || is_watch(mon->data)));
+                    && (is_mon_ispriest(mon) || is_mon_isshk(mon) || is_mon_issmith(mon) || is_mon_isnpc(mon) || is_watch(mon->data)));
     result = hmon_hitmon(mon, obj, thrown, dieroll, obj_destroyed);
-    if (mon->ispriest && !rn2(2))
+    if (is_mon_ispriest(mon) && !rn2(2))
         ghod_hitsu(mon);
     if (anger_guards)
         (void) angry_guards(!!Deaf);
     return result;
 }
 
+/*
+ * Parameters:
+ *   thrown: HMON_xxx (0 => hand-to-hand, other => ranged)
+ */
 /* guts of hmon() */
-STATIC_OVL boolean
-hmon_hitmon(mon, obj, thrown, dieroll, obj_destroyed)
-struct monst *mon;
-struct obj *obj;
-int thrown; /* HMON_xxx (0 => hand-to-hand, other => ranged) */
-int dieroll;
-boolean* obj_destroyed;
+static boolean
+hmon_hitmon(struct monst *mon, struct obj *obj, int thrown, int dieroll, boolean *obj_destroyed)
 {
     int extratmp = 0;
     double damage = 0;
@@ -1048,7 +1054,7 @@ boolean* obj_destroyed;
         /* All gloves give bonuses when fighting 'bare-handed'. -- JG
            So do silver rings.  Note:  rings are worn under gloves, so you don't
            get both bonuses, and two silver rings don't give double bonus. */
-        if (is_shade(mdat) && !(obj && shade_glare(obj)))
+        if (is_shade(mdat) && !(obj && shade_glare(obj, mon)))
             damage = 0;
         else
         {
@@ -1164,7 +1170,7 @@ boolean* obj_destroyed;
             }
 
             /* Play hit sound; note that uarmg == 0 indicates bare-handed */
-            if (is_long_worm_with_tail(mon->data) && isok(bhitpos.x, bhitpos.y) && !is_wseg_head(mon, bhitpos.x, bhitpos.y))
+            if (is_tailed_long_worm(mon->data) && isok(bhitpos.x, bhitpos.y) && !is_wseg_head(mon, bhitpos.x, bhitpos.y))
                 play_monster_weapon_hit_sound_at_location(&youmonst, HIT_SURFACE_SOURCE_MONSTER, monst_to_any(mon), 0, uarmg, damage, thrown, bhitpos.x, bhitpos.y);
             else
                 play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_MONSTER, monst_to_any(mon), 0, uarmg, damage, thrown);
@@ -1173,13 +1179,13 @@ boolean* obj_destroyed;
     }
     else 
     {
-        if (!((artifact_light(obj) || obj_shines_magical_light(obj) || has_obj_mythic_magical_light(obj)) && obj->lamplit))
+        if (!((artifact_light(obj) || obj_shines_magical_light(obj) || has_obj_mythic_magical_light(obj)) && is_obj_lamplit(obj)))
             Strcpy(saved_oname, cxname(obj));
         else
             Strcpy(saved_oname, bare_artifactname(obj));
 
         /* Play hit sound */
-        if (is_long_worm_with_tail(mon->data) && isok(bhitpos.x, bhitpos.y) && !is_wseg_head(mon, bhitpos.x, bhitpos.y))
+        if (is_tailed_long_worm(mon->data) && isok(bhitpos.x, bhitpos.y) && !is_wseg_head(mon, bhitpos.x, bhitpos.y))
         {
             if (thrown == HMON_MELEE)
                 play_monster_weapon_hit_sound_at_location(&youmonst, HIT_SURFACE_SOURCE_MONSTER, monst_to_any(mon), 0, obj, damage, thrown, bhitpos.x, bhitpos.y);
@@ -1213,7 +1219,7 @@ boolean* obj_destroyed;
 
                 /* then do only 1-2 points of damage */
                 damage_increase_adtyp = objects[obj->otyp].oc_damagetype;
-                if (is_shade(mdat) && !shade_glare(obj))
+                if (is_shade(mdat) && !shade_glare(obj, mon))
                     damage = 0;
                 else
                     damage = adjust_damage(rnd(2), &youmonst, mon, objects[obj->otyp].oc_damagetype, ADFLAGS_NONE);
@@ -1361,7 +1367,7 @@ boolean* obj_destroyed;
                     reallysilverobj = obj->material == MAT_SILVER;
                 }
 
-                if ((artifact_light(obj) || obj_shines_magical_light(obj) || has_obj_mythic_magical_light(obj)) && obj->lamplit
+                if ((artifact_light(obj) || obj_shines_magical_light(obj) || has_obj_mythic_magical_light(obj)) && is_obj_lamplit(obj)
                     && mon_hates_light(mon))
                     lightobj = TRUE;
 
@@ -1374,7 +1380,7 @@ boolean* obj_destroyed;
                         valid_weapon_attack = TRUE;
                 }
 
-                if (obj->opoisoned && is_poisonable(obj))
+                if (is_obj_opoisoned(obj) && is_poisonable(obj))
                     ispoisoned = TRUE;
             }
         }
@@ -1468,9 +1474,9 @@ boolean* obj_destroyed;
 
                         You("hit %s with %s.", mon_nam(mon),
                             corpse_xname(obj, (const char*)0,
-                                obj->dknown ? CXN_PFX_THE
+                                is_obj_dknown(obj) ? CXN_PFX_THE
                                 : CXN_ARTICLE));
-                        obj->dknown = 1;
+                        set_obj_dknown(obj, 1);
                         if (check_magic_cancellation_success(mon, 0) || resists_ston(mon))
                         {
                             play_sfx_sound_at_location(SFX_GENERAL_RESISTS, mon->mx, mon->my);
@@ -1537,11 +1543,11 @@ boolean* obj_destroyed;
                         pline1("Splat!");
                         You("hit %s with %s %s egg%s!",
                             mon_nam(mon),
-                            obj->known ? "the" : cnt > 1L ? "some" : "a",
-                            obj->known ? mons[obj->corpsenm].mname
+                            is_obj_known(obj) ? "the" : cnt > 1L ? "some" : "a",
+                            is_obj_known(obj) ? mons[obj->corpsenm].mname
                             : "petrifying",
                             plur(cnt));
-                        obj->known = 1; /* (not much point...) */
+                        set_obj_known(obj, 1); /* (not much point...) */
                         useup_eggs(obj);
 
                         change_luck(luck_change, TRUE);
@@ -1561,7 +1567,7 @@ boolean* obj_destroyed;
                     else 
                     { /* ordinary egg(s) */
                         const char* eggp = (obj->corpsenm != NON_PM
-                            && obj->known)
+                            && is_obj_known(obj))
                             ? the(mons[obj->corpsenm].mname)
                             : (cnt > 1L) ? "some" : "an";
 
@@ -1579,7 +1585,9 @@ boolean* obj_destroyed;
                             obj->oclass = GEM_CLASS;
                             obj->oartifact = 0;
                             obj->speflags = 0;
-                            obj->known = obj->dknown = obj->bknown = 0;
+                            set_obj_known(obj, 0);
+                            set_obj_dknown(obj, 0);
+                            set_obj_bknown(obj, 0);
                             obj->owt = weight(obj);
                             if (thrown)
                                 place_object(obj, mon->mx, mon->my);
@@ -1605,7 +1613,7 @@ boolean* obj_destroyed;
                     break;
                 case CREAM_PIE:
                 case BLINDING_VENOM:
-                    mon->msleeping = 0;
+                    set_mon_msleeping(mon, 0);
                     if (can_blnd(&youmonst, mon,
                         (uchar)((obj->otyp == BLINDING_VENOM)
                             ? AT_SPIT
@@ -1630,8 +1638,7 @@ boolean* obj_destroyed;
                             /* note: s_suffix returns a modifiable buffer */
                             if (haseyes(mdat)
                                 && mdat != &mons[PM_FLOATING_EYE])
-                                whom = strcat(strcat(s_suffix(whom), " "),
-                                    mbodypart(mon, FACE));
+                                whom = name_possessive(whom, mbodypart(mon, FACE));
                             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s over %s!", what,
                                 vtense(what, "splash"), whom);
                         }
@@ -1799,7 +1806,7 @@ boolean* obj_destroyed;
     {
         /* to be valid a projectile must have had the correct projector */
         damage += adjust_damage(
-            weapon_skill_dmg_bonus(wep, is_golf_swing_with_stone ? P_THROWN_WEAPON : P_NONE, FALSE, !is_golf_swing_with_stone, TRUE, 0, TRUE, ordinary_thrown),
+            weapon_skill_dmg_bonus(wep, is_golf_swing_with_stone ? P_THROWN_WEAPON : P_NONE, FALSE, !is_golf_swing_with_stone, TRUE, 0, TRUE, ordinary_thrown, FALSE, TRUE),
             &youmonst, mon, wep ? objects[wep->otyp].oc_damagetype : AD_PHYS, ADFLAGS_NONE);
         /* [this assumes that `!thrown' implies wielded...] */
         use_skill(wtype, 1);
@@ -1815,7 +1822,7 @@ boolean* obj_destroyed;
     }
     else if (ordinary_thrown) //Thrown weapon skill bonus to thrown objects
     {
-        damage += adjust_damage(weapon_skill_dmg_bonus((struct obj*)0, P_NONE, FALSE, FALSE, 2, 0, TRUE, TRUE),
+        damage += adjust_damage(weapon_skill_dmg_bonus((struct obj*)0, P_NONE, FALSE, FALSE, 2, 0, TRUE, TRUE, FALSE, TRUE),
             &youmonst, mon, wep ? objects[wep->otyp].oc_damagetype : AD_PHYS, ADFLAGS_NONE);
 
         if (thrown == HMON_THROWN && wtype != P_THROWN_WEAPON && damage > 0)
@@ -1824,10 +1831,6 @@ boolean* obj_destroyed;
 
     if (ispoisoned && !isdisintegrated) 
     {
-        int nopoison = (10 - (obj->owt / 10));
-
-        if (nopoison < 2)
-            nopoison = 2;
         if (Role_if(PM_SAMURAI))
         {
             play_sfx_sound(SFX_CAITIFF);
@@ -1840,10 +1843,10 @@ boolean* obj_destroyed;
             You_feel_ex(ATR_NONE, CLR_MSG_WARNING, "like an evil coward for using a poisoned weapon.");
             adjalign(-1);
         }
-        if (obj && !rn2(nopoison)) 
+        if (obj && randomize_obj_unpoison(obj)) 
         {
             /* remove poison now in case obj ends up in a bones file */
-            obj->opoisoned = FALSE;
+            set_obj_opoisoned(obj, FALSE);
             /* defer "obj is no longer poisoned" until after hit message */
             unpoisonmsg = TRUE;
         }
@@ -1976,32 +1979,57 @@ boolean* obj_destroyed;
         }
     }
 
-    if (jousting && obj && !isdisintegrated) 
+    /* Rolled before knockback so that the knockback guards see the final damage */
+    boolean skill_critical_roll = FALSE;
+    if (!incorrect_weapon_use)
+    {
+        int skill_crit_chance = get_skill_critical_strike_chance(wtype, FALSE, TRUE, 0, TRUE, ordinary_thrown, TRUE);
+        if (skill_crit_chance > 0 && rn2(100) < skill_crit_chance)
+            skill_critical_roll = TRUE;
+    }
+    boolean mon_left_level = FALSE;
+
+    if (jousting && obj && !isdisintegrated)
     {
         damage += adjust_damage(d(2, (obj == uwep) ? 10 : 2), &youmonst, mon, objects[obj->otyp].oc_damagetype, ADFLAGS_NONE); /* [was in weapon_dmg_value()] */
         You("joust %s%s", mon_nam(mon), canseemon(mon) ? exclam((int)ceil(damage)) : ".");
         if (jousting < 0) 
         {
-            pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s shatters on impact!", Yname2(obj));
-            /* (must be either primary or secondary weapon to get here) */
-            //u.twoweap = FALSE; /* untwoweapon() is too verbose here */
-            if (obj == uwep)
-                uwepgone(); /* set unweapon */
-            if (obj == uarms)
-                uwep2gone(); /* set unweapon */
-            /* minor side-effect: broken lance won't split puddings */
-            debugprint("hmon_hitmon6: %d", obj->otyp);
-            useup(obj);
-            obj = 0;
-            *obj_destroyed = TRUE;
+            short break_threshold = min(is_obj_oerodeproof(obj) ? -2 : -1, -4 + greatest_erosion(obj) + (is_obj_cursed(obj) || is_obj_blessed(obj) ? -3 : 0));
+            if (objects[obj->otyp].oc_enchantable && obj->enchantment > break_threshold)
+            {
+                play_sfx_sound(SFX_ENCHANT_ITEM_SPECIAL_NEGATIVE);
+                obj->enchantment--;
+                costly_alteration(obj, COST_DEGRD);
+                pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s splinters%s on impact!", Yname2(obj), obj->enchantment == break_threshold ? " violently" : obj->enchantment >= 0 ? " slightly" : "");
+                update_inventory();
+            }
+            else /* Break lance */
+            {
+                play_simple_object_sound(obj, OBJECT_SOUND_TYPE_BREAK);
+                pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s shatters on impact!", Yname2(obj));
+                /* (must be either primary or secondary weapon to get here) */
+                //u.twoweap = FALSE; /* untwoweapon() is too verbose here */
+                if (obj == uwep)
+                    uwepgone(); /* set unweapon */
+                if (obj == uarms)
+                    uwep2gone(); /* set unweapon */
+                /* minor side-effect: broken lance won't split puddings */
+                debugprint("hmon_hitmon6: %d", obj->otyp);
+                useup(obj);
+                obj = 0;
+                *obj_destroyed = TRUE;
+            }
         }
         /* avoid migrating a dead monster */
-        if (mon->mhp > (int)ceil(damage)) 
+        if (!isinstakilled && mon->mhp > (int)ceil(skill_critical_roll ? damage * 2 : damage))
         {
             mhurtle(mon, u.dx, u.dy, 1);
             mdat = mon->data; /* in case of a polymorph trap */
             if (DEADMONSTER(mon))
                 already_killed = TRUE;
+            else if (!mon_is_local_mx(mon))
+                mon_left_level = TRUE;
         }
         hittxt = TRUE;
 
@@ -2018,12 +2046,14 @@ boolean* obj_destroyed;
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s from your powerful strike!", Monnam(mon),
                     makeplural(stagger(mon->data, "stagger")));
             /* avoid migrating a dead monster */
-            if (mon->mhp >(int)ceil(damage)) 
+            if (!isinstakilled && mon->mhp > (int)ceil(skill_critical_roll ? damage * 2 : damage))
             {
                 mhurtle(mon, u.dx, u.dy, 1);
                 mdat = mon->data; /* in case of a polymorph trap */
                 if (DEADMONSTER(mon))
                     already_killed = TRUE;
+                else if (!mon_is_local_mx(mon))
+                    mon_left_level = TRUE;
             }
             hittxt = TRUE;
         }
@@ -2031,14 +2061,10 @@ boolean* obj_destroyed;
 
     /* Skill-based critical strike */
     boolean skill_critical_success = FALSE;
-    if (damage > 0 && !incorrect_weapon_use)
+    if (damage > 0 && skill_critical_roll)
     {
-        int skill_crit_chance = get_skill_critical_strike_chance(wtype, FALSE, TRUE, 0, TRUE, ordinary_thrown);
-        if (skill_crit_chance > 0 && rn2(100) < skill_crit_chance)
-        {
-            skill_critical_success = TRUE;
-            damage *= 2;
-        }
+        skill_critical_success = TRUE;
+        damage *= 2;
     }
 
     if (isinstakilled)
@@ -2082,7 +2108,7 @@ boolean* obj_destroyed;
     }
     if ((does_split_upon_hit(mdat))
         /* pudding is alive and healthy enough to split */
-        && mon->mhp > 1 && !is_cancelled(mon)
+        && mon->mhp > 1 && !is_cancelled(mon) && !mon_left_level
         /* iron weapon using melee or polearm hit [3.6.1: metal weapon too;
            also allow either or both weapons to cause split when twoweap] */
         && obj && (obj == uwep || obj == uarms)
@@ -2132,7 +2158,8 @@ boolean* obj_destroyed;
                     canseemon(mon) && !strikefrombehind ? exclam(damagedealt) : strikemark);
             }
 
-            display_m_being_hit(mon, hit_tile, damagedealt, 0UL, TRUE);
+            if (!mon_left_level)
+                display_m_being_hit(mon, hit_tile, damagedealt, 0UL, TRUE);
         }
         else 
         {
@@ -2151,19 +2178,22 @@ boolean* obj_destroyed;
                     canseemon(mon) && !strikefrombehind ? exclam(damagedealt) : strikemark);
             }
 
-            display_m_being_hit(mon, hit_tile, damagedealt, 0UL, TRUE);
+            if (!mon_left_level)
+                display_m_being_hit(mon, hit_tile, damagedealt, 0UL, TRUE);
         }
     }
     else if (hittxt && displaysustain && damagedealt > 0)
     {
         pline_multi_ex(ATR_NONE, NO_COLOR, no_multiattrs, multicolor_orange2, "%s sustains %d damage!", Monnam(mon), damagedealt);
-        display_m_being_hit(mon, hit_tile, damagedealt, 0UL, TRUE);
+        if (!mon_left_level)
+            display_m_being_hit(mon, hit_tile, damagedealt, 0UL, TRUE);
     }
 
     if (silvermsg) 
     {
         const char* fmt;
         char* whom = mon_nam(mon);
+        boolean capitalize = FALSE;
         char silverobjbuf[BUFSZ];
 
         if (canspotmon(mon)) 
@@ -2188,30 +2218,39 @@ boolean* obj_destroyed;
                 fmt = silverobjbuf;
             }
             else if (reallysilverobj)
+            {
                 fmt = "The silver sears %s!";
+            }
             else 
             {
-                *whom = highc(*whom);
+                capitalize = TRUE;
                 fmt = "%s is seared!";
             }
         }
-        else {
-            *whom = highc(*whom); /* "it" -> "It" */
+        else 
+        {
+            capitalize = TRUE;
             fmt = "%s is seared!";
         }
         /* note: s_suffix returns a modifiable buffer */
         if (!is_incorporeal(mdat) && !amorphous(mdat))
-            whom = strcat(s_suffix(whom), " flesh");
+            whom = name_possessive_ex(whom, "flesh", capitalize, (const char*)0);
+        else if (capitalize)
+            *whom = highc(*whom); /* "it" -> "It" */
+
         pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, fmt, whom);
     }
     if (lightobj)
     {
         const char* fmt;
         char* whom = mon_nam(mon);
+        boolean capitalize = FALSE;
         char emitlightobjbuf[BUFSZ];
 
-        if (canspotmon(mon)) {
-            if (saved_oname[0]) {
+        if (canspotmon(mon)) 
+        {
+            if (saved_oname[0]) 
+            {
                 Sprintf(emitlightobjbuf,
                     "%s radiance penetrates deep into",
                     s_suffix(saved_oname));
@@ -2221,134 +2260,26 @@ boolean* obj_destroyed;
             else
                 fmt = "The light sears %s!";
         }
-        else {
-            *whom = highc(*whom); /* "it" -> "It" */
+        else 
+        {
+            capitalize = TRUE;
             fmt = "%s is seared!";
         }
         /* note: s_suffix returns a modifiable buffer */
         if (!is_incorporeal(mdat) && !amorphous(mdat))
-            whom = strcat(s_suffix(whom), " flesh");
+            whom = name_possessive_ex(whom, "flesh", capitalize, (const char*)0);
+        else if (capitalize)
+            *whom = highc(*whom); /* "it" -> "It" */
         pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, fmt, whom);
     }
 
     boolean uses_spell_flags = obj ? object_uses_spellbook_wand_flags_and_properties(obj) : FALSE;
 
-    int crit_strike_probability = obj ? get_critical_strike_percentage_chance(obj, mon, &youmonst) : 0;
-    int crit_strike_die_roll_threshold = crit_strike_probability / 5;
-
-    /* Wounding */
-    if (obj && !uses_spell_flags)
+    /* Apply special weapon effects (Wounding, Life Leech) */
+    if (!mon_left_level && apply_weapon_special_effects(mon, obj, damage, extratmp,
+            dieroll, critstrikeroll))
     {
-        int extradmg = 0;
-        if (
-            (
-                (objects[obj->otyp].oc_aflags & A1_WOUNDING) && eligible_for_extra_damage(obj, mon, &youmonst)
-                && (
-                    ((objects[obj->otyp].oc_aflags & A1_USE_CRITICAL_STRIKE_PERCENTAGE_FOR_SPECIAL_ATTACK_TYPES)
-                        && (
-                            ((objects[obj->otyp].oc_aflags & A1_CRITICAL_STRIKE_PERCENTAGE_IS_A_DIE_ROLL)
-                                && dieroll <= crit_strike_die_roll_threshold)
-                            ||
-                            (!(objects[obj->otyp].oc_aflags & A1_CRITICAL_STRIKE_PERCENTAGE_IS_A_DIE_ROLL)
-                                && critstrikeroll < crit_strike_probability))
-                        )
-                    ||
-                    (!(objects[obj->otyp].oc_aflags & A1_USE_CRITICAL_STRIKE_PERCENTAGE_FOR_SPECIAL_ATTACK_TYPES)
-                        && 1)
-                    )
-              )
-           )
-        {
-            if (objects[obj->otyp].oc_aflags & A1_USE_FULL_DAMAGE_INSTEAD_OF_EXTRA)
-                extradmg += (int)ceil(damage);
-            else
-                extradmg += (int)ceil(adjust_damage(extratmp, &youmonst, mon, objects[obj->otyp].oc_extra_damagetype, ADFLAGS_NONE));
-        }
-
-        if (has_obj_mythic_wounding(obj))
-            extradmg += mythic_wounding_amount(obj);
-
-        if (extradmg > 0)
-        {
-            if (!resists_wounding(mon))
-            {
-                mon->mbasehpdrain -= extradmg;
-                update_mon_maxhp(mon);
-
-                if (mon->mhp > mon->mhpmax)
-                    mon->mhp = mon->mhpmax;
-
-                char* whom = mon_nam(mon);
-                if (canspotmon(mon))
-                {
-                    pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, "%s deeply into %s!", Yobjnam2(obj, "cut"), whom);
-                }
-            }
-            if (DEADMONSTER(mon))
-            {
-                destroyed = TRUE;
-            }
-        }
-    }
-
-    /* Life leech */
-    if (obj && !resists_life_leech(mon))
-    {
-        int extradmg = 0;
-        if (
-            (!uses_spell_flags && (objects[obj->otyp].oc_aflags & A1_LIFE_LEECH) && eligible_for_extra_damage(obj, mon, &youmonst)
-                && (
-                    ((objects[obj->otyp].oc_aflags & A1_USE_CRITICAL_STRIKE_PERCENTAGE_FOR_SPECIAL_ATTACK_TYPES)
-                        && (
-                            ((objects[obj->otyp].oc_aflags & A1_CRITICAL_STRIKE_PERCENTAGE_IS_A_DIE_ROLL)
-                                && dieroll <= crit_strike_die_roll_threshold)
-                            ||
-                            (!(objects[obj->otyp].oc_aflags & A1_CRITICAL_STRIKE_PERCENTAGE_IS_A_DIE_ROLL)
-                                && critstrikeroll < crit_strike_probability))
-                        )
-                    ||
-                    (!(objects[obj->otyp].oc_aflags & A1_USE_CRITICAL_STRIKE_PERCENTAGE_FOR_SPECIAL_ATTACK_TYPES)
-                        && 1)
-                    )
-                )
-            )
-        {
-            if (objects[obj->otyp].oc_aflags & A1_USE_FULL_DAMAGE_INSTEAD_OF_EXTRA)
-                extradmg += (int)ceil(damage);
-            else
-                extradmg += (int)ceil(adjust_damage(extratmp, &youmonst, mon, objects[obj->otyp].oc_extra_damagetype, ADFLAGS_NONE));
-        }
-
-        if (has_obj_mythic_life_draining(obj))
-            extradmg += mythic_life_draining_amount(obj);
-
-        if (extradmg > 0)
-        {
-            boolean didleech = FALSE;
-            if (Upolyd)
-            {
-                int hpbefore = u.mh;
-                deduct_player_hp((double)-extradmg);
-                if (u.mh > hpbefore)
-                    didleech = TRUE;
-            }
-            else
-            {
-                int hpbefore = u.uhp;
-                deduct_player_hp((double)-extradmg);
-                if (u.uhp > hpbefore)
-                    didleech = TRUE;
-            }
-
-            if (didleech)
-            {
-                char* whom = mon_nam(mon);
-                if (canspotmon(mon))
-                {
-                    pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, "%s the life energy from %s to you!", Yobjnam2(obj, "leech"), whom);
-                }
-            }
-        }
+        destroyed = TRUE;
     }
 
 
@@ -2372,7 +2303,7 @@ boolean* obj_destroyed;
         pline_ex1(ATR_NONE, CLR_MSG_WARNING, dcbuf);
         if (obj->oclass == GEM_CLASS)
         {
-            if (obj->dknown && !objects[obj->otyp].oc_name_known
+            if (is_obj_dknown(obj) && !objects[obj->otyp].oc_name_known
                 && !objects[obj->otyp].oc_uname)
                 docall(obj, dcbuf);
         }
@@ -2381,7 +2312,7 @@ boolean* obj_destroyed;
 
 
     /* if a "no longer poisoned" message is coming, it will be last;
-       obj->opoisoned was cleared above and any message referring to
+       is_obj_opoisoned(obj) was cleared above and any message referring to
        "poisoned <obj>" has now been given; we want just "<obj>" for
        last message, so reformat while obj is still accessible */
     if (unpoisonmsg || unenchantmsg)
@@ -2413,6 +2344,7 @@ boolean* obj_destroyed;
             case -FIRE_ENCHANTMENT:
                 play_sfx_sound_at_location(SFX_GENERAL_UNAFFECTED, mon->mx, mon->my);
                 pline_The_ex(ATR_NONE, CLR_MSG_ATTENTION, "fire doesn't seem to affect %s.", mon_nam(mon));
+                mburn_away_slime(mon, canseemon(mon));
                 break;
             case -LIGHTNING_ENCHANTMENT:
                 play_sfx_sound_at_location(SFX_GENERAL_UNAFFECTED, mon->mx, mon->my);
@@ -2434,6 +2366,7 @@ boolean* obj_destroyed;
                 play_sfx_sound_at_location(SFX_MONSTER_ON_FIRE, mon->mx, mon->my);
                 display_gui_effect(GUI_EFFECT_FIRE, 0, mon->mx, mon->my, 0, 0, 0UL);
                 pline_The_ex(ATR_NONE, CLR_MSG_ATTENTION, "fire burns %s.", mon_nam(mon));
+                mburn_away_slime(mon, canseemon(mon));
                 break;
             case LIGHTNING_ENCHANTMENT:
                 play_sfx_sound_at_location(SFX_MONSTER_GETS_ZAPPED, mon->mx, mon->my);
@@ -2483,7 +2416,7 @@ boolean* obj_destroyed;
                     killed(mon); /* takes care of most messages */
             }
         }
-        else if (u.umconf && hand_to_hand) 
+        else if (u.umconf && hand_to_hand && !mon_left_level)
         {
             nohandglow(mon);
             if (!is_confused(mon) && !check_ability_resistance_success(mon, A_WIS, 0))
@@ -2511,7 +2444,7 @@ boolean* obj_destroyed;
      ))
     {
         *obj_destroyed = TRUE;
-        if (*u.ushops || obj->unpaid)
+        if (*u.ushops || is_obj_unpaid(obj))
             check_shop_obj(obj, mx, my, TRUE, FALSE);
 
         if (obj->where == OBJ_INVENT)
@@ -2579,9 +2512,8 @@ boolean* obj_destroyed;
     return destroyed ? FALSE : TRUE;
 }
 
-STATIC_OVL boolean
-shade_aware(obj)
-struct obj *obj;
+static boolean
+shade_aware(struct obj *obj)
 {
     if (!obj)
         return FALSE;
@@ -2606,9 +2538,7 @@ struct obj *obj;
 /* check whether slippery clothing protects from hug or wrap attack */
 /* [currently assumes that you are the attacker] */
 boolean
-m_slips_free(mdef, mattk)
-struct monst *mdef;
-struct attack *mattk;
+m_slips_free(struct monst *mdef, struct attack *mattk)
 {
     struct obj *obj;
 
@@ -2626,33 +2556,36 @@ struct attack *mattk;
 
     /* if monster's cloak/armor is greased, your grab slips off; this
        protection might fail (33% chance) when the armor is cursed */
-    if (obj && (obj->greased || (objects[obj->otyp].oc_flags5 & O5_PERMANENTLY_GREASED) != 0 || obj->otyp == OILSKIN_CLOAK)
-        && (!obj->cursed || rn2(3))) {
+    if (obj && (is_obj_greased(obj) || (objects[obj->otyp].oc_flags5 & O5_PERMANENTLY_GREASED) != 0 || obj->otyp == OILSKIN_CLOAK)
+        && (!is_obj_cursed(obj) || rn2(3))) {
         You("%s %s %s %s!",
             mattk->adtyp == AD_WRAP ? "slip off of"
                                     : "grab, but cannot hold onto",
-            s_suffix(mon_nam(mdef)), obj->greased ? "greased" : "slippery",
+            s_suffix(mon_nam(mdef)), is_obj_greased(obj) ? "greased" : "slippery",
             /* avoid "slippery slippery cloak"
                for undiscovered oilskin cloak */
-            (obj->greased || objects[obj->otyp].oc_name_known)
+            (is_obj_greased(obj) || objects[obj->otyp].oc_name_known)
                 ? xname(obj)
                 : cloak_simple_name(obj));
 
-        if (obj->greased && !rn2(2)) {
+        if (is_obj_greased(obj) && !rn2(2)) {
             pline_The("grease wears off.");
-            obj->greased = 0;
+            set_obj_greased(obj, 0);
         }
         return TRUE;
     }
     return FALSE;
 }
 
+/*
+ * Parameters:
+ *   mon: target
+ *   obj: weapon
+ */
 /* used when hitting a monster with a lance while mounted;
    1: joust hit; 0: ordinary hit; -1: joust but break lance */
-STATIC_OVL int
-joust(mon, obj)
-struct monst *mon; /* target */
-struct obj *obj;   /* weapon */
+static int
+joust(struct monst *mon, struct obj *obj)
 {
     int skill_chance = 0, joust_dieroll;
 
@@ -2663,8 +2596,8 @@ struct obj *obj;   /* weapon */
         return 0;
 
     int skill_level = P_SKILL_LEVEL(weapon_skill_type(obj));
-    if (u.twoweap && skill_level > P_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT))
-        skill_level = P_SKILL_LEVEL(P_DUAL_WEAPON_COMBAT);
+    if (u.twoweap && skill_level > effective_twoweap_skill_level(TRUE))
+        skill_level = effective_twoweap_skill_level(TRUE);
 
     skill_chance += spear_skill_jousting_bonus(skill_level); /* thrusting weapon skill */
     skill_chance += spear_skill_jousting_bonus(P_SKILL_LEVEL(P_RIDING)); /* riding skill */
@@ -2685,8 +2618,8 @@ struct obj *obj;   /* weapon */
  * Send in a demon pet for the hero.  Exercise wisdom.
  *
  */
-STATIC_OVL void
-demonpet()
+static void
+demonpet(void)
 {
     int i;
     struct permonst *pm;
@@ -2696,12 +2629,12 @@ demonpet()
     pm = i != NON_PM ? &mons[i] : youmonst.data;
     if ((dtmp = makemon(pm, u.ux, u.uy, MM_PLAY_SUMMON_ANIMATION | MM_CHAOTIC_SUMMON_ANIMATION | MM_PLAY_SUMMON_SOUND | MM_ANIMATION_WAIT_UNTIL_END)) != 0)
     {
-        (void)tamedog(dtmp, (struct obj*) 0, TAMEDOG_FORCE_NON_UNIQUE, FALSE, 0, FALSE, FALSE);
+        (void)tamedog(dtmp, (struct obj*) 0, TAMEDOG_FORCE_NON_UNIQUE, FALSE, 0, FALSE, FALSE, "");
 
-        dtmp->issummoned = TRUE;
-        dtmp->disregards_enemy_strength = TRUE;
-        dtmp->disregards_own_health = FALSE;
-        dtmp->hasbloodlust = TRUE;
+        set_mon_issummoned(dtmp, TRUE);
+        set_mon_disregards_enemy_strength(dtmp, TRUE);
+        set_mon_disregards_own_health(dtmp, FALSE);
+        set_mon_hasbloodlust(dtmp, TRUE);
         if ((objects[SPE_SUMMON_DEMON].oc_spell_dur_dice > 0 && objects[SPE_SUMMON_DEMON].oc_spell_dur_diesize > 0) || objects[SPE_SUMMON_DEMON].oc_spell_dur_plus > 0)
         {
             dtmp->summonduration = d(objects[SPE_SUMMON_DEMON].oc_spell_dur_dice, objects[SPE_SUMMON_DEMON].oc_spell_dur_diesize) + objects[SPE_SUMMON_DEMON].oc_spell_dur_plus;
@@ -2720,9 +2653,8 @@ demonpet()
     exercise(A_WIS, TRUE);
 }
 
-STATIC_OVL boolean
-theft_petrifies(otmp)
-struct obj *otmp;
+static boolean
+theft_petrifies(struct obj *otmp)
 {
     if (uarmg || otmp->otyp != CORPSE || otmp->corpsenm < LOW_PM
         || !touch_petrifies(&mons[otmp->corpsenm]) || Stone_resistance)
@@ -2748,10 +2680,8 @@ struct obj *otmp;
  * If the target is wearing body armor, take all of its possessions;
  * otherwise, take one object.  [Is this really the behavior we want?]
  */
-STATIC_OVL void
-steal_it(mdef, mattk)
-struct monst *mdef;
-struct attack *mattk;
+static void
+steal_it(struct monst *mdef, struct attack *mattk)
 {
     struct obj *otmp, *stealoid, **minvent_ptr;
     int64_t unwornmask;
@@ -2834,14 +2764,160 @@ struct attack *mattk;
     }
 }
 
-int
-damageum(mdef, mattk, omonwep, specialdmg)
-register struct monst *mdef;
-register struct attack *mattk;
-struct obj* omonwep;
-int specialdmg; /* blessed and/or silver bonus against various things */
+/*
+ * Apply special weapon effects (Wounding, Life Leech) from an object
+ * wielded/worn by the player hitting a monster.
+ * Used by hmon_hitmon for wielded weapons and by damageum for
+ * worn armor pieces (gloves, boots, helmet) during natural attacks.
+ *
+ * Returns TRUE if the monster was killed by wounding drain.
+ *
+ * Parameters:
+ *   mon            - the target monster
+ *   obj            - the weapon or armor piece causing the effect
+ *   damage         - total damage dealt this hit (for A1_USE_FULL_DAMAGE_INSTEAD_OF_EXTRA)
+ *   extratmp       - extra damage value from weapon_extra_dmg_value
+ *   dieroll        - the d20 attack roll
+ *   critstrikeroll - the d100 critical strike roll
+ */
+static boolean
+apply_weapon_special_effects(struct monst *mon, struct obj *obj,
+    double damage, int extratmp, int dieroll, int critstrikeroll)
 {
-    register struct permonst *pd = mdef->data;
+    if (!obj)
+        return FALSE;
+
+    boolean uses_spell_flags = object_uses_spellbook_wand_flags_and_properties(obj);
+
+    int crit_strike_probability = get_critical_strike_percentage_chance(obj, mon, &youmonst);
+    int crit_strike_die_roll_threshold = crit_strike_probability / 5;
+
+    /* Wounding */
+    if (!uses_spell_flags)
+    {
+        int extradmg = 0;
+        if (
+            (
+                (objects[obj->otyp].oc_aflags & A1_WOUNDING) && eligible_for_extra_damage(obj, mon, &youmonst)
+                && (
+                    ((objects[obj->otyp].oc_aflags & A1_USE_CRITICAL_STRIKE_PERCENTAGE_FOR_SPECIAL_ATTACK_TYPES)
+                        && (
+                            ((objects[obj->otyp].oc_aflags & A1_CRITICAL_STRIKE_PERCENTAGE_IS_A_DIE_ROLL)
+                                && dieroll <= crit_strike_die_roll_threshold)
+                            ||
+                            (!(objects[obj->otyp].oc_aflags & A1_CRITICAL_STRIKE_PERCENTAGE_IS_A_DIE_ROLL)
+                                && critstrikeroll < crit_strike_probability))
+                        )
+                    ||
+                    (!(objects[obj->otyp].oc_aflags & A1_USE_CRITICAL_STRIKE_PERCENTAGE_FOR_SPECIAL_ATTACK_TYPES)
+                        && 1)
+                    )
+              )
+           )
+        {
+            if (objects[obj->otyp].oc_aflags & A1_USE_FULL_DAMAGE_INSTEAD_OF_EXTRA)
+                extradmg += (int)ceil(damage);
+            else
+                extradmg += (int)ceil(adjust_damage(extratmp, &youmonst, mon, objects[obj->otyp].oc_extra_damagetype, ADFLAGS_NONE));
+        }
+
+        if (has_obj_mythic_wounding(obj))
+            extradmg += mythic_wounding_amount(obj);
+
+        if (extradmg > 0)
+        {
+            if (!resists_wounding(mon))
+            {
+                mon->mbasehpdrain -= extradmg;
+                update_mon_maxhp(mon);
+
+                if (mon->mhp > mon->mhpmax)
+                    mon->mhp = mon->mhpmax;
+
+                char* whom = mon_nam(mon);
+                if (canspotmon(mon))
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, "%s deeply into %s!", Yobjnam2(obj, "cut"), whom);
+                }
+            }
+            if (DEADMONSTER(mon))
+            {
+                return TRUE;
+            }
+        }
+    }
+
+    /* Life leech */
+    if (!resists_life_leech(mon))
+    {
+        int extradmg = 0;
+        if (
+            (!uses_spell_flags && (objects[obj->otyp].oc_aflags & A1_LIFE_LEECH) && eligible_for_extra_damage(obj, mon, &youmonst)
+                && (
+                    ((objects[obj->otyp].oc_aflags & A1_USE_CRITICAL_STRIKE_PERCENTAGE_FOR_SPECIAL_ATTACK_TYPES)
+                        && (
+                            ((objects[obj->otyp].oc_aflags & A1_CRITICAL_STRIKE_PERCENTAGE_IS_A_DIE_ROLL)
+                                && dieroll <= crit_strike_die_roll_threshold)
+                            ||
+                            (!(objects[obj->otyp].oc_aflags & A1_CRITICAL_STRIKE_PERCENTAGE_IS_A_DIE_ROLL)
+                                && critstrikeroll < crit_strike_probability))
+                        )
+                    ||
+                    (!(objects[obj->otyp].oc_aflags & A1_USE_CRITICAL_STRIKE_PERCENTAGE_FOR_SPECIAL_ATTACK_TYPES)
+                        && 1)
+                    )
+                )
+            )
+        {
+            if (objects[obj->otyp].oc_aflags & A1_USE_FULL_DAMAGE_INSTEAD_OF_EXTRA)
+                extradmg += (int)ceil(damage);
+            else
+                extradmg += (int)ceil(adjust_damage(extratmp, &youmonst, mon, objects[obj->otyp].oc_extra_damagetype, ADFLAGS_NONE));
+        }
+
+        if (has_obj_mythic_life_draining(obj))
+            extradmg += mythic_life_draining_amount(obj);
+
+        if (extradmg > 0)
+        {
+            boolean didleech = FALSE;
+            if (Upolyd)
+            {
+                int hpbefore = u.mh;
+                deduct_player_hp((double)-extradmg);
+                if (u.mh > hpbefore)
+                    didleech = TRUE;
+            }
+            else
+            {
+                int hpbefore = u.uhp;
+                deduct_player_hp((double)-extradmg);
+                if (u.uhp > hpbefore)
+                    didleech = TRUE;
+            }
+
+            if (didleech)
+            {
+                char* whom = mon_nam(mon);
+                if (canspotmon(mon))
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, "%s the life energy from %s to you!", Yobjnam2(obj, "leech"), whom);
+                }
+            }
+        }
+    }
+
+    return FALSE;
+}
+
+/*
+ * Parameters:
+ *   specialdmg: blessed and/or silver bonus against various things
+ */
+int
+damageum(struct monst *mdef, struct attack *mattk, struct obj *omonwep, int specialdmg)
+{
+    struct permonst *pd = mdef->data;
     boolean negated;
     struct obj *mongold;
     int chance = 0;
@@ -2915,42 +2991,49 @@ int specialdmg; /* blessed and/or silver bonus against various things */
     case AD_HEAL: /* likewise */
     case AD_PHYS:
  physical:
-        if (is_shade(pd)) 
+        if (is_shade(pd)
+            && youmonst.data->body_material_type != MAT_SILVER /* Not silver monster */
+            && !is_angel(youmonst.data) /* Not blessed monster */
+            && !(mattk->aatyp == AT_CLAW && uarmg && (obj_counts_as_silver(uarmg) || is_obj_blessed(uarmg))) /* Not silver or blessed gauntlets */
+            )
         {
             damage = 0;
-            //if (!specialdmg)
-            //    impossible("bad shade attack function flow?");
+            pline("But the attack passes harmlessly through %s.", mon_nam(mdef));
         }
-        damage += adjust_damage(specialdmg, &youmonst, mdef, mattk->adtyp, ADFLAGS_NONE);
-
-        if (mattk->aatyp == AT_WEAP)
+        else
         {
-            /* hmonas() uses known_hitum() to deal physical damage,
-               then also damageum() for non-AD_PHYS; don't inflict
-               extra physical damage for unusual damage types */
-            damage = 0;
-        } 
-        else if (mattk->aatyp == AT_KICK
-                   || mattk->aatyp == AT_CLAW
-                   || mattk->aatyp == AT_TUCH
-                   || mattk->aatyp == AT_HUGS)
-        {
-            if (thick_skinned(pd))
-                damage = (mattk->aatyp == AT_KICK) ? 0 : damage / 2;
+            damage += adjust_damage(specialdmg, &youmonst, mdef, mattk->adtyp, ADFLAGS_NONE);
 
-            /* add ring(s) of increase damage */
-            if (u.ubasedaminc + u.udaminc > 0)
+
+            if (mattk->aatyp == AT_WEAP)
             {
-                /* applies even if damage was 0 */
-                damage += adjust_damage(u.ubasedaminc + u.udaminc, & youmonst, mdef, mattk->adtyp, ADFLAGS_NONE);
+                /* hmonas() uses known_hitum() to deal physical damage,
+                   then also damageum() for non-AD_PHYS; don't inflict
+                   extra physical damage for unusual damage types */
+                damage = 0;
             }
-            else if (damage > 0) 
+            else if (mattk->aatyp == AT_KICK
+                || mattk->aatyp == AT_CLAW
+                || mattk->aatyp == AT_TUCH
+                || mattk->aatyp == AT_HUGS)
             {
-                /* ring(s) might be negative; avoid converting
-                   0 to non-0 or positive to non-positive */
-                damage += adjust_damage(u.udaminc, &youmonst, mdef, mattk->adtyp, ADFLAGS_NONE);
-                if (damage < 1)
-                    damage = 1;
+                if (thick_skinned(pd))
+                    damage = (mattk->aatyp == AT_KICK) ? 0 : damage / 2;
+
+                /* add ring(s) of increase damage */
+                if (u.ubasedaminc + u.udaminc > 0)
+                {
+                    /* applies even if damage was 0 */
+                    damage += adjust_damage(u.ubasedaminc + u.udaminc, &youmonst, mdef, mattk->adtyp, ADFLAGS_NONE);
+                }
+                else if (damage > 0)
+                {
+                    /* ring(s) might be negative; avoid converting
+                       0 to non-0 or positive to non-positive */
+                    damage += adjust_damage(u.udaminc, &youmonst, mdef, mattk->adtyp, ADFLAGS_NONE);
+                    if (damage < 1)
+                        damage = 1;
+                }
             }
         }
         break;
@@ -2977,6 +3060,7 @@ int specialdmg; /* blessed and/or silver bonus against various things */
             break;
             /* Don't return yet; keep hp<1 and damage=0 for pet msg */
         }
+        mburn_away_slime(mdef, canseemon(mdef));
         damage += adjust_damage(destroy_mitem(mdef, SCROLL_CLASS, AD_FIRE), &youmonst, mdef, mattk->adtyp, ADFLAGS_NONE);
         damage += adjust_damage(destroy_mitem(mdef, SPBOOK_CLASS, AD_FIRE), &youmonst, mdef, mattk->adtyp, ADFLAGS_NONE);
 
@@ -3123,8 +3207,8 @@ int specialdmg; /* blessed and/or silver bonus against various things */
         if (night() && !rn2(10) && !is_cancelled(mdef)) {
             if (pd == &mons[PM_CLAY_GOLEM]) {
                 if (!Blind)
-                    pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "Some writing vanishes from %s head!",
-                          s_suffix(mon_nam(mdef)));
+                    pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "Some writing vanishes from %s!",
+                          mon_nam_possessive(mdef, mbodypart(mdef, HEAD)));
                 xkilled(mdef, XKILL_NOMSG);
                 /* Don't return yet; keep hp<1 and damage=0 for pet msg */
             } else {
@@ -3225,9 +3309,9 @@ int specialdmg; /* blessed and/or silver bonus against various things */
             break;
 
         if ((helmet = which_armor(mdef, W_ARMH)) != 0 && rn2(8)) {
-            pline("%s %s blocks your attack to %s head.",
-                  s_suffix(Monnam(mdef)), helm_simple_name(helmet),
-                  mhis(mdef));
+            pline("%s blocks your attack to %s %s.",
+                  Monnam_possessive_ex(mdef, helm_simple_name(helmet), "worn by"),
+                  mhis(mdef), mbodypart(mdef, HEAD));
             break;
         }
 
@@ -3259,8 +3343,7 @@ int specialdmg; /* blessed and/or silver bonus against various things */
             } else {
                 damage = 0;
                 if (flags.verbose)
-                    You("brush against %s %s.", s_suffix(mon_nam(mdef)),
-                        mbodypart(mdef, LEG));
+                    You("brush against %s.", mon_nam_possessive(mdef, mbodypart(mdef, LEG)));
             }
         } else
             damage = 0;
@@ -3282,7 +3365,7 @@ int specialdmg; /* blessed and/or silver bonus against various things */
         }
         break;
     case AD_SLEE:
-        if (!negated && !mdef->msleeping && sleep_monst(mdef, (struct obj*)0, &youmonst, rn1(3,8), mattk->mcadj, FALSE)) 
+        if (!negated && !is_mon_msleeping(mdef) && sleep_monst(mdef, (struct obj*)0, &youmonst, rn1(3,8), mattk->mcadj, FALSE)) 
         {
             hit_tile = HIT_SLEEP;
             if (!Blind)
@@ -3297,10 +3380,10 @@ int specialdmg; /* blessed and/or silver bonus against various things */
         {
             hit_tile = HIT_SLIMED;
             if (!munslime(mdef, TRUE) && !DEADMONSTER(mdef)) {
-                /* this assumes newcham() won't fail; since hero has
+                /* this assumes newcham_ex() won't fail; since hero has
                    a slime attack, green slimes haven't been geno'd */
                 You_ex(ATR_NONE, CLR_MSG_SUCCESS, "turn %s into slime.", mon_nam(mdef));
-                if (newcham(mdef, &mons[PM_GREEN_SLIME], 0, FALSE, FALSE))
+                if (newcham_ex(mdef, &mons[PM_GREEN_SLIME], 0, FALSE, FALSE, -1, TRUE, TRUE, TRUE, TRUE))
                     pd = mdef->data;
             }
             /* munslime attempt could have been fatal */
@@ -3355,11 +3438,26 @@ int specialdmg; /* blessed and/or silver bonus against various things */
         break;
     }
 
+    /* Apply special weapon effects (wounding, life leech) from armor.
+     * omonwep is only non-NULL for natural attacks with an armor piece
+     * (gloves for claws, boots for kicks, helmet for butts).
+     * Weapon attacks go through known_hitum which handles these. */
+    if (omonwep)
+    {
+        if (apply_weapon_special_effects(mdef, omonwep,
+                damage, extratmp, rnd(20), rn2(100)))
+        {
+            /* monster killed by wounding drain */
+            killed(mdef);
+            return 2;
+        }
+    }
+
     /* Skill-based critical strike */
     boolean skill_critical_success = FALSE;
     if (damage > 0 && !incorrect_weapon_use)
     {
-        int skill_crit_chance = get_skill_critical_strike_chance(wtype, FALSE, TRUE, 0, TRUE, FALSE);
+        int skill_crit_chance = get_skill_critical_strike_chance(wtype, FALSE, TRUE, 0, TRUE, FALSE, TRUE);
         if (skill_crit_chance > 0 && rn2(100) < skill_crit_chance)
         {
             skill_critical_success = TRUE;
@@ -3420,8 +3518,7 @@ int specialdmg; /* blessed and/or silver bonus against various things */
 }
 
 void
-remove_monster_and_nearby_waitforu(mdef)
-struct monst* mdef;
+remove_monster_and_nearby_waitforu(struct monst *mdef)
 {
     if (!mdef)
         return;
@@ -3430,17 +3527,15 @@ struct monst* mdef;
     struct monst* mtmp;
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
     {
-        if ((mtmp->mstrategy & STRAT_WAITFORU) != 0 && !mtmp->iswiz && m_cansee(mtmp, mdef->mx, mdef->my))
+        if ((mtmp->mstrategy & STRAT_WAITFORU) != 0 && !is_mon_iswiz(mtmp) && m_cansee(mtmp, mdef->mx, mdef->my))
         {
             mtmp->mstrategy &= ~STRAT_WAITFORU;
         }
     }
 }
 
-STATIC_OVL int
-explum(mdef, mattk)
-register struct monst *mdef;
-register struct attack *mattk;
+static int
+explum(struct monst *mdef, struct attack *mattk)
 {
     boolean resistance; /* only for cold/fire/elec */
     double damage = adjust_damage(d((int) mattk->damn, (int) mattk->damd), &youmonst, mdef, mattk->adtyp, ADFLAGS_NONE);
@@ -3519,6 +3614,7 @@ register struct attack *mattk;
         resistance = is_mon_immune_to_cold(mdef);
         goto common;
     case AD_FIRE:
+        mburn_away_slime(mdef, canseemon(mdef));
         resistance = is_mon_immune_to_fire(mdef);
         goto common;
     case AD_ELEC:
@@ -3568,9 +3664,8 @@ register struct attack *mattk;
     return 1;
 }
 
-STATIC_OVL void
-start_engulf(mdef)
-struct monst *mdef;
+static void
+start_engulf(struct monst *mdef)
 {
     if (!Invisib) 
     {
@@ -3583,8 +3678,8 @@ struct monst *mdef;
     adjusted_delay_output();
 }
 
-STATIC_OVL void
-end_engulf()
+static void
+end_engulf(void)
 {
     if (!Invisib) {
         tmp_at(DISP_END, 0);
@@ -3592,18 +3687,16 @@ end_engulf()
     }
 }
 
-STATIC_OVL int
-gulpum(mdef, mattk)
-register struct monst *mdef;
-register struct attack *mattk;
+static int
+gulpum(struct monst *mdef, struct attack *mattk)
 {
 #ifdef LINT /* static char msgbuf[BUFSZ]; */
     char msgbuf[BUFSZ];
 #else
     static char msgbuf[BUFSZ]; /* for nomovemsg */
 #endif
-    register int tmp;
-    //register int dam = d((int) mattk->damn, (int) mattk->damd);
+    int tmp;
+    //int dam = d((int) mattk->damn, (int) mattk->damd);
     double damage = adjust_damage(d((int)mattk->damn, (int)mattk->damd), &youmonst, mdef, mattk->adtyp, ADFLAGS_NONE);
     boolean fatal_gulp;
     struct obj *otmp;
@@ -3803,6 +3896,7 @@ register struct attack *mattk;
             case AD_FIRE:
                 if (rn2(2)) 
                 {
+                    mburn_away_slime(mdef, canseemon(mdef));
                     if (is_mon_immune_to_fire(mdef))
                     {
                         pline("%s seems mildly hot.", Monnam(mdef));
@@ -3832,8 +3926,8 @@ register struct attack *mattk;
                 mon_nam(mdef));
             if (Slow_digestion || is_animal(youmonst.data))
             {
-                pline("Obviously, you didn't like %s taste.",
-                      s_suffix(mon_nam(mdef)));
+                pline("Obviously, you didn't like %s.",
+                      mon_nam_possessive(mdef, "taste"));
             }
         }
     }
@@ -3841,10 +3935,7 @@ register struct attack *mattk;
 }
 
 void
-missum(mdef, mattk, wouldhavehit)
-register struct monst *mdef;
-register struct attack *mattk;
-boolean wouldhavehit;
+missum(struct monst *mdef, struct attack *mattk, boolean wouldhavehit)
 {
     if (wouldhavehit) /* monk is missing due to penalty for wearing suit */
         Your("armor is rather cumbersome...");
@@ -3860,18 +3951,19 @@ boolean wouldhavehit;
 }
 
 /* attack monster as a monster; returns True if mon survives */
-STATIC_OVL boolean
-hmonas(mon)
-register struct monst *mon;
+static boolean
+hmonas(struct monst *mon)
 {
     if (!mon)
         return FALSE;
 
     struct attack *mattk, alt_attk;
     struct obj *weapon, **originalweapon;
-    boolean altwep = FALSE, weapon_used = FALSE, weapon2_used = FALSE, odd_claw = TRUE;
     int i, tmp, armorpenalty, sum[NATTK], /* nsum = 0, */ dhit = 0, attknum = 0;
-    int dieroll, multi_claw = 0;
+    int dieroll, multi_claw = 0, multi_weap = 0;
+    struct obj* noweapon = 0;
+    boolean has_explicit_offhand = FALSE;
+    boolean u_multiwepmonster = is_multiweaponmonster(youmonst.data);
 
     /* with just one touch/claw/weapon attack, both rings matter;
        with more than one, alternate right and left when checking
@@ -3879,12 +3971,24 @@ register struct monst *mon;
     for (i = 0; i < NATTK; i++) {
         sum[i] = 0;
         mattk = getmattk(&youmonst, mon, i, sum, &alt_attk);
-        if (mattk->aatyp == AT_WEAP
-            || mattk->aatyp == AT_CLAW || mattk->aatyp == AT_TUCH)
+        if (mattk->aatyp == AT_CLAW || mattk->aatyp == AT_TUCH)
             ++multi_claw;
+        if (mattk->aatyp == AT_WEAP)
+            ++multi_weap;
+        if (mattk->aflags & ATTKFLAGS_OFFHAND)
+            has_explicit_offhand = TRUE;
     }
-    multi_claw = (multi_claw > 1); /* switch from count to yes/no */
+
+    boolean has_implicit_offhand_claw_attack = (multi_weap > 0 && multi_claw > 0) || multi_claw > 1;
+    boolean has_multiple_hand_attacks = ((multi_claw + multi_weap) > 1); /* switch from count to yes/no */
     unsigned int bite_butt_count = 0;
+    boolean offhand_attack_added = FALSE;
+    boolean is_special_offhand = FALSE;
+    boolean is_alternating_offhand = TRUE;
+    boolean is_offhand = FALSE;
+    boolean needs_twoweap = FALSE;
+    boolean last_primary_was_bimanual = FALSE;
+    struct attack temp_attack = { 0 };
 
     play_simple_monster_sound(&youmonst, MONSTER_SOUND_TYPE_START_ATTACK);
 
@@ -3892,25 +3996,56 @@ register struct monst *mon;
     {
         /* sum[i] = 0; -- now done above */
         mattk = getmattk(&youmonst, mon, i, sum, &alt_attk);
+        if (is_special_offhand)
+        {
+            is_special_offhand = FALSE;
+            temp_attack = *mattk;
+            /* Extra off-hand attack causes half damage using natural attack */
+            if (temp_attack.damd > 2)
+                temp_attack.damd = max(2, temp_attack.damd / 2);
+            if (temp_attack.damp > 0)
+                temp_attack.damp /= 2;
+            temp_attack.aflags |= ATTKFLAGS_OFFHAND;
+            mattk = &temp_attack;
+        }
 
         if ((mattk->aatyp == AT_BITE || mattk->aatyp == AT_BUTT) && !(mattk->aflags & ATTKFLAGS_SAME_HEAD))
             bite_butt_count++;
         if (youmonst.data->heads > 1 && youmonst.heads_left < bite_butt_count)
             continue;
 
-
+        is_offhand = (mattk->aflags & ATTKFLAGS_OFFHAND) != 0;
+        needs_twoweap = (mattk->aflags & ATTKFLAGS_REQUIRE_TWOWEAPON) != 0;
         weapon = 0;
+
+        /* Skip attacks that require two-weapon combat if not active */
+        if (needs_twoweap && !u.twoweap)
+        {
+            sum[i] = 0;
+            continue;
+        }
+
         switch (mattk->aatyp) {
         case AT_WEAP:
+            if (u_multiwepmonster)
+            {
+                /* Multiweapon monsters use alternating system, but you can also use ATTKFLAGS_OFFHAND to make them off-hand */
+                is_alternating_offhand = !is_alternating_offhand;
+                is_offhand = is_offhand || is_alternating_offhand;
+            }
+            /* Weapons offhand is determined by ATTKFLAGS_OFFHAND entirely */
+            is_alternating_offhand = is_offhand;
             /* if (!uwep) goto weaponless; */
  use_weapon:
-            odd_claw = !odd_claw; /* see case AT_CLAW,AT_TUCH below */
             /* if we've already hit with a two-handed weapon, we don't
                get to make another weapon attack (note:  monsters who
                use weapons do not have this restriction, but they also
                never have the opportunity to use two weapons) */
-            if (weapon_used && sum[i - 1] && uwep && bimanual(uwep))
+            if (is_offhand && last_primary_was_bimanual)
+            {
+                last_primary_was_bimanual = FALSE; /* Just to confirm, that we do not skip more than one attack */
                 continue;
+            }
             /* Certain monsters don't use weapons when encountered as enemies,
              * but players who polymorph into them have hands or claws and
              * thus should be able to use weapons.  This shouldn't prohibit
@@ -3918,26 +4053,27 @@ register struct monst *mon;
              * If monster has multiple claw attacks, only one can use weapon.
              */
 
-            if(weapon_used)
-                weapon2_used = TRUE;
+            if (is_offhand)
+            {
+                /* Off-hand attack: use uarms if available,
+                 * else fall back to gloves or bare hands */
+                if (uarms)
+                    originalweapon = &uarms;
+                else
+                    originalweapon = uarmg ? &uarmg : &noweapon;
+            }
+            else
+            {
+                /* Standard weapon attack: use uwep */
+                originalweapon = &uwep;
+            }
 
-            weapon_used = TRUE;
-            /* Potential problem: if the monster gets multiple weapon attacks,
-             * we currently allow the player to get each of these as a weapon
-             * attack.  Is this really desirable?
-             */
-            /* approximate two-weapon mode; known_hitum() -> hmon() -> &c
-               might destroy the weapon argument, but it might also already
-               be Null, and we want to track that for passive() */
-            originalweapon = (altwep && uarms && u.twoweap) ? &uarms : &uwep;
-            if (u.twoweap && uarms /* set up 'altwep' flag for next iteration */
-                /* only consider seconary when wielding one-handed primary */
-                && !bimanual(uwep)
-                && !(obj_counts_as_silver(uarms) && Hate_silver))
-                altwep = !altwep; /* toggle for next attack */
             weapon = *originalweapon;
             if (!weapon) /* no need to go beyond no-gloves to rings; not ...*/
                 originalweapon = &uarmg; /*... subject to erosion damage */
+            
+            if (!is_offhand)
+                last_primary_was_bimanual = weapon && bimanual(weapon);
 
             struct multishot_result msres = get_multishot_stats(&youmonst, weapon, weapon, FALSE);
             int wieldermultistrike = msres.wielder_attacks;
@@ -3980,45 +4116,81 @@ register struct monst *mon;
                     /* might be a worm that gets cut in half; if so, early return */
                     if (m_at(u.ux + u.dx, u.uy + u.dy) != mon) {
                         i = NATTK; /* skip additional attacks */
-                        /* proceed with uswapwep->cursed check, then exit loop */
+                        /* proceed with is_obj_cursed(uswapwep) check, then exit loop */
                         goto passivedone;
                     }
                     /* Do not print "You hit" message; known_hitum already did it. */
+                    /* THIS IS SPECIAL INNATE PART OF NON-AD_PHYS AT_WEAP ATTACKS -- THEY GET EXTRA EFFECTS ON THE TOP OF THE WEAPON, SO DO NOT PASS THE WEAPON HERE */
                     if (dhit && mattk->adtyp != AD_SPEL && mattk->adtyp != AD_PHYS)
-                        sum[i] = damageum(mon, mattk, weapon, 0); //SPECIAL EFFECTS ARE DONE HERE FOR SPECIALS AFTER HITUM
+                        sum[i] = damageum(mon, mattk, (struct obj*)0, 0); //SPECIAL EFFECTS ARE DONE HERE FOR SPECIALS AFTER HITUM
 
                     update_u_action_revert(ACTION_TILE_NO_ACTION);
+
+                    /* the innate attack above can kill the defender;
+                       no further strike lands in that case */
+                    if (DEADMONSTER(mon))
+                    {
+                        sum[i] = 2;
+                        breakloop = TRUE;
+                        break;
+                    }
+                    /* or displace it while still alive; treat like the
+                       worm case above and skip the remaining attacks */
+                    if (m_at(u.ux + u.dx, u.uy + u.dy) != mon)
+                    {
+                        i = NATTK; /* skip additional attacks */
+                        goto passivedone;
+                    }
                 }
                 if (breakloop)
                     break;
             }
             break;
         case AT_CLAW:
-            if (uwep && !cantwield(youmonst.data) && !weapon_used)
-                goto use_weapon;
-            if (uarms && u.twoweap && !cantwield(youmonst.data) && weapon_used && !weapon2_used)
-            {
-                weapon2_used = TRUE;
-                goto use_weapon;
-            }
-            /*FALLTHRU*/
         case AT_TUCH:
-            if (uwep && youmonst.data->mlet == S_LICH && !weapon_used)
-                goto use_weapon;
-            if (uarms && u.twoweap && youmonst.data->mlet == S_LICH && weapon_used && !weapon2_used)
+        {
+            /* Claws use alternating system, but you can also use ATTKFLAGS_OFFHAND to make them off-hand */
+            is_alternating_offhand = !is_alternating_offhand;
+            is_offhand = is_offhand || is_alternating_offhand;
+            if (is_offhand && last_primary_was_bimanual)
             {
-                weapon2_used = TRUE;
-                goto use_weapon;
+                last_primary_was_bimanual = FALSE; /* Just to confirm, that we do not skip more than one attack */
+                continue;
             }
-            /*FALLTHRU*/
-        case AT_SMMN:
+
+            if (!cantwield(youmonst.data))
+            {
+                if (is_offhand)
+                {
+                    if (uarms && (u.twoweap || !needs_twoweap))
+                    {
+                        goto use_weapon;
+                    }
+                }
+                else
+                {
+                    if (uwep)
+                        goto use_weapon;
+                }
+            }
             update_u_action(mattk->action_tile ? mattk->action_tile : ACTION_TILE_CAST_NODIR);
             play_monster_simple_weapon_sound(&youmonst, i, (struct obj*)0, OBJECT_SOUND_TYPE_SWING_MELEE);
             u_wait_until_action();
-            sum[i] = damageum(mon, mattk, (struct obj*)0, 0); //SPECIAL EFFECTS ARE DONE HERE FOR SPECIALS AFTER HITUM
+            int specialdmg;
+            int64_t silverhit = 0L;
+            specialdmg = special_dmgval(&youmonst, mon,
+                W_ARMG
+                | ((is_offhand || !has_multiple_hand_attacks)
+                    ? W_RINGL : 0L)
+                | ((!is_offhand || !has_multiple_hand_attacks)
+                    ? W_RINGR : 0L),
+                &silverhit);
+            sum[i] = damageum(mon, mattk, uarmg, specialdmg); //SPECIAL EFFECTS ARE DONE HERE FOR SPECIALS AFTER HITUM
             update_u_action_revert(ACTION_TILE_NO_ACTION);
             break;
-
+        }
+        case AT_SMMN:
+            break;
         case AT_KICK:
         case AT_BITE:
         case AT_RAMS:
@@ -4056,27 +4228,6 @@ register struct monst *mon;
 
                 specialdmg = 0; /* blessed and/or silver bonus */
                 switch (mattk->aatyp) {
-                case AT_CLAW:
-                case AT_TUCH:
-                    /* verb=="claws" may be overridden below */
-                    verb = (mattk->aatyp == AT_TUCH) ? "touch" : "claws";
-                    /* decide if silver-hater will be hit by silver ring(s);
-                       for 'multi_claw' where attacks alternate right/left,
-                       assume 'even' claw or touch attacks use right hand
-                       or paw, 'odd' ones use left for ring interaction;
-                       even vs odd is based on actual attacks rather
-                       than on index into mon->dat->mattk[] so that {bite,
-                       claw,claw} instead of {claw,claw,bite} doesn't
-                       make poly'd hero mysteriously become left-handed */
-                    odd_claw = !odd_claw;
-                    specialdmg = special_dmgval(&youmonst, mon,
-                                                W_ARMG
-                                                | ((odd_claw || !multi_claw)
-                                                   ? W_RINGL : 0L)
-                                                | ((!odd_claw || !multi_claw)
-                                                   ? W_RINGR : 0L),
-                                                &silverhit);
-                    break;
                 case AT_TENT:
                     /* assumes tentacled one's tentacles-on-head rather
                        than sea monster's tentacle-as-arm */
@@ -4134,7 +4285,14 @@ register struct monst *mon;
                             silver_sears(&youmonst, mon, silverhit);
                     }
                     //SPECIAL EFFECTS ARE DONE HERE FOR SPECIALS WITHOUT HITUM (AND BELOW MORE FOR HUGS)
-                    sum[i] = damageum(mon, mattk, (struct obj*)0, specialdmg);
+                    {
+                        struct obj *attack_equipment = (struct obj*)0;
+                        if (mattk->aatyp == AT_KICK)
+                            attack_equipment = uarmf;
+                        else if (mattk->aatyp == AT_BUTT)
+                            attack_equipment = uarmh;
+                        sum[i] = damageum(mon, mattk, attack_equipment, specialdmg);
+                    }
                 }
             } else { /* !dhit */
                 missum(mon, mattk, (tmp + armorpenalty > dieroll));
@@ -4284,15 +4442,6 @@ register struct monst *mon;
             break;
 
         case AT_MAGC:
-            /* No check for uwep; if wielding nothing we want to
-             * do the normal 1-2 points bare hand damage...
-             */
-            if ((youmonst.data->mlet == S_KOBOLD
-                 || youmonst.data->mlet == S_ORC
-                 || youmonst.data->mlet == S_GNOLL) && !weapon_used)
-                goto use_weapon;
-            /*FALLTHRU*/
-
         case AT_NONE:
         case AT_PASV:
         case AT_BOOM:
@@ -4326,7 +4475,7 @@ register struct monst *mon;
            'i' will be out of bounds if we get here via 'goto' */
  passivedone:
         /* stop attacking if defender has died;
-           needed to defer this until after uswapwep->cursed check */
+           needed to defer this until after is_obj_cursed(uswapwep) check */
 
         if (DEADMONSTER(mon))
             break;
@@ -4334,25 +4483,29 @@ register struct monst *mon;
             break; /* No extra attacks if no longer a monster */
         if (multi < 0 || Sleeping || Paralyzed_or_immobile)
             break; /* If paralyzed while attacking, i.e. floating eye */
+        if (!has_explicit_offhand && !has_implicit_offhand_claw_attack && !(u_multiwepmonster && multi_weap > 1) && u.twoweap /* && multi_weap == 1 */ && !offhand_attack_added && mattk->aatyp == AT_WEAP)
+        {
+            offhand_attack_added = TRUE;
+            is_special_offhand = TRUE;
+            i--;
+        }
     }
     
     /* return value isn't used, but make it match hitum()'s */
     return !DEADMONSTER(mon);
 }
 
+/*
+ * Parameters:
+ *   weapon: uwep or uarms or uarmg or uarmf or Null
+ */
 /*      Special (passive) attacks on you by monsters done here.
  */
 int
-passive(mon, weapon, mhit, malive, aatyp, wep_was_destroyed)
-struct monst *mon;
-struct obj *weapon; /* uwep or uarms or uarmg or uarmf or Null */
-boolean mhit;
-int malive;
-uchar aatyp;
-boolean wep_was_destroyed;
+passive(struct monst *mon, struct obj *weapon, boolean mhit, int malive, uchar aatyp, boolean wep_was_destroyed)
 {
-    register struct permonst *ptr = mon->data;
-    register int i, basedmg = 0;
+    struct permonst *ptr = mon->data;
+    int i, basedmg = 0;
     double damage = 0;
     enum hit_tile_types hit_tile = HIT_GENERAL;
 
@@ -4407,8 +4560,7 @@ boolean wep_was_destroyed;
             if (Blind || !flags.verbose)
                 You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are splashed!");
             else
-                You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are splashed by %s %s!", s_suffix(mon_nam(mon)),
-                    hliquid("acid"));
+                You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are splashed by %s!", mon_nam_possessive(mon, hliquid("acid")));
 
             if (!Acid_immunity && !Invulnerable)
                 mdamageu_with_hit_tile(mon, damage, TRUE, HIT_SPLASHED_ACID);
@@ -4506,44 +4658,61 @@ boolean wep_was_destroyed;
 
     /*  These only affect you if they still live.
      */
-    if (malive && !is_cancelled(mon) && rn2(3)) {
-        switch (ptr->mattk[i].adtyp) {
+    if (malive && !is_cancelled(mon) && rn2(3)) 
+    {
+        switch (ptr->mattk[i].adtyp) 
+        {
         case AD_PLYS:
-            if (ptr == &mons[PM_FLOATING_EYE]) {
-                if (!canseemon(mon)) {
+            if (ptr == &mons[PM_FLOATING_EYE]) 
+            {
+                if (!canseemon(mon)) 
+                {
                     break;
                 }
-                if (!is_blinded(mon)) {
+                if (!is_blinded(mon)) 
+                {
                     play_sfx_sound(SFX_GENERAL_REFLECTS);
-                    if (ureflects("%s gaze is reflected by your %s.",
-                                  s_suffix(Monnam(mon)))) {
+                    if (ureflects("%s is reflected by your %s.", Monnam_possessive(mon, "gaze"))) 
+                    {
                         ;
-                    } else if (Free_action) {
+                    }
+                    else if (Free_action) 
+                    {
                         play_sfx_sound(SFX_GENERAL_RESISTS);
-                        You_ex(ATR_NONE, CLR_MSG_WARNING, "momentarily stiffen under %s gaze!",
-                            s_suffix(mon_nam(mon)));
-                    } else if (Hallucination && rn2(4)) {
+                        You_ex(ATR_NONE, CLR_MSG_WARNING, "momentarily stiffen under %s!",
+                            mon_nam_possessive(mon, "gaze"));
+                    }
+                    else if (Hallucination && rn2(4)) 
+                    {
                         pline_ex(ATR_NONE, CLR_MSG_HALLUCINATED, "%s looks %s%s.", Monnam(mon),
                               !rn2(2) ? "" : "rather ",
                               !rn2(2) ? "numb" : "stupified");
-                    } else {
+                    } 
+                    else
+                    {
                         play_sfx_sound(SFX_ACQUIRE_PARALYSIS);
-                        You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are frozen by %s gaze!", s_suffix(mon_nam(mon)));
+                        You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are frozen by %s!", mon_nam_possessive(mon, "gaze"));
                         incr_itimeout(&HParalyzed, (ACURR(A_WIS) > 12 || rn2(4)) ? basedmg : 127);
                         context.botl = context.botlx = 1;
                         refresh_u_tile_gui_info(TRUE);
                         standard_hint("Do not hit floating eyes in melee unless you wear a blindfold or a towel. Use ranged weapons against them.", &u.uhint.paralyzed_by_floating_eye);
                     }
-                } else {
+                } 
+                else
+                {
                     pline("%s cannot defend itself.",
                           Adjmonnam(mon, "blind"));
                     if (!rn2(500))
                         change_luck(-1, TRUE);
                 }
-            } else if (Free_action) {
+            } 
+            else if (Free_action)
+            {
                 play_sfx_sound(SFX_GENERAL_RESISTS);
                 You_ex(ATR_NONE, CLR_MSG_WARNING, "momentarily stiffen.");
-            } else { /* gelatinous cube */
+            }
+            else 
+            { /* gelatinous cube */
                 play_sfx_sound(SFX_ACQUIRE_PARALYSIS);
                 You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are frozen by %s!", mon_nam(mon));
                 incr_itimeout(&HParalyzed, basedmg);
@@ -4585,11 +4754,12 @@ boolean wep_was_destroyed;
         case AD_FIRE:
             if (monnear(mon, u.ux, u.uy))
             {
+                burn_away_slime();
                 if (Fire_immunity || Invulnerable) 
                 {
                     u_shieldeff();
                     if (flaming(mon->data))
-                        You_ex(ATR_NONE, CLR_MSG_WARNING, "are engulfed in %s flames, but they do not burn you!", s_suffix(mon_nam(mon)));
+                        You_ex(ATR_NONE, CLR_MSG_WARNING, "are engulfed in %s, but they do not burn you!", mon_nam_possessive(mon, "flames"));
                     else
                         You_feel_ex(ATR_NONE, CLR_MSG_WARNING, "mildly warm.");
                     ugolemeffects(AD_FIRE, damage);
@@ -4599,7 +4769,7 @@ boolean wep_was_destroyed;
                 if (flaming(mon->data))
                 {
                     hit_tile = HIT_ON_FIRE;
-                    You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are engulfed in %s flames!", s_suffix(mon_nam(mon)));
+                    You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are engulfed in %s!", mon_nam_possessive(mon, "flames"));
                 }
                 else
                     You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are suddenly very hot!");
@@ -4631,14 +4801,16 @@ boolean wep_was_destroyed;
 }
 
 /*
+ * Parameters:
+ *   obj: null means pick uwep, uswapwep or uarmg
+ *   mattk: null means we find one internally
+ */
+/*
  * Special (passive) attacks on an attacking object by monsters done here.
  * Assumes the attack was successful.
  */
 void
-passive_obj(mon, obj, mattk)
-struct monst *mon;
-struct obj *obj;          /* null means pick uwep, uswapwep or uarmg */
-struct attack *mattk;     /* null means we find one internally */
+passive_obj(struct monst *mon, struct obj *obj, struct attack *mattk)
 {
     struct permonst *ptr = mon->data;
     int i;
@@ -4690,7 +4862,7 @@ struct attack *mattk;     /* null means we find one internally */
     case AD_ENCH:
         if (!is_cancelled(mon)) {
             if (drain_item(obj, TRUE) && carried(obj)
-                && (obj->known || obj->oclass == ARMOR_CLASS)) {
+                && (is_obj_known(obj) || obj->oclass == ARMOR_CLASS)) {
                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s less effective.", Yobjnam2(obj, "seem"));
             }
             break;
@@ -4705,8 +4877,7 @@ struct attack *mattk;     /* null means we find one internally */
 
 /* Note: caller must ascertain mtmp is mimicking... */
 void
-stumble_onto_mimic(mtmp)
-struct monst *mtmp;
+stumble_onto_mimic(struct monst *mtmp)
 {
     const char *fmt = "Wait!  That's %s!", *generic = "a monster", *what = 0;
 
@@ -4729,7 +4900,7 @@ struct monst *mtmp;
 
         /* cloned Wiz starts out mimicking some other monster and
            might make himself invisible before being revealed */
-        if (is_invisible(mtmp) && !See_invisible)
+        if (is_invisible(mtmp) && !Can_see_invisible)
             what = generic;
         else
             what = a_monnam(mtmp);
@@ -4760,9 +4931,8 @@ struct monst *mtmp;
     flush_screen(1);
 }
 
-STATIC_OVL void
-nohandglow(mon)
-struct monst *mon;
+static void
+nohandglow(struct monst *mon)
 {
     char *hands = makeplural(body_part(HAND));
 
@@ -4782,18 +4952,20 @@ struct monst *mon;
     u.umconf--;
 }
 
+/*
+ * Parameters:
+ *   otmp: source of flash
+ */
 int
-flash_hits_mon(mtmp, otmp)
-struct monst *mtmp;
-struct obj *otmp; /* source of flash */
+flash_hits_mon(struct monst *mtmp, struct obj *otmp)
 {
     if (!mtmp)
         return 0;
 
     int tmp, amt, res = 0, useeit = canseemon(mtmp);
 
-    if (mtmp->msleeping) {
-        mtmp->msleeping = 0;
+    if (is_mon_msleeping(mtmp)) {
+        set_mon_msleeping(mtmp, 0);
         if (useeit) {
             refresh_m_tile_gui_info(mtmp, TRUE);
             pline_The("flash awakens %s.", mon_nam(mtmp));
@@ -4818,7 +4990,7 @@ struct obj *otmp; /* source of flash */
             if (!DEADMONSTER(mtmp)) {
                 if (!context.mon_moving)
                     setmangry(mtmp, TRUE);
-                if (tmp < 9 && !mtmp->isshk && rn2(4))
+                if (tmp < 9 && !is_mon_isshk(mtmp) && rn2(4))
                 {
                     play_sfx_sound_at_location(SFX_ACQUIRE_FEAR, mtmp->mx, mtmp->my);
                     monflee(mtmp, rn2(4) ? rnd(100) : 0, FALSE, TRUE);
@@ -4833,9 +5005,7 @@ struct obj *otmp; /* source of flash */
 }
 
 void
-light_hits_gremlin(mon, dmg)
-struct monst *mon;
-int dmg;
+light_hits_gremlin(struct monst *mon, int dmg)
 {
     pline("%s %s!", Monnam(mon),
           (dmg > mon->mhp / 2) ? "wails in agony" : "cries out in pain");
@@ -4853,12 +5023,7 @@ int dmg;
 }
 
 double
-adjust_damage(basedamage, magr, mdef, adtyp, ad_flags)
-int basedamage;
-struct monst* magr;
-struct monst* mdef;
-short adtyp;
-uint64_t ad_flags;
+adjust_damage(int basedamage, struct monst *magr, struct monst *mdef, short adtyp, uint64_t ad_flags)
 {
     double base_dmg_d = (double)basedamage;
     boolean you_attack = (magr && magr == &youmonst);
@@ -5023,18 +5188,13 @@ uint64_t ad_flags;
 }
 
 void
-get_game_difficulty_multipliers(monster_damage_multiplier_ptr, monster_hp_multiplier_ptr)
-double* monster_damage_multiplier_ptr;
-double* monster_hp_multiplier_ptr;
+get_game_difficulty_multipliers(double *monster_damage_multiplier_ptr, double *monster_hp_multiplier_ptr)
 {
     get_game_difficulty_multipliers_by_level(monster_damage_multiplier_ptr, monster_hp_multiplier_ptr, context.game_difficulty);
 }
 
 void
-get_game_difficulty_multipliers_by_level(monster_damage_multiplier_ptr, monster_hp_multiplier_ptr, difficulty_level)
-double *monster_damage_multiplier_ptr;
-double *monster_hp_multiplier_ptr;
-schar difficulty_level;
+get_game_difficulty_multipliers_by_level(double *monster_damage_multiplier_ptr, double *monster_hp_multiplier_ptr, schar difficulty_level)
 {
     if (!monster_damage_multiplier_ptr || !monster_hp_multiplier_ptr)
         return;
@@ -5078,8 +5238,7 @@ schar difficulty_level;
 }
 
 int
-calculate_damage_dealt_to_player(hp_d)
-double hp_d;
+calculate_damage_dealt_to_player(double hp_d)
 {
     int integer_hp = (int)hp_d;
     double fracionalpart_hp_d = hp_d - (double)integer_hp;
@@ -5131,8 +5290,7 @@ double hp_d;
 }
 
 int
-deduct_player_hp(hp_d)
-double hp_d;
+deduct_player_hp(double hp_d)
 {
     int integer_hp = (int)hp_d;
     double fracionalpart_hp_d = hp_d - (double)integer_hp;
@@ -5217,9 +5375,7 @@ double hp_d;
 
 
 int
-deduct_monster_hp(mtmp, hp_d)
-struct monst* mtmp;
-double hp_d;
+deduct_monster_hp(struct monst *mtmp, double hp_d)
 {
     if (!mtmp)
         return 0;
@@ -5281,8 +5437,7 @@ double hp_d;
 }
 
 void
-update_u_facing(update_symbol)
-uchar update_symbol;
+update_u_facing(uchar update_symbol)
 {
     if (u.dx != 0)
     {
@@ -5295,13 +5450,13 @@ uchar update_symbol;
         boolean steed_facing_different = FALSE;
         if (u.usteed)
         {
-            boolean steed_facing_before = u.usteed->facing_right;
+            boolean steed_facing_before = is_mon_facing_right(u.usteed);
             if (u.dx < 0)
-                u.usteed->facing_right = FALSE;
+                set_mon_facing_right(u.usteed, FALSE);
             else if (u.dx > 0)
-                u.usteed->facing_right = TRUE;
+                set_mon_facing_right(u.usteed, TRUE);
 
-            steed_facing_different = u.usteed->facing_right != steed_facing_before;
+            steed_facing_different = is_mon_facing_right(u.usteed) != steed_facing_before;
         }
 
         if (update_symbol && (u.facing_right != facing_before || steed_facing_different))
@@ -5312,33 +5467,27 @@ uchar update_symbol;
 }
 
 void
-update_u_action(action)
-enum action_tile_types action;
+update_u_action(enum action_tile_types action)
 {
     update_u_action_core(action, 3, NEWSYM_FLAGS_KEEP_OLD_EFFECT_MISSILE_ZAP_GLYPHS | NEWSYM_FLAGS_KEEP_OLD_FLAGS);
 }
 
 void
-update_u_action_revert(action)
-enum action_tile_types action;
+update_u_action_revert(enum action_tile_types action)
 {
     update_u_action_core(action, 0, NEWSYM_FLAGS_KEEP_OLD_EFFECT_MISSILE_ZAP_GLYPHS | NEWSYM_FLAGS_KEEP_OLD_FLAGS);
     u_wait_until_action();
 }
 
 void
-update_u_action_and_wait(action)
-enum action_tile_types action;
+update_u_action_and_wait(enum action_tile_types action)
 {
     update_u_action_core(action, 3, NEWSYM_FLAGS_KEEP_OLD_EFFECT_MISSILE_ZAP_GLYPHS | NEWSYM_FLAGS_KEEP_OLD_FLAGS);
     u_wait_until_action();
 }
 
 void
-update_u_action_core(action, simple_wait_multiplier, additional_newsym_flags)
-enum action_tile_types action;
-uint64_t simple_wait_multiplier;
-uint64_t additional_newsym_flags;
+update_u_action_core(enum action_tile_types action, uint64_t simple_wait_multiplier, uint64_t additional_newsym_flags)
 {
     enum action_tile_types action_before = u.action;
     if (iflags.using_gui_tiles && action == ACTION_TILE_NO_ACTION)
@@ -5410,17 +5559,13 @@ uint64_t additional_newsym_flags;
 }
 
 void
-update_m_action(mtmp, action)
-struct monst* mtmp;
-enum action_tile_types action;
+update_m_action(struct monst *mtmp, enum action_tile_types action)
 {
     update_m_action_core(mtmp, action, 2, NEWSYM_FLAGS_KEEP_OLD_EFFECT_MISSILE_ZAP_GLYPHS | NEWSYM_FLAGS_KEEP_OLD_FLAGS);
 }
 
 void
-update_m_action_revert(mtmp, action)
-struct monst* mtmp;
-enum action_tile_types action;
+update_m_action_revert(struct monst *mtmp, enum action_tile_types action)
 {
     if (!mtmp)
         return;
@@ -5432,9 +5577,7 @@ enum action_tile_types action;
 }
 
 void
-update_m_action_and_wait(mtmp, action)
-struct monst* mtmp;
-enum action_tile_types action;
+update_m_action_and_wait(struct monst *mtmp, enum action_tile_types action)
 {
     if (!mtmp)
         return;
@@ -5448,11 +5591,7 @@ enum action_tile_types action;
 
 
 void
-update_m_action_core(mtmp, action, simple_wait_multiplier, additional_newsym_flags)
-struct monst* mtmp;
-enum action_tile_types action;
-uint64_t simple_wait_multiplier;
-uint64_t additional_newsym_flags;
+update_m_action_core(struct monst *mtmp, enum action_tile_types action, uint64_t simple_wait_multiplier, uint64_t additional_newsym_flags)
 {
     if (!mtmp)
         return;
@@ -5539,7 +5678,7 @@ uint64_t additional_newsym_flags;
 }
 
 void 
-u_wait_until_action()
+u_wait_until_action(void)
 {
     if (context.u_intervals_to_wait_until_action > 0UL)
     {
@@ -5549,9 +5688,7 @@ u_wait_until_action()
 }
 
 void
-m_wait_until_action(mon, action)
-struct monst* mon;
-enum action_tile_types action;
+m_wait_until_action(struct monst *mon, enum action_tile_types action)
 {
     if (context.m_intervals_to_wait_until_action > 0UL)
     {
@@ -5562,7 +5699,7 @@ enum action_tile_types action;
 }
 
 void
-u_wait_until_end()
+u_wait_until_end(void)
 {
     if (context.u_intervals_to_wait_until_end > 0UL)
     {
@@ -5572,9 +5709,7 @@ u_wait_until_end()
 }
 
 void
-m_wait_until_end(mon, action)
-struct monst* mon;
-enum action_tile_types action;
+m_wait_until_end(struct monst *mon, enum action_tile_types action)
 {
     if (context.m_intervals_to_wait_until_end > 0UL)
     {
@@ -5585,12 +5720,7 @@ enum action_tile_types action;
 }
 
 void
-display_being_hit(mon, x, y, hit_symbol_shown, damage_shown, extra_mflags)
-struct monst* mon;
-int x, y;
-enum hit_tile_types hit_symbol_shown;
-int damage_shown;
-uint64_t extra_mflags;
+display_being_hit(struct monst *mon, int x, int y, enum hit_tile_types hit_symbol_shown, int damage_shown, uint64_t extra_mflags)
 {
     if (!iflags.using_gui_tiles || hit_symbol_shown >= MAX_HIT_TILES || hit_symbol_shown < 0)
         return;
@@ -5609,21 +5739,13 @@ uint64_t extra_mflags;
 }
 
 void
-display_u_being_hit(hit_symbol_shown, damage_shown, extra_mflags)
-enum hit_tile_types hit_symbol_shown;
-int damage_shown;
-uint64_t extra_mflags;
+display_u_being_hit(enum hit_tile_types hit_symbol_shown, int damage_shown, uint64_t extra_mflags)
 {
     display_being_hit(&youmonst, u.ux, u.uy, hit_symbol_shown, damage_shown, extra_mflags);
 }
 
 void
-display_m_being_hit(mon, hit_symbol_shown, damage_shown, extra_mflags, use_bhitpos)
-struct monst* mon;
-enum hit_tile_types hit_symbol_shown;
-int damage_shown;
-uint64_t extra_mflags;
-boolean use_bhitpos;
+display_m_being_hit(struct monst *mon, enum hit_tile_types hit_symbol_shown, int damage_shown, uint64_t extra_mflags, boolean use_bhitpos)
 {
     if (!mon)
         return;
@@ -5632,6 +5754,23 @@ boolean use_bhitpos;
     int y = use_bhitpos ? bhitpos.y : mon->my;
     if(!(u.uswallow && mon == u.ustuck) && isok(x, y) && cansee(x, y)) // Show hit to invisible, if you can see the location
         display_being_hit(mon, x, y, hit_symbol_shown, damage_shown, extra_mflags);
+}
+
+boolean
+randomize_obj_unpoison(struct obj* otmp)
+{
+    if (!otmp)
+        return FALSE;
+    int nopoison = (10 - (otmp->owt / 10));
+    if (nopoison < 2)
+        nopoison = 2;
+    return !rn2(nopoison);
+}
+
+void
+reset_uhitm(void)
+{
+    cleave_clockwise = FALSE;
 }
 
 /*uhitm.c*/

@@ -1,9 +1,9 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <ProduceReferenceAssembly>true</ProduceReferenceAssembly>
-    <DefineConstants>$(DefineConstants);BITFIELDS</DefineConstants>
+    <DefineConstants>$(DefineConstants)</DefineConstants>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
@@ -17,7 +17,7 @@
   </PropertyGroup>
 
   <!--<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-	<DefineConstants>$(DefineConstants);GNH_MAP_PROFILING</DefineConstants>
+	<DefineConstants>$(DefineConstants);MAP_PROFILING</DefineConstants>
   </PropertyGroup>-->
 
   <ItemGroup>
@@ -115,6 +115,7 @@
     <None Remove="Assets\UI\dropmany.png" />
     <None Remove="Assets\UI\droptypes.png" />
     <None Remove="Assets\UI\eat.png" />
+    <None Remove="Assets\UI\effects.png" />
     <None Remove="Assets\UI\engrave.png" />
     <None Remove="Assets\UI\engravequick.png" />
     <None Remove="Assets\UI\examine.png" />
@@ -133,6 +134,10 @@
     <None Remove="Assets\UI\frame-topleft-small.png" />
     <None Remove="Assets\UI\frame-topleft.png" />
     <None Remove="Assets\UI\frame-transform.png" />
+    <None Remove="Assets\UI\frame-stashall.png" />
+    <None Remove="Assets\UI\frame-darkmode-stashall.png" />
+    <None Remove="Assets\UI\frame2-stashall.png" />
+    <None Remove="Assets\UI\frame2-darkmode-stashall.png" />
     <None Remove="Assets\UI\frame-vertical.png" />
     <None Remove="Assets\UI\frame2-darkmode-horizontal.png" />
     <None Remove="Assets\UI\frame2-darkmode-topleft-small.png" />
@@ -387,6 +392,10 @@
     <EmbeddedResource Include="Assets\UI\frame-darkmode-transform.png" />
     <EmbeddedResource Include="Assets\UI\frame-darkmode-vertical.png" />
     <EmbeddedResource Include="Assets\UI\frame-transform.png" />
+    <EmbeddedResource Include="Assets\UI\frame-stashall.png" />
+    <EmbeddedResource Include="Assets\UI\frame-darkmode-stashall.png" />
+    <EmbeddedResource Include="Assets\UI\frame2-stashall.png" />
+    <EmbeddedResource Include="Assets\UI\frame2-darkmode-stashall.png" />
     <EmbeddedResource Include="Assets\UI\frame2-darkmode-horizontal.png" />
     <EmbeddedResource Include="Assets\UI\frame2-darkmode-topleft-small.png" />
     <EmbeddedResource Include="Assets\UI\frame2-darkmode-topleft.png" />
@@ -501,6 +510,7 @@
     <EmbeddedResource Include="Assets\UI\discoveries.png" />
     <EmbeddedResource Include="Assets\UI\dropmany.png" />
     <EmbeddedResource Include="Assets\UI\eat.png" />
+    <EmbeddedResource Include="Assets\UI\effects.png" />
     <EmbeddedResource Include="Assets\UI\engrave.png" />
     <EmbeddedResource Include="Assets\UI\examine.png" />
     <EmbeddedResource Include="Assets\UI\exit-to-map.png" />
@@ -654,7 +664,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Azure.Identity" Version="1.12.0" />
     <PackageReference Include="Azure.Storage.Blobs" Version="12.13.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="SkiaSharp.Views.Forms" Version="2.88.8" />
@@ -677,6 +686,12 @@
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
     <EmbeddedResource Update="Controls\CustomImageButton.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Controls\FileDialogView.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Controls\MessagePopupView.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
     <EmbeddedResource Update="Pages\Game\WikiPage.xaml">
@@ -727,6 +742,9 @@
     <EmbeddedResource Update="Pages\MainScreen\ReplayPage.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
+    <EmbeddedResource Update="Pages\MainScreen\SaveTransferPage.xaml">
+      <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
+    </EmbeddedResource>
     <EmbeddedResource Update="Pages\MainScreen\SettingsPage.xaml">
       <Generator>MSBuild:UpdateDesignTimeXaml</Generator>
     </EmbeddedResource>
@@ -751,11 +769,20 @@
     <Compile Update="Controls\CustomImageButton.xaml.cs">
       <DependentUpon>CustomImageButton.xaml</DependentUpon>
     </Compile>
+    <Compile Update="Controls\FileDialogView.xaml.cs">
+      <DependentUpon>FileDialogView.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Controls\MessagePopupView.xaml.cs">
+      <DependentUpon>MessagePopupView.xaml</DependentUpon>
+    </Compile>
     <Compile Update="Pages\MainScreen\AboutPage.xaml.cs">
       <DependentUpon>AboutPage.xaml</DependentUpon>
     </Compile>
     <Compile Update="Pages\MainScreen\ReplayPage.xaml.cs">
       <DependentUpon>ReplayPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Update="Pages\MainScreen\SaveTransferPage.xaml.cs">
+      <DependentUpon>SaveTransferPage.xaml</DependentUpon>
     </Compile>
   </ItemGroup>
 </Project>

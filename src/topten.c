@@ -26,7 +26,7 @@
  * which reads the scores will ignore it.
  */
 #ifdef UPDATE_RECORD_IN_PLACE
-STATIC_VAR int64_t final_fpos;
+static int64_t final_fpos;
 #endif
 
 #define done_stopprint program_state.stopprint
@@ -62,41 +62,37 @@ struct toptenentry {
    room for separating space or trailing newline plus string terminator */
 #define SCANBUFSZ (4 * (ROLESZ + 1) + (NAMSZ + 1) + (DTHSZ + 1) + 1)
 
-STATIC_DCL void FDECL(topten_print, (const char *));
-STATIC_DCL void FDECL(topten_print_bold, (const char *));
-STATIC_DCL void NDECL(outheader);
-STATIC_DCL void FDECL(outentry, (int, struct toptenentry *, BOOLEAN_P));
-STATIC_DCL void FDECL(discardexcess, (FILE *));
-STATIC_DCL void FDECL(readentry, (FILE *, struct toptenentry *));
-STATIC_DCL void FDECL(writeentry, (FILE *, struct toptenentry *));
+static void topten_print(const char *);
+static void topten_print_bold(const char *);
+static void outheader(void);
+static void outentry(int, struct toptenentry *, boolean);
+static void discardexcess(FILE *);
+static void readentry(FILE *, struct toptenentry *);
+static void writeentry(FILE *, struct toptenentry *);
 #ifdef XLOGFILE
-STATIC_DCL void FDECL(print_xlog_entry, (char*, struct toptenentry*, int));
-STATIC_DCL void FDECL(writexlentry, (FILE *, struct toptenentry *, int));
-STATIC_DCL int64_t NDECL(encodexlogflags);
-STATIC_DCL void FDECL(add_achieveX, (char*, const char*, BOOLEAN_P));
-STATIC_DCL char* NDECL(encode_extended_achievements);
-STATIC_DCL char* NDECL(encode_extended_conducts);
+static void print_xlog_entry(char*, struct toptenentry*, int);
+static void writexlentry(FILE *, struct toptenentry *, int);
+static int64_t encodexlogflags(void);
+static void add_achieveX(char*, const char*, boolean);
+static char* encode_extended_achievements(void);
+static char* encode_extended_conducts(void);
 #endif
-STATIC_DCL void FDECL(free_ttlist, (struct toptenentry *));
-STATIC_DCL int FDECL(classmon, (char *));
-STATIC_DCL int FDECL(score_wanted, (BOOLEAN_P, int, struct toptenentry *, int,
-                                    const char **, int));
+static void free_ttlist(struct toptenentry *);
+static int classmon(char *);
+static int score_wanted(boolean, int, struct toptenentry *, int,
+                                    const char **, int);
 #ifdef NO_SCAN_BRACK
-STATIC_DCL void FDECL(nsb_mung_line, (char *));
-STATIC_DCL void FDECL(nsb_unmung_line, (char *));
+static void nsb_mung_line(char *);
+static void nsb_unmung_line(char *);
 #endif
 
-STATIC_VAR winid toptenwin = WIN_ERR;
+static winid toptenwin = WIN_ERR;
 
 /* "killed by",&c ["an"] 'killer.name' */
 void
-formatkiller(buf, siz, how, incl_helpless)
-char *buf;
-size_t siz;
-int how;
-boolean incl_helpless;
+formatkiller(char *buf, size_t siz, int how, boolean incl_helpless)
 {
-    STATIC_VAR NEARDATA const char *const killed_by_prefix[NUM_GAME_END_TYPES] = {
+    static NEARDATA const char *const killed_by_prefix[NUM_GAME_END_TYPES] = {
         /* DIED, CHOKING, POISONING, STARVING, */
         "killed by ", "choked on ", "poisoned by ", "died of ",
         /* DROWNING, DROWNED, BURNING, DISSOLVED, CRUSHING, STRANGULATION, SUFFOCATION,*/
@@ -165,9 +161,8 @@ boolean incl_helpless;
     }
 }
 
-STATIC_OVL void
-topten_print(x)
-const char *x;
+static void
+topten_print(const char *x)
 {
     if (toptenwin == WIN_ERR)
         raw_print(x);
@@ -175,9 +170,8 @@ const char *x;
         putstr(toptenwin, ATR_NONE, x);
 }
 
-STATIC_OVL void
-topten_print_bold(x)
-const char *x;
+static void
+topten_print_bold(const char *x)
 {
     if (toptenwin == WIN_ERR)
         raw_print_bold(x);
@@ -186,8 +180,7 @@ const char *x;
 }
 
 int
-observable_depth(lev)
-d_level *lev;
+observable_depth(d_level *lev)
 {
 #if 0
     /* if we ever randomize the order of the elemental planes, we
@@ -211,9 +204,8 @@ d_level *lev;
 }
 
 /* throw away characters until current record has been entirely consumed */
-STATIC_OVL void
-discardexcess(rfile)
-FILE *rfile;
+static void
+discardexcess(FILE *rfile)
 {
     int c;
 
@@ -222,10 +214,8 @@ FILE *rfile;
     } while (c != '\n' && c != EOF);
 }
 
-STATIC_OVL void
-readentry(rfile, tt)
-FILE *rfile;
-struct toptenentry *tt;
+static void
+readentry(FILE *rfile, struct toptenentry *tt)
 {
     char inbuf[SCANBUFSZ], s1[SCANBUFSZ], s2[SCANBUFSZ], s3[SCANBUFSZ],
         s4[SCANBUFSZ], s5[SCANBUFSZ], s6[SCANBUFSZ];
@@ -305,10 +295,8 @@ struct toptenentry *tt;
     }
 }
 
-STATIC_OVL void
-writeentry(rfile, tt)
-FILE *rfile;
-struct toptenentry *tt;
+static void
+writeentry(FILE *rfile, struct toptenentry *tt)
 {
     static const char fmt32[] = "%c%c ";        /* role,gender */
     static const char fmt33[] = "%s %s %s %s "; /* role,race,gndr,algn */
@@ -342,7 +330,7 @@ struct toptenentry *tt;
 }
 
 int64_t
-encodeconduct()
+encodeconduct(void)
 {
     int64_t e = 0L;
 
@@ -389,82 +377,79 @@ encodeconduct()
 }
 
 int64_t
-encodeachieve()
+encodeachieve(void)
 {
     int64_t r = 0L;
 
-    if (u.uachieve.bell)
+    if (is_uachieve_bell())
         r |= 1L << 0;
-    if (u.uachieve.enter_gehennom)
+    if (is_uachieve_enter_gehennom())
         r |= 1L << 1;
-    if (u.uachieve.menorah)
+    if (is_uachieve_menorah())
         r |= 1L << 2;
-    if (u.uachieve.book)
+    if (is_uachieve_book())
         r |= 1L << 3;
-    if (u.uevent.invoked)
+    if (is_uevent_invoked())
         r |= 1L << 4;
-    if (u.uachieve.amulet)
+    if (is_uachieve_amulet())
         r |= 1L << 5;
     if (In_endgame(&u.uz))
         r |= 1L << 6;
     if (Is_astralevel(&u.uz))
         r |= 1L << 7;
-    if (u.uachieve.ascended)
+    if (is_uachieve_ascended())
         r |= 1L << 8;
-    if (u.uachieve.mines_luckstone)
+    if (is_uachieve_mines_luckstone())
         r |= 1L << 9;
-    if (u.uachieve.finish_sokoban)
+    if (is_uachieve_finish_sokoban())
         r |= 1L << 10;
-    if (u.uachieve.killed_medusa)
+    if (is_uachieve_killed_medusa())
         r |= 1L << 11;
-    if (u.uachieve.killed_yacc)
+    if (is_uachieve_killed_yacc())
         r |= 1L << 12;
-    if (u.uachieve.prime_codex)
+    if (is_uachieve_prime_codex())
         r |= 1L << 13;
-    if (u.uachieve.consulted_oracle)
+    if (is_uachieve_consulted_oracle())
         r |= 1L << 14;
-    if (u.uachieve.read_discworld_novel)
+    if (is_uachieve_read_discworld_novel())
         r |= 1L << 15;
-    if (u.uachieve.entered_gnomish_mines)
+    if (is_uachieve_entered_gnomish_mines())
         r |= 1L << 16;
-    if (u.uachieve.entered_mine_town)
+    if (is_uachieve_entered_mine_town())
         r |= 1L << 17;
-    if (u.uachieve.entered_shop)
+    if (is_uachieve_entered_shop())
         r |= 1L << 18;
-    if (u.uachieve.entered_temple)
+    if (is_uachieve_entered_temple())
         r |= 1L << 19;
-    if (u.uachieve.entered_sokoban)
+    if (is_uachieve_entered_sokoban())
         r |= 1L << 20;
-    if (u.uachieve.entered_bigroom)
+    if (is_uachieve_entered_bigroom())
         r |= 1L << 21;
-    if (u.uachieve.learned_castle_tune)
+    if (is_uachieve_learned_castle_tune())
         r |= 1L << 22;
-    if (u.uachieve.entered_large_circular_dungeon)
+    if (is_uachieve_entered_large_circular_dungeon())
         r |= 1L << 23;
-    if (u.uachieve.entered_plane_of_modron)
+    if (is_uachieve_entered_plane_of_modron())
         r |= 1L << 24;
-    if (u.uachieve.entered_hellish_pastures)
+    if (is_uachieve_entered_hellish_pastures())
         r |= 1L << 25;
-    if (u.uachieve.entered_elemental_planes)
+    if (is_uachieve_entered_elemental_planes())
         r |= 1L << 26;
-    if (u.uachieve.entered_astral_plane)
+    if (is_uachieve_entered_astral_plane())
         r |= 1L << 27;
-    if (u.uachieve.role_achievement)
+    if (is_uachieve_role_achievement())
         r |= 1L << 28;
-    if (u.uachieve.crowned)
+    if (is_uachieve_crowned())
         r |= 1L << 29;
-    if (u.uachieve.killed_demogorgon)
+    if (is_uachieve_killed_demogorgon())
         r |= 1L << 30;
 
     return r;
 }
 
 #ifdef XLOGFILE
-STATIC_OVL void
-print_xlog_entry(buffer, tt, how)
-char* buffer;
-struct toptenentry* tt;
-int how;
+static void
+print_xlog_entry(char *buffer, struct toptenentry *tt, int how)
 {
     if (!buffer)
         return;
@@ -544,11 +529,8 @@ int how;
 }
 
 /* as tab is never used in eg. plname or death, no need to mangle those. */
-STATIC_OVL void
-writexlentry(rfile, tt, how)
-FILE *rfile;
-struct toptenentry *tt;
-int how;
+static void
+writexlentry(FILE *rfile, struct toptenentry *tt, int how)
 {
 #define Fprintf (void) fprintf
     char buf[BUFSZ * 8 + PL_NSIZ * 2 + DTHSZ + 1];
@@ -576,8 +558,8 @@ int how;
     }
 }
 
-STATIC_OVL int64_t
-encodexlogflags()
+static int64_t
+encodexlogflags(void)
 {
     int64_t e = 0L;
 
@@ -605,11 +587,8 @@ encodexlogflags()
 }
 
 /* add the achievement or conduct comma-separated to string */
-STATIC_OVL void
-add_achieveX(buf, achievement, condition)
-char* buf;
-const char* achievement;
-boolean condition;
+static void
+add_achieveX(char *buf, const char *achievement, boolean condition)
 {
     if (!buf || !achievement)
         return;
@@ -622,41 +601,41 @@ boolean condition;
     }
 }
 
-STATIC_OVL char*
-encode_extended_achievements()
+static char*
+encode_extended_achievements(void)
 {
     static char buf[10 * BUFSZ]; /* Long enough */
 
     buf[0] = '\0';
-    add_achieveX(buf, "obtained_the_bell_of_opening", u.uachieve.bell);
-    add_achieveX(buf, "entered_gehennom", u.uachieve.enter_gehennom);
-    add_achieveX(buf, "obtained_the_candelabrum_of_invocation", u.uachieve.menorah);
-    add_achieveX(buf, "obtained_the_book_of_the_dead", u.uachieve.book);
-    add_achieveX(buf, "performed_the_invocation_ritual", u.uevent.invoked);
-    add_achieveX(buf, "obtained_the_amulet_of_yendor", u.uachieve.amulet);
-    add_achieveX(buf, "ascended", u.uachieve.ascended);
-    add_achieveX(buf, "obtained_the_luckstone_from_the_mines", u.uachieve.mines_luckstone);
-    add_achieveX(buf, "obtained_the_sokoban_prize", u.uachieve.finish_sokoban);
-    add_achieveX(buf, "defeated_medusa", u.uachieve.killed_medusa);
-    add_achieveX(buf, "defeated_yacc", u.uachieve.killed_yacc);
-    add_achieveX(buf, "defeated_demogorgon", u.uachieve.killed_demogorgon);
-    add_achieveX(buf, "obtained_the_prime_codex", u.uachieve.prime_codex);
-    add_achieveX(buf, "consulted_the_oracle", u.uachieve.consulted_oracle);
-    add_achieveX(buf, "read_a_discworld_novel", u.uachieve.read_discworld_novel);
-    add_achieveX(buf, "entered_the_gnomish_mines", u.uachieve.entered_gnomish_mines);
-    add_achieveX(buf, "entered_mine_town", u.uachieve.entered_mine_town);
-    add_achieveX(buf, "entered_a_shop", u.uachieve.entered_shop);
-    add_achieveX(buf, "entered_a_temple", u.uachieve.entered_temple);
-    add_achieveX(buf, "entered_sokoban", u.uachieve.entered_sokoban);
-    add_achieveX(buf, "entered_bigroom", u.uachieve.entered_bigroom);
-    add_achieveX(buf, "learned_castle_drawbridge_tune", u.uachieve.learned_castle_tune);
-    add_achieveX(buf, "entered_large_circular_dungeon", u.uachieve.entered_large_circular_dungeon);
-    add_achieveX(buf, "entered_plane_of_modron", u.uachieve.entered_plane_of_modron);
-    add_achieveX(buf, "entered_hellish_pastures", u.uachieve.entered_hellish_pastures);
-    add_achieveX(buf, "entered_elemental_planes", u.uachieve.entered_elemental_planes);
-    add_achieveX(buf, "entered_astral_plane", u.uachieve.entered_astral_plane);
-    add_achieveX(buf, "role_achievement", u.uachieve.role_achievement);
-    add_achieveX(buf, "crowned", u.uachieve.crowned);
+    add_achieveX(buf, "obtained_the_bell_of_opening", is_uachieve_bell());
+    add_achieveX(buf, "entered_gehennom", is_uachieve_enter_gehennom());
+    add_achieveX(buf, "obtained_the_candelabrum_of_invocation", is_uachieve_menorah());
+    add_achieveX(buf, "obtained_the_book_of_the_dead", is_uachieve_book());
+    add_achieveX(buf, "performed_the_invocation_ritual", is_uevent_invoked());
+    add_achieveX(buf, "obtained_the_amulet_of_yendor", is_uachieve_amulet());
+    add_achieveX(buf, "ascended", is_uachieve_ascended());
+    add_achieveX(buf, "obtained_the_luckstone_from_the_mines", is_uachieve_mines_luckstone());
+    add_achieveX(buf, "obtained_the_sokoban_prize", is_uachieve_finish_sokoban());
+    add_achieveX(buf, "defeated_medusa", is_uachieve_killed_medusa());
+    add_achieveX(buf, "defeated_yacc", is_uachieve_killed_yacc());
+    add_achieveX(buf, "defeated_demogorgon", is_uachieve_killed_demogorgon());
+    add_achieveX(buf, "obtained_the_prime_codex", is_uachieve_prime_codex());
+    add_achieveX(buf, "consulted_the_oracle", is_uachieve_consulted_oracle());
+    add_achieveX(buf, "read_a_discworld_novel", is_uachieve_read_discworld_novel());
+    add_achieveX(buf, "entered_the_gnomish_mines", is_uachieve_entered_gnomish_mines());
+    add_achieveX(buf, "entered_mine_town", is_uachieve_entered_mine_town());
+    add_achieveX(buf, "entered_a_shop", is_uachieve_entered_shop());
+    add_achieveX(buf, "entered_a_temple", is_uachieve_entered_temple());
+    add_achieveX(buf, "entered_sokoban", is_uachieve_entered_sokoban());
+    add_achieveX(buf, "entered_bigroom", is_uachieve_entered_bigroom());
+    add_achieveX(buf, "learned_castle_drawbridge_tune", is_uachieve_learned_castle_tune());
+    add_achieveX(buf, "entered_large_circular_dungeon", is_uachieve_entered_large_circular_dungeon());
+    add_achieveX(buf, "entered_plane_of_modron", is_uachieve_entered_plane_of_modron());
+    add_achieveX(buf, "entered_hellish_pastures", is_uachieve_entered_hellish_pastures());
+    add_achieveX(buf, "entered_elemental_planes", is_uachieve_entered_elemental_planes());
+    add_achieveX(buf, "entered_astral_plane", is_uachieve_entered_astral_plane());
+    add_achieveX(buf, "role_achievement", is_uachieve_role_achievement());
+    add_achieveX(buf, "crowned", is_uachieve_crowned());
 
     return buf;
 }
@@ -675,8 +654,8 @@ encode_extended_achievements()
             break;
             
             */
-STATIC_OVL char*
-encode_extended_conducts()
+static char*
+encode_extended_conducts(void)
 {
     static char buf[4 * BUFSZ]; /* Long enough */
 
@@ -695,8 +674,6 @@ encode_extended_conducts()
     add_achieveX(buf, "genocideless", !u.uconduct.genocides);
     add_achieveX(buf, "elberethless", !u.uconduct.elbereths);
     add_achieveX(buf, "conflictless", !u.uconduct.conflicts);
-    add_achieveX(buf, "petless", !u.uconduct.conflicts);
-    add_achieveX(buf, "conflictless", !u.uconduct.conflicts);
     add_achieveX(buf, "petless", !u.uconduct.pets);
     add_achieveX(buf, "never_died", !u.umortality);
     add_achieveX(buf, "blind", u.uroleplay.blind);
@@ -707,9 +684,8 @@ encode_extended_conducts()
 }
 #endif /* XLOGFILE */
 
-STATIC_OVL void
-free_ttlist(tt)
-struct toptenentry *tt;
+static void
+free_ttlist(struct toptenentry *tt)
 {
     struct toptenentry *ttnext;
 
@@ -722,17 +698,15 @@ struct toptenentry *tt;
 }
 
 void
-topten(how, when)
-int how;
-time_t when;
+topten(int how, time_t when)
 {
     int uid = getuid();
     int rank, rank0 = -1, rank1 = 0;
     int occ_cnt = sysopt.persmax;
-    register struct toptenentry *t0, *tprev;
+    struct toptenentry *t0, *tprev;
     struct toptenentry *t1;
     FILE *rfile;
-    register int flg = 0;
+    int flg = 0;
     boolean t0_used;
 #ifdef LOGFILE
     FILE *lfile;
@@ -1027,11 +1001,11 @@ destroywin:
 }
 
 
-STATIC_OVL void
-outheader()
+static void
+outheader(void)
 {
     char linebuf[BUFSZ];
-    register char *bp;
+    char *bp;
 
     Strcpy(linebuf, " No  Points     Name");
     bp = eos(linebuf);
@@ -1042,11 +1016,8 @@ outheader()
 }
 
 /* so>0: standout line; so=0: ordinary line */
-STATIC_OVL void
-outentry(rank, t1, so)
-struct toptenentry *t1;
-int rank;
-boolean so;
+static void
+outentry(int rank, struct toptenentry *t1, boolean so)
 {
     boolean second_line = TRUE;
     char linebuf[BUFSZ];
@@ -1205,14 +1176,8 @@ boolean so;
         topten_print(linebuf);
 }
 
-STATIC_OVL int
-score_wanted(current_ver, rank, t1, playerct, players, uid)
-boolean current_ver;
-int rank;
-struct toptenentry *t1;
-int playerct;
-const char **players;
-int uid;
+static int
+score_wanted(boolean current_ver, int rank, struct toptenentry *t1, int playerct, const char **players, int uid)
 {
     int i;
 
@@ -1250,17 +1215,15 @@ int uid;
  * and argv[1] starting with "-s".
  */
 void
-prscore(argc, argv)
-int argc;
-char **argv;
+prscore(int argc, char **argv)
 {
     const char **players;
     int playerct, rank;
     boolean current_ver = TRUE, init_done = FALSE;
-    register struct toptenentry *t1;
+    struct toptenentry *t1;
     FILE *rfile;
     boolean match_found = FALSE;
-    register int i;
+    int i;
     char pbuf[BUFSZ];
     int uid = -1;
     const char *player0;
@@ -1397,9 +1360,8 @@ char **argv;
 #endif
 }
 
-STATIC_OVL int
-classmon(plch)
-char *plch;
+static int
+classmon(char *plch)
 {
     int i;
 
@@ -1423,11 +1385,11 @@ char *plch;
  * Get a random player name and class from the high score list,
  */
 struct toptenentry *
-get_rnd_toptenentry()
+get_rnd_toptenentry(void)
 {
     int rank, i;
     FILE *rfile;
-    register struct toptenentry *tt;
+    struct toptenentry *tt;
     static struct toptenentry tt_buf;
 
     rfile = fopen_datafile(RECORD, "r", SCOREPREFIX);
@@ -1464,8 +1426,7 @@ pickentry:
  * to an object (for statues or morgue corpses).
  */
 struct obj *
-tt_oname(otmp)
-struct obj *otmp;
+tt_oname(struct obj *otmp)
 {
     struct toptenentry *tt;
     if (!otmp)
@@ -1486,17 +1447,15 @@ struct obj *otmp;
 /* Lattice scanf isn't up to reading the scorefile.  What */
 /* follows deals with that; I admit it's ugly. (KL) */
 /* Now generally available (KL) */
-STATIC_OVL void
-nsb_mung_line(p)
-char *p;
+static void
+nsb_mung_line(char *p)
 {
     while ((p = index(p, ' ')) != 0)
         *p = '|';
 }
 
-STATIC_OVL void
-nsb_unmung_line(p)
-char *p;
+static void
+nsb_unmung_line(char *p)
 {
     while ((p = index(p, '|')) != 0)
         *p = ' ';

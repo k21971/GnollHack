@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -22,16 +22,11 @@ using Xamarin.Essentials;
 namespace GnollHackX.Pages.MainScreen
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
-    public partial class MusicPage : ContentPage, ICloseablePage
+    public partial class MusicPage : CustomModalPage, ICloseablePage, IGHGamepadHandlingPage
     {
         public MusicPage()
         {
             InitializeComponent();
-            On<iOS>().SetUseSafeArea(true);
-            UIUtils.AdjustRootLayout(RootGrid);
-            UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
-            UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
             if (GHApp.DarkMode)
             {
                 lblHeader.TextColor = GHColors.White;
@@ -39,6 +34,7 @@ namespace GnollHackX.Pages.MainScreen
                 EmptyLabel.TextColor = GHColors.White;
             }
             AddDiscoveredSoundTracks();
+            InitializeGamepadNavigation();
             GHApp.FmodService.StopAllUISounds();
             GHApp.FmodService.LoadBanks(sound_bank_loading_type.Music);
             GHApp.FmodService.PlayUIMusic(GHConstants.MusicGHSound, GHConstants.MusicEventPath, 0, 0.3f, 1.0f);
@@ -109,14 +105,16 @@ namespace GnollHackX.Pages.MainScreen
                 rib.IsSubLblVisible = hasDuration || hasSongwriter;
                 rib.ImgWidth = 80;
                 rib.ImgHeight = 80;
+                rib.Padding = new Thickness(6);
                 rib.GridWidth = 480;
-                rib.GridHeight = 80;
+                rib.GridHeight = 160;
 #if GNH_MAUI
                 rib.MaximumWidthRequest = 480;
+                rib.MaximumHeightRequest = 160;
 #else
                 rib.WidthRequest = 480;
+                rib.HeightRequest = 160;
 #endif
-                rib.HeightRequest = 80;
                 rib.GridMargin = new Thickness(rib.ImgWidth / 15, 0);
                 rib.BtnCommand = trackItem.Index;
                 rib.BtnClicked += SoundTrackButton_Clicked;
@@ -165,7 +163,14 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void Button_Clicked(object sender, EventArgs e)
         {
-            await ClosePageAsync(true);
+            try
+            {
+                await ClosePageAsync(true);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         private async Task ClosePageAsync(bool playClickedSound)
@@ -174,13 +179,13 @@ namespace GnollHackX.Pages.MainScreen
             _backPressed = true;
             GHApp.FmodService.StopAllUISounds();
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             try
             {
                 var page = await GHApp.Navigation.PopModalAsync();
-                GHApp.FmodService.PlayUIMusic(GHConstants.IntroGHSound, GHConstants.IntroEventPath, GHConstants.IntroBankId, GHConstants.IntroMusicVolume, 1.0f);
+                AppUtils.PlayMainScreenMusic();
                 GHApp.FmodService.UnloadBanks(sound_bank_loading_type.Music);
-                GHApp.DisconnectIViewHandlers(page);
+                AppUtils.DisconnectIViewHandlers(page);
             }
             catch (Exception ex)
             {
@@ -201,7 +206,7 @@ namespace GnollHackX.Pages.MainScreen
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(ex);
+                        GHApp.ReportCaughtException(ex);
                     }
 
                 });
@@ -259,6 +264,47 @@ namespace GnollHackX.Pages.MainScreen
             lblHeader.IsEnabled = false;
             GHApp.FmodService.StopAllUISounds();
             lblHeader.IsEnabled = true;
+        }
+
+        /* The XAML does not hook ContentPage_Appearing and ContentPage_Disappearing */
+        protected override void OnAppearing()
+        {
+            base.OnAppearing();
+            _gamepadNavigator.Attach();
+        }
+
+        protected override void OnDisappearing()
+        {
+            base.OnDisappearing();
+            _gamepadNavigator.Detach();
+        }
+
+        /* Gamepad focus: the sound track rows, built in the constructor, then Close; the first row starts with the
+           focus. B closes the page as Escape does. */
+        private readonly GHGamepadPageNavigator _gamepadNavigator = new GHGamepadPageNavigator();
+
+        private void InitializeGamepadNavigation()
+        {
+            GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
+            main.AddRowButtons(SoundTrackLayout);
+            main.AddButton(CloseButton);
+            main.ScrollView = GHGamepadPageNavigator.FindScrollViewAncestor(SoundTrackLayout);
+            main.Back = () =>
+            {
+                ClosePage();
+                return true;
+            };
+            main.FocusInitial();
+        }
+
+        public bool HandleGamepadButton(GHGamepadButtonEvent e)
+        {
+            return _gamepadNavigator.HandleButton(e);
+        }
+
+        public void UpdateGamepadSticks(GHGamepadSticks sticks, double dtSeconds)
+        {
+            _gamepadNavigator.UpdateSticks(sticks, dtSeconds);
         }
     }
 }

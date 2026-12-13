@@ -1,4 +1,4 @@
-﻿using SkiaSharp;
+using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -39,6 +39,20 @@ namespace GnollHackX
 
     public class ImageCarousel : SKCanvasView
     {
+        public static readonly BindableProperty FPSDebugProperty =
+            BindableProperty.Create(nameof(FPSDebug), typeof(bool), typeof(ImageCarousel), false);
+
+        public bool FPSDebug
+        {
+            get => (bool)GetValue(FPSDebugProperty);
+            set => SetValue(FPSDebugProperty, value);
+        }
+
+        private readonly System.Diagnostics.Stopwatch _fpsStopwatch = new System.Diagnostics.Stopwatch();
+        private int _frameCount = 0;
+        private double _fps = 0;
+        private double _lastFpsUpdateTime = 0;
+
         public ImageCarousel() : base()
         {
             PaintSurface += Base_PaintSurface;
@@ -106,25 +120,38 @@ namespace GnollHackX
         private int _timerIsOn = 0;
         public bool CheckTimerOnAndSetTrue { get { return Interlocked.Exchange(ref _timerIsOn, 1) != 0; } } // lock (_timerIsOnLock) { bool oldValue = _timerIsOn; _timerIsOn = true; return oldValue; }
         public bool TimerIsOn { get { return Interlocked.CompareExchange(ref _timerIsOn, 0, 0) != 0; } set { Interlocked.Exchange(ref _timerIsOn, value ? 1 : 0); } }
+        /* Each timer started by Play keeps its generation and stops once a newer timer exists, so a Stop
+           followed by Play within one tick does not leave two timers running */
+        private int _timerGeneration = 0;
+        private bool IsCurrentTimer(int generation) { return TimerIsOn && generation == Interlocked.CompareExchange(ref _timerGeneration, 0, 0); }
         public void Play()
         {
             if (!_inited)
                 Init();
 
+            if (FPSDebug)
+            {
+                _fpsStopwatch.Restart();
+                _lastFpsUpdateTime = 0;
+                _frameCount = 0;
+                _fps = 0;
+            }
+
             InvalidateSurface();
             if(!CheckTimerOnAndSetTrue)
             {
+                int generation = Interlocked.Increment(ref _timerGeneration);
 #if GNH_MAUI
                     var timer = Microsoft.Maui.Controls.Application.Current.Dispatcher.CreateTimer();
                     timer.Interval = TimeSpan.FromSeconds(1.0 / _refreshFrequency);
                     timer.IsRepeating = true;
-                    timer.Tick += (s, e) => { DoIncrementCounter(); if (!TimerIsOn) timer.Stop(); };
+                    timer.Tick += (s, e) => { DoIncrementCounter(); if (!IsCurrentTimer(generation)) timer.Stop(); };
                     timer.Start();
 #else
                 Device.StartTimer(TimeSpan.FromSeconds(1.0 / _refreshFrequency), () =>
                 {
                     DoIncrementCounter();
-                    return TimerIsOn;
+                    return IsCurrentTimer(generation);
                 });
 #endif
             }
@@ -132,31 +159,33 @@ namespace GnollHackX
 
         private void DoIncrementCounter()
         {
-            MainThread.BeginInvokeOnMainThread(() =>
+            /* Only caller is the animation timer tick, which runs on the UI thread */
+            long counter = Interlocked.Increment(ref _counterValue);
+            if (counter == long.MaxValue)
             {
-                long counter = Interlocked.Increment(ref _counterValue);
-                if (counter == long.MaxValue)
-                {
-                    Interlocked.Exchange(ref _counterValue, 0);
-                    counter = 0;
-                }
-                //lock (_counterValueLock)
-                //{
-                //    _counterValue++;
-                //    if (_counterValue >= (long)int.MaxValue)
-                //        _counterValue = 0;
-                //    counter = _counterValue;
-                //}
-                byte alpha = GetSecondBitmapAlpha(counter);
-                byte prevalpha = GetSecondBitmapAlpha(counter - 1);
-                if (alpha > 0 || prevalpha > 0)
-                    InvalidateSurface();
-            });
+                Interlocked.Exchange(ref _counterValue, 0);
+                counter = 0;
+            }
+            //lock (_counterValueLock)
+            //{
+            //    _counterValue++;
+            //    if (_counterValue >= (long)int.MaxValue)
+            //        _counterValue = 0;
+            //    counter = _counterValue;
+            //}
+            byte alpha = GetSecondBitmapAlpha(counter);
+            byte prevalpha = GetSecondBitmapAlpha(counter - 1);
+            if (alpha > 0 || prevalpha > 0 || FPSDebug)
+                InvalidateSurface();
         }
 
         public void Stop()
         {
             TimerIsOn = false;
+            if (FPSDebug)
+            {
+                _fpsStopwatch.Stop();
+            }
         }
 
         private void UpdateCarousel()
@@ -183,6 +212,26 @@ namespace GnollHackX
         {
             if (!_initialDraw && !TimerIsOn)
                 return;
+
+            if (FPSDebug)
+            {
+                if (!_fpsStopwatch.IsRunning)
+                {
+                    _fpsStopwatch.Start();
+                    _lastFpsUpdateTime = 0;
+                    _frameCount = 0;
+                }
+
+                double currentTime = _fpsStopwatch.Elapsed.TotalSeconds;
+                _frameCount++;
+                double elapsed = currentTime - _lastFpsUpdateTime;
+                if (elapsed >= 0.5)
+                {
+                    _fps = _frameCount / elapsed;
+                    _frameCount = 0;
+                    _lastFpsUpdateTime = currentTime;
+                }
+            }
 
             SKImageInfo info = e.Info;
             SKSurface surface = e.Surface;
@@ -243,7 +292,11 @@ namespace GnollHackX
                                 break;
                         }
                         targetRect = new SKRect(target_x, target_y, target_x + target_width, target_y + target_height);
-                        canvas.DrawImage(_caruselBitmaps[idx].Bitmap, sourceRect, targetRect, bmpPaint);
+                        canvas.DrawImage(_caruselBitmaps[idx].Bitmap, sourceRect, targetRect
+#if GNH_MAUI
+                        , SKSamplingOptions.Default
+#endif
+                        , bmpPaint);
 
                         if (cnt > 1)
                         {
@@ -293,12 +346,43 @@ namespace GnollHackX
 
                                     byte oldalpha = bmpPaint.Color.Alpha;
                                     bmpPaint.Color = bmpPaint.Color.WithAlpha(alpha);
-                                    canvas.DrawImage(_caruselBitmaps[idx2].Bitmap, sourceRect, targetRect, bmpPaint);
+                                    canvas.DrawImage(_caruselBitmaps[idx2].Bitmap, sourceRect, targetRect
+#if GNH_MAUI
+                                    , SKSamplingOptions.Default
+#endif
+                                    , bmpPaint);
                                     bmpPaint.Color = bmpPaint.Color.WithAlpha(oldalpha);
                                 }
                             }
                         }
                     }
+                }
+            }
+            if (FPSDebug)
+            {
+                using (GHSkiaFontPaint textPaint = new GHSkiaFontPaint())
+                {
+                    textPaint.Color = SKColors.Red;
+                    textPaint.TextSize = 24;
+                    textPaint.Paint.IsAntialias = true;
+                    string fpsText = $"FPS: {_fps:F1}";
+
+                    SKRect textBounds = new SKRect();
+                    textPaint.MeasureText(fpsText, ref textBounds);
+
+                    using (SKPaint bgPaint = new SKPaint())
+                    {
+                        bgPaint.Color = new SKColor(0, 0, 0, 180);
+                        float rectLeft = 10;
+                        float rectTop = 10;
+                        float rectRight = rectLeft + textBounds.Width + 20;
+                        float rectBottom = rectTop + textBounds.Height + 15;
+                        canvas.DrawRect(new SKRect(rectLeft, rectTop, rectRight, rectBottom), bgPaint);
+                    }
+
+                    float textX = 20;
+                    float textY = 10 + Math.Abs(textBounds.Height) + 5;
+                    textPaint.DrawTextOnCanvas(canvas, fpsText, textX, textY);
                 }
             }
             _initialDraw = false;

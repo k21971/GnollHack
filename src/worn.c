@@ -7,12 +7,11 @@
 
 #include "hack.h"
 
-STATIC_DCL void FDECL(m_lose_armor, (struct monst *, struct obj *));
-STATIC_DCL boolean FDECL(m_dowear_type,
-                      (struct monst *, int64_t, BOOLEAN_P, BOOLEAN_P));
-STATIC_DCL int FDECL(extra_pref, (struct monst *, struct obj *));
-STATIC_DCL void FDECL(set_mon_temporary_property, (struct monst*, int, UNSIGNED_SHORT_P));
-STATIC_DCL boolean FDECL(mon_wears_misc_subtype, (struct monst*, SCHAR_P));
+static void m_lose_armor(struct monst *, struct obj *);
+static boolean m_dowear_type(struct monst *, int64_t, boolean, boolean);
+static int extra_pref(struct monst *, struct obj *);
+static void set_mon_temporary_property(struct monst*, int, unsigned short);
+static boolean mon_wears_misc_subtype(struct monst*, schar);
 
 const struct worn {
     int64_t w_mask;
@@ -45,18 +44,14 @@ const struct worn {
 };
 
 void
-setworn(obj, mask)
-register struct obj* obj;
-int64_t mask;
+setworn(struct obj *obj, int64_t mask)
 {
     setworncore(obj, mask, TRUE);
 }
 
 /* Does not update stats */
 void
-setwornquietly(obj, mask)
-register struct obj* obj;
-int64_t mask;
+setwornquietly(struct obj *obj, int64_t mask)
 {
     setworncore(obj, mask, FALSE);
 }
@@ -67,14 +62,11 @@ int64_t mask;
 
 /* Updated to use the extrinsic and blocked fields. */
 void
-setworncore(obj, mask, verbose_and_update_stats)
-register struct obj *obj;
-int64_t mask;
-boolean verbose_and_update_stats;
+setworncore(struct obj *obj, int64_t mask, boolean verbose_and_update_stats)
 {
-    register const struct worn *wp;
-    register struct obj* oobj = (struct obj*)0;
-//    register int p;
+    const struct worn *wp;
+    struct obj* oobj = (struct obj*)0;
+//    int p;
 
     int oldmanamax = u.uenmax;
     int oldhpmax = u.uhpmax;
@@ -182,14 +174,14 @@ boolean verbose_and_update_stats;
 
     boolean needbecomecursedmsg = FALSE;
     /* curse first */
-    if (obj && (objects[obj->otyp].oc_flags & O1_BECOMES_CURSED_WHEN_WORN) && !obj->cursed && (mask & (W_WEP | W_WEP2 | W_ARMOR | W_ACCESSORY)))
+    if (obj && (objects[obj->otyp].oc_flags & O1_BECOMES_CURSED_WHEN_WORN) && !is_obj_cursed(obj) && (mask & (W_WEP | W_WEP2 | W_ARMOR | W_ACCESSORY)))
     {
         needbecomecursedmsg = TRUE;
         curse(obj);
     }
 
     /* Readying a weapon to quiver or swap weapon slot does not trigger artifact name discovery -- JG */
-    if ((mask & (W_WEP | W_WEP2 | W_ARMOR | W_ACCESSORY)) && obj && obj->oartifact && !obj->nknown && (artilist[obj->oartifact].aflags & (AF_FAMOUS | AF_NAME_KNOWN_WHEN_PICKED_UP | AF_NAME_KNOWN_WHEN_WORN_OR_WIELDED)))
+    if ((mask & (W_WEP | W_WEP2 | W_ARMOR | W_ACCESSORY)) && obj && obj->oartifact && !is_obj_nknown(obj) && (artilist[obj->oartifact].aflags & (AF_FAMOUS | AF_NAME_KNOWN_WHEN_PICKED_UP | AF_NAME_KNOWN_WHEN_WORN_OR_WIELDED)))
     {
         if (verbose_and_update_stats)
         {
@@ -199,7 +191,7 @@ boolean verbose_and_update_stats;
                 (pair_of(obj) || obj->quan > 1) ? "they are" : "it is",
                 bare_artifactname(obj));
         }
-        obj->nknown = TRUE;
+        set_obj_nknown(obj, TRUE);
     }
 
     int trackidx = add_to_obj_tracking(obj);
@@ -280,15 +272,13 @@ boolean verbose_and_update_stats;
 
 
 boolean
-setnotworn(obj)
-register struct obj* obj;
+setnotworn(struct obj *obj)
 {
     return setnotworncore(obj, TRUE);
 }
 
 boolean
-setnotwornquietly(obj)
-register struct obj* obj;
+setnotwornquietly(struct obj *obj)
 {
     return setnotworncore(obj, FALSE);
 }
@@ -296,11 +286,9 @@ register struct obj* obj;
 /* called e.g. when obj is destroyed */
 /* Updated to use the extrinsic and blocked fields. */
 boolean
-setnotworncore(obj, verbose)
-register struct obj *obj;
-boolean verbose;
+setnotworncore(struct obj *obj, boolean verbose)
 {
-    register const struct worn *wp;
+    const struct worn *wp;
 
     if (!obj)
         return FALSE;
@@ -367,8 +355,7 @@ boolean verbose;
 
 /* return item worn in slot indiciated by wornmask; needed by poly_obj() */
 struct obj *
-wearmask_to_obj(wornmask)
-int64_t wornmask;
+wearmask_to_obj(int64_t wornmask)
 {
     const struct worn *wp;
 
@@ -380,8 +367,7 @@ int64_t wornmask;
 
 /* return a bitmask of the equipment slot(s) a given item might be worn in */
 int64_t
-wearslot(obj)
-struct obj *obj;
+wearslot(struct obj *obj)
 {
     int otyp = obj->otyp;
     /* practically any item can be wielded or quivered; it's up to
@@ -464,29 +450,19 @@ struct obj *obj;
 }
 
 void
-nonadditive_increase_mon_property(mon, prop_index, amount)
-struct monst* mon;
-int prop_index;
-int amount;
+nonadditive_increase_mon_property(struct monst *mon, int prop_index, int amount)
 {
     set_mon_property(mon, prop_index, max(get_mon_property(mon, prop_index), amount));
 }
 
 boolean
-nonadditive_increase_mon_property_verbosely(mtmp, prop_index, amount)
-struct monst* mtmp;
-int prop_index;
-int amount;
+nonadditive_increase_mon_property_verbosely(struct monst *mtmp, int prop_index, int amount)
 {
     return set_mon_property_verbosely(mtmp, prop_index, max(get_mon_property(mtmp, prop_index), amount));
 }
 
 boolean
-nonadditive_increase_mon_property_b(mtmp, prop_index, duration, verbose)
-struct monst* mtmp;
-int prop_index;
-int duration;
-boolean verbose;
+nonadditive_increase_mon_property_b(struct monst *mtmp, int prop_index, int duration, boolean verbose)
 {
     if (verbose)
         return nonadditive_increase_mon_property_verbosely(mtmp, prop_index, duration);
@@ -497,54 +473,56 @@ boolean verbose;
     }
 }
 
-
 void
-increase_mon_property(mtmp, prop_index, duration)
-struct monst* mtmp;
-int prop_index;
-int duration;
+increase_mon_property_limited(struct monst* mtmp, int prop_index, int duration, int limit)
 {
-    int maxvalue = (int)M_TIMEOUT;
+    int maxvalue = limit > 0 && limit < (int)M_TIMEOUT ? limit : (int)M_TIMEOUT;
     unsigned short value = (unsigned short)max(0, min(maxvalue, (get_mon_property(mtmp, prop_index) + duration)));
 
     set_mon_property(mtmp, prop_index, value);
 }
 
-boolean
-increase_mon_property_verbosely(mtmp, prop_index, duration)
-struct monst* mtmp;
-int prop_index;
-int duration;
+void
+increase_mon_property(struct monst *mtmp, int prop_index, int duration)
 {
-    int maxvalue = (int)M_TIMEOUT;
+    increase_mon_property_limited(mtmp, prop_index, duration, 0);
+}
+
+boolean
+increase_mon_property_verbosely_limited(struct monst* mtmp, int prop_index, int duration, int limit)
+{
+    int maxvalue = limit > 0 && limit < (int)M_TIMEOUT ? limit : (int)M_TIMEOUT;
     unsigned short value = (unsigned short)max(0, min(maxvalue, (get_mon_property(mtmp, prop_index) + duration)));
 
     return set_mon_property_verbosely(mtmp, prop_index, value);
 }
 
 boolean
-increase_mon_property_b(mtmp, prop_index, duration, verbose)
-struct monst* mtmp;
-int prop_index;
-int duration;
-boolean verbose;
+increase_mon_property_verbosely(struct monst *mtmp, int prop_index, int duration)
+{
+    return increase_mon_property_verbosely_limited(mtmp, prop_index, duration, 0);
+}
+
+boolean
+increase_mon_property_b_limited(struct monst* mtmp, int prop_index, int duration, int limit, boolean verbose)
 {
     if (verbose)
-        return increase_mon_property_verbosely(mtmp, prop_index, duration);
+        return increase_mon_property_verbosely_limited(mtmp, prop_index, duration, limit);
     else
     {
-        increase_mon_property(mtmp, prop_index, duration);
+        increase_mon_property_limited(mtmp, prop_index, duration, limit);
         return 0;
     }
 }
 
+boolean
+increase_mon_property_b(struct monst *mtmp, int prop_index, int duration, boolean verbose)
+{
+    return increase_mon_property_b_limited(mtmp, prop_index, duration, 0, verbose);
+}
 
-
-STATIC_OVL void
-set_mon_temporary_property(mon, prop_index, amount)
-struct monst* mon;
-int prop_index;
-unsigned short amount;
+static void
+set_mon_temporary_property(struct monst *mon, int prop_index, unsigned short amount)
 {
     if (!mon)
         return;
@@ -567,12 +545,12 @@ unsigned short amount;
 }
 
 
+/*
+ * Parameters:
+ *   value: -1 sets the intrinsic and -2 clears it; -3 clears both temporary and permanent instrinsic
+ */
 boolean
-set_mon_property_b(mtmp, prop_index, value, verbose)
-struct monst* mtmp;
-int prop_index;
-int value; /* -1 sets the intrinsic and -2 clears it; -3 clears both temporary and permanent instrinsic */
-boolean verbose;
+set_mon_property_b(struct monst *mtmp, int prop_index, int value, boolean verbose)
 {
     if (verbose)
         return set_mon_property_verbosely(mtmp, prop_index, value);
@@ -583,11 +561,12 @@ boolean verbose;
     }
 }
 
+/*
+ * Parameters:
+ *   value: -1 sets the intrinsic and -2 clears it; -3 clears both temporary and permanent instrinsic
+ */
 void
-set_mon_property(mtmp, prop_index, value)
-struct monst* mtmp;
-int prop_index;
-int value; /* -1 sets the intrinsic and -2 clears it; -3 clears both temporary and permanent instrinsic */
+set_mon_property(struct monst *mtmp, int prop_index, int value)
 {
 
     if (!mtmp)
@@ -624,9 +603,7 @@ int value; /* -1 sets the intrinsic and -2 clears it; -3 clears both temporary a
 }
 
 int
-get_mon_property(mon, prop_index)
-struct monst* mon;
-int prop_index;
+get_mon_property(struct monst *mon, int prop_index)
 {
     if (!mon)
         return 0;
@@ -643,23 +620,19 @@ int prop_index;
     return (int)amount;
 }
 
+/*
+ * Parameters:
+ *   value: -1 sets the intrinsic and -2 clears it; -3 clears both temporary and permanent instrinsic
+ */
 boolean
-set_mon_property_verbosely(mtmp, prop_index, value)
-struct monst* mtmp;
-int prop_index;
-int value; /* -1 sets the intrinsic and -2 clears it; -3 clears both temporary and permanent instrinsic */
+set_mon_property_verbosely(struct monst *mtmp, int prop_index, int value)
 {
     return verbose_wrapper(VERBOSE_FUNCTION_SET_MON_PROPERTY, mtmp, prop_index, value, FALSE);
 }
 
 /* return TRUE if a visible effect (something was printed in pline) */
 boolean
-verbose_wrapper(function_choice, mtmp, prop_index, value, silently)
-enum verbose_function_types function_choice;
-struct monst* mtmp;
-int prop_index;
-int value;
-boolean silently;
+verbose_wrapper(enum verbose_function_types function_choice, struct monst *mtmp, int prop_index, int value, boolean silently)
 {
     boolean res = FALSE;
 
@@ -741,7 +714,7 @@ boolean silently;
             else if (!is_invisible(mtmp) && was_invisible)
             {
                 res = TRUE;
-                pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s body loses its transparency!", s_suffix(Monnam(mtmp)));
+                pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s loses its transparency!", Monnam_possessive(mtmp, "body"));
             }
         }
 
@@ -817,24 +790,24 @@ boolean silently;
         if (is_silenced(mtmp) && !was_silenced)
         {
             res = TRUE;
-            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s voice disappears.", s_suffix(Monnam(mtmp)));
+            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s disappears.", Monnam_possessive(mtmp, "voice"));
         }
         else if (!is_silenced(mtmp) && was_silenced)
         {
             res = TRUE;
-            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s voice returns.", s_suffix(Monnam(mtmp)));
+            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s returns.", Monnam_possessive(mtmp, "voice"));
         }
 
         /* Cancellation */
         if (is_cancelled(mtmp) && !was_cancelled)
         {
             res = TRUE;
-            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s magic seems to stop flowing properly.", s_suffix(Monnam(mtmp)));
+            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s seems to stop flowing properly.", Monnam_possessive(mtmp, "magic"));
         }
         else if (!is_cancelled(mtmp) && was_cancelled)
         {
             res = TRUE;
-            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s magic seems to start flowing properly.", s_suffix(Monnam(mtmp)));
+            pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s seems to start flowing properly.", Monnam_possessive(mtmp, "magic"));
         }
 
         /* Crazedness */
@@ -1100,9 +1073,7 @@ boolean silently;
 
 
 void
-update_all_mon_statistics_core(mon, silently)
-struct monst* mon;
-boolean silently;
+update_all_mon_statistics_core(struct monst *mon, boolean silently)
 {
     update_mon_extrinsics(mon, silently);
     update_mon_abon(mon);
@@ -1111,9 +1082,7 @@ boolean silently;
 }
 
 void
-update_all_mon_statistics(mon, silently)
-struct monst* mon;
-boolean silently;
+update_all_mon_statistics(struct monst *mon, boolean silently)
 {
     (void)verbose_wrapper(VERBOSE_FUNCTION_UPDATE_MON_STATISTICS, mon, 0, 0, silently);
 }
@@ -1121,9 +1090,7 @@ boolean silently;
 
 /* armor put on or taken off; might be magical variety */
 void
-update_mon_extrinsics(mon, silently)
-struct monst *mon;
-boolean silently;
+update_mon_extrinsics(struct monst *mon, boolean silently)
 {
 
     if (!mon)
@@ -1314,10 +1281,9 @@ boolean silently;
 
 
 int
-find_mac(mon)
-register struct monst *mon;
+find_mac(struct monst *mon)
 {
-    register struct obj *obj;
+    struct obj *obj;
     int natural_ac_base = mon->data->ac;
     int natural_ac = natural_ac_base;
     int armor_bonus = 0;
@@ -1377,9 +1343,7 @@ register struct monst *mon;
  * already worn body armor is too obviously buggy...
  */
 void
-m_dowear(mon, creation, commanded)
-register struct monst *mon;
-boolean creation, commanded;
+m_dowear(struct monst *mon, boolean creation, boolean commanded)
 {
 #define RACE_EXCEPTION TRUE
     /* Note the restrictions here are the same as in dowear in do_wear.c
@@ -1452,17 +1416,17 @@ boolean creation, commanded;
     int old_misc5_delay = old_misc5 ? objects[old_misc5->otyp].oc_delay : 0;
 
     /* Main armor */
-    if (can_wear_shirt(mon->data) && (cursed_items_are_positive_mon(mon) || !((old_cloak && old_cloak->cursed) || (old_robe && old_robe->cursed) || (old_suit && old_suit->cursed))) )
+    if (can_wear_shirt(mon->data) && (cursed_items_are_positive_mon(mon) || !((old_cloak && is_obj_cursed(old_cloak)) || (old_robe && is_obj_cursed(old_robe)) || (old_suit && is_obj_cursed(old_suit)))) )
     {
         wears_shirt = m_dowear_type(mon, W_ARMU, creation, FALSE);
     }
 
-    if (can_wear_suit(mon->data) && (cursed_items_are_positive_mon(mon) || !((old_cloak && old_cloak->cursed) || (old_robe && old_robe->cursed))) )
+    if (can_wear_suit(mon->data) && (cursed_items_are_positive_mon(mon) || !((old_cloak && is_obj_cursed(old_cloak)) || (old_robe && is_obj_cursed(old_robe)))) )
         wears_suit = m_dowear_type(mon, W_ARM, creation, FALSE);
     else
         wears_suit = m_dowear_type(mon, W_ARM, creation, RACE_EXCEPTION);
 
-    if (can_wear_robe(mon->data) && (cursed_items_are_positive_mon(mon) || !(old_cloak && old_cloak->cursed)))
+    if (can_wear_robe(mon->data) && (cursed_items_are_positive_mon(mon) || !(old_cloak && is_obj_cursed(old_cloak))))
     {
         wears_robe = m_dowear_type(mon, W_ARMO, creation, FALSE);
     }
@@ -1487,7 +1451,7 @@ boolean creation, commanded;
     /* Accessories */
     if (can_wear_amulet(mon->data))
         wears_amulet = m_dowear_type(mon, W_AMUL, creation, FALSE);
-    if (can_wear_rings(mon->data) && (cursed_items_are_positive_mon(mon) || (!(MON_WEP(mon) && mwelded(MON_WEP(mon), mon)) && !(old_gloves && old_gloves->cursed))))
+    if (can_wear_rings(mon->data) && (cursed_items_are_positive_mon(mon) || (!(MON_WEP(mon) && mwelded(MON_WEP(mon), mon)) && !(old_gloves && is_obj_cursed(old_gloves)))))
     {
         wears_ringr = m_dowear_type(mon, W_RINGR, creation, FALSE);
         wears_ringl = m_dowear_type(mon, W_RINGL, creation, FALSE);
@@ -1582,16 +1546,14 @@ boolean creation, commanded;
         mon->mfrozen = totaldelay;
         if (mon->mfrozen)
         {
-            mon->mcanmove = 0;
+            set_mon_mcanmove(mon, 0);
             refresh_m_tile_gui_info(mon, TRUE);
         }
     }
 }
 
-STATIC_OVL boolean
-mon_wears_misc_subtype(mon, subtyp)
-struct monst* mon;
-schar subtyp;
+static boolean
+mon_wears_misc_subtype(struct monst *mon, schar subtyp)
 {
     if (!mon)
         return FALSE;
@@ -1610,12 +1572,8 @@ schar subtyp;
 }
 
 /* 0 if nothing happened, TRUE if new was worn (and old consequently removed, if any) */
-STATIC_OVL boolean
-m_dowear_type(mon, flag, creation, racialexception)
-struct monst *mon;
-int64_t flag;
-boolean creation;
-boolean racialexception;
+static boolean
+m_dowear_type(struct monst *mon, int64_t flag, boolean creation, boolean racialexception)
 {
     struct obj *old, *best, *obj;
     int unseen = !canseemon(mon);
@@ -1627,10 +1585,10 @@ boolean racialexception;
         return 0; /* probably putting previous item on */
 
     /* Get a copy of monster's name before altering its visibility */
-    Strcpy(nambuf, See_invisible ? Monnam(mon) : mon_nam(mon));
+    Strcpy(nambuf, Can_see_invisible ? Monnam(mon) : mon_nam(mon));
 
     old = which_armor(mon, flag);
-    if (old && old->cursed && !cursed_items_are_positive_mon(mon))
+    if (old && is_obj_cursed(old) && !cursed_items_are_positive_mon(mon))
         return 0;
     if (old && flag == W_AMUL)
         return 0; /* no such thing as better amulets */
@@ -1659,7 +1617,7 @@ boolean racialexception;
             goto outer_break; /* no such thing as better amulets */
         case W_RINGR:
         case W_RINGL:
-            if (obj->oclass != RING_CLASS || (is_priest(mon->data) && obj->cursed) || is_cursed_magic_item(obj) || (obj->owornmask && obj->owornmask != flag))
+            if (obj->oclass != RING_CLASS || (is_priest(mon->data) && is_obj_cursed(obj)) || is_cursed_magic_item(obj) || (obj->owornmask && obj->owornmask != flag))
                 continue;
             best = obj;
             goto outer_break; /* no such thing as better rings */
@@ -1670,7 +1628,7 @@ boolean racialexception;
         case W_MISC5:
             if (obj->oclass != MISCELLANEOUS_CLASS || !can_wear_miscellaneous(mon->data, obj->otyp))
                 continue;
-            if (((is_priest(mon->data) || obj->bknown) && obj->cursed && !cursed_items_are_positive_mon(mon))
+            if (((is_priest(mon->data) || is_obj_bknown(obj)) && is_obj_cursed(obj) && !cursed_items_are_positive_mon(mon))
                 || ((objects[obj->otyp].oc_name_known || !is_peaceful(mon)) && is_cursed_magic_item(obj) && !is_sex_changing_item(obj))
                 || (obj->owornmask && obj->owornmask != flag))
                 continue;
@@ -1693,7 +1651,7 @@ boolean racialexception;
                priests and minions could change alignment but wouldn't
                want to, so they reject helms of opposite alignment */
             if (obj->otyp == HELM_OF_OPPOSITE_ALIGNMENT
-                && (mon->ispriest || mon->isminion))
+                && (is_mon_ispriest(mon) || is_mon_isminion(mon)))
                 continue;
             /* (flimsy exception matches polyself handling) */
             if (has_horns(mon->data) && !is_flimsy(obj))
@@ -1736,7 +1694,7 @@ boolean racialexception;
                 continue;
 
             /* Prefer non-cursed items */
-            if ((!best->cursed || !best->bknown) && obj->cursed && obj->bknown && !cursed_items_are_positive_mon(mon))
+            if ((!is_obj_cursed(best) || !is_obj_bknown(best)) && is_obj_cursed(obj) && is_obj_bknown(obj) && !cursed_items_are_positive_mon(mon))
                 continue;
 
             /* Prefer artifacts */
@@ -1773,7 +1731,7 @@ outer_break:
         return 0;
 
     /* same auto-cursing behavior as for hero */
-    autocurse = ((objects[best->otyp].oc_flags & O1_BECOMES_CURSED_WHEN_WORN)  && !best->cursed);
+    autocurse = ((objects[best->otyp].oc_flags & O1_BECOMES_CURSED_WHEN_WORN)  && !is_obj_cursed(best));
 
     /* Take old off */
     if (old)
@@ -1795,8 +1753,8 @@ outer_break:
         pline("%s%s puts on %s.", Monnam(mon), buf,
             distant_name(best, doname));
         if (autocurse)
-            pline_multi_ex(ATR_NONE, Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_NEGATIVE, no_multiattrs, multicolor_buffer, "%s %s %s %s for a moment.", s_suffix(Monnam(mon)),
-                simpleonames(best), otense(best, "glow"),
+            pline_multi_ex(ATR_NONE, Hallucination ? CLR_MSG_HALLUCINATED : CLR_MSG_NEGATIVE, no_multiattrs, multicolor_buffer, "%s %s %s for a moment.", Monnam_possessive_ex(mon, simpleonames(best), "worn by"),
+                otense(best, "glow"),
                 hcolor_multi_buf2(NH_BLACK));
     }
 
@@ -1808,7 +1766,7 @@ outer_break:
 
     /* if couldn't see it but now can, or vice versa, */
     if (!creation && (unseen ^ !canseemon(mon))) {
-        if (is_invisible(mon) && !See_invisible) {
+        if (is_invisible(mon) && !Can_see_invisible) {
             pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Suddenly you cannot see %s.", nambuf);
             makeknown(best->otyp);
         } /* else if (!mon->minvis) pline("%s suddenly appears!",
@@ -1824,9 +1782,7 @@ outer_break:
 
 
 struct obj *
-which_armor(mon, flag)
-struct monst *mon;
-int64_t flag;
+which_armor(struct monst *mon, int64_t flag)
 {
     if (mon == &youmonst) {
         switch (flag) {
@@ -1873,7 +1829,7 @@ int64_t flag;
             return 0;
         }
     } else {
-        register struct obj *obj;
+        struct obj *obj;
 
         for (obj = mon->minvent; obj; obj = obj->nobj)
             if (obj->owornmask & flag)
@@ -1884,10 +1840,8 @@ int64_t flag;
 
 
 /* remove an item of armor and then drop it */
-STATIC_OVL void
-m_lose_armor(mon, obj)
-struct monst *mon;
-struct obj *obj;
+static void
+m_lose_armor(struct monst *mon, struct obj *obj)
 {
     mon->worn_item_flags &= ~obj->owornmask;
     if (obj->owornmask)
@@ -1909,7 +1863,7 @@ struct obj *obj;
 
 /* all objects with their bypass bit set should now be reset to normal */
 void
-clear_bypasses()
+clear_bypasses(void)
 {
     struct obj *otmp, *nobj;
     struct monst *mtmp;
@@ -1923,8 +1877,8 @@ clear_bypasses()
 
     for (otmp = fobj; otmp; otmp = nobj) {
         nobj = otmp->nobj;
-        if (otmp->bypass) {
-            otmp->bypass = 0;
+        if (is_obj_bypass(otmp)) {
+            set_obj_bypass(otmp, 0);
 
             /* bypass will have inhibited any stacking, but since it's
              * used for polymorph handling, the objects here probably
@@ -1944,27 +1898,27 @@ clear_bypasses()
         }
     }
     for (otmp = invent; otmp; otmp = otmp->nobj)
-        otmp->bypass = 0;
+        set_obj_bypass(otmp, 0);
     for (otmp = migrating_objs; otmp; otmp = otmp->nobj)
-        otmp->bypass = 0;
+        set_obj_bypass(otmp, 0);
     for (otmp = magic_objs; otmp; otmp = otmp->nobj)
-        otmp->bypass = 0;
+        set_obj_bypass(otmp, 0);
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
         if (DEADMONSTER(mtmp))
             continue;
         for (otmp = mtmp->minvent; otmp; otmp = otmp->nobj)
-            otmp->bypass = 0;
+            set_obj_bypass(otmp, 0);
         /* long worm created by polymorph has mon->mextra->mcorpsenm set
            to PM_LONG_WORM to flag it as not being subject to further
            polymorph (so polymorph zap won't hit monster to transform it
            into a long worm, then hit that worm's tail and transform it
            again on same zap); clearing mcorpsenm reverts worm to normal */
-        if (is_long_worm_with_tail(mtmp->data) && has_mcorpsenm(mtmp))
+        if (is_tailed_long_worm(mtmp->data) && has_mcorpsenm(mtmp))
             MCORPSENM(mtmp) = NON_PM;
     }
     for (mtmp = migrating_mons; mtmp; mtmp = mtmp->nmon) {
         for (otmp = mtmp->minvent; otmp; otmp = otmp->nobj)
-            otmp->bypass = 0;
+            set_obj_bypass(otmp, 0);
         /* no MCORPSENM(mtmp)==PM_LONG_WORM check here; long worms can't
            be just created by polymorph and migrating at the same time */
     }
@@ -1974,24 +1928,25 @@ clear_bypasses()
 
 
 void
-bypass_obj(obj)
-struct obj *obj;
+bypass_obj(struct obj *obj)
 {
-    obj->bypass = 1;
+    set_obj_bypass(obj, 1);
     context.bypasses = TRUE;
 }
 
 
+/*
+ * Parameters:
+ *   on: TRUE => set, FALSE => clear
+ */
 /* set or clear the bypass bit in a list of objects */
 void
-bypass_objlist(objchain, on)
-struct obj *objchain;
-boolean on; /* TRUE => set, FALSE => clear */
+bypass_objlist(struct obj *objchain, boolean on)
 {
     if (on && objchain)
         context.bypasses = TRUE;
     while (objchain) {
-        objchain->bypass = on ? 1 : 0;
+        set_obj_bypass(objchain, on ? 1 : 0);
         objchain = objchain->nobj;
     }
 }
@@ -2000,11 +1955,10 @@ boolean on; /* TRUE => set, FALSE => clear */
 /* return the first object without its bypass bit set; set that bit
    before returning so that successive calls will find further objects */
 struct obj *
-nxt_unbypassed_obj(objchain)
-struct obj *objchain;
+nxt_unbypassed_obj(struct obj *objchain)
 {
     while (objchain) {
-        if (!objchain->bypass) {
+        if (!is_obj_bypass(objchain)) {
             bypass_obj(objchain);
             break;
         }
@@ -2019,9 +1973,7 @@ struct obj *objchain;
    there's an added complication that the array may have stale pointers
    for deleted objects (see Multiple-Drop case in askchain(invent.c)) */
 struct obj *
-nxt_unbypassed_loot(lootarray, listhead)
-Loot *lootarray;
-struct obj *listhead;
+nxt_unbypassed_loot(Loot *lootarray, struct obj *listhead)
 {
     struct obj *o, *obj;
 
@@ -2029,7 +1981,7 @@ struct obj *listhead;
         for (o = listhead; o; o = o->nobj)
             if (o == obj)
                 break;
-        if (o && !obj->bypass) {
+        if (o && !is_obj_bypass(obj)) {
             bypass_obj(obj);
             break;
         }
@@ -2040,11 +1992,9 @@ struct obj *listhead;
 
 
 void
-mon_break_armor(mon, polyspot)
-struct monst *mon;
-boolean polyspot;
+mon_break_armor(struct monst *mon, boolean polyspot)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     struct permonst *mdat = mon->data;
     boolean vis = cansee(mon->mx, mon->my);
     boolean handless_or_tiny = (nohands(mdat) || verysmall(mdat));
@@ -2066,15 +2016,15 @@ boolean polyspot;
         if ((otmp = which_armor(mon, W_ARMC)) != 0) {
             if (otmp->oartifact) {
                 if (vis)
-                    pline("%s %s falls off!", s_suffix(Monnam(mon)),
-                          cloak_simple_name(otmp));
+                    pline("%s falls off!", Monnam_possessive_ex(mon,
+                          cloak_simple_name(otmp), "worn by"));
                 if (polyspot)
                     bypass_obj(otmp);
                 m_lose_armor(mon, otmp);
             } else {
                 if (vis)
-                    pline("%s %s tears apart!", s_suffix(Monnam(mon)),
-                          cloak_simple_name(otmp));
+                    pline("%s tears apart!", Monnam_possessive_ex(mon,
+                          cloak_simple_name(otmp), "worn by"));
                 else
                     You_hear("a ripping sound.");
                 m_useup(mon, otmp);
@@ -2082,7 +2032,7 @@ boolean polyspot;
         }
         if ((otmp = which_armor(mon, W_ARMU)) != 0) {
             if (vis)
-                pline("%s shirt rips to shreds!", s_suffix(Monnam(mon)));
+                pline("%s rips to shreds!", Monnam_possessive_ex(mon, "shirt", "worn by"));
             else
                 You_hear("a ripping sound.");
             m_useup(mon, otmp);
@@ -2090,7 +2040,7 @@ boolean polyspot;
     } else if (sliparm(mdat)) {
         if ((otmp = which_armor(mon, W_ARM)) != 0) {
             if (vis)
-                pline("%s armor falls around %s!", s_suffix(Monnam(mon)),
+                pline("%s falls around %s!", Monnam_possessive_ex(mon, "armor", "worn by"),
                       pronoun);
             else
                 You_hear("a thud.");
@@ -2101,8 +2051,8 @@ boolean polyspot;
         if ((otmp = which_armor(mon, W_ARMC)) != 0) {
             if (vis) {
                 if (is_whirly(mon->data))
-                    pline("%s %s falls, unsupported!", s_suffix(Monnam(mon)),
-                          cloak_simple_name(otmp));
+                    pline("%s falls, unsupported!", Monnam_possessive_ex(mon,
+                          cloak_simple_name(otmp), "worn by"));
                 else
                     pline("%s shrinks out of %s %s!", Monnam(mon), ppronoun,
                           cloak_simple_name(otmp));
@@ -2151,7 +2101,7 @@ boolean polyspot;
             /* flimsy test for horns matches polyself handling */
             && (handless_or_tiny || !is_flimsy(otmp))) {
             if (vis)
-                pline("%s helmet falls to the %s!", s_suffix(Monnam(mon)),
+                pline("%s falls to the %s!", Monnam_possessive_ex(mon, "helmet", "worn by"),
                       surface(mon->mx, mon->my));
             else
                 You_hear("a clank.");
@@ -2164,9 +2114,9 @@ boolean polyspot;
         if ((otmp = which_armor(mon, W_ARMF)) != 0) {
             if (vis) {
                 if (is_whirly(mon->data))
-                    pline("%s boots fall away!", s_suffix(Monnam(mon)));
+                    pline("%s fall away!", Monnam_possessive_ex(mon, "boots", "worn by"));
                 else
-                    pline("%s boots %s off %s feet!", s_suffix(Monnam(mon)),
+                    pline("%s %s off %s feet!", Monnam_possessive_ex(mon, "boots", "worn by"),
                           verysmall(mdat) ? "slide" : "are pushed", ppronoun);
             }
             if (polyspot)
@@ -2180,7 +2130,7 @@ boolean polyspot;
                 bypass_obj(otmp);
             m_lose_armor(mon, otmp);
             if (vis)
-                pline("%s saddle falls off.", s_suffix(Monnam(mon)));
+                pline("%s falls off.", Monnam_possessive_ex(mon, "saddle", "on"));
         }
         if (mon == u.usteed)
             goto noride;
@@ -2202,10 +2152,8 @@ boolean polyspot;
 
 
 /* bias a monster's preferences towards armor that has special benefits. */
-STATIC_OVL int
-extra_pref(mon, obj)
-struct monst *mon;
-struct obj *obj;
+static int
+extra_pref(struct monst *mon, struct obj *obj)
 {
     /* currently only does speed boots, but might be expanded if monsters
      * get to use more armor abilities
@@ -2238,9 +2186,7 @@ struct obj *obj;
  *      -1 If the race/object combination is unacceptable.
  */
 int
-racial_exception(mon, obj)
-struct monst *mon;
-struct obj *obj;
+racial_exception(struct monst *mon, struct obj *obj)
 {
     const struct permonst *ptr = raceptr(mon);
 

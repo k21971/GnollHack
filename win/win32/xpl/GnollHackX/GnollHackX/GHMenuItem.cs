@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Text;
@@ -16,7 +16,7 @@ using System.Threading;
 
 namespace GnollHackX
 {
-    public sealed class GHMenuItem : IEquatable<GHMenuItem> //, INotifyPropertyChanged
+    public sealed class GHMenuItem : IEquatable<GHMenuItem>
     {
         public GHMenuItem(GHMenuInfo info, int noGlyph, GamePage gamePage, Int64 identifier, char accelerator, char groupAccelerator, char specialMark,
             int attr, int color, byte[] attrs, byte[] colors, int glyph, bool useUpperSide, bool useColorForSuffixes, bool useSpecialSymbols,
@@ -126,6 +126,7 @@ namespace GnollHackX
         public readonly ObjectDataItem ObjData = null;
         public readonly char HeadingGroupAccelerator;
         public readonly ulong Flags;
+        public int ItemStyle { get; set; }      /* add_extended_menu's info.style; for a spell row the Hotbar slot and the school and level, laid out as GHSpellMenuParser.MenuStyle* */
         public readonly UInt64 Oid;
         public readonly UInt64 Mid;
         public readonly GlyphImageSource GlyphImageSource = new GlyphImageSource();
@@ -135,6 +136,7 @@ namespace GnollHackX
         private int _selected = 0;
         private int _highlighted = 0;
         private int _count = 0;
+        private int _stashMarked = 0;
         private int _headingUnselectGroup = 0;
         private int _textRowCountsSet = 0;
         private int _mainTextRows = 1;
@@ -144,6 +146,8 @@ namespace GnollHackX
         public bool Selected { get { return Interlocked.CompareExchange(ref _selected, 0, 0) != 0; } set { Interlocked.Exchange(ref _selected, value ? 1 : 0); } }
         public bool Highlighted { get { return Interlocked.CompareExchange(ref _highlighted, 0, 0) != 0; } set { Interlocked.Exchange(ref _highlighted, value ? 1 : 0); } }
         public int Count { get { return Interlocked.CompareExchange(ref _count, 0, 0); } set { Interlocked.Exchange(ref _count, value); } }
+        /* Auto-stash the row's item; meaningful only while Selected in a menu with GHMenuStartFlags.StashToggles */
+        public bool IsStashMarked { get { return Interlocked.CompareExchange(ref _stashMarked, 0, 0) != 0; } set { Interlocked.Exchange(ref _stashMarked, value ? 1 : 0); } }
         public bool HeadingUnselectGroup { get { return Interlocked.CompareExchange(ref _headingUnselectGroup, 0, 0) != 0; } set { Interlocked.Exchange(ref _headingUnselectGroup, value ? 1 : 0); } }
         public bool TextRowCountsSet { get { return Interlocked.CompareExchange(ref _textRowCountsSet, 0, 0) != 0; } set { Interlocked.Exchange(ref _textRowCountsSet, value ? 1 : 0); } }
         public int MainTextRows { get { return Interlocked.CompareExchange(ref _mainTextRows, 0, 0); } set { Interlocked.Exchange(ref _mainTextRows, value); } }
@@ -167,6 +171,20 @@ namespace GnollHackX
         public bool HasMultiColors { get { return NHAttributes != null && NHColors != null && Text != null; } }
         public sbyte ObjArmorType { get { return ObjData?.ArmorType ?? -1; } }
         public sbyte ObjClassType { get { return ObjData?.ClassType ?? -1; } }
+        public bool IsLongTapOnly { get { return (Flags & (ulong)MenuFlags.MENU_FLAGS_LONG_TAP_ONLY) != 0; } }
+        public bool IsListOnly { get { return (Flags & (ulong)MenuFlags.MENU_FLAGS_LIST_ONLY) != 0; } }
+        /* The spell's hotbar slot 1..24 from MENU_FLAGS_HOTBAR_SLOT and ItemStyle's low bits; 0 when the row has none */
+        public int HotbarSlot { get { return GHSpellMenuParser.GetMenuStyleHotbarSlot(ItemStyle, (Flags & (ulong)MenuFlags.MENU_FLAGS_HOTBAR_SLOT) != 0); } }
+        /* The spell's school index into GHSpellMenuParser.SchoolNames from MENU_FLAGS_USE_SPELL_MENU_DATA; -1 when unknown */
+        public int SpellSchool { get { return GHSpellMenuParser.GetMenuStyleSchool(ItemStyle, (Flags & (ulong)MenuFlags.MENU_FLAGS_USE_SPELL_MENU_DATA) != 0); } }
+        /* The spell's level, -1 for a minor cantrip, from MENU_FLAGS_USE_SPELL_MENU_DATA; int.MinValue when unknown */
+        public int SpellLevel { get { return GHSpellMenuParser.GetMenuStyleLevel(ItemStyle, (Flags & (ulong)MenuFlags.MENU_FLAGS_USE_SPELL_MENU_DATA) != 0); } }
+        /* The row is a container whose contents are known, from MENU_FLAGS_CONTENTS_KNOWN */
+        public bool IsContentsKnown { get { return (Flags & (ulong)MenuFlags.MENU_FLAGS_CONTENTS_KNOWN) != 0; } }
+        /* The number of item stacks in the row's container from ItemStyle; 0 when empty or not known */
+        public int ContentsNumItems { get { return IsContentsKnown ? Math.Max(0, ItemStyle) : 0; } }
+        /* A tap, click, keyboard letter or the controller's A can select the row; a long tap needs only Identifier != 0 */
+        public bool IsTapSelectable { get { return Identifier != 0 && !IsLongTapOnly; } }
 
 
         /* Readonly text splits */
@@ -207,6 +225,8 @@ namespace GnollHackX
         public List<float> SuffixTextRowWidths { get { return Interlocked.CompareExchange(ref _suffixTextRowWidths, null, null); } set { Interlocked.Exchange(ref _suffixTextRowWidths, value); } }
         public List<float> Suffix2TextRowWidths { get { return Interlocked.CompareExchange(ref _suffix2TextRowWidths, null, null); } set { Interlocked.Exchange(ref _suffix2TextRowWidths, value); } }
 
+        private static readonly string[] EmptyStringArray = new string[1] { "" };
+
         private string[] _mainTextSplit;
         public string[] MainTextSplit
         {
@@ -214,7 +234,7 @@ namespace GnollHackX
             {
                 var textSplit = Interlocked.CompareExchange(ref _mainTextSplit, null, null);
                 if (textSplit == null)
-                    return new string[1] { "" };
+                    return EmptyStringArray;
                 else
                     return textSplit;
             }
@@ -230,7 +250,7 @@ namespace GnollHackX
             {
                 var textSplit = Interlocked.CompareExchange(ref _suffixTextSplit, null, null);
                 if (textSplit == null)
-                    return new string[1] { "" };
+                    return EmptyStringArray;
                 else
                     return textSplit;
             }
@@ -246,7 +266,7 @@ namespace GnollHackX
             {
                 var textSplit = Interlocked.CompareExchange(ref _suffix2TextSplit, null, null);
                 if (textSplit == null)
-                    return new string[1] { "" };
+                    return EmptyStringArray;
                 else
                     return textSplit;
             }
@@ -777,8 +797,8 @@ namespace GnollHackX
                 return (IsButtonStyle
                     || _menuInfo.Style == ghmenu_styles.GHMENU_STYLE_START_GAME_MENU 
                     || _menuInfo.Style == ghmenu_styles.GHMENU_STYLE_ACCEPT_PLAYER 
-                    || _menuInfo.Style == ghmenu_styles.GHMENU_STYLE_CHOOSE_DIFFICULTY) 
-                    && Identifier != 0;
+                    || _menuInfo.Style == ghmenu_styles.GHMENU_STYLE_CHOOSE_DIFFICULTY)
+                    && IsTapSelectable;
             }
         }
 

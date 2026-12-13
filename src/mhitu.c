@@ -8,37 +8,36 @@
 #include "hack.h"
 #include <math.h>
 
-STATIC_VAR NEARDATA struct obj *mon_currwep = (struct obj *) 0;
+static NEARDATA struct obj *mon_currwep = (struct obj *) 0;
 
-STATIC_DCL int FDECL(passiveum, (struct permonst *, struct monst *,
-                                 struct attack *));
-STATIC_DCL void FDECL(mayberem, (struct monst *, const char *,
-                                 struct obj *, const char *));
-STATIC_DCL boolean FDECL(diseasemu, (struct monst *));
-STATIC_DCL boolean FDECL(mummyrotmu, (struct monst*));
-STATIC_DCL int FDECL(hitmu, (struct monst *, struct attack *, struct obj*));
-STATIC_DCL int FDECL(gulpmu, (struct monst *, struct attack *));
-STATIC_DCL int FDECL(explmu, (struct monst *, struct attack *, BOOLEAN_P));
-STATIC_DCL void FDECL(missmu, (struct monst *, BOOLEAN_P, struct attack *));
-STATIC_DCL void FDECL(mswings, (struct monst *, struct obj *, int));
-STATIC_DCL void FDECL(wildmiss, (struct monst *, struct attack *, BOOLEAN_P));
-STATIC_DCL void FDECL(hitmsg, (struct monst *, struct attack *, int, BOOLEAN_P));
-STATIC_DCL boolean FDECL(u_slip_free_core, (struct monst*, struct attack*, BOOLEAN_P));
+static int passiveum(struct permonst *, struct monst *,
+                                 struct attack *);
+static void mayberem(struct monst *, const char *,
+                                 struct obj *, const char *);
+static boolean diseasemu(struct monst *);
+static boolean mummyrotmu(struct monst*);
+static int hitmu(struct monst *, struct attack *, struct obj*);
+static int gulpmu(struct monst *, struct attack *);
+static int explmu(struct monst *, struct attack *, boolean);
+static void missmu(struct monst *, boolean, struct attack *);
+static void mswings(struct monst *, struct obj *, int);
+static void wildmiss(struct monst *, struct attack *, boolean);
+static void hitmsg(struct monst *, struct attack *, int, boolean);
+static boolean u_slip_free_core(struct monst*, struct attack*, boolean);
 
 /* See comment in mhitm.c.  If we use this a lot it probably should be */
 /* changed to a parameter to mhitu. */
-STATIC_VAR int dieroll;
+static int dieroll;
 
-STATIC_OVL void
-hitmsg(mtmp, mattk, damage, display_hit_tile)
-struct monst *mtmp;
-struct attack *mattk;
-int damage;
-boolean display_hit_tile;
+static void
+hitmsg(struct monst *mtmp, struct attack *mattk, int damage, boolean display_hit_tile)
 {
     int compat;
     const char *pfmt = 0;
-    char *Monst_name = Monnam(mtmp);
+    char* monst_name_lc = mon_nam(mtmp);
+    char Monst_name[BUFSZ];
+    Strcpy(Monst_name, monst_name_lc);
+    *Monst_name = highc(*Monst_name);
     boolean use_mhis = FALSE;
     const char* Monst_his = mhis(mtmp);
 
@@ -76,8 +75,8 @@ boolean display_hit_tile;
                 pfmt = "%s touches you!";
                 break;
             case AT_TENT:
-                pfmt = "%s tentacles suck you!";
-                Monst_name = s_suffix(Monst_name);
+                pfmt = "%s suck you!";
+                Strcpy(Monst_name, Name_possessive2(monst_name_lc, "tentacles"));
                 break;
             case AT_TAIL:
                 use_mhis = TRUE;
@@ -133,8 +132,8 @@ boolean display_hit_tile;
                 pfmt = "%s lashes %s tail at you for %d damage!";
                 break;
             case AT_TENT:
-                pfmt = "%s tentacles suck you for %d damage!";
-                Monst_name = s_suffix(Monst_name);
+                pfmt = "%s suck you for %d damage!";
+                Strcpy(Monst_name, Name_possessive2(monst_name_lc, "tentacles"));
                 break;
             case AT_EXPL:
             case AT_BOOM:
@@ -165,11 +164,8 @@ boolean display_hit_tile;
 }
 
 /* monster missed you */
-STATIC_OVL void
-missmu(mtmp, nearmiss, mattk)
-struct monst *mtmp;
-boolean nearmiss;
-struct attack *mattk;
+static void
+missmu(struct monst *mtmp, boolean nearmiss, struct attack *mattk)
 {
     if (!canspotmon(mtmp))
         map_invisible(mtmp->mx, mtmp->my);
@@ -184,11 +180,8 @@ struct attack *mattk;
 }
 
 /* monster swings obj */
-STATIC_OVL void
-mswings(mtmp, otemp, strikeindex)
-struct monst *mtmp;
-struct obj *otemp;
-int strikeindex;
+static void
+mswings(struct monst *mtmp, struct obj *otemp, int strikeindex)
 {
     if (flags.verbose && !Blind && mon_visible(mtmp)) 
     {
@@ -201,15 +194,13 @@ int strikeindex;
 
 /* return how a poison attack was delivered */
 const char *
-mpoisons_subj(mtmp, mattk)
-struct monst *mtmp;
-struct attack *mattk;
+mpoisons_subj(struct monst *mtmp, struct attack *mattk)
 {
     if (mattk->aatyp == AT_WEAP) {
         struct obj *mwep = (mtmp == &youmonst) ? uwep : MON_WEP(mtmp);
         /* "Foo's attack was poisoned." is pretty lame, but at least
            it's better than "sting" when not a stinging attack... */
-        return (!mwep || !mwep->opoisoned) ? "attack" : "weapon";
+        return (!mwep || !is_obj_opoisoned(mwep)) ? "attack" : "weapon";
     } else {
         return (mattk->aatyp == AT_TUCH) ? "contact"
                   : (mattk->aatyp == AT_GAZE) ? "gaze"
@@ -220,7 +211,7 @@ struct attack *mattk;
 #if 0
 /* called when your intrinsic speed is taken away */
 void
-u_slow_down()
+u_slow_down(void)
 {
     /* OBSOLETE, now shade really slows */
     HFast = 0L;
@@ -233,11 +224,8 @@ u_slow_down()
 #endif
 
 /* monster attacked your displaced image */
-STATIC_OVL void
-wildmiss(mtmp, mattk, range_differs)
-struct monst *mtmp;
-struct attack *mattk;
-boolean range_differs;
+static void
+wildmiss(struct monst *mtmp, struct attack *mattk, boolean range_differs)
 {
     int compat;
     const char *Monst_name; /* Monnam(mtmp) */
@@ -320,11 +308,12 @@ boolean range_differs;
                    Monst_name);
 }
 
+/*
+ * Parameters:
+ *   mdat: if mtmp is polymorphed, mdat != mtmp->data
+ */
 void
-expels(mtmp, mdat, message)
-struct monst *mtmp;
-struct permonst *mdat; /* if mtmp is polymorphed, mdat != mtmp->data */
-boolean message;
+expels(struct monst *mtmp, struct permonst *mdat, boolean message)
 {
     if (message) {
         if (is_animal(mdat)) {
@@ -364,10 +353,7 @@ boolean message;
 
 /* select a monster's next attack, possibly substituting for its usual one */
 struct attack *
-getmattk(magr, mdef, indx, prev_result, alt_attk_buf)
-struct monst *magr, *mdef;
-int indx, prev_result[];
-struct attack *alt_attk_buf;
+getmattk(struct monst *magr, struct monst *mdef, int indx, int prev_result[], struct attack *alt_attk_buf)
 {
     struct permonst *mptr = magr->data;
     struct attack *attk = &mptr->mattk[indx];
@@ -466,8 +452,7 @@ struct attack *alt_attk_buf;
  *              take care of it...
  */
 int
-mattacku(mtmp)
-register struct monst *mtmp;
+mattacku(struct monst *mtmp)
 {
     struct attack *mattk, alt_attk;
     int i, j = 0, tmp, sum[NATTK];
@@ -486,10 +471,32 @@ register struct monst *mtmp;
     /* Are further physical attack attempts useless? */
     debugprint("mattacku 1: mnum=%d, ranged=%d, range2=%d, foundyou=%d, mux=%d, muy=%d, ux=%d, uy=%d", mtmp->mnum, ranged, range2, foundyou, (int)mtmp->mux, (int)mtmp->muy, (int)u.ux, (int)u.uy);
 
+    /* The monster's belief about the hero's position may be stale if the
+       hero was relocated since set_apparxy() ran, e.g. by an earlier attack
+       in the same move. When nothing hides the hero, set_apparxy() resolves
+       to the true position, so refresh it instead of attacking thin air. */
+    if (!foundyou && !m_cannotsenseu(mtmp) && !Displaced && !Underwater)
+    {
+        set_apparxy(mtmp);
+        range2 = !monnear(mtmp, mtmp->mux, mtmp->muy);
+        foundyou = (mtmp->mux == u.ux && mtmp->muy == u.uy);
+        debugprint("mattacku refresh: mnum=%d, range2=%d, foundyou=%d, mux=%d, muy=%d", mtmp->mnum, range2, foundyou, (int)mtmp->mux, (int)mtmp->muy);
+    }
+
     if (!ranged)
         nomul(0);
     if (DEADMONSTER(mtmp) || (Underwater && !is_swimmer(mtmp->data)))
         return 0;
+
+    if (M_AP_TYPE(mtmp) != M_AP_NOTHING && youseeit && distmin(u.ux, u.uy, mtmp->mx, mtmp->my) <= 1)
+    {
+        seemimic(mtmp);
+        if (!Can_detect_mimic(mtmp))
+        {
+            play_sfx_sound(SFX_STUMBLE_ON_MIMIC);
+            pline_ex(ATR_NONE, CLR_MSG_WARNING, "Wait!  That's %s!", a_monnam(mtmp));
+        }
+    }
 
     /* If swallowed, can only be affected by u.ustuck */
     if (u.uswallow) {
@@ -551,7 +558,10 @@ register struct monst *mtmp;
                    when it's in water and hero is over land */
                 || (mtmp->data->mlet == S_EEL
                     && is_pool(mtmp->mx, mtmp->my)
-                    && !is_pool(u.ux, u.uy))) {
+                    && !is_pool(u.ux, u.uy))
+                /* a trapped monster cannot leave its trap */
+                || is_mon_mtrapped(mtmp))
+            {
                 /* couldn't find any spot for hero; this used to
                    kill off attacker, but now we just give a "miss"
                    message and keep both mtmp and hero at their
@@ -578,14 +588,22 @@ register struct monst *mtmp;
             teleds(cc.x, cc.y, TRUE, FALSE); /* move hero */
             set_apparxy(mtmp);
             newsym(u.ux, u.uy);
+            /* a monster hidden on its own square is in plain view on one
+               with nothing to hide under */
+            if (is_mon_mundetected(mtmp)
+                && ((hides_under(mtmp->data) && !OBJ_AT(mtmp->mx, mtmp->my))
+                    || (mtmp->data->mlet == S_EEL && !is_pool(mtmp->mx, mtmp->my))))
+            {
+                set_mon_mundetected(mtmp, 0);
+                newsym(mtmp->mx, mtmp->my);
+            }
 
             if (youmonst.data->mlet != S_PIERCER)
                 return 0; /* lurkers don't attack */
 
             obj = which_armor(mtmp, WORN_HELMET);
             if (obj && is_hard_helmet(obj)) {
-                Your("blow glances off %s %s.", s_suffix(mon_nam(mtmp)),
-                     helm_simple_name(obj));
+                Your("blow glances off %s.", mon_nam_possessive_ex(mtmp, helm_simple_name(obj), "worn by"));
             } else {
                 if (3 + find_mac(mtmp) <= rnd(20)) {
                     pline("%s is hit by a falling piercer (you)!",
@@ -702,17 +720,17 @@ register struct monst *mtmp;
     tmp += mtmp->mhitinc;
     if (multi < 0 || Sleeping || Paralyzed_or_immobile)
         tmp += 4;
-    if ((Invis && !has_see_invisible(mtmp)) || is_blinded(mtmp))
+    if ((Invis && !can_mon_see_invisible(mtmp)) || is_blinded(mtmp))
         tmp -= 2;
-    if (mtmp->mtrapped)
+    if (is_mon_mtrapped(mtmp))
         tmp -= 2;
     if (tmp <= 0)
         tmp = 1;
 
     /* make eels visible the moment they hit/miss us */
-    if (mdat->mlet == S_EEL && mtmp->mundetected && cansee(mtmp->mx, mtmp->my))
+    if (mdat->mlet == S_EEL && is_mon_mundetected(mtmp) && cansee(mtmp->mx, mtmp->my))
     {
-        mtmp->mundetected = 0;
+        set_mon_mundetected(mtmp, 0);
         newsym(mtmp->mx, mtmp->my);
     }
 
@@ -745,7 +763,8 @@ register struct monst *mtmp;
     unsigned int bite_butt_count = 0;
 
     boolean first_attack = TRUE;
-    boolean orig_mpeaceful = mtmp->mpeaceful;
+    boolean orig_mpeaceful = is_mon_mpeaceful(mtmp);
+    xchar orig_ux = u.ux, orig_uy = u.uy;
 
     for (i = 0; i < NATTK; i++) 
     {
@@ -753,7 +772,7 @@ register struct monst *mtmp;
         sum[i] = 0;
         mon_currwep = (struct obj *)0;
          
-        if (!orig_mpeaceful && mtmp->mpeaceful && !Conflict && !is_crazed(mtmp)) /* The monster has become peaceful in the middle of attacks, so it stops attacking */
+        if (!orig_mpeaceful && is_mon_mpeaceful(mtmp) && !Conflict && !is_crazed(mtmp)) /* The monster has become peaceful in the middle of attacks, so it stops attacking */
             break;
 
         mattk = getmattk(mtmp, &youmonst, i, sum, &alt_attk);
@@ -812,7 +831,7 @@ register struct monst *mtmp;
         case AT_HUGS: /* automatic if prev two attacks succeed */
             /* Note: if displaced, prev attacks never succeeded */
             if ((!range2 && ((!hug_requires_two_previous_attacks(mtmp->data) && tmp > (j = rnd(20 + i))) || (hug_requires_two_previous_attacks(mtmp->data) && i >= 2 && sum[i - 1] && sum[i - 2])))
-                || mtmp == u.ustuck)
+                || (mtmp == u.ustuck && !range2))
             {
                 if (first_attack)
                 {
@@ -1017,7 +1036,10 @@ register struct monst *mtmp;
                                 if (flags.verbose && !Blind && mon_visible(mtmp) && strikeindex > 0)
                                 {
                                     /* To be consistent with mswings */
-                                    pline("%s %s %s!", s_suffix(Monnam(mtmp)), aobjnam(mon_currwep, "strike"), strikeindex == 1 ? "a second time" : strikeindex == 2 ? "a third time" : "once more");
+                                    pline("%s %s %s!",
+                                        Monnam_possessive_ex(mtmp, cxname(mon_currwep), "wielded by"),
+                                        otense(mon_currwep, "strike"),
+                                        strikeindex == 1 ? "a second time" : strikeindex == 2 ? "a third time" : "once more");
                                 }
                             }
 
@@ -1324,7 +1346,7 @@ register struct monst *mtmp;
                         else if (!is_silenced(mtmp) && canseemon(mtmp))
                         {
                             if (!rn2(2))
-                                pline_ex(ATR_NONE, CLR_MSG_WARNING, "Fumes raise out of %s nostrils!", s_suffix(mon_nam(mtmp)));
+                                pline_ex(ATR_NONE, CLR_MSG_WARNING, "Fumes raise out of %s!", mon_nam_possessive(mtmp, "nostrils"));
                             else
                                 pline_ex(ATR_NONE, CLR_MSG_WARNING, "%s bellows menacingly.", Monnam(mtmp));
                         }
@@ -1354,14 +1376,15 @@ register struct monst *mtmp;
             return 1; /* attacker dead */
         if (sum[i] == 3)
             break; /* attacker teleported, no more attacks */
+        if (!u.uswallow && (u.ux != orig_ux || u.uy != orig_uy))
+            break; /* hero relocated (e.g. AD_TLPT), remaining attacks target the old square */
         /* sum[i] == 0: unsuccessful attack */
     }
     return 0;
 }
 
-STATIC_OVL boolean
-diseasemu(mtmp)
-struct monst *mtmp;
+static boolean
+diseasemu(struct monst *mtmp)
 {
     if (Sick_resistance) {
         You_feel("a slight illness.");
@@ -1377,9 +1400,8 @@ struct monst *mtmp;
     }
 }
 
-STATIC_OVL boolean
-mummyrotmu(mtmp)
-struct monst* mtmp;
+static boolean
+mummyrotmu(struct monst *mtmp)
 {
     if (Sick_resistance) {
         You_feel("a slight illness.");
@@ -1395,8 +1417,7 @@ struct monst* mtmp;
 }
 
 boolean
-check_stuck_and_slip(mtmp)
-struct monst* mtmp;
+check_stuck_and_slip(struct monst *mtmp)
 {
     if (!mtmp)
         return FALSE;
@@ -1409,18 +1430,13 @@ struct monst* mtmp;
 
 /* check whether slippery clothing protects from hug or wrap attack */
 boolean
-u_slip_free(mtmp, mattk)
-struct monst* mtmp;
-struct attack* mattk;
+u_slip_free(struct monst *mtmp, struct attack *mattk)
 {
     return u_slip_free_core(mtmp, mattk, FALSE);
 }
 
-STATIC_OVL boolean
-u_slip_free_core(mtmp, mattk, stuck)
-struct monst *mtmp;
-struct attack *mattk;
-boolean stuck;
+static boolean
+u_slip_free_core(struct monst *mtmp, struct attack *mattk, boolean stuck)
 {
     struct obj *obj = (uarmc ? uarmc : (uarmo ? uarmo : uarm));
 
@@ -1431,21 +1447,21 @@ boolean stuck;
 
     /* if your cloak/armor is greased, monster slips off; this
        protection might fail (33% chance) when the armor is cursed */
-    if (obj && (obj->greased || (objects[obj->otyp].oc_flags5 & O5_PERMANENTLY_GREASED) != 0 || obj->otyp == OILSKIN_CLOAK)
-        && (!obj->cursed || rn2(3))) {
+    if (obj && (is_obj_greased(obj) || (objects[obj->otyp].oc_flags5 & O5_PERMANENTLY_GREASED) != 0 || obj->otyp == OILSKIN_CLOAK)
+        && (!is_obj_cursed(obj) || rn2(3))) {
         pline("%s %s your %s %s!", Monnam(mtmp),
               (mattk->adtyp == AD_WRAP) ? "slips off of"
                                         : (stuck ? "tries to stick to you, but fails to attach onto" : "grabs you, but cannot hold onto"),
-              obj->greased ? "greased" : "slippery",
+              is_obj_greased(obj) ? "greased" : "slippery",
               /* avoid "slippery slippery cloak"
                  for undiscovered oilskin cloak */
-              (obj->greased || objects[obj->otyp].oc_name_known)
+              (is_obj_greased(obj) || objects[obj->otyp].oc_name_known)
                   ? xname(obj)
                   : cloak_simple_name(obj));
 
-        if (obj->greased && !rn2(2)) {
+        if (is_obj_greased(obj) && !rn2(2)) {
             pline_The("grease wears off.");
-            obj->greased = 0;
+            set_obj_greased(obj, 0);
             update_inventory();
         }
         return TRUE;
@@ -1454,10 +1470,7 @@ boolean stuck;
 }
 
 boolean
-check_ability_resistance_success(mtmp, ability, adjustment_to_roll)
-struct monst* mtmp;
-int ability;
-int adjustment_to_roll;
+check_ability_resistance_success(struct monst *mtmp, int ability, int adjustment_to_roll)
 {
     if (!mtmp)
         return FALSE;
@@ -1536,9 +1549,7 @@ int adjustment_to_roll;
 
 
 boolean
-check_magic_cancellation_success(mtmp, adjustment_to_roll)
-struct monst* mtmp;
-int adjustment_to_roll;
+check_magic_cancellation_success(struct monst *mtmp, int adjustment_to_roll)
 {
     boolean success = (rn2(100) < magic_negation_percentage(((mtmp == &youmonst) ? u.umc : magic_negation(mtmp)) + adjustment_to_roll));
     return success;
@@ -1546,8 +1557,7 @@ int adjustment_to_roll;
 
 /* armor that sufficiently covers the body might be able to block magic */
 int
-magic_negation(mon)
-struct monst *mon;
+magic_negation(struct monst *mon)
 {
     if (!mon)
         return 0;
@@ -1679,8 +1689,7 @@ struct monst *mon;
 
 
 int
-magic_negation_percentage(mclevel)
-int mclevel;
+magic_negation_percentage(int mclevel)
 {
     if (mclevel <= 0)
         return 0;
@@ -1760,11 +1769,8 @@ int mclevel;
  *        3 if the monster lives but teleported/paralyzed, so it can't keep
  *             attacking you
  */
-STATIC_OVL int
-hitmu(mtmp, mattk, omonwep)
-register struct monst *mtmp;
-register struct attack *mattk;
-register struct obj* omonwep;
+static int
+hitmu(struct monst *mtmp, struct attack *mattk, struct obj *omonwep)
 {
     struct permonst *mdat = mtmp->data;
     int uncancelled, ptmp;
@@ -1785,14 +1791,14 @@ register struct obj* omonwep;
     /*  If the monster is undetected & hits you, you should know where
      *  the attack came from.
      */
-    if (mtmp->mundetected && (hides_under(mdat) || mdat->mlet == S_EEL)) {
-        mtmp->mundetected = 0;
+    if (is_mon_mundetected(mtmp) && (hides_under(mdat) || mdat->mlet == S_EEL)) {
+        set_mon_mundetected(mtmp, 0);
         if (!(Blind ? (Blind_telepat || Unblind_telepat) : Unblind_telepat)) {
             struct obj *obj;
             const char *what;
 
             if ((obj = level.objects[mtmp->mx][mtmp->my]) != 0) {
-                if (Blind && !obj->dknown)
+                if (Blind && !is_obj_dknown(obj))
                     what = something;
                 else if (is_pool(mtmp->mx, mtmp->my) && !Underwater)
                     what = "the water";
@@ -2065,9 +2071,9 @@ register struct obj* omonwep;
                     /* Shattering is done below, here just the message */
                     objectshatters = TRUE;
                     if (omonwep->quan == 1)
-                        pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s shatters from the blow!", s_suffix(Monnam(mtmp)), xname(omonwep));
+                        pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s shatters from the blow!", Monnam_possessive_ex(mtmp, xname(omonwep), "wielded by"));
                     else
-                        pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "One of %s %s shatters from the blow!", s_suffix(mon_nam(mtmp)), xname(omonwep));
+                        pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "One of %s shatters from the blow!", mon_nam_possessive_ex(mtmp, xname(omonwep), "wielded by"));
                 }
 
 
@@ -2283,8 +2289,7 @@ register struct obj* omonwep;
         {
             play_sfx_sound(SFX_MONSTER_IS_POISONED);
             display_u_being_hit(HIT_POISONED, damagedealt, 0UL);
-            Sprintf(buf, "%s %s", s_suffix(Monnam(mtmp)),
-                    mpoisons_subj(mtmp, mattk));
+            Strcpy(buf, Monnam_possessive(mtmp, mpoisons_subj(mtmp, mattk)));
 
             poisoned(buf, ptmp, mon_monster_name(mtmp), mtmp->m_lev <= 8 ? 0 : 10, FALSE, mtmp->m_lev <= 2 ? 1 : mtmp->m_lev <= 5 ? 2 : 3, mtmp);
         }
@@ -2362,7 +2367,7 @@ register struct obj* omonwep;
         {
             play_sfx_sound(SFX_SHARPNESS_SLICE);
             display_u_being_hit(HIT_CRITICAL, damagedealt, 0UL);
-            pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s strike slices a part of you off!", s_suffix(Monnam(mtmp)));
+            pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s slices a part of you off!", Monnam_possessive(mtmp, "strike"));
         } else if (damagedealt > 0)
             display_u_being_hit(HIT_GENERAL, damagedealt, 0UL);
         break;
@@ -2446,7 +2451,7 @@ register struct obj* omonwep;
         {
             play_monster_unhappy_sound(mtmp, MONSTER_UNHAPPY_SOUND_HOWL_IN_ANGER);
             if (!Deaf)
-                You_hear("%s hissing!", s_suffix(mon_nam(mtmp)));
+                You_hear("%s!", mon_nam_possessive(mtmp, "hissing"));
  do_stone:
             if (!Stoned && !Stone_resistance
                 && !(poly_when_stoned(youmonst.data)
@@ -3271,6 +3276,35 @@ register struct obj* omonwep;
     //Add special enchantments
     if (mattk->aatyp == AT_WEAP && omonwep) 
     {
+        if (is_obj_opoisoned(omonwep) && is_poisonable(omonwep))
+        {
+            boolean unpoisonmsg = FALSE;
+            if (randomize_obj_unpoison(omonwep))
+            {
+                /* remove poison now in case obj ends up in a bones file */
+                set_obj_opoisoned(omonwep, FALSE);
+                /* defer "obj is no longer poisoned" until after hit message */
+                unpoisonmsg = mon_visible(mtmp) && cansee(mtmp->mx, mtmp->my); /* Can see the monster and the weapon */
+            }
+            char saved_oname[BUFSZ];
+            Strcpy(saved_oname, cxname(omonwep));
+
+            char onmbuf[BUFSZ], knmbuf[BUFSZ];
+            Strcpy(onmbuf, xname(omonwep));
+            Strcpy(knmbuf, killer_xname(omonwep));
+            poisoned(onmbuf, A_STR, knmbuf,
+                /* if damage triggered life-saving,
+                   poison is limited to attrib loss */
+                0, FALSE, 2, mtmp);
+
+            if (unpoisonmsg)
+            {
+                play_sfx_sound_at_location(SFX_WEAPON_NO_LONGER_POISONED, mtmp->mx, mtmp->my);
+                pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s %s no longer poisoned.", Monnam_possessive_ex(mtmp, saved_oname, "wielded by"),
+                    vtense(saved_oname, "are"));
+            }
+        }
+
         if (omonwep->elemental_enchantment > 0)
         {
             char onmbuf[BUFSZ], knmbuf[BUFSZ];
@@ -3337,7 +3371,7 @@ register struct obj* omonwep;
  * to see if an engulfing attack should immediately take affect, like
  * a passive attack. TRUE if engulfing blindness occurred */
 boolean
-gulp_blnd_check()
+gulp_blnd_check(void)
 {
     struct attack *mattk;
 
@@ -3352,10 +3386,8 @@ gulp_blnd_check()
 }
 
 /* monster swallows you, or damage if u.uswallow */
-STATIC_OVL int
-gulpmu(mtmp, mattk)
-struct monst *mtmp;
-struct attack *mattk;
+static int
+gulpmu(struct monst *mtmp, struct attack *mattk)
 {
     struct trap *t = t_at(u.ux, u.uy);
     double damage = 0;
@@ -3384,8 +3416,10 @@ struct attack *mattk;
         if (Punished)
             unplacebc(); /* ball&chain go away */
         remove_monster(omx, omy);
-        mtmp->mtrapped = 0; /* no longer on old trap */
+        set_mon_mtrapped(mtmp, 0); /* no longer on old trap */
         place_monster(mtmp, u.ux, u.uy);
+        if (mtmp->wormno)
+            worm_move(mtmp);
         u.ustuck = mtmp;
         newsym(mtmp->mx, mtmp->my);
         if (is_animal(mtmp->data) && u.usteed) {
@@ -3633,11 +3667,8 @@ struct attack *mattk;
 }
 
 /* monster explodes in your face */
-STATIC_OVL int
-explmu(mtmp, mattk, ufound)
-struct monst *mtmp;
-struct attack *mattk;
-boolean ufound;
+static int
+explmu(struct monst *mtmp, struct attack *mattk, boolean ufound)
 {
     if (!mtmp || !mattk)
         return 0;
@@ -3835,9 +3866,7 @@ boolean ufound;
 
 /* monster gazes at you */
 int
-gazemu(mtmp, mattk)
-struct monst *mtmp;
-struct attack *mattk;
+gazemu(struct monst *mtmp, struct attack *mattk)
 {
     if (!mtmp || !mattk)
         return 0;
@@ -3857,7 +3886,7 @@ struct attack *mattk;
     if (distu(mtmp->mx, mtmp->my) > range * range)
         return 0; /* Out of range */
 
-    if ((mattk->aflags & ATTKFLAG_MUST_SEE_TARGET) && !(m_canseeu(mtmp) && m_cansee(mtmp, u.ux, u.uy)))
+    if ((mattk->aflags & ATTKFLAGS_MUST_SEE_TARGET) && !(m_canseeu(mtmp) && m_cansee(mtmp, u.ux, u.uy)))
         return 0;
 
     /* assumes that hero has to see monster's gaze in order to be
@@ -3890,13 +3919,12 @@ struct attack *mattk;
             if (useeit)
             {
                 play_sfx_sound(SFX_GENERAL_REFLECTS);
-                (void)ureflects("%s gaze is reflected by your %s.",
-                    s_suffix(Monnam(mtmp)));
+                (void)ureflects("%s is reflected by your %s.", Monnam_possessive(mtmp, "gaze"));
 
             }
             if (mon_reflects(
                 mtmp, !useeit ? (char*)0
-                : "The gaze is reflected away by %s %s!"))
+                : "The gaze is reflected away by %s!"))
             {
                 play_sfx_sound_at_location(SFX_GENERAL_REFLECTS, mtmp->mx, mtmp->my);
                 break;
@@ -3923,7 +3951,7 @@ struct attack *mattk;
         }
         if (canseemon(mtmp) && couldsee(mtmp->mx, mtmp->my)
             && !Stone_resistance) {
-            You_ex(ATR_NONE, CLR_MSG_WARNING, "meet %s gaze.", s_suffix(mon_nam(mtmp)));
+            You_ex(ATR_NONE, CLR_MSG_WARNING, "meet %s.", mon_nam_possessive(mtmp, "gaze"));
             stop_occupation();
             if (poly_when_stoned(youmonst.data) && polymon(PM_STONE_GOLEM))
                 break;
@@ -3946,7 +3974,7 @@ struct attack *mattk;
 
                 mtmp->mspec_used = mtmp->mspec_used + (conf + rn2(6));
                 if (!Confusion)
-                    pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s gaze confuses you!", s_suffix(Monnam(mtmp)));
+                    pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "%s confuses you!", Monnam_possessive(mtmp, "gaze"));
                 else
                     You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are getting more and more confused.");
                 if (!Confusion)
@@ -4007,7 +4035,7 @@ struct attack *mattk;
                     blnd += d((int)mattk->damn, (int)mattk->damd);
                 blnd += mattk->damp;
 
-                You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are blinded by %s radiance!", s_suffix(mon_nam(mtmp)));
+                You_ex(ATR_NONE, CLR_MSG_NEGATIVE, "are blinded by %s!", mon_nam_possessive(mtmp, "radiance"));
                 if (!Blind)
                     play_sfx_sound(SFX_ACQUIRE_BLINDNESS);
                 make_blinded(1 + (int64_t) blnd, FALSE);
@@ -4121,8 +4149,8 @@ struct attack *mattk;
                 already = (mtmp->mfrozen != 0); /* can't happen... */
             } else {
                 fall_asleep(-rnd(10), TRUE);
-                pline("%s gaze makes you very sleepy...",
-                      s_suffix(Monnam(mtmp)));
+                pline("%s makes you very sleepy...",
+                      Monnam_possessive(mtmp, "gaze"));
             }
         }
         break;
@@ -4159,20 +4187,13 @@ struct attack *mattk;
 
 /* mtmp hits you for n points damage */
 void
-mdamageu(mtmp, n, verbose)
-struct monst* mtmp;
-double n;
-boolean verbose;
+mdamageu(struct monst *mtmp, double n, boolean verbose)
 {
     mdamageu_with_hit_tile(mtmp, n, verbose, HIT_GENERAL);
 }
     
 void
-mdamageu_with_hit_tile(mtmp, n, verbose, hit_tile)
-struct monst *mtmp;
-double n;
-boolean verbose;
-enum hit_tile_types hit_tile;
+mdamageu_with_hit_tile(struct monst *mtmp, double n, boolean verbose, enum hit_tile_types hit_tile)
 {
     int hp_before = Upolyd ? u.mh : u.uhp;
     deduct_player_hp(n);
@@ -4194,14 +4215,16 @@ enum hit_tile_types hit_tile;
 
 }
 
+/*
+ * Parameters:
+ *   mattk: non-Null: current attack; Null: general capability
+ */
 /* returns 0 if seduction impossible,
  *         1 if fine,
  *         2 if wrong gender for nymph
  */
 int
-could_seduce(magr, mdef, mattk)
-struct monst *magr, *mdef;
-struct attack *mattk; /* non-Null: current attack; Null: general capability */
+could_seduce(struct monst *magr, struct monst *mdef, struct attack *mattk)
 {
     struct permonst *pagr;
     boolean agrinvis, defperc;
@@ -4220,10 +4243,10 @@ struct attack *mattk; /* non-Null: current attack; Null: general capability */
         genagr = gender(magr);
     }
     if (mdef == &youmonst) {
-        defperc = (See_invisible != 0);
+        defperc = (Can_see_invisible != 0);
         gendef = poly_gender();
     } else {
-        defperc = has_see_invisible(mdef);
+        defperc = can_mon_see_invisible(mdef);
         gendef = gender(mdef);
     }
 
@@ -4247,11 +4270,10 @@ struct attack *mattk; /* non-Null: current attack; Null: general capability */
 
 /* returns 1 if monster teleported (or hero leaves monster's vicinity) */
 int
-doseduce(mon)
-struct monst *mon;
+doseduce(struct monst *mon)
 {
     struct obj *ring, *nring;
-    boolean fem = mon->female; // (mon->data == &mons[PM_SUCCUBUS]); /* otherwise incubus */
+    boolean fem = is_mon_female(mon); // (mon->data == &mons[PM_SUCCUBUS]); /* otherwise incubus */
     boolean seewho, naked; /* True iff no armor */
     int attr_tot, tried_gloves = 0;
     char qbuf[QBUFSZ], Who[QBUFSZ];
@@ -4515,6 +4537,7 @@ struct monst *mon;
         case 3:
             pline("That was a very educational experience.");
             pluslvl(FALSE);
+            (void) u_grow_up((struct monst *) 0);
             exercise(A_WIS, TRUE);
             break;
         case 4:
@@ -4570,12 +4593,12 @@ struct monst *mon;
     return 1;
 }
 
-STATIC_OVL void
-mayberem(mon, seducer, obj, str)
-struct monst *mon;
-const char *seducer; /* only used for alternate message */
-struct obj *obj;
-const char *str;
+/*
+ * Parameters:
+ *   seducer: only used for alternate message
+ */
+static void
+mayberem(struct monst *mon, const char *seducer, struct obj *obj, const char *str)
 {
     char qbuf[QBUFSZ];
 
@@ -4623,11 +4646,8 @@ const char *str;
  *  to know whether hero reverted in order to decide whether passive
  *  damage applies.
  */
-STATIC_OVL int
-passiveum(olduasmon, mtmp, mattk)
-struct permonst *olduasmon;
-struct monst *mtmp;
-struct attack *mattk;
+static int
+passiveum(struct permonst *olduasmon, struct monst *mtmp, struct attack *mattk)
 {
     if (!mtmp)
         return 0;
@@ -4766,7 +4786,7 @@ struct attack *mattk;
                 if (!rn2(20))
                     paralyse_duration = 24;
                 if (!is_blinded(mtmp) && haseyes(mtmp->data) && rn2(3)
-                    && (has_see_invisible(mtmp) || !Invis))
+                    && (can_mon_see_invisible(mtmp) || !Invis))
                 {
                     if (Blind)
                         pline_ex(ATR_NONE, CLR_MSG_WARNING, "As a blind %s, you cannot defend yourself.",
@@ -4774,7 +4794,7 @@ struct attack *mattk;
                     else
                     {
                         update_u_action_core(action_before, 1, NEWSYM_FLAGS_KEEP_OLD_EFFECT_MISSILE_ZAP_GLYPHS | NEWSYM_FLAGS_KEEP_OLD_FLAGS);
-                        if (mon_reflects(mtmp, "Your gaze is reflected by %s %s."))
+                        if (mon_reflects(mtmp, "Your gaze is reflected by %s."))
                         {
                             play_sfx_sound_at_location(SFX_GENERAL_REFLECTS, mtmp->mx, mtmp->my);
                             return 1;
@@ -4837,6 +4857,7 @@ struct attack *mattk;
                     pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is mildly warm.", Monnam(mtmp));
                 golemeffects(mtmp, AD_FIRE, damage);
                 damage = 0;
+                mburn_away_slime(mtmp, canseemon(mtmp));
                 break;
             }
             hit_tile = HIT_ON_FIRE;
@@ -4845,6 +4866,7 @@ struct attack *mattk;
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is engulfed in your flames!", Monnam(mtmp));
             else
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s is suddenly very hot!", Monnam(mtmp));
+            mburn_away_slime(mtmp, canseemon(mtmp));
             break;
         case AD_ELEC:
             if (is_mon_immune_to_elec(mtmp)) 
@@ -4894,7 +4916,7 @@ assess_dmg:
 }
 
 struct monst *
-cloneu()
+cloneu(void)
 {
     struct monst *mon;
     int mndx = monsndx(youmonst.data);
@@ -4906,11 +4928,11 @@ cloneu()
     mon = makemon(youmonst.data, u.ux, u.uy, MM_NO_MONSTER_INVENTORY | MM_EDOG | MM_SET_ORIGIN_COORDINATES);
     if (!mon)
         return NULL;
-    mon->mcloned = 1;
+    set_mon_mcloned(mon, 1);
     mon = christen_monst(mon, plname);
-    mon->u_know_mname = TRUE;
+    set_mon_u_know_mname(mon, TRUE);
     initedog(mon, TRUE);
-    mon->m_lev = (uchar)youmonst.data->mlevel;
+    mon->m_lev = youmonst.data->mlevel;
     //mon might need mbasehpmax stat
     mon->mbasehpmax = u.basemhmax;
     mon->mbasehpdrain = u.basemhdrain;
@@ -4922,29 +4944,26 @@ cloneu()
 }
 
 void
-update_m_facing(mtmp, mdx, update_symbol)
-struct monst* mtmp;
-int mdx;
-boolean update_symbol;
+update_m_facing(struct monst *mtmp, int mdx, boolean update_symbol)
 {
     /* Update facing */
     if (mdx != 0)
     {
-        boolean mtmp_facing_before = mtmp->facing_right;
+        boolean mtmp_facing_before = is_mon_facing_right(mtmp);
         //boolean u_facing_before = u.facing_right;
 
         if (mdx < 0)
         {
-            mtmp->facing_right = FALSE;
+            set_mon_facing_right(mtmp, FALSE);
             //u.facing_right = TRUE;
         }
         else if (mdx > 0)
         {
-            mtmp->facing_right = TRUE;
+            set_mon_facing_right(mtmp, TRUE);
             // u.facing_right = FALSE;
         }
 
-        if (update_symbol && mtmp_facing_before != mtmp->facing_right)
+        if (update_symbol && mtmp_facing_before != is_mon_facing_right(mtmp))
             newsym(mtmp->mx, mtmp->my);
         //if (u_facing_before != u.facing_right)
         //    newsym(u.ux, u.uy);
@@ -4953,9 +4972,7 @@ boolean update_symbol;
 }
 
 int
-get_pm_attack_index(ptr, attk)
-struct permonst* ptr;
-struct attack* attk;
+get_pm_attack_index(struct permonst *ptr, struct attack *attk)
 {
     for (int i = 0; i < NATTK; i++)
     {
@@ -4967,8 +4984,7 @@ struct attack* attk;
 }
 
 enum hit_tile_types
-get_hit_tile_by_adtyp(adtyp)
-int adtyp;
+get_hit_tile_by_adtyp(int adtyp)
 {
     enum hit_tile_types hit_tile = HIT_GENERAL;
     switch (adtyp)
@@ -5027,9 +5043,7 @@ int adtyp;
 }
 
 boolean
-should_display_m_action_tile(mtmp, action)
-struct monst* mtmp;
-enum action_tile_types action;
+should_display_m_action_tile(struct monst *mtmp, enum action_tile_types action)
 {
     if (!mtmp)
         return FALSE;
@@ -5046,7 +5060,7 @@ enum action_tile_types action;
 }
 
 void
-reset_mhitu(VOID_ARGS)
+reset_mhitu(void)
 {
     mon_currwep = 0;
 }

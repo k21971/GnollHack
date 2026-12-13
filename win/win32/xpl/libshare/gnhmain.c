@@ -5,15 +5,13 @@
 #include "hack.h"
 #include "libproc.h"
 #include "dlb.h"
-extern void NDECL(gnh_umask);
+extern void gnh_umask(void);
 
-STATIC_DCL void FDECL(process_command_line_arguments, (int, char **));
-STATIC_DCL void NDECL(notify_gui_pregame);
+static void process_command_line_arguments(int, char **);
+static void notify_gui_pregame(void);
 
-STATIC_OVL char*
-make_lockname(filename, lockname)
-const char *filename;
-char *lockname;
+static char*
+make_lockname(const char *filename, char *lockname)
 {
 #  ifdef NO_FILE_LINKS
     Strcpy(lockname, LOCKDIR);
@@ -26,9 +24,8 @@ char *lockname;
     return lockname;
 }
 
-STATIC_OVL void
-remove_lock_file(filename)
-const char* filename;
+static void
+remove_lock_file(const char *filename)
 {
     char locknambuf[BUFSZ];
     const char *lockname;
@@ -38,9 +35,7 @@ const char* filename;
 }
 
 int
-GnollHackMain(argc, argv)
-int argc;
-char** argv;
+GnollHackMain(int argc, char **argv)
 {
     FILE* fp;
     uchar resuming = FALSE; /* assume new game */
@@ -139,24 +134,28 @@ char** argv;
     return (0);
 }
 
-STATIC_OVL void
-notify_gui_pregame(VOID_ARGS)
+static void
+notify_gui_pregame(void)
 {
     issue_simple_gui_command(wizard ? GUI_CMD_ENABLE_WIZARD_MODE : GUI_CMD_DISABLE_WIZARD_MODE); /* Notification may be needed if loaded a wizard mode saved game */
     issue_simple_gui_command(CasualMode ? GUI_CMD_ENABLE_CASUAL_MODE : GUI_CMD_DISABLE_CASUAL_MODE); /* Notification may be needed if loaded a casual mode saved game */
     issue_simple_gui_command(TournamentMode ? GUI_CMD_ENABLE_TOURNAMENT_MODE : GUI_CMD_DISABLE_TOURNAMENT_MODE); /* Notification may be needed if loaded a tournament mode saved game */
     issue_boolean_gui_command(GUI_CMD_TOGGLE_CHARACTER_CLICK_ACTION, flags.self_click_action); /* Notification is needed */
-    issue_boolean_gui_command(GUI_CMD_TOGGLE_METRIC_SYSTEM, flags.metric_system); /* Notification is needed */
+    issue_boolean_gui_command(GUI_CMD_TOGGLE_METRIC_SYSTEM, iflags.metric_system); /* Since this is an iflag, notification is really not needed but good to make sure that things align and for debug purposes */
     issue_boolean_gui_command(GUI_CMD_TOGGLE_AUTODIG, flags.autodig); /* Notification is needed */
     issue_boolean_gui_command(GUI_CMD_TOGGLE_IGNORE_STOPPING, flags.ignore_stopping); /* Notification is needed */
     issue_boolean_gui_command(GUI_CMD_TOGGLE_DICE_AS_RANGES, iflags.show_dice_as_ranges); /* Since this is an iflag, notification is really not needed but good to make sure that things align and for debug purposes */
     issue_boolean_gui_command(GUI_CMD_TOGGLE_GETPOS_ARROWS, iflags.getpos_arrows); /* Since this is an iflag, notification is really not needed but good to make sure that things align and for debug purposes */
+    issue_boolean_gui_command(GUI_CMD_TOGGLE_GETPOS_LOOK_ARROWS, iflags.getpos_look_arrows); /* Since this is an iflag, notification is really not needed but good to make sure that things align and for debug purposes */
     issue_boolean_gui_command(GUI_CMD_TOGGLE_WORN_SHOWS_EQUIPMENT, iflags.worn_shows_equipment); /* Since this is an iflag, notification is really not needed but good to make sure that things align and for debug purposes */
     issue_boolean_gui_command(GUI_CMD_TOGGLE_NO_PET, flags.pets_not_gifted); /* Notification is needed */
     issue_gui_command(GUI_CMD_REPORT_MOUSE_COMMAND, (int)flags.right_click_command, 0, (const char*)0); /* Notification is needed */
     issue_gui_command(GUI_CMD_REPORT_MOUSE_COMMAND, (int)flags.middle_click_command, 1, (const char*)0); /* Notification is needed */
+    issue_gui_command(GUI_CMD_REPORT_ROLE_CLICK_COMMAND, get_role_right_click_command(), get_role_middle_click_command(), (const char*)0); /* The controller's By Role */
+    issue_gui_command(GUI_CMD_REPORT_HERE_WINDOW_SIZE, iflags.wc2_here_window_size, iflags.wc2_herewindow ? 1 : 0, (const char*)0);
     /* No notification is needed for iflags.engrave_quicktext or engrave_quickstyle, as it is in iflags */
-    
+    /* No notification is needed for iflags.show_damage_formula, as it is in iflags */
+
     if (context.quick_cast_spell_set)
     {
         const char* spellnam = spl_book[context.quick_cast_spell_no].sp_id > STRANGE_OBJECT ? OBJ_NAME(objects[spl_book[context.quick_cast_spell_no].sp_id]) : "";
@@ -178,15 +177,13 @@ notify_gui_pregame(VOID_ARGS)
 }
 
 boolean 
-authorize_wizard_mode(VOID_ARGS)
+authorize_wizard_mode(void)
 {
     return TRUE;
 }
 
-STATIC_OVL void 
-process_command_line_arguments(argc, argv)
-int argc;
-char *argv[];
+static void 
+process_command_line_arguments(int argc, char *argv[])
 {
     int i;
 
@@ -288,8 +285,8 @@ char *argv[];
 }
 
 #if 0
-STATIC_OVL boolean
-whoami()
+static boolean
+whoami(void)
 {
     /*
      * Who am i? Algorithm: 1. Use name as specified in NETHACKOPTIONS
@@ -313,7 +310,7 @@ whoami()
 
 #ifdef PORT_HELP
 void
-port_help()
+port_help(void)
 {
     /*
      * Display unix-specific help.   Just show contents of the helpfile

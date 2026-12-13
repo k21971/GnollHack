@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -15,7 +15,7 @@
     <MtouchEnableSGenConc>true</MtouchEnableSGenConc>
     <MtouchHttpClientHandler>NSUrlSessionHandler</MtouchHttpClientHandler>
     <ProvisioningType>manual</ProvisioningType>
-    <DefineConstants>$(DefineConstants);UNITY_IPHONE</DefineConstants>
+    <DefineConstants>$(DefineConstants);FMOD_GNH_IOS</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|iPhoneSimulator' ">
     <DebugSymbols>true</DebugSymbols>
@@ -99,7 +99,7 @@
     <BundleResource Include="gnh\nhdat" />
     <BundleResource Include="gnh\perm" />
     <BundleResource Include="gnh\record" />
-    <BundleResource Include="gnh\recover" />
+    <!-- No recover utility on iOS: the sandbox cannot start a separate executable; saves are recovered in-game (SELF_RECOVER) -->
     <BundleResource Include="gnh\symbols" />
     <BundleResource Include="gnh\sysconf" />
     <BundleResource Include="gnh\xcredits" />

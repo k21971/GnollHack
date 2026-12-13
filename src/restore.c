@@ -15,41 +15,43 @@ extern int dotrow; /* shared with save */
 #endif
 
 #ifdef ZEROCOMP
-STATIC_DCL void NDECL(zerocomp_minit);
-STATIC_DCL void FDECL(zerocomp_mread, (int, genericptr_t, size_t));
-STATIC_DCL int NDECL(zerocomp_mgetc);
+static void zerocomp_minit(void);
+static void zerocomp_mread(int, genericptr_t, size_t);
+static int zerocomp_mgetc(void);
 #endif
 
-STATIC_DCL void NDECL(def_minit);
-STATIC_DCL void FDECL(def_mread, (int, genericptr_t, size_t));
+static void def_minit(void);
+static void def_mread(int, genericptr_t, size_t);
 
-STATIC_DCL int FDECL(check_save_file_tracking, (int64_t));
-STATIC_DCL void NDECL(find_lev_obj);
-STATIC_DCL void NDECL(find_memory_obj);
-STATIC_DCL void FDECL(restlevchn, (int));
-STATIC_DCL void FDECL(restdamage, (int, BOOLEAN_P));
-STATIC_DCL void FDECL(restobj, (int, struct obj *));
-STATIC_DCL struct obj *FDECL(restobjchn, (int, BOOLEAN_P, BOOLEAN_P));
-STATIC_DCL void FDECL(restmon, (int, struct monst *));
-STATIC_DCL struct monst *FDECL(restmonchn, (int, BOOLEAN_P));
-STATIC_DCL struct fruit *FDECL(loadfruitchn, (int));
-STATIC_DCL void FDECL(freefruitchn, (struct fruit *));
-STATIC_DCL void FDECL(ghostfruit, (struct obj *));
-STATIC_DCL boolean FDECL(restgamestate, (int, unsigned int *, unsigned int *));
-STATIC_DCL void FDECL(restlevelstate, (unsigned int, unsigned int));
-STATIC_DCL int FDECL(restlevelfile, (int, XCHAR_P));
-STATIC_DCL void FDECL(restore_msghistory, (int));
-STATIC_DCL void FDECL(reset_oattached_mids, (BOOLEAN_P));
-STATIC_DCL void FDECL(rest_levl, (int, BOOLEAN_P));
-STATIC_DCL void FDECL(restore_gamelog, (int));
-STATIC_DCL void FDECL(post_restore_to_forum, (struct u_realtime));
+static int check_save_file_tracking(int64_t);
+static void find_lev_obj(void);
+static void find_memory_obj(void);
+static void restlevchn(int);
+static void restdamage(int, boolean);
+static void restobj(int, struct obj *);
+static struct obj *restobjchn(int, boolean, boolean);
+static void restmon(int, struct monst *);
+static struct monst *restmonchn(int, boolean);
+static struct fruit *loadfruitchn(int);
+static void freefruitchn(struct fruit *);
+static void ghostfruit(struct obj *);
+static boolean restgamestate(int, unsigned int *, unsigned int *);
+static void debugprint_missing_level_monster(const char *, unsigned int, uint64_t);
+static void restlevelstate(unsigned int, unsigned int, uint64_t);
+static int restlevelfile(int, xchar);
+static void restore_msghistory(int);
+static void reset_oattached_mids(boolean);
+static void rest_levl(int, boolean);
+static void restore_gamelog(int);
+static void post_restore_to_forum(struct u_realtime);
+static void end_load_missing_levels(int, int, boolean);
 
-STATIC_VAR struct restore_procs {
+static struct restore_procs {
     const char *name;
     int mread_flags;
-    void NDECL((*restore_minit));
-    void FDECL((*restore_mread), (int, genericptr_t, size_t));
-    void FDECL((*restore_bclose), (int));
+    void (*restore_minit)(void);
+    void (*restore_mread)(int, genericptr_t, size_t);
+    void (*restore_bclose)(int);
 } restoreprocs = {
 #if !defined(ZEROCOMP) || (defined(COMPRESS) || defined(ZLIB_COMP))
     "externalcomp", 0, def_minit, def_mread, def_bclose,
@@ -57,6 +59,9 @@ STATIC_VAR struct restore_procs {
     "zerocomp", 0, zerocomp_minit, zerocomp_mread, zerocomp_bclose,
 #endif
 };
+
+static int rest_ledger = 0; /* save file record being read; 0 = current level and game state */
+static boolean rest_restored[MAXLINFO]; /* ledgers dorestore0 has read from the save file */
 
 /*
  * Save a mapping of IDs from ghost levels to the current level.  This
@@ -71,14 +76,14 @@ struct bucket {
     } map[N_PER_BUCKET];
 };
 
-STATIC_DCL void NDECL(clear_id_mapping);
-STATIC_DCL void FDECL(add_id_mapping, (unsigned, unsigned));
+static void clear_id_mapping(void);
+static void add_id_mapping(unsigned, unsigned);
 
-STATIC_VAR int n_ids_mapped = 0;
-STATIC_VAR struct bucket *id_map = 0;
+static int n_ids_mapped = 0;
+static struct bucket *id_map = 0;
 
 #ifdef AMII_GRAPHICS
-void FDECL(amii_setpens, (int)); /* use colors from save file */
+void amii_setpens(int); /* use colors from save file */
 extern int amii_numcolors;
 #endif
 
@@ -86,18 +91,19 @@ extern int amii_numcolors;
 
 boolean restoring = FALSE;
 boolean reseting = FALSE;
+int restoring_savefile_fd = -1;
 
-STATIC_VAR NEARDATA struct fruit *oldfruit;
-STATIC_VAR NEARDATA int64_t omoves;
+static NEARDATA struct fruit *oldfruit;
+static NEARDATA int64_t omoves;
 
 #define Is_IceBox(o) ((o)->otyp == ICE_BOX ? TRUE : FALSE)
 
 /* Recalculate level.objects[x][y], since this info was not saved. */
-STATIC_OVL void
-find_lev_obj()
+static void
+find_lev_obj(void)
 {
-    register struct obj *fobjtmp = (struct obj *) 0;
-    register struct obj *otmp;
+    struct obj *fobjtmp = (struct obj *) 0;
+    struct obj *otmp;
     int x, y;
 
     for (x = 0; x < COLNO; x++)
@@ -124,11 +130,11 @@ find_lev_obj()
     }
 }
 
-STATIC_OVL void
-find_memory_obj()
+static void
+find_memory_obj(void)
 {
-    register struct obj* memoryobjstmp = (struct obj*)0;
-    register struct obj* otmp;
+    struct obj* memoryobjstmp = (struct obj*)0;
+    struct obj* otmp;
     int x, y;
 
     for (x = 0; x < COLNO; x++)
@@ -161,10 +167,9 @@ find_memory_obj()
  * infamous "HUP" cheat) get used up here.
  */
 void
-inven_inuse(quietly)
-boolean quietly;
+inven_inuse(boolean quietly)
 {
-    register struct obj *otmp, *otmp2;
+    struct obj *otmp, *otmp2;
 
     for (otmp = invent; otmp; otmp = otmp2) 
     {
@@ -172,7 +177,7 @@ boolean quietly;
         otmp->item_flags &= ~ITEM_FLAGS_LAVA_EFFECTS_SKIP;
         if (Is_proper_container(otmp))
             unmark_unpaid_container_contents(otmp);
-        if (otmp->in_use)
+        if (is_obj_in_use(otmp))
         {
             if (otmp->otyp == AMULET_OF_YENDOR
                 || otmp->otyp == CANDELABRUM_OF_INVOCATION
@@ -185,12 +190,13 @@ boolean quietly;
                     ))
                 )
             {
-                otmp->in_use = 0; /* Likely memory corruption; prevent destruction of any critical items */
+                set_obj_in_use(otmp, 0); /* Likely memory corruption; prevent destruction of any critical items */
                 char dbuf[BUFSZ * 2];
                 Sprintf(dbuf, "A mysterious force prevents finishing off %s...", the(xname(otmp)));
                 if (!quietly)
                     impossible("%s", dbuf);
-                issue_debuglog_priority(0, dbuf);
+                else
+                    issue_debuglog_priority(0, dbuf);
             }
             else
             {
@@ -203,9 +209,8 @@ boolean quietly;
     }
 }
 
-STATIC_OVL void
-restlevchn(fd)
-register int fd;
+static void
+restlevchn(int fd)
 {
     int cnt;
     s_level *tmplev, *x;
@@ -230,10 +235,8 @@ register int fd;
     }
 }
 
-STATIC_OVL void
-restdamage(fd, ghostly)
-int fd;
-boolean ghostly;
+static void
+restdamage(int fd, boolean ghostly)
 {
     int counter;
     struct damage *tmp_dam;
@@ -276,10 +279,8 @@ boolean ghostly;
 }
 
 /* restore one object */
-STATIC_OVL void
-restobj(fd, otmp)
-int fd;
-struct obj *otmp;
+static void
+restobj(int fd, struct obj *otmp)
 {
     size_t buflen;
     //debugprint("restobj");
@@ -337,13 +338,11 @@ struct obj *otmp;
     }
 }
 
-STATIC_OVL struct obj *
-restobjchn(fd, ghostly, frozen)
-register int fd;
-boolean ghostly, frozen;
+static struct obj *
+restobjchn(int fd, boolean ghostly, boolean frozen)
 {
-    register struct obj *otmp, *otmp2 = 0;
-    register struct obj *first = (struct obj *) 0;
+    struct obj *otmp, *otmp2 = 0;
+    struct obj *first = (struct obj *) 0;
     size_t buflen;
     //debugprint("restobjchn");
 
@@ -410,8 +409,8 @@ boolean ghostly, frozen;
                 otmp->owt = weight(otmp);
             }
         }
-        if (otmp->bypass)
-            otmp->bypass = 0;
+        if (is_obj_bypass(otmp))
+            set_obj_bypass(otmp, 0);
         if (!ghostly) {
             /* fix the pointers */
             if (otmp->o_id == context.victual.o_id)
@@ -432,10 +431,8 @@ boolean ghostly, frozen;
 }
 
 /* restore one monster */
-STATIC_OVL void
-restmon(fd, mtmp)
-int fd;
-struct monst *mtmp;
+static void
+restmon(int fd, struct monst *mtmp)
 {
     size_t buflen;
     //debugprint("restmon");
@@ -523,13 +520,11 @@ struct monst *mtmp;
     mtmp->data = &mons[mtmp->mnum];
 }
 
-STATIC_OVL struct monst *
-restmonchn(fd, ghostly)
-register int fd;
-boolean ghostly;
+static struct monst *
+restmonchn(int fd, boolean ghostly)
 {
-    register struct monst *mtmp, *mtmp2 = 0;
-    register struct monst *first = (struct monst *) 0;
+    struct monst *mtmp, *mtmp2 = 0;
+    struct monst *first = (struct monst *) 0;
     size_t buflen;
     //debugprint("restmonchn");
 
@@ -581,13 +576,13 @@ boolean ghostly;
             }
         }
 
-        if (mtmp->isshk)
+        if (is_mon_isshk(mtmp))
             restshk(mtmp, ghostly);
-        if (mtmp->ispriest)
+        if (is_mon_ispriest(mtmp))
             restpriest(mtmp, ghostly);
-        if (mtmp->issmith)
+        if (is_mon_issmith(mtmp))
             restsmith(mtmp, ghostly);
-        if (mtmp->isnpc)
+        if (is_mon_isnpc(mtmp))
             restnpc(mtmp, ghostly);
 
         if (!ghostly) {
@@ -603,11 +598,10 @@ boolean ghostly;
     return first;
 }
 
-STATIC_OVL struct fruit *
-loadfruitchn(fd)
-int fd;
+static struct fruit *
+loadfruitchn(int fd)
 {
-    register struct fruit *flist, *fnext;
+    struct fruit *flist, *fnext;
     //debugprint("loadfruitchn");
 
     flist = 0;
@@ -620,11 +614,10 @@ int fd;
     return flist;
 }
 
-STATIC_OVL void
-freefruitchn(flist)
-register struct fruit *flist;
+static void
+freefruitchn(struct fruit *flist)
 {
-    register struct fruit *fnext;
+    struct fruit *fnext;
 
     while (flist) 
     {
@@ -634,11 +627,10 @@ register struct fruit *flist;
     }
 }
 
-STATIC_OVL void
-ghostfruit(otmp)
-register struct obj *otmp;
+static void
+ghostfruit(struct obj *otmp)
 {
-    register struct fruit *oldf;
+    struct fruit *oldf;
 
     for (oldf = oldfruit; oldf; oldf = oldf->nextf)
         if (oldf->fid == otmp->special_quality)
@@ -661,11 +653,9 @@ register struct obj *otmp;
 #endif
 
 
-STATIC_OVL
+static
 boolean
-restgamestate(fd, stuckid, steedid)
-register int fd;
-unsigned int *stuckid, *steedid;
+restgamestate(int fd, unsigned int *stuckid, unsigned int *steedid)
 {
     struct flag newgameflags;
 #ifdef SYSFLAGS
@@ -870,14 +860,49 @@ unsigned int *stuckid, *steedid;
     return TRUE;
 }
 
+/* debugprint the restore context of a monster the game state refers to by id
+   but which is not on the restored level */
+static void
+debugprint_missing_level_monster(const char *role, unsigned int m_id, uint64_t num_recoveries)
+{
+    struct monst *mtmp;
+    struct trap *ttmp = (struct trap *) 0;
+    int nmon = 0, ntame = 0;
+    int typ = -1;
+
+    for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
+    {
+        nmon++;
+        if (is_tame(mtmp))
+            ntame++;
+    }
+    for (mtmp = migrating_mons; mtmp; mtmp = mtmp->nmon)
+    {
+        if (mtmp->m_id == m_id)
+            break;
+    }
+    if (isok(u.ux, u.uy))
+    {
+        typ = (int) levl[u.ux][u.uy].typ;
+        ttmp = t_at(u.ux, u.uy);
+    }
+
+    /* levmoves above mmoves means the level was written later than the game state */
+    debugprint("restlevelstate: %s id=%u missing, recoveries=%llu, uz=%d/%d, u=<%d,%d>, moves=%lld, mmoves=%lld, levmoves=%lld",
+               role, m_id, (unsigned long long) num_recoveries, (int) u.uz.dnum, (int) u.uz.dlevel,
+               (int) u.ux, (int) u.uy, (long long) moves, (long long) monstermoves, (long long) omoves);
+    debugprint("restlevelstate: fmon=%d, tame=%d, migrating=%d (to %d/%d), typ=%d, trap=%d",
+               nmon, ntame, mtmp ? 1 : 0, mtmp ? (int) mtmp->mux : -1, mtmp ? (int) mtmp->muy : -1,
+               typ, ttmp ? (int) ttmp->ttyp : -1);
+}
+
 /* update game state pointers to those valid for the current level (so we
  * don't dereference a wild u.ustuck when saving the game state, for instance)
  */
-STATIC_OVL void
-restlevelstate(stuckid, steedid)
-unsigned int stuckid, steedid;
+static void
+restlevelstate(unsigned int stuckid, unsigned int steedid, uint64_t num_recoveries)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
 
     if (stuckid) {
         for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
@@ -885,6 +910,7 @@ unsigned int stuckid, steedid;
                 break;
         if (!mtmp)
         {
+            debugprint_missing_level_monster("ustuck", stuckid, num_recoveries);
             program_state.panic_handling = 3; /* Safe to do a full game reset and ok to replace the save file with backup */
             panic("Cannot find the monster ustuck: stuckid=%u", stuckid);
             return;
@@ -897,6 +923,7 @@ unsigned int stuckid, steedid;
                 break;
         if (!mtmp)
         {
+            debugprint_missing_level_monster("usteed", steedid, num_recoveries);
             program_state.panic_handling = 3; /* Safe to do a full game reset and ok to replace the save file with backup */
             panic("Cannot find the monster usteed: steedid=%u", steedid);
             return;
@@ -906,11 +933,13 @@ unsigned int stuckid, steedid;
     }
 }
 
+/*
+ * Parameters:
+ *   fd: fd used in MFLOPPY only
+ */
 /*ARGSUSED*/
-STATIC_OVL int
-restlevelfile(fd, ltmp)
-int fd; /* fd used in MFLOPPY only */
-xchar ltmp;
+static int
+restlevelfile(int fd, xchar ltmp)
 {
     int nfd;
     char whynot[BUFSZ];
@@ -967,21 +996,21 @@ xchar ltmp;
 }
 
 int
-dorestore(fd, is_backup)
-register int fd;
-boolean is_backup;
+dorestore(int fd, boolean is_backup)
 {
     int loadres = dorestore0(fd);
     if (!loadres && !is_backup)
     {
-        if (!restore_backup_savefile(TRUE))
+        const char *fallback_desc = "";
+
+        if (!restore_fallback_savefile(&fallback_desc))
         {
-            pline("Restoring save file failed.  Replaced save file with back-up save file.");
+            pline("Restoring save file failed.  Replaced save file with %s.", fallback_desc);
             mark_synch(); /* flush output */
             fd = open_and_validate_saved_game(FALSE, (boolean*)0);
             if (fd >= 0)
             {
-                pline("Restoring back-up save file...");
+                pline("Restoring %s...", fallback_desc);
                 mark_synch(); /* flush output */
                 loadres = dorestore0(fd);
             }
@@ -1000,11 +1029,107 @@ boolean is_backup;
     return 0;
 }
 
-int
-dorestore0(fd)
-register int fd;
+static void
+show_load_message(const char *title, const char *msg)
 {
-    unsigned int stuckid = 0, steedid = 0; /* not a register */
+    struct special_view_info info = { 0 };
+
+    if (!msg || !open_special_view || !iflags.window_inited || iflags.debug_fuzzer)
+        return;
+    info.viewtype = SPECIAL_VIEW_MESSAGE;
+    info.title = title;
+    info.text = msg;
+    (void) open_special_view(info);
+}
+
+/* Ends a load that did not start the game. Does not return. */
+static void
+end_load_to_main_screen(void)
+{
+    (void) delete_tmp_backup_savefile();
+    restoreprocs.mread_flags = 0;
+    restoring = FALSE;
+    nh_compress(fqname(SAVEF, SAVEPREFIX, 1));
+    nh_bail(EXIT_SUCCESS, (char *) 0, TRUE); /* clearlocks(), then the main screen */
+}
+
+/* Ends a load whose save file lacks flagged levels, after offering the earlier save file and the backup. Does not return. */
+static void
+end_load_missing_levels(int fd, int n_missing, boolean was_corrupted)
+{
+    struct special_view_info info = { 0 };
+    char txtbuf[BUFSZ * 2 + SAVESIZE];
+    char probbuf[BUFSZ];
+    const char *msg = (const char *) 0;
+    const char *outcome = "backup declined";
+
+    (void) nhclose(fd); /* before the save file may be replaced */
+    Sprintf(probbuf, "is missing %d dungeon level%s", n_missing, plur(n_missing));
+    if (was_corrupted)
+    {
+        msg = "The save file is missing dungeon levels and cannot be loaded.";
+        outcome = "save file corrupted";
+    }
+    else if (ask_restore_prerecovery_savefile(probbuf, TRUE))
+    {
+        if (restore_prerecovery_savefile())
+        {
+            msg = "Restoring the earlier save file failed.";
+            outcome = "earlier save restore failed";
+        }
+        else
+            outcome = "earlier save restored";
+    }
+    else if (!check_has_backup_savefile())
+    {
+        msg = "The save file is missing dungeon levels and cannot be loaded, and there is no backup save file.";
+        outcome = "no backup";
+    }
+    else if (backup_savefile_matches_savefile())
+    {
+        msg = "The save file is missing dungeon levels and cannot be loaded. "
+              "Its backup save file is identical and cannot be used to restore the saved game.";
+        outcome = "backup identical";
+    }
+    else
+    {
+        int res;
+
+        info.viewtype = SPECIAL_VIEW_GUI_YN_CONFIRMATION_DEFAULT_Y;
+        info.title = "Missing Dungeon Levels";
+        Sprintf(txtbuf,
+                "Save file \"%s\" is missing %d dungeon level%s and cannot be loaded. "
+                "Do you want to replace it with its backup save file and return to the main screen?",
+                SAVEF, n_missing, plur(n_missing));
+        info.text = txtbuf;
+        res = open_special_view(info);
+        Sprintf(txtbuf, "end_load_missing_levels: replace with backup answered %c",
+                (res > ' ' && res < 127) ? res : '?');
+        issue_breadcrumb(txtbuf);
+        if (res == 'y')
+        {
+            if (restore_backup_savefile(TRUE))
+            {
+                msg = "Replacing the save file with its backup failed.";
+                outcome = "backup restore failed";
+            }
+            else
+                outcome = "backup restored";
+        }
+    }
+    show_load_message("Save File Not Loaded", msg);
+    Sprintf(txtbuf, "end_load_missing_levels: %s", outcome);
+    issue_breadcrumb(txtbuf);
+    debugprint("end_load_missing_levels: %d missing, %s", n_missing, outcome);
+    silent_nonfatal_error("dorestore0: flagged levels are not in the save file");
+    issue_breadcrumb("end_load_missing_levels: save file not loaded");
+    end_load_to_main_screen();
+}
+
+int
+dorestore0(int fd)
+{
+    unsigned int stuckid = 0, steedid = 0;
     xchar ltmp;
     int rtmp;
     struct obj *otmp;
@@ -1015,6 +1140,9 @@ register int fd;
     issue_breadcrumb("Start dorestore0");
 
     restoring = TRUE;
+    restoring_savefile_fd = fd;
+    rest_ledger = 0;
+    (void) memset((genericptr_t) rest_restored, 0, sizeof rest_restored);
     boolean readok = get_plname_from_file(fd, plname, sizeof(plname));
     if (!readok)
     {
@@ -1024,6 +1152,7 @@ register int fd;
         return 0;
     }
     get_save_game_stats_from_file(fd, &game_stats);
+    debugprint("dorestore0: recoveries=%llu", (unsigned long long) game_stats.num_recoveries);
     getlev(fd, 0, (xchar) 0, FALSE);
     if (!restgamestate(fd, &stuckid, &steedid)) 
     {
@@ -1034,26 +1163,14 @@ register int fd;
         restoring = FALSE;
         return 0;
     }
-    if (!check_save_file_tracking(game_stats.time_stamp)) /* Needs to be here so wizard and other modes have been set */
-    {
-        savelev(-1, 0, FREE_SAVE); /* discard current level */
-        (void)nhclose(fd);
-        restoring = FALSE;
-        const char* fq_save = fqname(SAVEF, SAVEPREFIX, 1);
-        nh_compress(fq_save);
-        nh_bail(EXIT_SUCCESS, "Aborting loading the save file due to save file tracking...", TRUE);
-        return 0;
-    }
-    restlevelstate(stuckid, steedid);
+    restlevelstate(stuckid, steedid, game_stats.num_recoveries);
 
     struct u_realtime restored_realtime = urealtime;
-#ifdef INSURANCE
-    savestateinlock();
-#endif
     debugprint("dorestore0A (fd=%d, ltmp=%d)", fd, (int)ledger_no(&u.uz));
     rtmp = restlevelfile(fd, ledger_no(&u.uz));
     if (rtmp < 2)
         return rtmp; /* dorestore called recursively */
+    rest_restored[ledger_no(&u.uz)] = TRUE;
 
     /* these pointers won't be valid while we're processing the
      * other levels, but they'll be reset again by restlevelstate()
@@ -1091,6 +1208,7 @@ register int fd;
         mread(fd, (genericptr_t) &ltmp, sizeof ltmp);
         if (restoreprocs.mread_flags == -1)
             break;
+        rest_ledger = (int) ltmp;
         restoreprocs.mread_flags = 2; /* return despite error */
         getlev(fd, 0, ltmp, FALSE);
         if (restoreprocs.mread_flags == -2)
@@ -1110,18 +1228,50 @@ register int fd;
         rtmp = restlevelfile(fd, ltmp);
         if (rtmp < 2)
             return rtmp; /* dorestore called recursively */
+        if (ltmp > 0) // && ltmp < MAXLINFO)  //ltmp is xchar so generally cannot be higher than 127
+            rest_restored[ltmp] = TRUE;
         if (restoreprocs.mread_flags == -2)
             break;
     }
     if (restoreprocs.mread_flags == -2)
     {
         was_corrupted = TRUE;
+        if (ask_restore_prerecovery_savefile("is corrupted", TRUE))
+        {
+            (void) nhclose(fd);
+            if (restore_prerecovery_savefile())
+                show_load_message("Save File Not Loaded", "Restoring the earlier save file failed.");
+            issue_breadcrumb("dorestore0: corrupted save file, earlier save file restored");
+            end_load_to_main_screen();
+            /*NOTREACHED*/
+        }
         if (query_about_corrupted_savefile())
         {
             (void)nhclose(fd);
             (void)delete_savefile();
             restoring = FALSE;
             return 0;
+        }
+    }
+    {
+        int lev, n_missing = 0;
+        char missbuf[BUFSZ] = "";
+
+        for (lev = 1; lev <= (int) maxledgerno() && lev < MAXLINFO; lev++)
+        {
+            if (!(level_info[lev].flags & LFILE_EXISTS) || rest_restored[lev])
+                continue;
+            if (strlen(missbuf) < sizeof missbuf - 8)
+                Sprintf(eos(missbuf), " %d", lev);
+            n_missing++;
+        }
+        if (n_missing > 0)
+        {
+            debugprint("dorestore0: flagged but not in save:%s; current %d, max %d, corrupted %d, recoveries %llu",
+                       missbuf, (int) ledger_no(&u.uz), (int) maxledgerno(), (int) was_corrupted,
+                       (unsigned long long) game_stats.num_recoveries);
+            end_load_missing_levels(fd, n_missing, was_corrupted);
+            /*NOTREACHED*/
         }
     }
     restoreprocs.mread_flags = 0;
@@ -1151,7 +1301,22 @@ register int fd;
      */
     reset_restpref();
 
-    restlevelstate(stuckid, steedid);
+    /* Uses up the save's server tracking record, so it comes after every level file exists */
+    if (!check_save_file_tracking(game_stats.time_stamp)) /* Needs to be here so wizard and other modes have been set */
+    {
+        savelev(-1, 0, FREE_SAVE); /* discard current level */
+        restoring = FALSE;
+        const char* fq_save = fqname(SAVEF, SAVEPREFIX, 1);
+        nh_compress(fq_save);
+        nh_bail(EXIT_SUCCESS, "Aborting loading the save file due to save file tracking...", TRUE);
+        return 0;
+    }
+    restlevelstate(stuckid, steedid, game_stats.num_recoveries);
+#ifdef INSURANCE
+    /* Only once every level file exists, and before the save file is deleted below:
+       recover_savefile() rebuilds the save from this and whichever level files exist */
+    savestateinlock(0);
+#endif
     program_state.something_worth_saving = 1; /* useful data now exists */
 
     if (!wizard && !discover && !CasualMode)
@@ -1168,6 +1333,8 @@ register int fd;
         if (otmp->owornmask)
             setwornquietly(otmp, otmp->owornmask);
 
+    /* docrt() below draws the restored state */
+    hallucination_drawn = Hallucination;
     update_all_character_properties((struct obj*)0, FALSE);
 
     /* in_use processing must be after:
@@ -1182,6 +1349,7 @@ register int fd;
     /* Set up the vision internals, after levl[] data is loaded
        but before docrt(). */
     reglyph_darkroom();
+    object_identity_check("restore");
     run_timers(); /* expire all timers that have gone off while away */
 
     vision_reset();
@@ -1200,17 +1368,17 @@ register int fd;
         (void)move_tmp_backup_savefile_to_actual_backup_savefile(); /* Restore was successful, update backup savefile */
     else
         (void)delete_tmp_backup_savefile();
+    (void) delete_prerecovery_savefile();
 
     post_restore_to_forum(restored_realtime);
     issue_breadcrumb("Finish dorestore0");
     return 1;
 }
 
-STATIC_OVL int
-check_save_file_tracking(time_stamp)
-int64_t time_stamp;
+static int
+check_save_file_tracking(int64_t time_stamp)
 {
-    if (wizard || discover || CasualMode || iflags.save_file_secure)
+    if (wizard || discover || CasualMode || flags.non_scoring || iflags.save_file_secure)
         return 1;
 
     if (!iflags.save_file_tracking_supported)
@@ -1274,9 +1442,8 @@ int64_t time_stamp;
     return 1;
 }
 
-STATIC_OVL void
-post_restore_to_forum(restored_realtime)
-struct u_realtime restored_realtime;
+static void
+post_restore_to_forum(struct u_realtime restored_realtime)
 {
     char dgnlvlbuf[BUFSZ * 2];
     print_current_dgnlvl(dgnlvlbuf);
@@ -1284,9 +1451,7 @@ struct u_realtime restored_realtime;
 }
 
 void
-restcemetery(fd, cemeteryaddr)
-int fd;
-struct cemetery **cemeteryaddr;
+restcemetery(int fd, struct cemetery **cemeteryaddr)
 {
     struct cemetery *bonesinfo, **bonesaddr;
     int flag;
@@ -1307,10 +1472,8 @@ struct cemetery **cemeteryaddr;
 }
 
 /*ARGSUSED*/
-STATIC_OVL void
-rest_levl(fd, rlecomp)
-int fd;
-boolean rlecomp;
+static void
+rest_levl(int fd, boolean rlecomp)
 {
 #ifdef RLECOMP
     short i, j;
@@ -1346,8 +1509,7 @@ boolean rlecomp;
 }
 
 void
-trickery(reason)
-char *reason;
+trickery(char *reason)
 {
     pline("Strange, this map is not as I remember it.");
     pline("Somebody is trying some trickery here...");
@@ -1357,13 +1519,10 @@ char *reason;
 }
 
 void
-getlev(fd, pid, lev, ghostly)
-int fd, pid;
-xchar lev;
-boolean ghostly;
+getlev(int fd, int pid, xchar lev, boolean ghostly)
 {
-    register struct trap *trap;
-    register struct monst *mtmp;
+    struct trap *trap;
+    struct monst *mtmp;
     int64_t elapsed;
     branch *br;
     int hpid;
@@ -1406,7 +1565,15 @@ boolean ghostly;
         if (wizard)
             pline1(trickbuf);
         nhclose(fd);
+#ifdef GNH_MOBILE
+        set_panic_handling(3, TRUE);
+        /* the leading literal keeps this grouping as a single Sentry issue;
+           trickbuf embeds the actual PID/level numbers, which would otherwise
+           fingerprint every occurrence as a separate one */
+        panic("getlev: level/PID mismatch: %s", trickbuf);
+#else
         trickery(trickbuf);
+#endif
         return;
     }
     restcemetery(fd, &level.bonesinfo);
@@ -1467,7 +1634,7 @@ boolean ghostly;
         for (y = 0; y < ROWNO; y++)
             level.monsters[x][y] = (struct monst *) 0;
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
-        if (mtmp->isshk)
+        if (is_mon_isshk(mtmp))
             set_residency(mtmp, FALSE);
         place_monster(mtmp, mtmp->mx, mtmp->my);
         if (mtmp->wormno)
@@ -1479,12 +1646,12 @@ boolean ghostly;
         if (ghostly) {
             /* reset peaceful/mhostility relative to new character;
                shopkeepers will reset based on name */
-            if (!mtmp->isshk)
-                mtmp->mpeaceful =
+            if (!is_mon_isshk(mtmp))
+                set_mon_mpeaceful(mtmp, 
                     (is_unicorn(mtmp->data)
                      && sgn(u.ualign.type) == sgn(mtmp->data->maligntyp))
                         ? TRUE
-                        : peace_minded(mtmp->data);
+                        : is_mon_peace_minded(mtmp, TRUE));
             set_mhostility(mtmp);
             newsym(mtmp->mx, mtmp->my);
         } else if (elapsed > 0L) {
@@ -1496,6 +1663,13 @@ boolean ghostly;
         /* give hiders a chance to hide before their next move */
         if (ghostly || elapsed > (int64_t) rnd(10))
             hide_monst(mtmp);
+    }
+
+    /* polymorphs that expired during catch-up revert only now that every monster is placed */
+    if (u.uz.dlevel)
+    {
+        for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
+            (void) revert_pending_mon_polymorph(mtmp);
     }
 
     restdamage(fd, ghostly);
@@ -1576,31 +1750,25 @@ boolean ghostly;
 }
 
 boolean
-get_plname_from_file(fd, plbuf, plbuf_size)
-int fd;
-char *plbuf;
-size_t plbuf_size;
+get_plname_from_file(int fd, char *plbuf, size_t plbuf_size)
 {
     int pltmpsiz = 0;
-    (void) read(fd, (genericptr_t) &pltmpsiz, (readLenType)sizeof(pltmpsiz));
+    IGNORE_RESULT read(fd, (genericptr_t) &pltmpsiz, (readLenType)sizeof(pltmpsiz));
     if (pltmpsiz < 0 || (size_t)pltmpsiz > plbuf_size)
         return FALSE;
-    (void) read(fd, (genericptr_t) plbuf, (readLenType) pltmpsiz);
+    IGNORE_RESULT read(fd, (genericptr_t) plbuf, (readLenType) pltmpsiz);
     return TRUE; /* Might want to check if the read length is the same as requested */
 }
 
 void
-get_save_game_stats_from_file(fd, stats_ptr)
-int fd;
-struct save_game_stats* stats_ptr;
+get_save_game_stats_from_file(int fd, struct save_game_stats *stats_ptr)
 {
-    (void)read(fd, (genericptr_t)stats_ptr, (readLenType)sizeof(struct save_game_stats));
+    IGNORE_RESULT read(fd, (genericptr_t)stats_ptr, (readLenType)sizeof(struct save_game_stats));
     return;
 }
 
-STATIC_OVL void
-restore_gamelog(fd)
-register int fd;
+static void
+restore_gamelog(int fd)
 {
     int slen = 0;
     struct gamelog_line tmp;
@@ -1621,9 +1789,8 @@ register int fd;
 }
 
 
-STATIC_OVL void
-restore_msghistory(fd)
-register int fd;
+static void
+restore_msghistory(int fd)
 {
     int msgsize, msgcount = 0;
     char msg[BUFSZ];
@@ -1635,10 +1802,17 @@ register int fd;
         mread(fd, (genericptr_t) &msgsize, sizeof(msgsize));
         if (msgsize == -1)
             break;
-        if (msgsize > (BUFSZ - 1))
+        if (msgsize < 1 || msgsize > (BUFSZ - 1))
         {
+            long long at = (long long) lseek(fd, (off_t) 0, SEEK_CUR);
+            long long size = (long long) lseek(fd, (off_t) 0, SEEK_END);
+
+            debugprint("restore_msghistory: after %d messages, at %lld of %lld", msgcount, at, size);
             program_state.panic_handling = 3; /* Safe to do a full game reset and ok to replace the save file with backup */
-            panic("restore_msghistory: msg too big (%d)", msgsize);
+            if (msgsize < 1)
+                panic("restore_msghistory: bad msg size (%d)", msgsize);
+            else
+                panic("restore_msghistory: msg too big (%d)", msgsize);
             return;
         }
         mread(fd, (genericptr_t) msg, msgsize);
@@ -1656,8 +1830,8 @@ register int fd;
 }
 
 /* Clear all structures for object and monster ID mapping. */
-STATIC_OVL void
-clear_id_mapping()
+static void
+clear_id_mapping(void)
 {
     struct bucket *curr;
 
@@ -1669,9 +1843,8 @@ clear_id_mapping()
 }
 
 /* Add a mapping to the ID map. */
-STATIC_OVL void
-add_id_mapping(gid, nid)
-unsigned gid, nid;
+static void
+add_id_mapping(unsigned gid, unsigned nid)
 {
     int idx;
 
@@ -1695,8 +1868,7 @@ unsigned gid, nid;
  * ID.
  */
 boolean
-lookup_id_mapping(gid, nidp)
-unsigned gid, *nidp;
+lookup_id_mapping(unsigned gid, unsigned *nidp)
 {
     int i;
     struct bucket *curr;
@@ -1729,9 +1901,8 @@ unsigned gid, *nidp;
     return FALSE;
 }
 
-STATIC_OVL void
-reset_oattached_mids(ghostly)
-boolean ghostly;
+static void
+reset_oattached_mids(boolean ghostly)
 {
     struct obj *otmp;
     unsigned oldid, nid;
@@ -1740,8 +1911,8 @@ boolean ghostly;
             struct monst *mtmp = OMONST(otmp);
 
             mtmp->m_id = 0;
-            mtmp->mpeaceful = mtmp->mtame = 0; /* pet's owner died! */
-            mtmp->ispartymember = FALSE;
+            set_mon_mpeaceful(mtmp, mtmp->mtame = 0); /* pet's owner died! */
+            set_mon_ispartymember(mtmp, FALSE);
         }
         if (ghostly && has_omid(otmp)) {
             (void) memcpy((genericptr_t) &oldid, (genericptr_t) OMID(otmp),
@@ -1756,8 +1927,7 @@ boolean ghostly;
 }
 
 void
-print_current_dgnlvl(buf)
-char* buf;
+print_current_dgnlvl(char *buf)
 {
     if (!buf)
         return;
@@ -1768,7 +1938,7 @@ char* buf;
     if (slev)
         mptr = find_mapseen(&u.uz);
 
-    if (slev && mptr && mptr->flags.special_level_true_nature_known)
+    if (slev && mptr && is_msflag_special_level_true_nature_known(&mptr->flags))
         lvl_name = slev->name;
 
     char lvlbuf[BUFSZ], dgnbuf[BUFSZ];
@@ -1777,11 +1947,7 @@ char* buf;
 }
 
 void
-print_dgnlvl_buf(lvlbuf, dgnbuf, lvl_name, dgn_name, dlevel, has_lvl_name_ptr)
-char* lvlbuf, * dgnbuf;
-const char* lvl_name, *dgn_name;
-int dlevel;
-boolean* has_lvl_name_ptr;
+print_dgnlvl_buf(char *lvlbuf, char *dgnbuf, const char *lvl_name, const char *dgn_name, int dlevel, boolean *has_lvl_name_ptr)
 {
     if (!lvlbuf || !dgnbuf)
         return;
@@ -1822,14 +1988,7 @@ boolean* has_lvl_name_ptr;
 }
 
 void
-print_character_description(characterbuf, ulevel, rolenum, racenum, gender, aligntype, prefix)
-char* characterbuf;
-short ulevel;
-short rolenum;
-short racenum;
-boolean gender;
-aligntyp aligntype;
-const char* prefix;
+print_character_description(char *characterbuf, short ulevel, short rolenum, short racenum, boolean gender, aligntyp aligntype, const char *prefix)
 {
     if (!characterbuf)
         return;
@@ -1862,13 +2021,7 @@ const char* prefix;
 }
 
 void
-print_location_description(adventuringbuf, level_name, dgn_name, dlevel, dgn_depth, prefix)
-char* adventuringbuf;
-const char* level_name;
-const char* dgn_name;
-int dlevel;
-schar dgn_depth;
-const char* prefix;
+print_location_description(char *adventuringbuf, const char *level_name, const char *dgn_name, int dlevel, schar dgn_depth, const char *prefix)
 {
     if (!adventuringbuf)
         return;
@@ -1886,12 +2039,7 @@ const char* prefix;
 }
 
 void
-print_mode_duration_description(playingbuf, difficulty, umoves, debug_mode, explore_mode, modern_mode, casual_mode, is_non_scoring, tournament_mode, prefix)
-char* playingbuf;
-schar difficulty;
-int64_t umoves;
-boolean debug_mode, explore_mode, modern_mode, casual_mode, is_non_scoring, tournament_mode;
-const char* prefix;
+print_mode_duration_description(char *playingbuf, schar difficulty, int64_t umoves, boolean debug_mode, boolean explore_mode, boolean modern_mode, boolean casual_mode, boolean is_non_scoring, boolean tournament_mode, const char *prefix)
 {
     if (!playingbuf)
         return;
@@ -1905,10 +2053,7 @@ const char* prefix;
 }
 
 void
-print_timestamp_description(savedbuf, descr, stamp, prefix)
-char* savedbuf;
-time_t stamp;
-const char* descr, * prefix;
+print_timestamp_description(char *savedbuf, const char *descr, time_t stamp, const char *prefix)
 {
     if (!savedbuf)
         return;
@@ -1933,11 +2078,14 @@ const char* descr, * prefix;
 
 
 #ifdef SELECTSAVED
+/*
+ * Parameters:
+ *   bannerwin: if not WIN_ERR, clear window and show copyright in menu
+ */
 /* put up a menu listing each character from this player's saved games;
    returns 1: use plname[], 0: new game, -1: quit */
 int
-restore_menu(bannerwin)
-winid bannerwin; /* if not WIN_ERR, clear window and show copyright in menu */
+restore_menu(winid bannerwin)
 {
     winid tmpwin;
     anything any;
@@ -1961,7 +2109,7 @@ winid bannerwin; /* if not WIN_ERR, clear window and show copyright in menu */
         firsttime = FALSE;
 
         tmpwin = create_nhwindow(NHW_MENU);
-        start_menu_ex(tmpwin, GHMENU_STYLE_START_GAME_MENU);
+        start_menu_style(tmpwin, GHMENU_STYLE_START_GAME_MENU);
         any = zeroany; /* no selection */
 
         if (bannerwin != WIN_ERR)
@@ -2124,11 +2272,12 @@ winid bannerwin; /* if not WIN_ERR, clear window and show copyright in menu */
     return (ch > 0) ? 1 : ch;
 }
 
+/*
+ * Parameters:
+ *   bannerwin: if not WIN_ERR, clear window and show copyright in menu
+ */
 int
-select_saved_game(bannerwin, style, saved)
-winid bannerwin; /* if not WIN_ERR, clear window and show copyright in menu */
-uchar style;
-struct save_game_data* saved;
+select_saved_game(winid bannerwin, uchar style, struct save_game_data *saved)
 {
     if (!saved)
         return 0;
@@ -2146,7 +2295,7 @@ struct save_game_data* saved;
         const char* titlestr = style == 0 ? "Load a Saved Game" : "Delete a Saved Game";
 
         tmpwin = create_nhwindow(NHW_MENU);
-        start_menu_ex(tmpwin, style == 0 ? GHMENU_STYLE_CHOOSE_SAVED_GAME : GHMENU_STYLE_DELETE_SAVED_GAME);
+        start_menu_style(tmpwin, style == 0 ? GHMENU_STYLE_CHOOSE_SAVED_GAME : GHMENU_STYLE_DELETE_SAVED_GAME);
         any = zeroany; /* no selection */
 
 #ifndef GNH_MOBILE
@@ -2163,10 +2312,17 @@ struct save_game_data* saved;
         {
             char namebuf[BUFSZ], characterbuf[BUFSZ], adventuringbuf[BUFSZ];
             char playingbuf[BUFSZ], savedbuf[BUFSZ];
+            boolean elsewhere = FALSE;
             //char adventuringbuf[BUFSZ], lvlbuf[BUFSZ], dgnbuf[BUFSZ], totallevelbuf[BUFSZ] = "";
             //boolean has_lvl_name = FALSE;
 
-            Sprintf(namebuf, "%s%s%s%s", saved[k].playername, saved[k].is_running ? " [Crashed]" : "", saved[k].is_error_save_file ? " [Saved upon Error]" : "", saved[k].is_imported_save_file ? " [Imported]" : "");
+#ifdef GNH_MOBILE
+            elsewhere = game_in_progress_elsewhere(saved[k].playername);
+#endif
+            Sprintf(namebuf, "%s%s%s%s", saved[k].playername,
+                    elsewhere ? " [Running in another window]" : saved[k].is_running ? " [Crashed]" : "",
+                    saved[k].is_error_save_file ? " [Saved upon Error]" : "",
+                    saved[k].is_imported_save_file ? " [Imported]" : "");
             print_character_description(characterbuf, saved[k].gamestats.ulevel, saved[k].gamestats.rolenum, saved[k].gamestats.racenum, saved[k].gamestats.gender, saved[k].gamestats.alignment, prefix);
             print_location_description(adventuringbuf, saved[k].gamestats.level_name, saved[k].gamestats.dgn_name, (int)saved[k].gamestats.dlevel, saved[k].gamestats.depth, prefix);
             print_mode_duration_description(playingbuf, saved[k].gamestats.game_difficulty, saved[k].gamestats.umoves, saved[k].gamestats.debug_mode, saved[k].gamestats.explore_mode, saved[k].gamestats.modern_mode, saved[k].gamestats.casual_mode, (boolean)((saved[k].gamestats.save_flags& SAVEFLAGS_NON_SCORING) != 0), (boolean)((saved[k].gamestats.save_flags& SAVEFLAGS_TOURNAMENT_MODE) != 0), prefix);
@@ -2240,9 +2396,32 @@ struct save_game_data* saved;
                 plname_from_error_savefile = saved[ch - 1].is_error_save_file;
                 plname_from_imported_savefile = saved[ch - 1].is_imported_save_file;
                 is_running = saved[ch - 1].is_running;
+#ifdef GNH_MOBILE
+                if (game_in_progress_elsewhere(plname))
+                {
+                    show_game_already_running(style == 1
+                        ? "This character is being played in another GnollHack window, so its files cannot be deleted now."
+                        : "This character is already being played in another GnollHack window. "
+                          "Save or exit the game there, then load it here.");
+                    *plname = 0;
+                    plname_from_error_savefile = FALSE;
+                    plname_from_imported_savefile = FALSE;
+                    ch = 0;
+                    repeat = TRUE;
+                }
+                else
+#endif
                 if (style == 1)
                 {
                     shoulddelete = TRUE;
+                }
+                else if (!confirm_imported_load())
+                {
+                    *plname = 0;
+                    plname_from_error_savefile = FALSE;
+                    plname_from_imported_savefile = FALSE;
+                    ch = 0;
+                    repeat = TRUE;
                 }
             }
             else if (ch < 0)
@@ -2297,6 +2476,7 @@ struct save_game_data* saved;
                             case 'n':
                                 delete_tmp_backup_savefile();
                                 delete_backup_savefile();
+                                delete_prerecovery_savefile();
                                 break;
                             }
                         }
@@ -2304,10 +2484,7 @@ struct save_game_data* saved;
                 }
                 else
                 {
-                    delete_tmp_backup_savefile();
-                    delete_backup_savefile();
-                    delete_error_savefile();
-                    delete_savefile();
+                    delete_character_savefiles();
                 }
             }
             else
@@ -2332,45 +2509,132 @@ struct save_game_data* saved;
             putstr(bannerwin, 0, copyright_banner_line(i));
         putstr(bannerwin, 0, "");
     }
+
+    /* No game is loaded, so no save file name variant applies */
+    if (ch <= 0)
+    {
+        plname_from_error_savefile = FALSE;
+        plname_from_imported_savefile = FALSE;
+    }
     return ch;
 }
 
 #endif /* SELECTSAVED */
 
-boolean
-check_saved_game_exists(void)
+/* SAME_NAME_SAVE_* bits for the saves and running games named plname; running games of this
+   mode count only with include_running. For the save to load, *error_ptr and *imported_ptr get
+   the flags of the regular save if there is one, else of the imported one. */
+int
+check_same_name_saves(boolean include_running, boolean *error_ptr, boolean *imported_ptr)
 {
-    struct save_game_data* saved = get_saved_games(); /* array of character names */
+    int res = SAME_NAME_SAVE_NONE;
+    boolean regular_is_error_only = TRUE, imported_is_error = FALSE, have_imported = FALSE;
+    struct save_game_data *saved = get_saved_games_ex(TRUE); /* every mode */
+
     if (saved)
     {
-        int i = 0;
-        while (saved[i].playername)
+        int i;
+        for (i = 0; saved[i].playername; i++)
         {
-            if (!strcmp(saved[i].playername, plname) && !saved[i].is_running)
+            boolean is_tournament_save;
+
+            if (strcmp(saved[i].playername, plname))
+                continue;
+
+            is_tournament_save = (saved[i].gamestats.save_flags & SAVEFLAGS_TOURNAMENT_MODE) != 0;
+            /* Imported saves cannot be loaded in tournament mode */
+            if (is_tournament_save != (TournamentMode != 0) || (TournamentMode && saved[i].is_imported_save_file))
             {
-                free_saved_games(saved);
-                return TRUE;
+                res |= SAME_NAME_SAVE_OTHER_MODE;
+                if (saved[i].is_imported_save_file)
+                    res |= SAME_NAME_SAVE_OTHER_MODE_IMPORTED;
             }
-            i++;
+            else if (saved[i].is_running)
+            {
+                if (include_running)
+                    res |= SAME_NAME_SAVE_RUNNING;
+            }
+            else if (saved[i].is_imported_save_file)
+            {
+                res |= SAME_NAME_SAVE_IMPORTED;
+                if (!have_imported || !saved[i].is_error_save_file)
+                    imported_is_error = saved[i].is_error_save_file;
+                have_imported = TRUE;
+            }
+            else
+            {
+                res |= SAME_NAME_SAVE_REGULAR;
+                if (!saved[i].is_error_save_file)
+                    regular_is_error_only = FALSE;
+            }
         }
+        free_saved_games(saved);
     }
-    free_saved_games(saved);
-    return FALSE;
+
+    /* The save to load: a regular one before an imported one, and a save before an error save */
+    if (error_ptr)
+        *error_ptr = (res & SAME_NAME_SAVE_REGULAR) ? regular_is_error_only
+                     : (res & SAME_NAME_SAVE_IMPORTED) ? imported_is_error : FALSE;
+    if (imported_ptr)
+        *imported_ptr = !(res & SAME_NAME_SAVE_REGULAR) && (res & SAME_NAME_SAVE_IMPORTED) != 0;
+
+    /* get_saved_games_ex() leaves SAVEF naming the last file it read */
+    set_savefile_name(TRUE);
+    return res;
+}
+
+/* TRUE if the imported save for plname may be loaded. A regular save of the same name would be
+   overwritten by it, so the player is asked first, and on Yes its file set is deleted. A crashed
+   game of the same name would be recovered into the imported save file, so the load is refused
+   while one exists. */
+boolean
+confirm_imported_load(void)
+{
+    char qbuf[BUFSZ + PL_NSIZ];
+    boolean saved_from_error = plname_from_error_savefile;
+    int matches;
+
+    if (!plname_from_imported_savefile)
+        return TRUE;
+
+    matches = check_same_name_saves(TRUE, (boolean *)0, (boolean *)0);
+    if (matches & SAME_NAME_SAVE_RUNNING)
+    {
+        Sprintf(qbuf, "A game for \'%s\' did not end properly. Recover or delete that game first, then load the imported game.", plname);
+#ifdef GNH_MOBILE
+        show_save_name_message("Game Not Recovered", qbuf);
+#else
+        pline1(qbuf);
+#endif
+        return FALSE;
+    }
+    if (!(matches & SAME_NAME_SAVE_REGULAR))
+        return TRUE;
+
+    Sprintf(qbuf, "There is also a saved game for \'%s\' that was not imported. Loading the imported game replaces it, and that game and its backup will be deleted. Do you want to continue?", plname);
+    if (yn_query_ex(ATR_NONE, CLR_RED, "Replace Saved Game?", qbuf) != 'y')
+        return FALSE;
+
+    plname_from_error_savefile = FALSE;
+    plname_from_imported_savefile = FALSE;
+    set_savefile_name(TRUE);
+    delete_character_savefiles();
+    plname_from_error_savefile = saved_from_error;
+    plname_from_imported_savefile = TRUE;
+    set_savefile_name(TRUE);
+    return TRUE;
 }
 
 
 void
-minit()
+minit(void)
 {
     (*restoreprocs.restore_minit)();
     return;
 }
 
 void
-mread(fd, buf, len)
-register int fd;
-register genericptr_t buf;
-register size_t len;
+mread(int fd, genericptr_t buf, size_t len)
 {
     (*restoreprocs.restore_mread)(fd, buf, len);
     return;
@@ -2384,9 +2648,7 @@ register size_t len;
    Return -1 if it failed for some unknown reason.
  */
 int
-validate(fd, name)
-int fd;
-const char *name;
+validate(int fd, const char *name)
 {
     int rlen;
     struct savefile_info sfi;
@@ -2458,7 +2720,7 @@ const char *name;
 }
 
 void
-reset_restpref(VOID_ARGS)
+reset_restpref(void)
 {
 #ifdef ZEROCOMP
     if (iflags.zerocomp)
@@ -2475,8 +2737,7 @@ reset_restpref(VOID_ARGS)
 }
 
 void
-set_restpref(suitename)
-const char *suitename;
+set_restpref(const char *suitename)
 {
     if (!strcmpi(suitename, "externalcomp")) {
         restoreprocs.name = "externalcomp";
@@ -2512,20 +2773,20 @@ const char *suitename;
 #ifndef ZEROCOMP_BUFSIZ
 #define ZEROCOMP_BUFSIZ BUFSZ
 #endif
-STATIC_VAR NEARDATA unsigned char inbuf[ZEROCOMP_BUFSIZ];
-STATIC_VAR NEARDATA unsigned short inbufp = 0;
-STATIC_VAR NEARDATA unsigned short inbufsz = 0;
-STATIC_VAR NEARDATA short inrunlength = -1;
-STATIC_VAR NEARDATA int mreadfd;
+static NEARDATA unsigned char inbuf[ZEROCOMP_BUFSIZ];
+static NEARDATA unsigned short inbufp = 0;
+static NEARDATA unsigned short inbufsz = 0;
+static NEARDATA short inrunlength = -1;
+static NEARDATA int mreadfd;
 
-STATIC_OVL int
-zerocomp_mgetc()
+static int
+zerocomp_mgetc(void)
 {
     if (inbufp >= inbufsz) {
         inbufsz = read(mreadfd, (genericptr_t) inbuf, sizeof inbuf);
         if (!inbufsz) {
             if (inbufp > sizeof inbuf)
-                error("EOF on file #%d.\n", mreadfd);
+                fatal_error("EOF on file #%d.\n", mreadfd);
             inbufp = 1 + sizeof inbuf; /* exactly one warning :-) */
             return -1;
         }
@@ -2534,30 +2795,27 @@ zerocomp_mgetc()
     return inbuf[inbufp++];
 }
 
-STATIC_OVL void
-zerocomp_minit()
+static void
+zerocomp_minit(void)
 {
     inbufsz = 0;
     inbufp = 0;
     inrunlength = -1;
 }
 
-STATIC_OVL void
-zerocomp_mread(fd, buf, len)
-int fd;
-genericptr_t buf;
-register size_t len;
+static void
+zerocomp_mread(int fd, genericptr_t buf, size_t len)
 {
-    /*register int readlen = 0;*/
+    /*int readlen = 0;*/
     if (fd < 0)
-        error("Restore error; mread attempting to read file %d.", fd);
+        fatal_error("Restore error; mread attempting to read file %d.", fd);
     mreadfd = fd;
     while (len--) {
         if (inrunlength > 0) {
             inrunlength--;
             *(*((char **) &buf))++ = '\0';
         } else {
-            register short ch = zerocomp_mgetc();
+            short ch = zerocomp_mgetc();
             if (ch < 0) {
                 restoreprocs.mread_flags = -1;
                 return;
@@ -2571,19 +2829,16 @@ register size_t len;
 }
 #endif /* ZEROCOMP */
 
-STATIC_OVL void
-def_minit()
+static void
+def_minit(void)
 {
     return;
 }
 
-STATIC_OVL void
-def_mread(fd, buf, len)
-register int fd;
-register genericptr_t buf;
-register size_t len;
+static void
+def_mread(int fd, genericptr_t buf, size_t len)
 {
-    register int rlen;
+    int rlen;
 
     rlen = (int)read(fd, buf, (readLenType) len);
     if ((readLenType) rlen != (readLenType) len) {
@@ -2595,28 +2850,46 @@ register size_t len;
             return;
         } else {
             char errorbuf[BUFSZ];
+            long long at = (long long) lseek(fd, (off_t) 0, SEEK_CUR);
+            long long size = (long long) lseek(fd, (off_t) 0, SEEK_END);
+
+            /* mread_flags -2: an earlier short read in this level record was tolerated */
+            debugprint("def_mread: read %d of %zu at %lld (size %lld), restoring %d, ledger %d, flags %d",
+                       rlen, len, at >= 0 ? at - (long long) max(rlen, 0) : -1LL, size,
+                       (int) restoring, rest_ledger, restoreprocs.mread_flags);
             Sprintf(errorbuf, "Read %d instead of %zu bytes.", rlen, len);
             raw_print(errorbuf);
             if (restoring) 
             {
                 (void) nhclose(fd);
                 (void) delete_tmp_backup_savefile();
-                (void) ask_delete_invalid_savefile("corrupted", TRUE);
-                error("Error restoring old game.");
+                if (ask_delete_invalid_savefile("corrupted", TRUE) == -2
+                    && open_special_view && iflags.window_inited && !iflags.debug_fuzzer)
+                {
+                    struct special_view_info info = { 0 };
+
+                    info.viewtype = SPECIAL_VIEW_MESSAGE;
+                    info.title = "Save File Replaced";
+                    info.text = "The save file has been replaced with an earlier save file or its backup. "
+                                "Load the game again to continue from it.";
+                    (void) open_special_view(info);
+                }
+                fatal_error("Error restoring old game: %s", errorbuf);
             }
-            /* No need for panic handling, since it is mostly relevant only in restoring and ask_delete_invalid_savefile handles backups above */
-            panic("Error reading level file");
+            panic("Error reading level file: %s", errorbuf);
             return;
         }
     }
 }
 
 void
-reset_restore(VOID_ARGS)
+reset_restore(void)
 {
     clear_id_mapping();
     freefruitchn(oldfruit), oldfruit = 0;
     omoves = 0;
+    rest_ledger = 0;
+    (void)memset((genericptr_t)rest_restored, 0, sizeof rest_restored);
 
 #ifdef ZEROCOMP
     *inbuf = 0;

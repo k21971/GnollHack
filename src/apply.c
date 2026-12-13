@@ -9,52 +9,52 @@
 
 extern boolean notonhead; /* for long worms */
 
-STATIC_DCL int FDECL(use_cubic_gate, (struct obj*));
-STATIC_DCL int FDECL(use_camera, (struct obj *));
-STATIC_DCL int FDECL(use_towel, (struct obj *));
-STATIC_DCL boolean FDECL(its_dead, (int, int, int *));
-STATIC_DCL int FDECL(use_stethoscope, (struct obj *));
-STATIC_DCL void FDECL(use_whistle, (struct obj *));
-STATIC_DCL int FDECL(use_leash, (struct obj *));
-STATIC_DCL int FDECL(use_mirror, (struct obj *));
-STATIC_DCL int FDECL(use_holysymbol, (struct obj*));
-STATIC_DCL void FDECL(use_bell, (struct obj **));
-STATIC_PTR void FDECL(display_jump_positions, (int));
-STATIC_DCL void FDECL(use_tinning_kit, (struct obj *));
-STATIC_DCL void FDECL(use_figurine, (struct obj **));
-STATIC_DCL void FDECL(use_grease, (struct obj *));
-STATIC_DCL int FDECL(use_wand_on_object, (struct obj*));
-STATIC_DCL void FDECL(use_trap, (struct obj *));
-STATIC_DCL void FDECL(use_stone, (struct obj *));
-STATIC_PTR int NDECL(set_trap); /* occupation callback */
-STATIC_DCL int FDECL(use_whip, (struct obj *));
-STATIC_PTR void FDECL(display_polearm_positions, (int));
-STATIC_DCL int FDECL(use_pole, (struct obj *));
+static int use_cubic_gate(struct obj*);
+static int use_camera(struct obj *);
+static int use_towel(struct obj *);
+static boolean its_dead(int, int, int *);
+static int use_stethoscope(struct obj *);
+static void use_whistle(struct obj *);
+static int use_leash(struct obj *);
+static int use_mirror(struct obj *);
+static int use_holysymbol(struct obj*);
+static void use_bell(struct obj **);
+static void display_jump_positions(int);
+static void use_tinning_kit(struct obj *);
+static void use_figurine(struct obj **);
+static void use_grease(struct obj **);
+static int use_wand_on_object(struct obj*);
+static void use_trap(struct obj *);
+static void use_stone(struct obj *);
+static void use_gem(struct obj*);
+static int set_trap(void); /* occupation callback */
+static int use_whip(struct obj **);
+static void display_polearm_positions(int);
+static int use_pole(struct obj *);
 
-STATIC_DCL int FDECL(use_cream_pie, (struct obj *));
-STATIC_DCL int FDECL(use_watch, (struct obj*));
-STATIC_DCL int FDECL(use_grapple, (struct obj *));
-STATIC_DCL int FDECL(do_break_wand, (struct obj *));
-STATIC_DCL boolean FDECL(figurine_location_checks, (struct obj *,
-                                                    coord *, BOOLEAN_P));
-STATIC_DCL void FDECL(add_class, (char *, CHAR_P));
-STATIC_PTR boolean FDECL(check_jump, (genericptr_t, int, int));
-STATIC_DCL boolean FDECL(is_valid_jump_pos, (int, int, int, BOOLEAN_P));
-STATIC_DCL int FDECL(get_invalid_jump_position, (int, int));
-STATIC_DCL int FDECL(get_invalid_polearm_position, (int, int));
-STATIC_DCL boolean FDECL(find_poleable_mon, (coord *, int, int));
-STATIC_DCL int FDECL(doapply_core, (int));
+static int use_cream_pie(struct obj *);
+static int use_watch(struct obj*);
+static int use_grapple(struct obj *);
+static int do_break_wand(struct obj *);
+static boolean figurine_location_checks(struct obj *,
+                                                    coord *, boolean);
+static void add_class(char *, char);
+static boolean check_jump(genericptr_t, int, int);
+static boolean is_valid_jump_pos(int, int, int, boolean);
+static int get_invalid_jump_position(int, int);
+static int get_invalid_polearm_position(int, int);
+static boolean find_poleable_mon(coord *, int, int);
+static int doapply_core(int);
 
 #ifdef AMIGA
-void FDECL(amii_speaker, (struct obj *, char *, int));
+void amii_speaker(struct obj *, char *, int);
 #endif
 
-STATIC_VAR const char no_elbow_room[] =
+static const char no_elbow_room[] =
     "don't have enough elbow-room to maneuver.";
 
-STATIC_OVL int
-use_cubic_gate(obj)
-struct obj* obj;
+static int
+use_cubic_gate(struct obj *obj)
 {
     if (obj->charges <= 0)
     {
@@ -70,9 +70,7 @@ struct obj* obj;
 }
 
 int
-use_salve(obj, drink_yourself)
-struct obj* obj;
-boolean drink_yourself;
+use_salve(struct obj *obj, boolean drink_yourself)
 {
     if (obj->charges <= 0)
     {
@@ -87,9 +85,10 @@ boolean drink_yourself;
         return 0;
     }
 
+    debugprint_pos();
     if (drink_yourself)
         u.dx = u.dy = u.dz = 0;
-    else if (!getdir_ex((char*)0, TRUE))
+    else if (!getdir_ex((char*)0, TRUE, "Apply", getdir_objname(obj)))
         return 0;
 
     update_u_facing(TRUE);
@@ -169,9 +168,7 @@ boolean drink_yourself;
 }
 
 int
-use_grail(obj, drink_yourself)
-struct obj* obj;
-boolean drink_yourself;
+use_grail(struct obj *obj, boolean drink_yourself)
 {
     const char* contents = OBJ_CONTENT_DESC(obj->otyp);
 
@@ -188,10 +185,20 @@ boolean drink_yourself;
         return 0;
     }
 
-    if(drink_yourself)
+    debugprint_pos();
+    if (drink_yourself)
         u.dx = u.dy = u.dz = 0;
-    else if (!getdir_ex((char*)0, TRUE))
+    else if (!getdir_ex((char*)0, TRUE, "Apply", getdir_objname(obj)))
         return 0;
+
+    if ((!u.dx && !u.dy && !u.dz) && (is_undead(youmonst.data) || is_demon(youmonst.data)))
+    {
+        char rbuf[BUFSZ];
+        Sprintf(rbuf, "You find drinking from %s remarkably repulsive. Continue?", yname(obj));
+        if (yn_query_ex(ATR_NONE, CLR_MSG_WARNING, "Repulsion",
+            rbuf) == 'n')
+            return 0;
+    }
 
     update_u_facing(TRUE);
 
@@ -258,9 +265,8 @@ boolean drink_yourself;
 }
 
 
-STATIC_OVL int
-use_camera(obj)
-struct obj *obj;
+static int
+use_camera(struct obj *obj)
 {
     struct monst *mtmp;
     boolean action_taken = FALSE;
@@ -270,7 +276,8 @@ struct obj *obj;
         pline_ex(ATR_NONE, NO_COLOR, "Using your camera underwater would void the warranty.");
         return 0;
     }
-    if (!getdir((char *) 0))
+    debugprint_pos();
+    if (!getdir((char *) 0, "Apply", getdir_objname(obj)))
         return 0;
 
     update_u_facing(TRUE);
@@ -328,15 +335,15 @@ struct obj *obj;
     play_sfx_sound(SFX_CAMERA_CLICK);
     u_wait_until_action();
 
-    if (obj->cursed && !rn2(2)) 
+    if (is_obj_cursed(obj) && !rn2(2)) 
     {
         Your_ex(ATR_NONE, CLR_MSG_FAIL, "camera slips and you take a picture of yourself.");
         (void) zapyourself(obj, TRUE);
     }
     else if (u.uswallow) 
     {
-        You_ex(ATR_NONE, CLR_MSG_SUCCESS, "take a picture of %s %s.", s_suffix(mon_nam(u.ustuck)),
-            mbodypart(u.ustuck, STOMACH));
+        You_ex(ATR_NONE, CLR_MSG_SUCCESS, "take a picture of %s.",
+            mon_nam_possessive(u.ustuck, mbodypart(u.ustuck, STOMACH)));
     }
     else if (u.dz) 
     {
@@ -369,9 +376,9 @@ struct obj *obj;
             {
                 context.role_score += TOURIST_SELFIE_PER_LEVEL_SCORE * (mons[mtmp->mnum].difficulty + 1);
                 pline_ex1(ATR_NONE, CLR_MSG_POSITIVE, "That turned out to be extraordinarily nice.");
-                if (mtmp->mnum == PM_DEMOGORGON && !u.uachieve.role_achievement)
+                if (mtmp->mnum == PM_DEMOGORGON && !is_uachieve_role_achievement())
                 {
-                    u.uachieve.role_achievement = 1;
+                    set_uachieve_role_achievement(1);
                     achievement_gained("Took a Selfie with Demogorgon");
                     livelog_printf(LL_ACHIEVE, "%s", "took a selfie with Demogorgon");
                 }
@@ -392,9 +399,9 @@ struct obj *obj;
         else
         {
             if ((mtmp = bhit(u.dx, u.dy, COLNO, 0, FLASHED_LIGHT,
-                (int FDECL((*), (MONST_P, OBJ_P, MONST_P))) 0,
-                (int FDECL((*), (OBJ_P, OBJ_P, MONST_P))) 0, 
-                (int FDECL((*), (TRAP_P, OBJ_P, MONST_P))) 0, 
+                (int (*)(struct monst *, struct obj *, struct monst *)) 0,
+                (int (*)(struct obj *, struct obj *, struct monst *)) 0, 
+                (int (*)(struct trap *, struct obj *, struct monst *)) 0, 
                 &obj, &youmonst, TRUE, FALSE)) != 0)
             {
                 obj->ox = u.ux, obj->oy = u.uy;
@@ -409,9 +416,8 @@ struct obj *obj;
     return 1;
 }
 
-STATIC_OVL int
-use_towel(obj)
-struct obj *obj;
+static int
+use_towel(struct obj *obj)
 {
     boolean drying_feedback = (obj == uwep);
 
@@ -425,7 +431,7 @@ struct obj *obj;
         You("cannot use it while you're wearing it!");
         return 0;
     } 
-    else if (obj->cursed) 
+    else if (is_obj_cursed(obj)) 
     {
         int64_t old;
 
@@ -456,7 +462,7 @@ struct obj *obj;
 
                 what = (obj->otyp == ublindf->otyp) ? "other towel"
                                                           : "blindfold";
-                if (ublindf->cursed)
+                if (is_obj_cursed(ublindf))
                 {
                     You("push your %s %s.", what,
                         rn2(2) ? "cock-eyed" : "crooked");
@@ -511,9 +517,8 @@ struct obj *obj;
 }
 
 /* maybe give a stethoscope message based on floor objects */
-STATIC_OVL boolean
-its_dead(rx, ry, resp)
-int rx, ry, *resp;
+static boolean
+its_dead(int rx, int ry, int *resp)
 {
     char buf[BUFSZ];
     boolean more_corpses;
@@ -622,7 +627,7 @@ int rx, ry, *resp;
 
         mptr = statue->corpsenm >= LOW_PM ? &mons[statue->corpsenm] : 0;
         if (Blind)
-        { /* ignore statue->dknown; it'll always be set */
+        { /* ignore is_obj_dknown(statue); it'll always be set */
             Sprintf(buf, "%s %s",
                     (rx == u.ux && ry == u.uy) ? "This" : "That",
                     mptr && humanoid(mptr) ? "person" : "creature");
@@ -651,15 +656,14 @@ int rx, ry, *resp;
     return FALSE; /* no corpse or statue */
 }
 
-STATIC_VAR const char hollow_str[] = "a hollow sound.  This must be a secret %s!";
+static const char hollow_str[] = "a hollow sound.  This must be a secret %s!";
 
 /* Strictly speaking it makes no sense for usage of a stethoscope to
    not take any time; however, unless it did, the stethoscope would be
    almost useless.  As a compromise, one use per turn is free, another
    uses up the turn; this makes curse status have a tangible effect. */
-STATIC_OVL int
-use_stethoscope(obj)
-register struct obj *obj;
+static int
+use_stethoscope(struct obj *obj)
 {
     struct monst *mtmp;
     struct rm *lev;
@@ -680,7 +684,8 @@ register struct obj *obj;
         You_ex(ATR_NONE, CLR_MSG_FAIL, "have no free %s.", body_part(HAND));
         return 0;
     }
-    if (!getdir((char *) 0))
+    debugprint_pos();
+    if (!getdir((char *) 0, "Apply", getdir_objname(obj)))
         return 0;
 
     update_u_facing(TRUE);
@@ -718,7 +723,7 @@ register struct obj *obj;
         else
             pline_The("%s seems healthy enough.", surface(u.ux, u.uy));
         return res;
-    } else if (obj->cursed && !rn2(2)) {
+    } else if (is_obj_cursed(obj) && !rn2(2)) {
         You_hear("your heart beat.");
         return res;
     }
@@ -741,15 +746,15 @@ register struct obj *obj;
         bhitpos.x = rx, bhitpos.y = ry;
         notonhead = (mtmp->mx != rx || mtmp->my != ry);
 
-        if (mtmp->mundetected) {
+        if (is_mon_mundetected(mtmp)) {
             if (!canspotmon(mtmp))
             {
                 play_sfx_sound(SFX_WAS_HIDING);
                 There("is %s hidden there.", mnm);
             }
-            mtmp->mundetected = 0;
+            set_mon_mundetected(mtmp, 0);
             newsym(mtmp->mx, mtmp->my);
-        } else if (mtmp->mappearance) {
+        } else if (M_AP_TYPE(mtmp) != M_AP_NOTHING && !Can_detect_mimic(mtmp)) {
             const char *what = "thing";
 
             switch (M_AP_TYPE(mtmp)) {
@@ -757,7 +762,7 @@ register struct obj *obj;
                 what = simple_typename(mtmp->mappearance);
                 break;
             case M_AP_MONSTER: /* ignore Hallucination here */
-                what = pm_monster_name(&mons[mtmp->mappearance], mtmp->female);
+                what = pm_monster_name(&mons[mtmp->mappearance], is_mon_female(mtmp));
                 break;
             case M_AP_FURNITURE:
                 what = defsyms[mtmp->mappearance].explanation;
@@ -800,11 +805,10 @@ register struct obj *obj;
     return res;
 }
 
-STATIC_VAR const char whistle_str[] = "produce a %s whistling sound.";
+static const char whistle_str[] = "produce a %s whistling sound.";
 
-STATIC_OVL void
-use_whistle(obj)
-struct obj *obj;
+static void
+use_whistle(struct obj *obj)
 {
     if (!obj)
         return;
@@ -824,9 +828,9 @@ struct obj *obj;
             You_feel("rushing air tickle your %s.",
                         body_part(NOSE));
         else if(obj)
-            You(whistle_str, obj->cursed ? "shrill" : "high");
+            You(whistle_str, is_obj_cursed(obj) ? "shrill" : "high");
 
-        play_sfx_sound(obj->cursed ? SFX_CURSED_WHISTLE : SFX_WHISTLE);
+        play_sfx_sound(is_obj_cursed(obj) ? SFX_CURSED_WHISTLE : SFX_WHISTLE);
 
         wake_nearby();
 
@@ -842,23 +846,22 @@ struct obj *obj;
             }
         }
 
-        if (obj->cursed)
+        if (is_obj_cursed(obj))
             vault_summon_gd();
     }
 }
 
 void
-use_magic_whistle(obj)
-struct obj *obj;
+use_magic_whistle(struct obj *obj)
 {
-    register struct monst *mtmp, *nextmon, *selmon;
+    struct monst *mtmp, *nextmon, *selmon;
     selmon = (struct monst*)0;
 
     if (obj && !can_blow(&youmonst))
     {
         You_ex(ATR_NONE, CLR_MSG_FAIL, "are incapable of using the whistle.");
     } 
-    else if (obj && obj->cursed && !rn2(2)) 
+    else if (obj && is_obj_cursed(obj) && !rn2(2)) 
     {
         play_sfx_sound(SFX_CURSED_MAGIC_WHISTLE);
         You_ex(ATR_NONE, CLR_MSG_ATTENTION, "produce a %shigh-pitched humming noise.",
@@ -894,10 +897,10 @@ struct obj *obj;
                 continue;
             if (is_tame(mtmp)) 
             {
-                if (mtmp->mtrapped) 
+                if (is_mon_mtrapped(mtmp)) 
                 {
                     /* no longer in previous trap (affects mintrap) */
-                    mtmp->mtrapped = 0;
+                    set_mon_mtrapped(mtmp, 0);
                     fill_pit(mtmp->mx, mtmp->my);
                 }
                 /* mimic must be revealed before we know whether it
@@ -908,7 +911,7 @@ struct obj *obj;
                 mnexto2(mtmp, TRUE);
                 if (mtmp->mx != omx || mtmp->my != omy) 
                 {
-                    mtmp->mundetected = 0; /* reveal non-mimic hider */
+                    set_mon_mundetected(mtmp, 0); /* reveal non-mimic hider */
                     selmon = mtmp;
                     if (canspotmon(mtmp))
                         ++pet_cnt;
@@ -933,14 +936,13 @@ struct obj *obj;
 }
 
 boolean
-um_dist(x, y, n)
-xchar x, y, n;
+um_dist(xchar x, xchar y, xchar n)
 {
     return (boolean) (abs(u.ux - x) > n || abs(u.uy - y) > n);
 }
 
 int
-number_leashed(VOID_ARGS)
+number_leashed(void)
 {
     int i = 0;
     struct obj *obj;
@@ -953,27 +955,24 @@ number_leashed(VOID_ARGS)
 
 /* otmp is about to be destroyed or stolen */
 void
-o_unleash(otmp)
-register struct obj *otmp;
+o_unleash(struct obj *otmp)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
         if (mtmp->m_id == (unsigned) otmp->leashmon)
-            mtmp->mleashed = 0;
+            set_mon_mleashed(mtmp, 0);
     otmp->leashmon = 0;
 }
 
 /* mtmp is about to die, or become untame */
 void
-m_unleash(mtmp, feedback)
-register struct monst *mtmp;
-boolean feedback;
+m_unleash(struct monst *mtmp, boolean feedback)
 {
     if (!mtmp)
         return;
 
-    register struct obj *otmp;
+    struct obj *otmp;
 
     if (feedback) {
         if (canseemon(mtmp))
@@ -984,38 +983,36 @@ boolean feedback;
     for (otmp = invent; otmp; otmp = otmp->nobj)
         if (otmp->otyp == LEASH && otmp->leashmon == (int) mtmp->m_id)
             otmp->leashmon = 0;
-    mtmp->mleashed = 0;
+    set_mon_mleashed(mtmp, 0);
 }
 
 /* player is about to die (for bones) */
 void
-unleash_all(VOID_ARGS)
+unleash_all(void)
 {
-    register struct obj *otmp;
-    register struct monst *mtmp;
+    struct obj *otmp;
+    struct monst *mtmp;
 
     for (otmp = invent; otmp; otmp = otmp->nobj)
         if (otmp->otyp == LEASH)
             otmp->leashmon = 0;
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
-        mtmp->mleashed = 0;
+        set_mon_mleashed(mtmp, 0);
 }
 
 /* TODO:
  *  This ought to exclude various other things, such as lights and gas
  *  spore, is_whirly() critters, ethereal creatures, possibly others.
  */
-STATIC_OVL boolean
-leashable(mtmp)
-struct monst *mtmp;
+static boolean
+leashable(struct monst *mtmp)
 {
-    return (boolean) (!is_long_worm_with_tail(mtmp->data) && !is_whirly(mtmp->data) && !is_incorporeal(mtmp->data));
+    return (boolean) (!is_tailed_long_worm(mtmp->data) && !is_whirly(mtmp->data) && !is_incorporeal(mtmp->data));
 }
 
 /* ARGSUSED */
-STATIC_OVL int
-use_leash(obj)
-struct obj *obj;
+static int
+use_leash(struct obj *obj)
 {
     coord cc;
     struct monst *mtmp;
@@ -1044,7 +1041,7 @@ struct obj *obj;
         return 0;
     }
 
-    if (!get_adjacent_loc((char *) 0, (char *) 0, u.ux, u.uy, &cc))
+    if (!get_adjacent_loc((char *) 0, (char *) 0, u.ux, u.uy, &cc, "Apply", getdir_objname(obj)))
         return 0;
 
     if (cc.x == u.ux && cc.y == u.uy)
@@ -1094,7 +1091,7 @@ struct obj *obj;
     else if (!obj->leashmon) 
     {
         /* applying a leash which isn't currently in use */
-        if (mtmp->mleashed)
+        if (is_mon_mleashed(mtmp))
         {
             play_sfx_sound(SFX_GENERAL_ALREADY_DONE);
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "This %s is already leashed.",
@@ -1111,9 +1108,9 @@ struct obj *obj;
             play_sfx_sound(SFX_PUT_ON_LEASH);
             You("slip the leash around %s%s.", spotmon ? "your " : "",
                 l_monnam(mtmp));
-            mtmp->mleashed = 1;
+            set_mon_mleashed(mtmp, 1);
             obj->leashmon = (int) mtmp->m_id;
-            mtmp->msleeping = 0;
+            set_mon_msleeping(mtmp, 0);
             refresh_m_tile_gui_info(mtmp, TRUE);
         }
     }
@@ -1125,19 +1122,19 @@ struct obj *obj;
             play_sfx_sound(SFX_GENERAL_CANNOT);
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "This leash is not attached to that creature.");
         }
-        else if (obj->cursed) 
+        else if (is_obj_cursed(obj)) 
         {
             play_sfx_sound(SFX_GENERAL_WELDED);
             pline_The_ex(ATR_NONE, CLR_MSG_NEGATIVE, "leash would not come off!");
-            if (!obj->bknown)
+            if (!is_obj_bknown(obj))
             {
-                obj->bknown = TRUE;
+                set_obj_bknown(obj, TRUE);
                 update_inventory();
             }
         }
         else
         {
-            mtmp->mleashed = 0;
+            set_mon_mleashed(mtmp, 0);
             obj->leashmon = 0;
             play_sfx_sound(SFX_REMOVE_LEASH);
             You("remove the leash from %s%s.",
@@ -1147,10 +1144,9 @@ struct obj *obj;
     return 1;
 }
 
-/* assuming mtmp->mleashed has been checked */
+/* assuming is_mon_mleashed(mtmp) has been checked */
 struct obj *
-get_mleash(mtmp)
-struct monst *mtmp;
+get_mleash(struct monst *mtmp)
 {
     struct obj *otmp;
 
@@ -1164,28 +1160,28 @@ struct monst *mtmp;
 }
 
 boolean
-next_to_u(VOID_ARGS)
+next_to_u(void)
 {
-    register struct monst *mtmp;
-    register struct obj *otmp;
+    struct monst *mtmp;
+    struct obj *otmp;
 
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
         if (DEADMONSTER(mtmp))
             continue;
-        if (mtmp->mleashed) {
+        if (is_mon_mleashed(mtmp)) {
             if (distu(mtmp->mx, mtmp->my) > 2)
                 mnexto(mtmp);
             if (distu(mtmp->mx, mtmp->my) > 2) {
                 for (otmp = invent; otmp; otmp = otmp->nobj)
                     if (otmp->otyp == LEASH
                         && otmp->leashmon == (int) mtmp->m_id) {
-                        if (otmp->cursed)
+                        if (is_obj_cursed(otmp))
                             return FALSE;
 
                         play_sfx_sound(SFX_LEASH_GOES_SLACK);
                         You_feel("%s leash go slack.",
                                  (number_leashed() > 1) ? "a" : "the");
-                        mtmp->mleashed = 0;
+                        set_mon_mleashed(mtmp, 0);
                         otmp->leashmon = 0;
                     }
             }
@@ -1198,11 +1194,10 @@ next_to_u(VOID_ARGS)
 }
 
 void
-check_leash(x, y)
-register xchar x, y;
+check_leash(xchar x, xchar y)
 {
-    register struct obj *otmp;
-    register struct monst *mtmp;
+    struct obj *otmp;
+    struct monst *mtmp;
 
     for (otmp = invent; otmp; otmp = otmp->nobj) 
     {
@@ -1228,7 +1223,7 @@ register xchar x, y;
             {
                 ; /* still close enough */
             } 
-            else if (otmp->cursed && !has_innate_breathless(mtmp->data)) 
+            else if (is_obj_cursed(otmp) && !has_innate_breathless(mtmp->data)) 
             {
                 if (um_dist(mtmp->mx, mtmp->my, 5)
                     || deduct_monster_hp(mtmp, rnd(2)) <= 0) 
@@ -1253,7 +1248,7 @@ register xchar x, y;
                         mtmp->mtame--;
 
                     if (!mtmp->mtame)
-                        mtmp->ispartymember = FALSE;
+                        set_mon_ispartymember(mtmp, FALSE);
 
                 }
             } 
@@ -1262,7 +1257,7 @@ register xchar x, y;
                 if (um_dist(mtmp->mx, mtmp->my, 5))
                 {
                     play_sfx_sound(SFX_LEASH_SNAPS_LOOSE);
-                    pline("%s leash snaps loose!", s_suffix(Monnam(mtmp)));
+                    pline("%s snaps loose!", Monnam_possessive_ex(mtmp, "leash", "attached to"));
                     m_unleash(mtmp, FALSE);
                 } 
                 else 
@@ -1288,7 +1283,7 @@ register xchar x, y;
 }
 
 const char *
-beautiful(VOID_ARGS)
+beautiful(void)
 {
     return ((ACURR(A_CHA) > 14)
                ? ((poly_gender() == 1)
@@ -1297,11 +1292,10 @@ beautiful(VOID_ARGS)
                : "ugly");
 }
 
-STATIC_VAR const char look_str[] = "look %s.";
+static const char look_str[] = "look %s.";
 
-STATIC_OVL int
-use_mirror(obj)
-struct obj *obj;
+static int
+use_mirror(struct obj *obj)
 {
     const char *mirror, *uvisage;
     struct monst *mtmp;
@@ -1309,15 +1303,16 @@ struct obj *obj;
     char mlet;
     boolean vis, invis_mirror, useeit, monable;
 
-    if (!getdir((char *) 0))
+    debugprint_pos();
+    if (!getdir((char *) 0, "Apply", getdir_objname(obj)))
         return 0;
     update_u_facing(TRUE);
     invis_mirror = Invis;
-    useeit = !Blind && (!invis_mirror || See_invisible);
+    useeit = !Blind && (!invis_mirror || Can_see_invisible);
     uvisage = beautiful();
     mirror = simpleonames(obj); /* "mirror" or "looking glass" */
 
-    if (obj->cursed && !rn2(2))
+    if (is_obj_cursed(obj) && !rn2(2))
     {
         if (!Blind)
             pline_The("%s fogs up and doesn't reflect!", mirror);
@@ -1382,8 +1377,8 @@ struct obj *obj;
     if (u.uswallow) 
     {
         if (useeit)
-            You("reflect %s %s.", s_suffix(mon_nam(u.ustuck)),
-                mbodypart(u.ustuck, STOMACH));
+            You("reflect %s.",
+                mon_nam_possessive(u.ustuck, mbodypart(u.ustuck, STOMACH)));
         return 1;
     }
 
@@ -1403,9 +1398,9 @@ struct obj *obj;
         return 1;
     }
     mtmp = bhit(u.dx, u.dy, COLNO, 0, INVIS_BEAM,
-                (int FDECL((*), (MONST_P, OBJ_P, MONST_P))) 0,
-                (int FDECL((*), (OBJ_P, OBJ_P, MONST_P))) 0, 
-                (int FDECL((*), (TRAP_P, OBJ_P, MONST_P))) 0, 
+                (int (*)(struct monst *, struct obj *, struct monst *)) 0,
+                (int (*)(struct obj *, struct obj *, struct monst *)) 0, 
+                (int (*)(struct trap *, struct obj *, struct monst *)) 0, 
                 &obj, &youmonst, TRUE, FALSE);
     if (!mtmp || !haseyes(mtmp->data) || notonhead)
         return 1;
@@ -1418,7 +1413,7 @@ struct obj *obj;
 #define SEENMON (MONSEEN_NORMAL | MONSEEN_SEEINVIS | MONSEEN_INFRAVIS)
     how_seen = vis ? howmonseen(mtmp) : 0;
     /* whether monster is able to use its vision-based capabilities */
-    monable = !is_cancelled(mtmp) && (!is_invisible(mtmp) || has_see_invisible(mtmp));
+    monable = !is_cancelled(mtmp) && (!is_invisible(mtmp) || can_mon_see_invisible(mtmp));
     mlet = mtmp->data->mlet;
     if (is_sleeping(mtmp)) 
     {
@@ -1431,7 +1426,7 @@ struct obj *obj;
         if (vis)
             pline("%s can't see anything right now.", Monnam(mtmp));
     } 
-    else if (invis_mirror && !has_see_invisible(mtmp)) 
+    else if (invis_mirror && !can_mon_see_invisible(mtmp))
     {
         if (vis)
             pline("%s fails to notice your %s.", Monnam(mtmp), mirror);
@@ -1451,7 +1446,7 @@ struct obj *obj;
     }
     else if (monable && is_medusa(mtmp->data))
     {
-        if (mon_reflects(mtmp, "The gaze is reflected away by %s %s!"))
+        if (mon_reflects(mtmp, "The gaze is reflected away by %s!"))
         {
             play_sfx_sound_at_location(SFX_GENERAL_REFLECTS, mtmp->mx, mtmp->my);
             return 1;
@@ -1503,7 +1498,7 @@ struct obj *obj;
         }
     }
     else if (!is_unicorn(mtmp->data) && !humanoid(mtmp->data)
-               && (!is_invisible(mtmp) || has_see_invisible(mtmp)) && rn2(5)) 
+               && (!is_invisible(mtmp) || can_mon_see_invisible(mtmp)) && rn2(5))
     {
         boolean do_react = TRUE;
 
@@ -1527,9 +1522,9 @@ struct obj *obj;
     }
     else if (!Blind)
     {
-        if (is_invisible(mtmp) && !See_invisible)
+        if (is_invisible(mtmp) && !Can_see_invisible)
             ;
-        else if ((is_invisible(mtmp) && !has_see_invisible(mtmp))
+        else if ((is_invisible(mtmp) && !can_mon_see_invisible(mtmp))
                  /* redundant: can't get here if these are true */
                  || !haseyes(mtmp->data) || notonhead || is_blinded(mtmp))
             pline("%s doesn't seem to notice %s reflection.", Monnam(mtmp),
@@ -1540,14 +1535,14 @@ struct obj *obj;
     return 1;
 }
 
-STATIC_OVL int
-use_holysymbol(obj)
-struct obj* obj;
+static int
+use_holysymbol(struct obj *obj)
 {
     if (!obj)
         return 0;
 
-    if (!getdir((char*)0))
+    debugprint_pos();
+    if (!getdir((char*)0, "Apply", getdir_objname(obj)))
         return 0;
 
     update_u_facing(TRUE);
@@ -1578,7 +1573,7 @@ struct obj* obj;
     play_simple_player_sound(MONSTER_SOUND_TYPE_CAST);
     You_ex(ATR_NONE, CLR_MSG_HINT, "raise %s high.", yname(obj));
     exercise(A_WIS, TRUE);
-    (void)bhit(u.dx, u.dy, obj->blessed ? 4 : 3, 0, ZAPPED_WAND, uthitm, uthito, uthitt,
+    (void)bhit(u.dx, u.dy, is_obj_blessed(obj) ? 4 : 3, 0, ZAPPED_WAND, uthitm, uthito, uthitt,
         &obj, &youmonst, TRUE, FALSE);
 
     return 1;
@@ -1586,9 +1581,7 @@ struct obj* obj;
 
 /* Turn undead; return TRUE if mtmp was pacified */
 boolean
-turn_undead_success_effect(mtmp, chance, dmg, duration)
-struct monst* mtmp;
-int chance, dmg, duration;
+turn_undead_success_effect(struct monst *mtmp, int chance, int dmg, int duration)
 {
     boolean res = FALSE;
     int xlev = 6;
@@ -1615,18 +1608,18 @@ int chance, dmg, duration;
             if (u.ualign.type == A_CHAOTIC)
             {
                 res = TRUE;
-                mtmp->mpeaceful = 1;
+                set_mon_mpeaceful(mtmp, 1);
                 set_mhostility(mtmp);
 
                 /* Maybe become controlled */
                 int save_adj = 0;
-                if (mtmp->isshk)
+                if (is_mon_isshk(mtmp))
                 {
                     make_happy_shk(mtmp, FALSE);
                 }
                 else if (mindless(mtmp->data) || !check_ability_resistance_success(mtmp, A_WIS, save_adj))
                 {
-                    (void)tamedog(mtmp, (struct obj*)0, TAMEDOG_NO_FORCED_TAMING, 2, 0, TRUE, FALSE);
+                    (void)tamedog(mtmp, (struct obj*)0, TAMEDOG_NO_FORCED_TAMING, 2, 0, TRUE, FALSE, "controlled");
                 }
                 newsym(mtmp->mx, mtmp->my);
             }
@@ -1655,10 +1648,7 @@ int chance, dmg, duration;
 /* Routines for IMMEDIATE wands and spells. */
 /* bhitm: monster mtmp was hit by the effect of wand or spell otmp */
 int
-uthitm(mtmp, otmp, origmonst)
-struct monst* mtmp;
-struct obj* otmp;
-struct monst* origmonst UNUSED;
+uthitm(struct monst *mtmp, struct obj *otmp, struct monst *origmonst UNUSED)
 {
     boolean wake = TRUE; /* Most 'zaps' should wake monster */
     boolean reveal_invis = FALSE, learn_it = FALSE;
@@ -1676,19 +1666,19 @@ struct monst* origmonst UNUSED;
         reveal_invis = TRUE;
         wake = TRUE;
 #if 0
-        if(otmp->blessed)
+        if(is_obj_blessed(otmp))
             dmg = d(2,6) + Role_if(PM_PRIEST) ? u.ulevel / 2 : 0;
         else
             dmg = d(1,6) + Role_if(PM_PRIEST) ? u.ulevel / 2 : 0;
         context.bypasses = TRUE; /* for make_corpse() */
 
         //Check if successful, priests have +5 levels to the use of holy symbol, Demons are 5 levels more difficult to turn
-        int percentchance = (Role_if(PM_PRIEST) ? 50: 0) + (otmp->blessed ? 20 : 0) + (u.ulevel - mtmp->m_lev - (is_demon(mtmp->data) ? 5 : 0)) * 10;
+        int percentchance = (Role_if(PM_PRIEST) ? 50: 0) + (is_obj_blessed(otmp) ? 20 : 0) + (u.ulevel - mtmp->m_lev - (is_demon(mtmp->data) ? 5 : 0)) * 10;
 
         if (is_dlord(mtmp->data) || is_dprince(mtmp->data))
             percentchance = 0;
 #endif
-        int chance = 5 * (2 + u.ulevel - mtmp->m_lev + (otmp->blessed ? 4 : 0) - (is_demon(mtmp->data) ? 5 : 0) - ((mtmp->data->geno & G_UNIQ) ? 10 : 0) + ACURR(A_WIS) / 2 + min(20, u.ualign.record) / 5 + Luck / 4);
+        int chance = 5 * (2 + u.ulevel - mtmp->m_lev + (is_obj_blessed(otmp) ? 4 : 0) - (is_demon(mtmp->data) ? 5 : 0) - ((mtmp->data->geno & G_UNIQ) ? 10 : 0) + ACURR(A_WIS) / 2 + min(20, u.ualign.record) / 5 + Luck / 4);
         int dmgdice = max(0, (chance - 100) / 15);
         boolean turn_success = rn2(100) < chance;
         if (turn_success)
@@ -1701,13 +1691,13 @@ struct monst* origmonst UNUSED;
             if (!is_peaceful(mtmp)
                 && (is_undead(mtmp->data) || is_vampshifter(mtmp)
                     || (is_demon(mtmp->data) && (u.ulevel > (MAXULEV / 2))))) {
-                mtmp->msleeping = 0;
+                set_mon_msleeping(mtmp, 0);
                 if (Confusion) {
                     if (!once++)
                         pline("Unfortunately, your voice falters.");
-                    mtmp->mflee = 0;
+                    set_mon_mflee(mtmp, 0);
                     mtmp->mfrozen = 0;
-                    mtmp->mcanmove = 1;
+                    set_mon_mcanmove(mtmp, 1);
                     refresh_m_tile_gui_info(mtmp, TRUE);
                 }
                 else if (!check_magic_resistance_and_inflict_damage(mtmp, (struct obj*)0, (struct monst*)0, u.ulevel, 0, 0, TELL)) {
@@ -1728,7 +1718,7 @@ struct monst* origmonst UNUSED;
                     case S_LESSER_UNDEAD:
                         if (u.ulevel >= xlev && !check_magic_resistance_and_inflict_damage(mtmp, (struct obj*)0, (struct monst*)0, u.ulevel, 0, 0, NOTELL)) {
                             if (u.ualign.type == A_CHAOTIC) {
-                                mtmp->mpeaceful = 1;
+                                set_mon_mpeaceful(mtmp, 1);
                                 set_mhostility(mtmp);
                                 newsym(mtmp->mx, mtmp->my);
                             }
@@ -1747,7 +1737,7 @@ struct monst* origmonst UNUSED;
             }
 #endif
 #if 0
-            if (!otmp->cursed)
+            if (!is_obj_cursed(otmp))
             {
                 pline("%s shines brightly before %s!", Yname2(otmp), the(mon_nam(mtmp)));
                 if (!check_magic_resistance_and_inflict_damage(mtmp, otmp, TRUE, dmg, AD_CLRC, TELL))
@@ -1762,15 +1752,15 @@ struct monst* origmonst UNUSED;
                 {
                     if (mtmp->m_lev <= 10 && mtmp->m_lev < u.ulevel && rn2(100) < (percentchance - 100))
                     {
-                        You("successfully take control of %s.", the(mon_nam(mtmp)));
-                        (void)tamedog(mtmp, (struct obj*) 0, TAMEDOG_NO_FORCED_TAMING, FALSE, 0, FALSE);
+                        //You("successfully take control of %s.", the(mon_nam(mtmp)));
+                        (void)tamedog(mtmp, (struct obj*) 0, TAMEDOG_NO_FORCED_TAMING, TRUE, 0, FALSE, "controlled");
                     }
                     else
                     {
                         if (!is_peaceful(mtmp))
                         {
                             You("successfully pacify %s.", the(mon_nam(mtmp)));
-                            mtmp->mpeaceful = 1;
+                            set_mon_mpeaceful(mtmp, 1);
                         }
                     }
                 }
@@ -1817,7 +1807,7 @@ struct monst* origmonst UNUSED;
         {
             wakeup(mtmp, !pacified);
             m_respond(mtmp);
-            if (mtmp->isshk && !*u.ushops)
+            if (is_mon_isshk(mtmp) && !*u.ushops)
                 hot_pursuit(mtmp);
         }
         else if (M_AP_TYPE(mtmp))
@@ -1841,9 +1831,7 @@ struct monst* origmonst UNUSED;
 }
 
 int
-uthito(obj, otmp, origmonst)
-struct obj* obj, * otmp;
-struct monst* origmonst;
+uthito(struct obj *obj, struct obj *otmp, struct monst *origmonst)
 {
     int res = 0; /* did not affect object by default */
     if(origmonst) /* Remove gcc warning */
@@ -1854,7 +1842,7 @@ struct monst* origmonst;
     if (obj == otmp)
         return 0;
 
-    if (obj->bypass) {
+    if (is_obj_bypass(obj)) {
         /* The bypass bit is currently only used as follows:
          *
          * UNDEAD_TURNING - When an undead creature gets killed via
@@ -1864,7 +1852,7 @@ struct monst* origmonst;
          * The bypass bit on all objects is reset each turn, whenever
          * context.bypasses is set.
          *
-         * We check the obj->bypass bit above AND context.bypasses
+         * We check the is_obj_bypass(obj) bit above AND context.bypasses
          * as a safeguard against any stray occurrence left in an obj
          * struct someplace, although that should never happen.
          */
@@ -1873,7 +1861,7 @@ struct monst* origmonst;
         }
         else {
             debugpline1("%s for a moment.", Tobjnam(obj, "pulsate"));
-            obj->bypass = 0;
+            set_obj_bypass(obj, 0);
         }
     }
 
@@ -1891,19 +1879,15 @@ struct monst* origmonst;
 }
 
 int
-uthitt(t, otmp, origmonst)
-struct trap* t UNUSED;
-struct obj* otmp UNUSED;
-struct monst* origmonst UNUSED;
+uthitt(struct trap *t UNUSED, struct obj *otmp UNUSED, struct monst *origmonst UNUSED)
 {
     return 0;
 }
 
-STATIC_OVL void
-use_bell(optr)
-struct obj **optr;
+static void
+use_bell(struct obj **optr)
 {
-    register struct obj *obj = *optr;
+    struct obj *obj = *optr;
     struct monst *mtmp;
     boolean wakem = FALSE, learno = FALSE,
             ordinary = (obj->otyp != BELL_OF_OPENING || !obj->charges),
@@ -1941,12 +1925,12 @@ struct obj **optr;
             play_simple_object_sound(obj, OBJECT_SOUND_TYPE_APPLY);
             delay_output_milliseconds(1000);
         }
-        if (obj->cursed && !rn2(4)
+        if (is_obj_cursed(obj) && !rn2(4)
             /* note: once any of them are gone, we stop all of them */
             && !(mvitals[PM_WOOD_NYMPH].mvflags & MV_GONE)
             && !(mvitals[PM_WATER_NYMPH].mvflags & MV_GONE)
             && !(mvitals[PM_MOUNTAIN_NYMPH].mvflags & MV_GONE)
-            && (mtmp = makemon(mkclass(S_NYMPH, 0), u.ux, u.uy, MM_NO_MONSTER_INVENTORY))
+            && (mtmp = makemon(mkclass(S_NYMPH), u.ux, u.uy, MM_NO_MONSTER_INVENTORY))
                    != 0) {
             You_ex(ATR_NONE, CLR_MSG_WARNING, "summon %s!", a_monnam(mtmp));
             if (!obj_resists(obj, 93, 100)) {
@@ -1983,13 +1967,13 @@ struct obj **optr;
 
         if (u.uswallow) 
         {
-            if (!obj->cursed)
+            if (!is_obj_cursed(obj))
                 (void) openit();
             else
                 pline1(nothing_happens);
 
         } 
-        else if (obj->cursed)
+        else if (is_obj_cursed(obj))
         {
             play_sfx_sound(SFX_CURSED_BELL_OF_OPENING_EFFECT);
             coord mm;
@@ -2013,7 +1997,7 @@ struct obj **optr;
             wakem = TRUE;
 
         } 
-        else if (obj->blessed) 
+        else if (is_obj_blessed(obj)) 
         {
             int res = 0;
 
@@ -2067,19 +2051,18 @@ struct obj **optr;
     if (learno)
     {
         makeknown(BELL_OF_OPENING);
-        obj->known = 1;
+        set_obj_known(obj, 1);
     }
     if (wakem)
         wake_nearby();
 }
 
 void
-use_candelabrum(obj)
-register struct obj *obj;
+use_candelabrum(struct obj *obj)
 {
     const char *s = (obj->special_quality != 1) ? "candles" : "candle";
 
-    if (obj->lamplit)
+    if (is_obj_lamplit(obj))
     {
         play_simple_object_sound(obj, OBJECT_SOUND_TYPE_APPLY2);
         You("snuff the %s.", s);
@@ -2099,7 +2082,7 @@ register struct obj *obj;
         You_ex(ATR_NONE, CLR_MSG_FAIL, "cannot make fire under water.");
         return;
     }
-    if (u.uswallow || obj->cursed) 
+    if (u.uswallow || is_obj_cursed(obj)) 
     {
         if (!Blind)
         {
@@ -2146,17 +2129,16 @@ register struct obj *obj;
             else
                 pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, "%s with a strange light!", Tobjnam(obj, "glow"));
         }
-        obj->known = 1;
+        set_obj_known(obj, 1);
     }
     begin_burn(obj, FALSE);
 }
 
 int
-use_candle(optr)
-struct obj **optr;
+use_candle(struct obj **optr)
 {
-    register struct obj *obj = *optr;
-    register struct obj *otmp;
+    struct obj *obj = *optr;
+    struct obj *otmp;
     const char *s = (obj->quan != 1) ? "candles" : "candle";
     char qbuf[QBUFSZ], qsfx[QBUFSZ], *q;
     const char tools[] = { TOOL_CLASS, 0 };
@@ -2217,7 +2199,7 @@ struct obj **optr;
         boolean objsplitted = FALSE;
         struct obj* lightedcandle = (struct obj*)0;
         char qbuf2[QBUFSZ];
-        Sprintf(qbuf2, "%s only one?", obj->lamplit ? "Snuff out" : "Light");
+        Sprintf(qbuf2, "%s only one?", is_obj_lamplit(obj) ? "Snuff out" : "Light");
 
         if (obj->quan > 1L && yn_query(qbuf2) == 'y') 
         {
@@ -2251,9 +2233,9 @@ struct obj **optr;
             }
             else
             {
-                lightedcandle->nomerge = 1; /* used to prevent merge */
+                set_obj_nomerge(lightedcandle, 1); /* used to prevent merge */
                 lightedcandle = addinv(lightedcandle);
-                lightedcandle->nomerge = 0;
+                set_obj_nomerge(lightedcandle, 0);
             }
         }
 
@@ -2283,7 +2265,7 @@ struct obj **optr;
 
             any.a_void = 0;
             win = create_nhwindow(NHW_MENU);
-            start_menu_ex(win, GHMENU_STYLE_PICK_ITEM_LIST_AUTO_OK);
+            start_menu_style(win, GHMENU_STYLE_PICK_ITEM_LIST_AUTO_OK);
 
             for (struct obj* cobj = level.objects[u.ux][u.ux]; cobj; cobj = cobj->nexthere)
                 if (is_obj_candelabrum(cobj)) 
@@ -2382,9 +2364,9 @@ struct obj **optr;
 
     otmp->special_quality += (int) obj->quan;
 
-    if (otmp->lamplit && !obj->lamplit)
+    if (is_obj_lamplit(otmp) && !is_obj_lamplit(obj))
         pline_The("new %s magically %s!", s, vtense(s, "ignite"));
-    else if (!otmp->lamplit && obj->lamplit)
+    else if (!is_obj_lamplit(otmp) && is_obj_lamplit(obj))
         pline("%s out.", (obj->quan > 1L) ? "They go" : "It goes");
 
     if (is_unpaid_shop_item(obj, u.ux, u.uy))
@@ -2395,25 +2377,25 @@ struct obj **optr;
         debugprint_pos();
         if (shkp && inhishop(shkp) && (obj->where == OBJ_FLOOR || is_obj_on_shk_bill(obj, shkp)))
         {
-            play_voice_shopkeeper_simple_line(shkp, otmp->lamplit ? ((obj->quan > 1L) ? SHOPKEEPER_LINE_BURN_THEM_BOUGHT_THEM : SHOPKEEPER_LINE_BURN_IT_BOUGHT_IT) :
+            play_voice_shopkeeper_simple_line(shkp, is_obj_lamplit(otmp) ? ((obj->quan > 1L) ? SHOPKEEPER_LINE_BURN_THEM_BOUGHT_THEM : SHOPKEEPER_LINE_BURN_IT_BOUGHT_IT) :
                 ((obj->quan > 1L) ? SHOPKEEPER_LINE_USE_THEM_BOUGHT_THEM : SHOPKEEPER_LINE_USE_IT_BOUGHT_IT));
         }
         verbalize_ex(ATR_NONE, CLR_MSG_TALK_ANGRY, "You %s %s, you bought %s!",
-            otmp->lamplit ? "burn" : "use",
+            is_obj_lamplit(otmp) ? "burn" : "use",
             (obj->quan > 1L) ? "them" : "it",
             (obj->quan > 1L) ? "them" : "it");
     }
     if (obj->quan < max_candles && otmp->special_quality == max_candles)
         pline("%s now has %ld%s candles attached.", The(xname(otmp)), max_candles,
-                otmp->lamplit ? " lit" : "");
+                is_obj_lamplit(otmp) ? " lit" : "");
         
     /* candelabrum's light range might increase */
-    if (otmp->lamplit)
+    if (is_obj_lamplit(otmp))
         obj_merge_light_sources(otmp, otmp);
 
     debugprint("use_candle");
     /* candles are no longer a separate light source */
-    if (obj->lamplit)
+    if (is_obj_lamplit(obj))
         end_burn(obj, TRUE);
 
     /* candles are now gone */
@@ -2428,13 +2410,12 @@ struct obj **optr;
 
 /* call in drop, throw, and put in box, etc. */
 boolean
-snuff_candle(otmp)
-struct obj *otmp;
+snuff_candle(struct obj *otmp)
 {
     boolean candle = is_candle(otmp);
 
     if ((candle || is_obj_candelabrum(otmp))
-        && otmp->lamplit) 
+        && is_obj_lamplit(otmp)) 
     {
         char buf[BUFSZ];
         xchar x, y;
@@ -2453,10 +2434,9 @@ struct obj *otmp;
 }
 
 int
-use_torch(optr)
-struct obj** optr;
+use_torch(struct obj **optr)
 {
-    register struct obj* obj = *optr;
+    struct obj* obj = *optr;
 
     if (u.uswallow)
     {
@@ -2500,9 +2480,9 @@ struct obj** optr;
         }
         else
         {
-            lightedcandle->nomerge = 1; /* used to prevent merge */
+            set_obj_nomerge(lightedcandle, 1); /* used to prevent merge */
             lightedcandle = addinv(lightedcandle);
-            lightedcandle->nomerge = 0;
+            set_obj_nomerge(lightedcandle, 0);
         }
     }
 
@@ -2512,12 +2492,11 @@ struct obj** optr;
 
 /* call in drop, throw, and put in box, etc. */
 boolean
-snuff_torch(otmp)
-struct obj* otmp;
+snuff_torch(struct obj *otmp)
 {
     boolean istorch = is_torch(otmp);
 
-    if (istorch && otmp->lamplit)
+    if (istorch && is_obj_lamplit(otmp))
     {
         char buf[BUFSZ];
         xchar x, y;
@@ -2538,12 +2517,11 @@ struct obj* otmp;
    you've been swallowed by a monster; obj might be in transit while
    being thrown or dropped so don't assume that its location is valid */
 boolean
-snuff_lit(obj)
-struct obj *obj;
+snuff_lit(struct obj *obj)
 {
     xchar x, y;
 
-    if (obj->lamplit) 
+    if (is_obj_lamplit(obj)) 
     {
         if (is_lamp(obj) || obj->otyp == POT_OIL) 
         {
@@ -2571,12 +2549,11 @@ struct obj *obj;
 /* Called when potentially lightable object is affected by fire_damage().
    Return TRUE if object was lit and FALSE otherwise --ALI */
 boolean
-catch_lit(obj)
-struct obj *obj;
+catch_lit(struct obj *obj)
 {
     xchar x, y;
 
-    if (!obj->lamplit && is_obj_ignitable(obj))
+    if (!is_obj_lamplit(obj) && is_obj_ignitable(obj))
     {
         if (obj->otyp == MAGIC_LAMP && obj->special_quality == 0)
             return FALSE;
@@ -2586,15 +2563,15 @@ struct obj *obj;
             return FALSE;
         if (!get_obj_location(obj, &x, &y, 0))
             return FALSE;
-        if (is_obj_candelabrum(obj) && obj->cursed)
+        if (is_obj_candelabrum(obj) && is_obj_cursed(obj))
             return FALSE;
-        if (is_lamp(obj) && obj->cursed && !rn2(2))
+        if (is_lamp(obj) && is_obj_cursed(obj) && !rn2(2))
             return FALSE;
         if (obj->where == OBJ_MINVENT ? cansee(x, y) : !Blind)
             pline("%s %s light!", Yname2(obj), otense(obj, "catch"));
         if (obj->otyp == POT_OIL)
             makeknown(obj->otyp);
-        if (carried(obj) && obj->unpaid && costly_spot(u.ux, u.uy)) {
+        if (carried(obj) && is_obj_unpaid(obj) && costly_spot(u.ux, u.uy)) {
             /* if it catches while you have it, then it's your tough luck */
             check_unpaid(obj);
             if (iflags.using_gui_sounds)
@@ -2624,12 +2601,11 @@ struct obj *obj;
 }
 
 void
-use_lamp(obj)
-struct obj *obj;
+use_lamp(struct obj *obj)
 {
     char buf[BUFSZ];
 
-    if (obj->lamplit) 
+    if (is_obj_lamplit(obj)) 
     {
         play_simple_object_sound(obj, OBJECT_SOUND_TYPE_APPLY2);
         if (is_lamp(obj))
@@ -2664,7 +2640,7 @@ struct obj *obj;
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "This %s has no oil.", xname(obj));
         return;
     }
-    if ((obj->cursed && !rn2(2)) || (obj->otyp == MAGIC_CANDLE && obj->special_quality == 0))
+    if ((is_obj_cursed(obj) && !rn2(2)) || (obj->otyp == MAGIC_CANDLE && obj->special_quality == 0))
     {
         play_sfx_sound(SFX_GENERAL_TRIED_ACTION_BUT_IT_FAILED);
         if (!Blind)
@@ -2705,13 +2681,12 @@ struct obj *obj;
 }
 
 int
-use_oil(obj)
-struct obj* obj;
+use_oil(struct obj *obj)
 {
     if (!obj || obj->otyp != POT_OIL)
         return 0;
 
-    if (obj->lamplit)
+    if (is_obj_lamplit(obj))
     {
         light_cocktail(&obj);
         return 1;
@@ -2730,7 +2705,7 @@ struct obj* obj;
         menu_item* selected;
 
         any = zeroany; /* set all bits to zero */
-        start_menu_ex(tmpwin, GHMENU_STYLE_CHOOSE_COMMAND);
+        start_menu_style(tmpwin, GHMENU_STYLE_CHOOSE_COMMAND);
 
         any.a_int = 1; /* use index+1 (cant use 0) as identifier */
         Sprintf(buf, "light %s up", obj->quan == 1 ? "it" : "them");
@@ -2780,8 +2755,7 @@ struct obj* obj;
 }
 
 void
-light_cocktail(optr)
-struct obj **optr;
+light_cocktail(struct obj **optr)
 {
     struct obj *obj = *optr; /* obj is a potion of oil */
     char buf[BUFSZ];
@@ -2793,7 +2767,7 @@ struct obj **optr;
         return;
     }
 
-    if (obj->lamplit) 
+    if (is_obj_lamplit(obj)) 
     {        
         play_simple_object_sound(obj, OBJECT_SOUND_TYPE_APPLY2);
         You_ex(ATR_NONE, CLR_MSG_ATTENTION, "snuff the lit potion.");
@@ -2847,19 +2821,19 @@ struct obj **optr;
     {
         debugprint("light_cocktail2");
         obj_extract_self(obj); /* free from inv */
-        obj->nomerge = 1;
+        set_obj_nomerge(obj, 1);
         obj = hold_another_object(obj, "You drop %s!", doname(obj),
                                   (const char *) 0, TRUE);
         if (obj)
-            obj->nomerge = 0;
+            set_obj_nomerge(obj, 0);
     }
     *optr = obj;
 }
 
-STATIC_VAR NEARDATA const char cuddly[] = { TOOL_CLASS, GEM_CLASS, 0 };
+static NEARDATA const char cuddly[] = { TOOL_CLASS, GEM_CLASS, 0 };
 
 int
-dorub(VOID_ARGS)
+dorub(void)
 {
     struct obj *obj = getobj(cuddly, "rub", 0, "");
 
@@ -2923,7 +2897,7 @@ dorub(VOID_ARGS)
 }
 
 int
-dojump(VOID_ARGS)
+dojump(void)
 {
     /* Physical jump */
     return jump(0);
@@ -2937,15 +2911,13 @@ enum jump_trajectory {
 };
 
 /* callback routine for walk_path() */
-STATIC_PTR boolean
-check_jump(arg, x, y)
-genericptr arg;
-int x, y;
+static boolean
+check_jump(genericptr_t arg, int x, int y)
 {
     int traj = *(int *) arg;
     struct rm *lev = &levl[x][y];
 
-    if (Passes_walls)
+    if (Passwall)
         return TRUE;
     if (IS_STWALL(lev->typ))
         return FALSE;
@@ -2958,7 +2930,7 @@ int x, y;
                 /* reject horizontal jump through horizontal open door
                    and non-horizontal (ie, vertical) jump through
                    non-horizontal (vertical) open door */
-                || ((traj & jHorz) != 0) == (lev->horizontal != 0)))
+                || ((traj & jHorz) != 0) == (is_levl_horizontal(lev))))
             return FALSE;
         /* empty doorways aren't restricted */
     }
@@ -2970,12 +2942,20 @@ int x, y;
     return TRUE;
 }
 
-STATIC_OVL boolean
-is_valid_jump_pos(x, y, magic, showmsg)
-int x, y, magic;
-boolean showmsg;
+static boolean
+is_valid_jump_pos(int x, int y, int magic, boolean showmsg)
 {
-    if (!magic && Role_if(PM_KNIGHT) && !(HJumping & ~INTRINSIC) && !EJumping && distu(x, y) != 5) {
+    if (!magic && !Jumping && !Knight_jumping)
+    {
+        if (showmsg)
+        {
+            play_sfx_sound(SFX_GENERAL_CANNOT);
+            You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "jump very far.");
+        }
+        return FALSE;
+    }
+    else if (!magic && !Jumping && distu(x, y) != 5)
+    {
         /* The Knight jumping restriction still applies when riding a
          * horse.  After all, what shape is the knight piece in chess?
          */
@@ -2985,28 +2965,36 @@ boolean showmsg;
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "Illegal move!");
         }
         return FALSE;
-    } else if (distu(x, y) > (magic ? 6 + magic * 3 : 9)) {
+    }
+    else if (distu(x, y) > (magic ? 6 + magic * 3 : 9))
+    {
         if (showmsg)
         {
             play_sfx_sound(SFX_GENERAL_TOO_FAR);
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "Too far!");
         }
         return FALSE;
-    } else if (!isok(x, y)) {
+    }
+    else if (!isok(x, y))
+    {
         if (showmsg)
         {
             play_sfx_sound(SFX_GENERAL_CANNOT);
             You_ex(ATR_NONE, CLR_MSG_FAIL, "cannot jump there!");
         }
         return FALSE;
-    } else if (!cansee(x, y)) {
+    }
+    else if (!cansee(x, y))
+    {
         if (showmsg)
         {
             play_sfx_sound(SFX_GENERAL_CANNOT_SEE_SPOT);
             You_ex(ATR_NONE, CLR_MSG_FAIL, "cannot see where to land!");
         }
         return FALSE;
-    } else {
+    }
+    else
+    {
         coord uc, tc;
         struct rm *lev = &levl[u.ux][u.uy];
         /* we want to categorize trajectory for use in determining
@@ -3018,23 +3006,23 @@ boolean showmsg;
             ax = abs(dx), ay = abs(dy);
 
         /* diag: any non-orthogonal destination classifed as diagonal */
-        diag = (magic || Passes_walls || (!dx && !dy)) ? jAny
+        diag = (magic || Passwall || (!dx && !dy)) ? jAny
                : !dy ? jHorz : !dx ? jVert : jDiag;
         /* traj: flatten out the trajectory => some diagonals re-classified */
         if (ax >= 2 * ay)
             ay = 0;
         else if (ay >= 2 * ax)
             ax = 0;
-        traj = (magic || Passes_walls || (!ax && !ay)) ? jAny
+        traj = (magic || Passwall || (!ax && !ay)) ? jAny
                : !ay ? jHorz : !ax ? jVert : jDiag;
         /* walk_path doesn't process the starting spot;
            this is iffy:  if you're starting on a closed door spot,
            you _can_ jump diagonally from doorway (without needing
-           Passes_walls); that's intentional but is it correct? */
+           Passwall); that's intentional but is it correct? */
         if (diag == jDiag && IS_DOOR(lev->typ)
             && (lev->doormask & D_ISOPEN) != 0
             && (traj == jDiag
-                || ((traj & jHorz) != 0) == (lev->horizontal != 0))) {
+                || ((traj & jHorz) != 0) == (is_levl_horizontal(lev)))) {
             if (showmsg)
             {
                 play_sfx_sound(SFX_SOMETHING_IN_WAY);
@@ -3056,19 +3044,17 @@ boolean showmsg;
     return TRUE;
 }
 
-STATIC_VAR int jumping_is_magic;
+static int jumping_is_magic;
 
-STATIC_OVL int
-get_invalid_jump_position(x, y)
-int x, y;
+static int
+get_invalid_jump_position(int x, int y)
 {
-    return !isok(x, y) || (!ACCESSIBLE(levl[x][y].typ) && !Passes_walls) ? 1 :
+    return !isok(x, y) || (!ACCESSIBLE(levl[x][y].typ) && !Passwall) ? 1 :
             !is_valid_jump_pos(x, y, jumping_is_magic, FALSE) ? 3 : 0;
 }
 
 void
-display_jump_positions(state)
-int state;
+display_jump_positions(int state)
 {
     if (state == 0) {
         tmp_at(DISP_BEAM, cmap_to_glyph(S_goodpos));
@@ -3087,14 +3073,17 @@ int state;
     }
 }
 
+/*
+ * Parameters:
+ *   magic: 0=Physical, otherwise skill level
+ */
 int
-jump(magic)
-int magic; /* 0=Physical, otherwise skill level */
+jump(int magic)
 {
     coord cc;
 
     /* attempt "jumping" spell if hero has no innate jumping ability */
-    if (!magic && !Jumping) 
+    if (!magic && !Jumping && !Knight_jumping)
     {
         int sp_no;
 
@@ -3113,7 +3102,7 @@ int magic; /* 0=Physical, otherwise skill level */
         You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "jump; you have no legs!");
         return 0;
     } 
-    else if (!magic && !Jumping)
+    else if (!magic && !Jumping && !Knight_jumping)
     {
         play_sfx_sound(SFX_GENERAL_CANNOT);
         You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "jump very far.");
@@ -3163,7 +3152,7 @@ int magic; /* 0=Physical, otherwise skill level */
         You_ex(ATR_NONE, CLR_MSG_WARNING, "cannot escape from %s!", mon_nam(u.ustuck));
         return 0;
     }
-    else if (Levitation || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz)) 
+    else if (Levitating || Is_airlevel(&u.uz) || Is_waterlevel(&u.uz)) 
     {
         if (magic) 
         {
@@ -3300,8 +3289,7 @@ int magic; /* 0=Physical, otherwise skill level */
 }
 
 boolean
-tinnable(corpse)
-struct obj *corpse;
+tinnable(struct obj *corpse)
 {
     if (corpse->oeaten || corpse->corpsenm < LOW_PM)
         return 0;
@@ -3310,9 +3298,8 @@ struct obj *corpse;
     return 1;
 }
 
-STATIC_OVL void
-use_tinning_kit(obj)
-struct obj *obj;
+static void
+use_tinning_kit(struct obj *obj)
 {
     struct obj *corpse, *can;
 
@@ -3400,19 +3387,19 @@ struct obj *obj;
 
     if ((can = mksobj(TIN, FALSE, FALSE, FALSE)) != 0) 
     {
-        STATIC_VAR const char you_buy_it[] = "You tin it, you bought it!";
+        static const char you_buy_it[] = "You tin it, you bought it!";
 
         can->corpsenm = corpse->corpsenm;
-        can->cursed = obj->cursed;
-        can->blessed = obj->blessed;
+        set_obj_cursed(can, is_obj_cursed(obj));
+        set_obj_blessed(can, is_obj_blessed(obj));
         can->owt = weight(can);
-        can->known = 1;
+        set_obj_known(can, 1);
         can->speflags |= is_female_corpse_or_statue(corpse) ? SPEFLAGS_FEMALE : 0UL;
         /* Mark tinned tins. No spinach allowed... */
         set_tin_variety(can, HOMEMADE_TIN);
         if (carried(corpse)) 
         {
-            if (corpse->unpaid)
+            if (is_obj_unpaid(corpse))
             {
                 debugprint_pos();
                 char* o_shop = in_rooms(u.ux, u.uy, SHOPBASE);
@@ -3427,7 +3414,7 @@ struct obj *obj;
             debugprint("use_tinning_kit1: %d", corpse->otyp);
             useup(corpse);
         } else {
-            if (costly_spot(corpse->ox, corpse->oy) && !corpse->no_charge)
+            if (costly_spot(corpse->ox, corpse->oy) && !is_obj_no_charge(corpse))
                 verbalize_angry1(you_buy_it);
             debugprint("use_tinning_kit2: %d", corpse->otyp);
             useupf(corpse, 1L);
@@ -3439,9 +3426,7 @@ struct obj *obj;
 }
 
 int
-use_unicorn_horn(obj, you_only)
-struct obj *obj;
-boolean you_only;
+use_unicorn_horn(struct obj *obj, boolean you_only)
 {
     if (!obj)
         return 0;
@@ -3452,9 +3437,10 @@ boolean you_only;
         did_attr;
     int trouble_list[PROP_COUNT + ATTR_COUNT];
 
+    debugprint_pos();
     if (you_only)
         u.dx = u.dy = u.dz = 0;
-    else if (!getdir_ex((char*)0, TRUE))
+    else if (!getdir_ex((char*)0, TRUE, "Apply", getdir_objname(obj)))
     {
         pline1(Never_mind);
         return 0;
@@ -3517,7 +3503,7 @@ boolean you_only;
     }
     consume_obj_charge(obj, TRUE);
 
-    if (obj->cursed)
+    if (is_obj_cursed(obj))
     {
         int64_t lcount = (int64_t) rn1(90, 10);
 
@@ -3650,7 +3636,7 @@ boolean you_only;
      *   blessed:  22.7%  22.7%  19.5%  15.4%  10.7%   5.7%   2.6%   0.8%
      *  uncursed:  35.4%  35.4%  22.9%   6.3%    0      0      0      0
      */
-    val_limit = (obj && obj->blessed) ? 2 : 1; // rn2(d(2, (obj&& obj->blessed) ? 4 : 2));
+    val_limit = (obj && is_obj_blessed(obj)) ? 2 : 1; // rn2(d(2, (obj&& is_obj_blessed(obj)) ? 4 : 2));
     if (val_limit > trouble_count)
         val_limit = trouble_count;
 
@@ -3746,9 +3732,7 @@ boolean you_only;
  * Timer callback routine: turn figurine into monster
  */
 int
-fig_transform(arg, timeout)
-anything *arg;
-int64_t timeout;
+fig_transform(anything *arg, int64_t timeout)
 {
     struct obj *figurine = arg->a_obj;
     struct monst *mtmp;
@@ -3756,6 +3740,7 @@ int64_t timeout;
     boolean cansee_spot, silent, okay_spot;
     boolean redraw = FALSE;
     boolean suppress_see = FALSE;
+    boolean fig_onfloor;
     char monnambuf[BUFSZ], carriedby[BUFSZ];
 
     if (!figurine) {
@@ -3782,12 +3767,12 @@ int64_t timeout;
         /* [m_monnam() yields accurate mon type, overriding hallucination] */
         Sprintf(monnambuf, "%s", an(m_monnam(mtmp)));
         and_vanish[0] = '\0';
-        if ((is_invisible(mtmp) && !See_invisible)
+        if ((is_invisible(mtmp) && !Can_see_invisible)
             || (is_mimic(mtmp->data)
                 && M_AP_TYPE(mtmp) != M_AP_NOTHING))
             suppress_see = TRUE;
 
-        if (mtmp->mundetected) {
+        if (is_mon_mundetected(mtmp)) {
             if (hides_under(mtmp->data) && mshelter) {
                 Sprintf(and_vanish, " and %s under %s",
                         locomotion(mtmp->data, "crawl"), doname(mshelter));
@@ -3828,7 +3813,7 @@ int64_t timeout;
                 {
                     if (canseemon(mon)
                         && (!mon->wormno || cansee(mon->mx, mon->my)))
-                        Sprintf(carriedby, "%s pack", s_suffix(a_monnam(mon)));
+                        Strcpy(carriedby, mon_possessive(mon, "pack", a_monnam));
                     else if (is_pool(mon->mx, mon->my))
                         Strcpy(carriedby, "empty water");
                     else
@@ -3851,22 +3836,25 @@ int64_t timeout;
         }
     }
     /* free figurine now */
-    if (carried(figurine)) {
+    if (carried(figurine))
+    {
         useup(figurine);
-    } else {
+    }
+    else
+    {
+        fig_onfloor = (figurine->where == OBJ_FLOOR);
         obj_extract_self(figurine);
         obfree(figurine, (struct obj *) 0);
+        if (fig_onfloor)
+            maybe_unhide_at(cc.x, cc.y);
     }
     if (redraw)
         newsym(cc.x, cc.y);
     return TRUE;
 }
 
-STATIC_OVL boolean
-figurine_location_checks(obj, cc, quietly)
-struct obj *obj;
-coord *cc;
-boolean quietly;
+static boolean
+figurine_location_checks(struct obj *obj, coord *cc, boolean quietly)
 {
     xchar x, y;
 
@@ -3910,11 +3898,10 @@ boolean quietly;
     return TRUE;
 }
 
-STATIC_OVL void
-use_figurine(optr)
-struct obj **optr;
+static void
+use_figurine(struct obj **optr)
 {
-    register struct obj *obj = *optr;
+    struct obj *obj = *optr;
     xchar x, y;
     coord cc;
 
@@ -3923,7 +3910,8 @@ struct obj **optr;
         if (!figurine_location_checks(obj, (coord *) 0, FALSE))
             return;
     }
-    if (!getdir((char *) 0)) {
+    debugprint_pos();
+    if (!getdir((char *) 0, "Apply", getdir_objname(obj))) {
         context.move = multi = 0;
         return;
     }
@@ -3951,30 +3939,32 @@ struct obj **optr;
     *optr = 0;
 }
 
-STATIC_VAR NEARDATA const char lubricables[] = { ALL_CLASSES, ALLOW_NONE, 0 };
+static NEARDATA const char lubricables[] = { ALL_CLASSES, ALLOW_NONE, 0 };
 
-STATIC_OVL void
-use_grease(obj)
-struct obj *obj;
+static void
+use_grease(struct obj **optr)
 {
+    struct obj *obj = *optr;
     struct obj *otmp;
 
     if (Glib) {
         pline("%s from your %s.", Tobjnam(obj, "slip"),
               makeplural(body_part(FINGER)));
-        (void)dropxf(obj);
+        if (dropxf(obj))
+            *optr = (struct obj *) 0; /* destroyed or sent off the level */
         return;
     }
 
     if (obj->charges > 0)
     {
-        if ((obj->cursed || Fumbling) && !rn2(2)) 
+        if ((is_obj_cursed(obj) || Fumbling) && !rn2(2)) 
         {
             consume_obj_charge(obj, TRUE);
 
             pline("%s from your %s.", Tobjnam(obj, "slip"),
                   makeplural(body_part(FINGER)));
-            (void)dropxf(obj);
+            if (dropxf(obj))
+                *optr = (struct obj *) 0; /* destroyed or sent off the level */
             return;
         }
 
@@ -3988,12 +3978,12 @@ struct obj *obj;
 
         play_simple_object_sound(obj, OBJECT_SOUND_TYPE_APPLY);
 
-        if (otmp != &zeroobj)
+        if (otmp != &naughtobj)
         {
             play_sfx_sound(SFX_GREASE_COATING);
             You("cover %s with a thick layer of grease.", yname(otmp));
-            otmp->greased = 1;
-            if (obj->cursed && !nohands(youmonst.data)) 
+            set_obj_greased(otmp, 1);
+            if (is_obj_cursed(obj) && !nohands(youmonst.data)) 
             {
                 play_sfx_sound(SFX_ACQUIRE_GLIB);
                 incr_itimeout(&Glib, rnd(15));
@@ -4014,7 +4004,7 @@ struct obj *obj;
     else 
     {
         play_sfx_sound(SFX_GENERAL_OUT_OF_CHARGES);
-        if (obj->known)
+        if (is_obj_known(obj))
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s empty.", Tobjnam(obj, "are"));
         else
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s to be empty.", Tobjnam(obj, "seem"));
@@ -4022,11 +4012,10 @@ struct obj *obj;
     update_inventory();
 }
 
-STATIC_VAR NEARDATA const char wand_application_objects[] = { ALL_CLASSES, ALLOW_NONE, 0 };
+static NEARDATA const char wand_application_objects[] = { ALL_CLASSES, ALLOW_NONE, 0 };
 
-STATIC_OVL int 
-use_wand_on_object(obj)
-struct obj* obj;
+static int 
+use_wand_on_object(struct obj *obj)
 {
     struct obj* otmp;
     char buftext[BUFSZ] = "";
@@ -4064,7 +4053,7 @@ struct obj* obj;
 
         consume_obj_charge(obj, TRUE);
 
-        if ((obj->cursed || Fumbling) && !rn2(2)) 
+        if ((is_obj_cursed(obj) || Fumbling) && !rn2(2)) 
         {
             //Shoot accidently yourself!!
 
@@ -4074,7 +4063,7 @@ struct obj* obj;
         }
 
         //Normal effect
-        if (otmp && otmp != &zeroobj) 
+        if (otmp && otmp != &naughtobj)
         {
             play_sfx_sound(SFX_ZAP);
             switch (obj->otyp)
@@ -4087,7 +4076,8 @@ struct obj* obj;
                     otmp = elemental_enchant_quan(otmp, 
                         max(1, DEATH_ENCHANTMENT_QUANTITY_NORMAL + bcsign(obj) * DEATH_ENCHANTMENT_QUANTITY_BUC_VARIATION),
                         DEATH_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = DEATH_ENCHANTMENT;
                 }
                 else if (otmp->oclass == FOOD_CLASS)
@@ -4124,7 +4114,8 @@ struct obj* obj;
                     otmp = elemental_enchant_quan(otmp, 
                         max(1, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL + bcsign(obj) * ELEMENTAL_ENCHANTMENT_QUANTITY_BUC_VARIATION),
                         COLD_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                     //otmp->elemental_enchantment = COLD_ENCHANTMENT;
                 }
                 else if (otmp->oclass == POTION_CLASS && !oresist_cold(otmp))
@@ -4178,7 +4169,7 @@ struct obj* obj;
                 else if (is_candle_or_torch(otmp))
                 {
                     wandknown = TRUE;
-                    if (!otmp->lamplit)
+                    if (!is_obj_lamplit(otmp))
                     {
                         pline_ex(ATR_NONE, CLR_MSG_SPELL, "A flame eminates from %s and lights up %s.", yname(obj), yname(otmp));
                         use_lamp(otmp);
@@ -4193,7 +4184,8 @@ struct obj* obj;
                         otmp = elemental_enchant_quan(otmp, 
                             max(1, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL + bcsign(obj) * ELEMENTAL_ENCHANTMENT_QUANTITY_BUC_VARIATION),
                             FIRE_ENCHANTMENT);
-                        prinv((char*)0, otmp, 0L);
+                        if (otmp && carried(otmp))
+                            prinv((char *) 0, otmp, 0L);
                         //otmp->elemental_enchantment = FIRE_ENCHANTMENT;
                 }
                 else if ((otmp->oclass == POTION_CLASS || otmp->oclass == SCROLL_CLASS || otmp->oclass == SPBOOK_CLASS) && !oresist_fire(otmp))
@@ -4227,7 +4219,8 @@ struct obj* obj;
                     otmp = elemental_enchant_quan(otmp, 
                         max(1, ELEMENTAL_ENCHANTMENT_QUANTITY_NORMAL + bcsign(obj) * ELEMENTAL_ENCHANTMENT_QUANTITY_BUC_VARIATION), 
                         LIGHTNING_ENCHANTMENT);
-                    prinv((char*)0, otmp, 0L);
+                    if (otmp && carried(otmp))
+                        prinv((char *) 0, otmp, 0L);
                 }
                 else if ((otmp->oclass == RING_CLASS || otmp->oclass == WAND_CLASS) && !oresist_elec(otmp))
                 {
@@ -4256,7 +4249,7 @@ struct obj* obj;
                 break;
             case WAN_DISJUNCTION:
             case WAN_CANCELLATION:
-                if (objects[otmp->otyp].oc_magic || otmp->enchantment != 0 || otmp->charges > (otmp->oclass == WAND_CLASS ? -1 : 0) || otmp->elemental_enchantment > 0 || otmp->blessed || otmp->cursed)
+                if (objects[otmp->otyp].oc_magic || otmp->enchantment != 0 || otmp->charges > (otmp->oclass == WAND_CLASS ? -1 : 0) || otmp->elemental_enchantment > 0 || is_obj_blessed(otmp) || is_obj_cursed(otmp))
                 {
                     suggestnamingwand = TRUE;
                     pline_ex(ATR_NONE, CLR_MSG_SPELL, "%s in gray for a while.", Tobjnam(otmp, "flicker"));
@@ -4421,7 +4414,7 @@ struct obj* obj;
     {
         play_sfx_sound(SFX_GENERAL_OUT_OF_CHARGES);
         res = 0;
-        if (obj->known)
+        if (is_obj_known(obj))
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s out of charges.", Tobjnam(obj, "are"));
         else
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "%s out of charges.", Tobjnam(obj, "seem"));
@@ -4430,11 +4423,10 @@ struct obj* obj;
     return res;
 }
 
+/* returns the enchanted object, which a full pack may leave on the floor or with an engulfer;
+   null if that dropped part was destroyed (lava) or merged into an engulfer's stack */
 struct obj*
-elemental_enchant_quan(otmp, quan, enchantmenttype)
-struct obj* otmp;
-int quan;
-uchar enchantmenttype;
+elemental_enchant_quan(struct obj *otmp, int quan, uchar enchantmenttype)
 {
     boolean objsplitted = FALSE;
 
@@ -4458,18 +4450,23 @@ uchar enchantmenttype;
             update_inventory();
     }
 
-    if (carried(otmp) && objsplitted) {
+    if (carried(otmp) && objsplitted)
+    {
         freeinv(otmp);
-        if (inv_cnt(FALSE) >= 52) {
+        if (inv_cnt(FALSE) >= 52 && !merge_choice(invent, otmp))
+        {
+            pline("Oops! %s from your %s.", Tobjnam(otmp, "slip"), body_part(HAND));
             sellobj_state(SELL_DONTSELL);
-            (void)dropyf(otmp);
+            if (dropyf(otmp))
+                otmp = (struct obj *) 0; /* burned in lava, or merged into an engulfer's stack */
             sellobj_state(SELL_NORMAL);
         }
-        else {
+        else
+        {
             //Can be merged with other specially-enchanted items
-            //otmp->nomerge = 1; /* used to prevent merge */
+            //set_obj_nomerge(otmp, 1); /* used to prevent merge */
             otmp = addinv(otmp);
-            //otmp->nomerge = 0;
+            //set_obj_nomerge(otmp, 0);
         }
     }
     return otmp;
@@ -4477,9 +4474,8 @@ uchar enchantmenttype;
 
 
 /* touchstones - by Ken Arnold */
-STATIC_OVL void
-use_stone(tstone)
-struct obj *tstone;
+static void
+use_stone(struct obj *tstone)
 {
     struct obj *obj;
     boolean do_scratch;
@@ -4491,10 +4487,10 @@ struct obj *tstone;
 
     /* in case it was acquired while blinded */
     if (!Blind)
-        tstone->dknown = 1;
+        set_obj_dknown(tstone, 1);
     /* when the touchstone is fully known, don't bother listing extra
        junk as likely candidates for rubbing */
-    choices = (tstone->otyp == TOUCHSTONE && tstone->dknown
+    choices = (tstone->otyp == TOUCHSTONE && is_obj_dknown(tstone)
                && objects[TOUCHSTONE].oc_name_known)
                   ? coins_gems
                   : allowall;
@@ -4509,7 +4505,7 @@ struct obj *tstone;
         return;
     }
 
-    if (tstone->otyp == TOUCHSTONE && tstone->cursed
+    if (tstone->otyp == TOUCHSTONE && is_obj_cursed(tstone)
         && obj->oclass == GEM_CLASS && !is_graystone(obj)
         && !obj_resists(obj, 80, 100)) 
     {
@@ -4579,7 +4575,7 @@ struct obj *tstone;
             pline("%s a little more polished now.", Tobjnam(tstone, "look"));
             return;
         case MAT_LIQUID:
-            if (!obj->known) /* note: not "whetstone" */
+            if (!is_obj_known(obj)) /* note: not "whetstone" */
                 You("must think this is a wetstone, do you?");
             else
                 pline("%s a little wetter now.", Tobjnam(tstone, "are"));
@@ -4621,7 +4617,64 @@ struct obj *tstone;
     return;
 }
 
-STATIC_VAR struct trapinfo {
+static void
+use_gem(struct obj* otmp)
+{
+    if (!otmp || otmp->oclass != GEM_CLASS)
+        return;
+
+    if (is_graystone(otmp))
+    {
+        use_stone(otmp);
+        return;
+    }
+
+    if (Blind)
+    {
+        play_sfx_sound(SFX_GENERAL_CANNOT);
+        You_cant_ex(ATR_NONE, CLR_MSG_FAIL, "peek into that while blind!");
+        return;
+    }
+
+    set_obj_dknown(otmp, 1);
+
+    if (otmp->otyp != GEM_OF_SEEING || (otmp->charges <= 0 && !objects[otmp->otyp].oc_name_known))
+    {
+        play_sfx_sound(SFX_NOTHING_FOUND);
+        You_ex(ATR_NONE, NO_COLOR, "peek into %s but there is nothing interesting there.", thecxname(otmp));
+        return;
+    }
+
+    if (otmp->charges <= 0)
+    {
+        play_sfx_sound(SFX_GENERAL_OUT_OF_CHARGES);
+        You_ex(ATR_NONE, NO_COLOR, "peek into %s but its interior is blurred.", thecxname(otmp));
+        return;
+    }
+
+    boolean had_before = True_seeing;
+    You_ex(ATR_NONE, NO_COLOR, "peek into %s...", thecxname(otmp));
+    
+    otmp->charges--;
+
+    play_sfx_sound(SFX_GENERAL_GAIN_ABILITY_SPELL);
+    special_effect_wait_until_action(0);
+    addspellintrinsictimeout(SPE_TRUE_SEEING);
+    see_monsters();
+    update_all_character_properties((struct obj*)0, TRUE);
+    if (had_before)
+        You_ex1(ATR_NONE, CLR_MSG_POSITIVE, "feel that your ability to see things as they truly are strengthens.");
+    special_effect_wait_until_end(0);
+    refresh_u_tile_gui_info(TRUE);
+    if (!objects[otmp->otyp].oc_name_known)
+    {
+        makeknown(otmp->otyp);
+        prinv((char*)0, otmp, 0UL);
+    }
+    update_inventory();
+}
+
+static struct trapinfo {
     struct obj *tobj;
     xchar tx, ty;
     int time_needed;
@@ -4629,16 +4682,15 @@ STATIC_VAR struct trapinfo {
 } trapinfo;
 
 void
-reset_trapset(VOID_ARGS)
+reset_trapset(void)
 {
     trapinfo.tobj = 0;
     trapinfo.force_bungle = 0;
 }
 
 /* Place a landmine/bear trap.  Helge Hafting */
-STATIC_OVL void
-use_trap(otmp)
-struct obj *otmp;
+static void
+use_trap(struct obj *otmp)
 {
     int ttyp, tmp;
     const char *what = (char *) 0;
@@ -4655,7 +4707,7 @@ struct obj *otmp;
             is_animal(u.ustuck->data) ? "while swallowed" : "while engulfed";
     else if (Underwater)
         what = "underwater";
-    else if (Levitation)
+    else if (Levitating)
         what = "while levitating";
     else if (is_pool(u.ux, u.uy))
         what = "in water";
@@ -4700,7 +4752,7 @@ struct obj *otmp;
     if (u.usteed && P_SKILL_LEVEL(P_RIDING) < P_BASIC) {
         boolean chance;
 
-        if (Fumbling || otmp->cursed)
+        if (Fumbling || is_obj_cursed(otmp))
             chance = (rnl(10) > 3);
         else
             chance = (rnl(10) > 5);
@@ -4736,9 +4788,9 @@ struct obj *otmp;
     return;
 }
 
-STATIC_OVL
+static
 int
-set_trap(VOID_ARGS)
+set_trap(void)
 {
     struct obj *otmp = trapinfo.tobj;
     struct trap *ttmp;
@@ -4772,7 +4824,7 @@ set_trap(VOID_ARGS)
             You("finish arming %s.",
                 the(defsyms[trap_to_defsym(what_trap(ttyp, rn2))].explanation));
         }
-        if (((otmp->cursed || Fumbling) && (rnl(10) > 5))
+        if (((is_obj_cursed(otmp) || Fumbling) && (rnl(10) > 5))
             || trapinfo.force_bungle)
             dotrap(ttmp,
                    (unsigned short) (trapinfo.force_bungle ? FORCEBUNGLE : 0));
@@ -4786,10 +4838,10 @@ set_trap(VOID_ARGS)
     return 0;
 }
 
-STATIC_OVL int
-use_whip(obj)
-struct obj *obj;
+static int
+use_whip(struct obj **optr)
 {
+    struct obj *obj = *optr;
     char buf[BUFSZ];
     struct monst *mtmp;
     struct obj *otmp;
@@ -4803,7 +4855,8 @@ struct obj *obj;
         else
             res = 1;
     }
-    if (!getdir((char *) 0))
+    debugprint_pos();
+    if (!getdir((char *) 0, "Apply", getdir_objname(obj)))
         return res;
 
     update_u_facing(TRUE);
@@ -4857,7 +4910,7 @@ struct obj *obj;
             update_u_action_revert(ACTION_TILE_NO_ACTION);
             return 1;
         }
-        if (Levitation || u.usteed) {
+        if (Levitating || u.usteed) {
             /* Have a shot at snaring something on the floor */
             otmp = level.objects[u.ux][u.uy];
             if (otmp && otmp->otyp == CORPSE && otmp->corpsenm == PM_HORSE) {
@@ -4885,7 +4938,8 @@ struct obj *obj;
 
     } else if ((Fumbling || Glib) && !rn2(5)) {
         pline_The("bullwhip slips out of your %s.", body_part(HAND));
-        (void)dropxf(obj);
+        if (dropxf(obj))
+            *optr = (struct obj *) 0; /* destroyed or sent off the level */
 
     } else if (u.utrap && u.utraptype == TT_PIT) {
         /*
@@ -4976,8 +5030,8 @@ struct obj *obj;
             if (gotit && mwelded(otmp, mtmp)) {
                 pline("%s welded to %s %s%c",
                       (otmp->quan == 1L) ? "It is" : "They are", mhis(mtmp),
-                      mon_hand, !otmp->bknown ? '!' : '.');
-                otmp->bknown = 1;
+                      mon_hand, !is_obj_bknown(otmp) ? '!' : '.');
+                set_obj_bknown(otmp, 1);
                 gotit = FALSE; /* can't pull it free */
             }
             if (gotit) {
@@ -5020,8 +5074,8 @@ struct obj *obj;
                     else
                     {
                         /* to floor beneath mon */
-                        You("yank %s from %s %s!", the(onambuf),
-                            s_suffix(mon_nam(mtmp)), mon_hand);
+                        You("yank %s from %s!", the(onambuf),
+                            mon_nam_possessive(mtmp, mon_hand));
                         obj_no_longer_held(otmp);
                         place_object(otmp, mtmp->mx, mtmp->my);
                         stackobj(otmp);
@@ -5076,8 +5130,8 @@ struct obj *obj;
                     break;
                 default:
                     /* to floor beneath mon */
-                    You("yank %s from %s %s!", the(onambuf),
-                        s_suffix(mon_nam(mtmp)), mon_hand);
+                    You("yank %s from %s!", the(onambuf),
+                        mon_nam_possessive(mtmp, mon_hand));
                     obj_no_longer_held(otmp);
                     place_object(otmp, mtmp->mx, mtmp->my);
                     stackobj(otmp);
@@ -5090,8 +5144,7 @@ struct obj *obj;
             wakeup(mtmp, TRUE);
             update_u_action_revert(ACTION_TILE_NO_ACTION);
         } else {
-            if (M_AP_TYPE(mtmp) && !Protection_from_shape_changers
-                && !sensemon(mtmp))
+            if (M_AP_TYPE(mtmp) && !Can_detect_mimic(mtmp))
                 stumble_onto_mimic(mtmp);
             else
                 You("flick your bullwhip towards %s.", mon_nam(mtmp));
@@ -5121,7 +5174,7 @@ struct obj *obj;
     return 1;
 }
 
-STATIC_VAR const char
+static const char
     not_enough_room[] = "There's not enough room here to use that.",
     where_to_hit[] = "Where do you want to hit?",
     cant_see_spot[] = "won't hit anything if you can't see that spot.",
@@ -5129,9 +5182,7 @@ STATIC_VAR const char
 
 /* find pos of monster in range, if only one monster */
 boolean
-find_poleable_mon(pos, min_range, max_range)
-coord *pos;
-int min_range, max_range;
+find_poleable_mon(coord *pos, int min_range, int max_range)
 {
     struct monst *mtmp;
     coord mpos;
@@ -5173,12 +5224,11 @@ int min_range, max_range;
     return TRUE;
 }
 
-STATIC_VAR int polearm_range_min = -1;
-STATIC_VAR int polearm_range_max = -1;
+static int polearm_range_min = -1;
+static int polearm_range_max = -1;
 
-STATIC_OVL int
-get_invalid_polearm_position(x, y)
-int x, y;
+static int
+get_invalid_polearm_position(int x, int y)
 {
     return !isok(x, y) || !POLEARM_ACCESSIBLE(levl[x][y].typ) ? 1 :
             distu(x, y) < polearm_range_min ? 2 :
@@ -5186,8 +5236,7 @@ int x, y;
 }
 
 void
-display_polearm_positions(state)
-int state;
+display_polearm_positions(int state)
 {
     if (state == 0) {
         tmp_at(DISP_BEAM, cmap_to_glyph(S_goodpos));
@@ -5209,11 +5258,7 @@ int state;
 
 /* Note that ranges are squared distances */
 void
-get_pole_type_weapon_min_max_distances(obj, mon, min_range, max_range)
-struct obj* obj;
-struct monst* mon;
-int* min_range;
-int* max_range;
+get_pole_type_weapon_min_max_distances(struct obj *obj, struct monst *mon, int *min_range, int *max_range)
 {
     if (!obj || !mon)
         return;
@@ -5313,9 +5358,25 @@ int* max_range;
 //unsigned saved_poletarget_mid = 0;
 coord saved_poletarget_coord = { 0 };
 
-int
-dopolearm(VOID_ARGS)
+/* The first pole-type weapon in the inventory that is not wielded, readied, worn or quivered */
+struct obj*
+carried_pole_type_weapon(void)
 {
+    struct obj* otmp;
+
+    for (otmp = invent; otmp; otmp = otmp->nobj)
+    {
+        if (is_appliable_pole_type_weapon(otmp) && !otmp->owornmask)
+            return otmp;
+    }
+    return (struct obj*)0;
+}
+
+int
+dopolearm(void)
+{
+    struct obj* pole;
+
     if (!(uwep && is_appliable_pole_type_weapon(uwep)) && (uswapwep && is_appliable_pole_type_weapon(uswapwep)))
         (void)doswapweapon();
     if (uwep && is_appliable_pole_type_weapon(uwep))
@@ -5342,6 +5403,11 @@ dopolearm(VOID_ARGS)
             return use_pole(uwep);
         }
     }
+    else if ((pole = carried_pole_type_weapon()) != 0)
+    {
+        saved_poletarget_coord = zerocoord;
+        return use_pole(pole);
+    }
     else
     {
         play_sfx_sound(SFX_GENERAL_CANNOT);
@@ -5351,17 +5417,14 @@ dopolearm(VOID_ARGS)
 }
 
 /* Distance attacks by pole-weapons */
-STATIC_OVL int
-use_pole(obj)
-struct obj* obj;
+static int
+use_pole(struct obj *obj)
 {
     return use_pole2(obj, (coord*)0);
 }
 
 int
-use_pole2(obj, cc_ptr)
-struct obj *obj;
-coord* cc_ptr;
+use_pole2(struct obj *obj, coord *cc_ptr)
 {
     if (!obj)
         return 0;
@@ -5550,7 +5613,7 @@ coord* cc_ptr;
 }
 
 int
-dopickaxe(VOID_ARGS)
+dopickaxe(void)
 {
     struct obj* obj = 0;
     if (context.quick_pickaxe_obj_oid)
@@ -5573,7 +5636,7 @@ dopickaxe(VOID_ARGS)
             You_ex1(ATR_NONE, CLR_MSG_FAIL, "do not have any digging or cutting tools.");
             return 0;
         }
-        else if (cnt == 1 && last_obj && is_pick(last_obj) && ((last_obj->bknown && !last_obj->cursed) || cursed_items_are_positive_mon(&youmonst)))
+        else if (cnt == 1 && last_obj && is_pick(last_obj) && ((is_obj_bknown(last_obj) && !is_obj_cursed(last_obj)) || cursed_items_are_positive_mon(&youmonst)))
         {
             if (check_capacity((char*)0))
                 return 0;
@@ -5604,9 +5667,8 @@ dopickaxe(VOID_ARGS)
 }
 
 
-STATIC_OVL int
-use_cream_pie(obj)
-struct obj *obj;
+static int
+use_cream_pie(struct obj *obj)
 {
     boolean wasblind = Blind;
     boolean wascreamed = u.ucreamed;
@@ -5645,9 +5707,8 @@ struct obj *obj;
     return 0;
 }
 
-STATIC_OVL int
-use_watch(obj)
-struct obj* obj;
+static int
+use_watch(struct obj *obj)
 {
     if (!obj)
         return 0;
@@ -5662,9 +5723,8 @@ struct obj* obj;
     return 0;
 }
 
-STATIC_OVL int
-use_grapple(obj)
-struct obj *obj;
+static int
+use_grapple(struct obj *obj)
 {
     int res = 0, max_range = 4, tohit;
     enum p_skills typ;
@@ -5725,7 +5785,7 @@ struct obj *obj;
 
         any = zeroany; /* set all bits to zero */
         any.a_int = 1; /* use index+1 (cant use 0) as identifier */
-        start_menu_ex(tmpwin, GHMENU_STYLE_CHOOSE_COMMAND);
+        start_menu_style(tmpwin, GHMENU_STYLE_CHOOSE_COMMAND);
         any.a_int++;
         Sprintf(buf, "an object on the %s", surface(cc.x, cc.y));
         add_menu(tmpwin, NO_GLYPH, &any, 0, 0, ATR_NONE, NO_COLOR, buf,
@@ -5779,7 +5839,7 @@ struct obj *obj;
             flags.confirm = save_confirm;
             check_caitiff(mtmp); /* despite fact there's no damage */
             You("pull in %s!", mon_nam(mtmp));
-            mtmp->mundetected = 0;
+            set_mon_mundetected(mtmp, 0);
             rloc_to(mtmp, cc.x, cc.y);
             return 1;
         } else if ((!bigmonst(mtmp->data) && !strongmonst(mtmp->data))
@@ -5817,13 +5877,12 @@ struct obj *obj;
 #define BY_OBJECT ((struct monst *) 0)
 
 /* return 1 if the wand is broken, hence some time elapsed */
-STATIC_OVL int
-do_break_wand(obj)
-struct obj *obj;
+static int
+do_break_wand(struct obj *obj)
 {
     static const char nothing_else_happens[] = "But nothing else happens...";
-    register int i, x, y;
-    register struct monst *mon;
+    int i, x, y;
+    struct monst *mon;
     int dmg_n = 0, dmg_d = 6;
     double damage = 0;
     boolean affects_objects;
@@ -5859,7 +5918,7 @@ struct obj *obj;
     /* [ALI] Do this first so that wand is removed from bill. Otherwise,
      * the freeinv() below also hides it from setpaid() which causes problems.
      */
-    if (obj->unpaid) {
+    if (is_obj_unpaid(obj)) {
         check_unpaid(obj); /* Extra charge for use */
         costly_alteration(obj, COST_DSTROY);
     }
@@ -5997,7 +6056,7 @@ struct obj *obj;
                 else
                     digactualhole(x, y, BY_OBJECT, (rn2(used_obj->charges) < 3
                                                     || (!Can_dig_down(&u.uz)
-                                                        && !levl[x][y].candig))
+                                                        && !is_levl_candig(&levl[x][y])))
                                                       ? PIT
                                                       : HOLE);
             }
@@ -6016,7 +6075,7 @@ struct obj *obj;
              * which might contain a monster or a pile of objects or both.
              * Handle objects last; avoids having undead turning raise an
              * undead's corpse and then attack resulting undead monster.
-             * obj->bypass in bhitm() prevents the polymorphing of items
+             * is_obj_bypass(obj) in bhitm() prevents the polymorphing of items
              * dropped due to monster's polymorph and prevents undead
              * turning that kills an undead from raising resulting corpse.
              */
@@ -6046,7 +6105,7 @@ struct obj *obj;
              * same destination as hero (lookhere/autopickup); also avoids
              * the polymorphing of gear dropped due to hero's transformation.
              * (Unlike with monsters being hit by zaps, we can't rely on use
-             * of obj->bypass in the zap code to accomplish that last case
+             * of is_obj_bypass(obj) in the zap code to accomplish that last case
              * since it's also used by retouch_equipment() for polyself.)
              */
             int trackidx = obj ? add_to_obj_tracking(obj) : -1;
@@ -6094,10 +6153,8 @@ discard_broken_wand:
     return 1;
 }
 
-STATIC_OVL void
-add_class(cl, class)
-char *cl;
-char class;
+static void
+add_class(char *cl, char class)
 {
     char tmp[2];
 
@@ -6106,14 +6163,13 @@ char class;
     Strcat(cl, tmp);
 }
 
-STATIC_VAR const char tools[] = { TOOL_CLASS, WEAPON_CLASS, WAND_CLASS, 0 };
+static const char tools[] = { TOOL_CLASS, WEAPON_CLASS, WAND_CLASS, 0 };
 
 /* augment tools[] if various items are carried */
 void
-setapplyclasses(class_list)
-char class_list[];
+setapplyclasses(char class_list[])
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     int otyp;
     boolean knowoil, knowtouchstone, addpotions, addstones, addfood, addmisc;
 
@@ -6124,13 +6180,17 @@ char class_list[];
         otyp = otmp->otyp;
         if (otyp == POT_OIL
             || (otmp->oclass == POTION_CLASS
-                && (!otmp->dknown
+                && (!is_obj_dknown(otmp)
                     || (!knowoil && !objects[otyp].oc_name_known))))
             addpotions = TRUE;
+        /* Touchstone seems to be an item type that the player is supposed to know, so we add stones if touchstone has not been find and this might be it */
         if (otyp == TOUCHSTONE
             || (is_graystone(otmp)
-                && (!otmp->dknown
+                && (!is_obj_dknown(otmp)
                     || (!knowtouchstone && !objects[otyp].oc_name_known))))
+            addstones = TRUE;
+        /* Gem of seeing is a secret, so we add gems only if it has been found */
+        if (otyp == GEM_OF_SEEING && is_obj_dknown(otmp) && objects[otyp].oc_name_known)
             addstones = TRUE;
         if (otyp == CREAM_PIE || otyp == EUCALYPTUS_LEAF)
             addfood = TRUE;
@@ -6154,10 +6214,9 @@ char class_list[];
 
 
 void
-setbreakclasses(class_list)
-char* class_list;
+setbreakclasses(char *class_list)
 {
-    register struct obj* otmp;
+    struct obj* otmp;
 
     for (otmp = invent; otmp; otmp = otmp->nobj) {
         if ((breaktest(otmp) || otmp->oclass == WAND_CLASS) && !strchr(class_list, otmp->oclass))
@@ -6167,7 +6226,7 @@ char* class_list;
 
 /* the C('b') command */
 int
-dobreak(VOID_ARGS)
+dobreak(void)
 {
     int res = 1;
     char class_list[MAX_OBJECT_CLASSES + 2];
@@ -6218,31 +6277,34 @@ dobreak(VOID_ARGS)
 
 /* the 'a' command */
 int
-doapply(VOID_ARGS)
+doapply(void)
 {
     return doapply_core(0);
 }
 
 /* the 'b' command */
 int
-dotakeitemsout(VOID_ARGS)
+dotakeitemsout(void)
 {
     return doapply_core(1);
 }
 
 /* the 'B' command */
 int
-doputitemsin(VOID_ARGS)
+doputitemsin(void)
 {
     return doapply_core(2);
 }
 
-STATIC_OVL int
-doapply_core(applymode)
-int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
+/*
+ * Parameters:
+ *   applymode: 0 = normal, 1 = take out items, 2 = put in items
+ */
+static int
+doapply_core(int applymode)
 {
     struct obj *obj;
-    register int res = 1;
+    int res = 1;
     char class_list[MAX_OBJECT_CLASSES + 2];
 
     if (check_capacity((char *) 0))
@@ -6328,7 +6390,7 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
             res = use_watch(obj);
             break;
         case BULLWHIP:
-            res = use_whip(obj);
+            res = use_whip(&obj);
             break;
         case GRAPPLING_HOOK:
             res = use_grapple(obj);
@@ -6346,7 +6408,7 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
             (void)endlessarrows(obj, ARROW, rnd(10) + 10);
             break;
         case CAN_OF_GREASE:
-            use_grease(obj);
+            use_grease(&obj);
             break;
         case LOCK_PICK:
         case CREDIT_CARD:
@@ -6382,7 +6444,7 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
             /* MRKR: Every Australian knows that a gum leaf makes an excellent
              * whistle, especially if your pet is a tame kangaroo named Skippy.
              */
-            if (obj->blessed)
+            if (is_obj_blessed(obj))
             {
                 use_magic_whistle(obj);
                 /* sometimes the blessing will be worn off */
@@ -6392,7 +6454,7 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
                     if (!Blind)
                     {
                         pline_multi_ex(ATR_NONE, CLR_MSG_ATTENTION, no_multiattrs, multicolor_buffer, "%s %s.", Yobjnam2(obj, "glow"), hcolor_multi_buf1(NH_BROWN));
-                        obj->bknown = 1;
+                        set_obj_bknown(obj, 1);
                     }
                     unbless(obj);
                     update_inventory();
@@ -6435,6 +6497,7 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
             break;
         case POT_OIL:
             res = use_oil(obj);
+            obj = (struct obj*)0; /* use_oil may free it; potions are never artifacts */
             break;
         case EXPENSIVE_CAMERA:
             res = use_camera(obj);
@@ -6446,8 +6509,14 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
             use_crystal_ball(&obj);
             break;
         case MAGIC_MARKER:
+        {
+            int trackidx = add_to_obj_tracking(obj);
+
             res = dowrite(obj);
+            if (finish_obj_tracking(trackidx))
+                obj = 0; /* a pen that slips from greasy fingers can burn in lava */
             break;
+        }
         case TIN_OPENER:
             res = use_tin_opener(obj);
             break;
@@ -6493,6 +6562,7 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
         case LOADSTONE:
         case JINXSTONE:
         case TOUCHSTONE:
+        case PRAYERSTONE:
             use_stone(obj);
             break;
         case CUBIC_GATE:
@@ -6535,6 +6605,11 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
                 res = use_pick_axe(obj);
                 break;
             }
+            else if (obj->oclass == GEM_CLASS)
+            {
+                use_gem(obj);
+                break;
+            }
             play_sfx_sound(SFX_GENERAL_DO_NOT_KNOW_HOW);
             pline_ex(ATR_NONE, CLR_MSG_FAIL, "Sorry, I don't know how to use that.");
             nomul(0);
@@ -6549,11 +6624,7 @@ int applymode; /* 0 = normal, 1 = take out items, 2 = put in items */
 }
 
 int
-count_other_containers(objchain, this_container, last_container_ptr, usenexthere)
-struct obj* objchain;
-struct obj* this_container;
-struct obj** last_container_ptr;
-boolean usenexthere;
+count_other_containers(struct obj *objchain, struct obj *this_container, struct obj **last_container_ptr, boolean usenexthere)
 {
     if (!objchain)
     {
@@ -6564,7 +6635,7 @@ boolean usenexthere;
     int cnt = 0;
     for (struct obj* otmp = objchain; otmp; otmp = usenexthere ? otmp->nexthere : otmp->nobj)
     {
-        if ((Is_proper_container(otmp) || (Is_container(otmp) && !objects[otmp->otyp].oc_name_known)) && otmp != this_container && !otmp->olocked)
+        if ((Is_proper_container(otmp) || (Is_container(otmp) && !objects[otmp->otyp].oc_name_known)) && otmp != this_container && !is_obj_olocked(otmp))
         {
             cnt++;
             *last_container_ptr = otmp;
@@ -6575,10 +6646,7 @@ boolean usenexthere;
 }
 
 struct obj*
-select_other_container(objchain, this_container, usenexthere)
-struct obj* objchain;
-struct obj* this_container;
-boolean usenexthere;
+select_other_container(struct obj *objchain, struct obj *this_container, boolean usenexthere)
 {
     if (!objchain)
     {
@@ -6589,7 +6657,7 @@ boolean usenexthere;
     winid win;
     
     win = create_nhwindow(NHW_MENU);
-    start_menu_ex(win, GHMENU_STYLE_PICK_ITEM_LIST_AUTO_OK);
+    start_menu_style(win, GHMENU_STYLE_PICK_ITEM_LIST_AUTO_OK);
     int cnt = 0;
 
     for (struct obj* otmp = objchain; otmp; otmp = usenexthere ? otmp->nexthere : otmp->nobj)
@@ -6597,7 +6665,7 @@ boolean usenexthere;
         if (cnt >= 52)
             break;
 
-        if ((Is_proper_container(otmp) || (Is_container(otmp) && !objects[otmp->otyp].oc_name_known)) && otmp != this_container && !otmp->olocked)
+        if ((Is_proper_container(otmp) || (Is_container(otmp) && !objects[otmp->otyp].oc_name_known)) && otmp != this_container && !is_obj_olocked(otmp))
         {
             anything any = zeroany;
             any.a_obj = otmp;
@@ -6639,8 +6707,7 @@ boolean usenexthere;
  * great.
  */
 int
-unfixable_trouble_count(is_horn)
-boolean is_horn;
+unfixable_trouble_count(boolean is_horn)
 {
     int unfixable_trbl = 0;
 
@@ -6674,11 +6741,13 @@ boolean is_horn;
     return unfixable_trbl;
 }
 
+/*
+ * Parameters:
+ *   arrowtype, quan: ObjID and quantity
+ */
 /* release monster from bag of tricks; return number of monsters created */
 int
-endlessarrows(bag, arrowtype, quan)
-struct obj* bag;
-int arrowtype, quan; //ObjID and quantity
+endlessarrows(struct obj *bag, int arrowtype, int quan)
 {
     struct obj* otmp;
     otmp = mksobj(arrowtype, FALSE, FALSE, FALSE);
@@ -6687,14 +6756,14 @@ int arrowtype, quan; //ObjID and quantity
         otmp->quan = quan;
         otmp->owt = weight(otmp);
 
-        if (bag->blessed)
+        if (is_obj_blessed(bag))
         {
-            otmp->blessed = TRUE;
+            set_obj_blessed(otmp, TRUE);
             otmp->enchantment = rnd(3);
         }
-        if (bag->cursed)
+        if (is_obj_cursed(bag))
         {
-            otmp->cursed = TRUE;
+            set_obj_cursed(otmp, TRUE);
             otmp->enchantment = -rnd(3);
         }
         if (bag->elemental_enchantment)
@@ -6717,7 +6786,7 @@ int arrowtype, quan; //ObjID and quantity
             otmp->owt = weight(otmp);
         }
 
-        if ((bag->unpaid || (bag->where == OBJ_FLOOR && !bag->no_charge)) && costly_spot(u.ux, u.uy))
+        if ((is_obj_unpaid(bag) || (bag->where == OBJ_FLOOR && !is_obj_no_charge(bag))) && costly_spot(u.ux, u.uy))
         {
             debugprint_pos();
             char* o_shop = in_rooms(u.ux, u.uy, SHOPBASE);
@@ -6778,13 +6847,12 @@ int arrowtype, quan; //ObjID and quantity
 
 
 int
-use_golf_club(obj)
-struct obj* obj;
+use_golf_club(struct obj *obj)
 {
     int x, y;
     //int avrg_attrib;
     int glyph, oldglyph = -1;
-    register struct monst* mtmp;
+    struct monst* mtmp;
     boolean no_golf_swing = FALSE;
     char kickobjnam[BUFSZ];
 
@@ -6817,7 +6885,7 @@ struct obj* obj;
         switch (u.utraptype) 
         {
         case TT_PIT:
-            if (!Passes_walls)
+            if (!Passwall)
                 pline_ex(ATR_NONE, CLR_MSG_FAIL, "There's not enough room for a golf swing down here.");
             else
                 no_golf_swing = FALSE;
@@ -6838,7 +6906,8 @@ struct obj* obj;
         return 0;
     }
 
-    if (!getdir((char*)0))
+    debugprint_pos();
+    if (!getdir((char*)0, "Apply", getdir_objname(obj)))
         return 0;
     if (!u.dx && !u.dy)
         return 0;
@@ -6880,13 +6949,13 @@ struct obj* obj;
     }
     else if (u.utrap && u.utraptype == TT_PIT) 
     {
-        /* must be Passes_walls */
+        /* must be Passwall */
         play_simple_object_sound(obj, OBJECT_SOUND_TYPE_SWING_MELEE);
         You("swing at the side of the pit.");
         return 1;
     }
 
-    if (Levitation) 
+    if (Levitating) 
     {
         int xx, yy;
 
@@ -6966,7 +7035,7 @@ struct obj* obj;
         }
 
         /* recoil if floating */
-        if ((Is_airlevel(&u.uz) || Levitation) && context.move) 
+        if ((Is_airlevel(&u.uz) || Levitating) && context.move) 
         {
             int range;
 
@@ -6993,7 +7062,7 @@ struct obj* obj;
         return 1;
     }
 
-    if (OBJ_AT(x, y) && (!Levitation || Is_airlevel(&u.uz)
+    if (OBJ_AT(x, y) && (!Levitating || Is_airlevel(&u.uz)
         || Is_waterlevel(&u.uz) || sobj_at(BOULDER, x, y))) 
     {
         if (kick_object(x, y, kickobjnam, TRUE)) 
@@ -7023,7 +7092,7 @@ struct obj* obj;
 
         if (IS_THRONE(maploc->typ)) 
         {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
 
             goto thump;
@@ -7031,7 +7100,7 @@ struct obj* obj;
 
         if (IS_ALTAR(maploc->typ)) 
         {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             You("swing your %s at %s.", cxname(obj), (Blind ? something : "the altar"));
             play_sfx_sound(SFX_THUMP_HIT);
@@ -7040,7 +7109,7 @@ struct obj* obj;
         }
         if (IS_ANVIL(maploc->typ))
         {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             You("swing your %s at %s.", cxname(obj), (Blind ? something : "the altar"));
             play_sfx_sound(SFX_THUMP_HIT);
@@ -7049,7 +7118,7 @@ struct obj* obj;
         }
         if (IS_FOUNTAIN(maploc->typ))
         {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             You("swing at %s.", (Blind ? something : "the fountain"));
             play_sfx_sound_at_location(SFX_SPLASH_HIT, x, y);
@@ -7059,7 +7128,7 @@ struct obj* obj;
 
         if (IS_GRAVE(maploc->typ))
         {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
 
             if (Role_if(PM_ARCHAEOLOGIST) || Role_if(PM_SAMURAI)
@@ -7122,9 +7191,9 @@ thump:
 
 /* -1 to continue to inventory, 0 = did not take a turn, 1 = take a turn */
 int
-floorapply(VOID_ARGS)
+floorapply(void)
 {
-    register struct trap* ttmp = t_at(u.ux, u.uy);
+    struct trap* ttmp = t_at(u.ux, u.uy);
     char qbuf[QBUFSZ];
     char c;
     int res = -1;
@@ -7145,8 +7214,7 @@ floorapply(VOID_ARGS)
     return res;
 }
 
-int use_lever(lever)
-struct trap* lever;
+int use_lever(struct trap *lever)
 {
     if (!lever)
         return 0;
@@ -7289,7 +7357,8 @@ struct trap* lever;
                 int montyp = (int)lever->effect_param1;
                 if (lever->effect_param3 == STATUE_TRAP && montyp == NON_PM && (char)lever->effect_param2 > 0)
                 {
-                    struct permonst* pm = mkclass((char)lever->effect_param2, 0);
+                    debugprint_pos();
+                    struct permonst* pm = mkclass((char)lever->effect_param2);
                     if(pm)
                         montyp = monsndx(pm);
                 }
@@ -7348,7 +7417,8 @@ struct trap* lever;
             }
             else if (lever->effect_param2 >= 0)
             {
-                mtmp = makemon(lever->effect_param2 == 0 ? (struct permonst*)0 : mkclass((char)lever->effect_param2, 0), target_x, target_y, lever->effect_flags | MM_ADJACENTOK);
+                debugprint_pos();
+                mtmp = makemon(lever->effect_param2 == 0 ? (struct permonst*)0 : mkclass((char)lever->effect_param2), target_x, target_y, lever->effect_flags | MM_ADJACENTOK);
             }
             if (mtmp)
             {
@@ -7423,7 +7493,7 @@ struct trap* lever;
     return 1;
 }
 
-void reset_apply(VOID_ARGS)
+void reset_apply(void)
 {
     //saved_poletarget_mid = 0;
     saved_poletarget_coord = zerocoord;

@@ -19,30 +19,33 @@ struct trobj {
     uchar material;
 };
 
-STATIC_DCL void FDECL(ini_inv, (const struct trobj *));
-STATIC_DCL void FDECL(knows_object, (int));
+static void ini_inv(const struct trobj *);
+static void knows_object(int);
 #if 0
-STATIC_DCL void FDECL(knows_class, (CHAR_P));
+static void knows_class(char);
 #endif
-STATIC_DCL boolean FDECL(restricted_spell_discipline, (int));
-STATIC_DCL void NDECL(add_school_specific_spellbooks);
-STATIC_DCL struct obj* FDECL(mk_obj_in_container_known, (struct obj*, int));
-STATIC_DCL struct obj* FDECL(mk_obj_with_material_in_container_known, (struct obj*, int, int));
+static boolean restricted_spell_discipline(int);
+static void add_school_specific_spellbooks(void);
+static void add_initial_spell_to_hotbar(int);
+static struct obj* mk_obj_in_container_known(struct obj*, int);
+static struct obj* mk_obj_with_material_in_container_known(struct obj*, int, int);
 
 #define UNDEF_TYP 0
 #define UNDEF_SPE '\177'
 #define UNDEF_BLESS 2
 
-STATIC_VAR NEARDATA short nocreate = STRANGE_OBJECT;
-STATIC_VAR NEARDATA short nocreate2 = STRANGE_OBJECT;
-STATIC_VAR NEARDATA short nocreate3 = STRANGE_OBJECT;
-STATIC_VAR NEARDATA short nocreate4 = STRANGE_OBJECT;
+static NEARDATA short nocreate = STRANGE_OBJECT;
+static NEARDATA short nocreate2 = STRANGE_OBJECT;
+static NEARDATA short nocreate3 = STRANGE_OBJECT;
+static NEARDATA short nocreate4 = STRANGE_OBJECT;
+static NEARDATA short nocreate5 = STRANGE_OBJECT;
+static NEARDATA short nocreate6 = STRANGE_OBJECT;
 
 /*
  *      Initial inventory for the various roles.
  */
 
-STATIC_VAR const struct trobj Archaeologist[] = {
+static const struct trobj Archaeologist[] = {
     /* if adventure has a name...  idea from tan@uvm-gen */
     { BULLWHIP, 3, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { LEATHER_JACKET, 2, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -59,7 +62,7 @@ STATIC_VAR const struct trobj Archaeologist[] = {
     { BACKPACK, 0, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj Barbarian[] = {
+static const struct trobj Barbarian[] = {
     { TWO_HANDED_SWORD, 0, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { AXE, 0, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { RING_MAIL, 0, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -67,7 +70,7 @@ STATIC_VAR const struct trobj Barbarian[] = {
     { FOOD_RATION, 0, FOOD_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj BarbarianAlternative[] = {
+static const struct trobj BarbarianAlternative[] = {
     { BATTLE_AXE, 0, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { SHORT_SWORD, 0, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { RING_MAIL, 0, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -75,19 +78,19 @@ STATIC_VAR const struct trobj BarbarianAlternative[] = {
     { FOOD_RATION, 0, FOOD_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj Cave_man[] = {
+static const struct trobj Cave_man[] = {
     { CLUB, 3, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { SLING, 1, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { FLINT, 0, GEM_CLASS, 10, 10, UNDEF_BLESS, 0, 0, MAT_NONE },
     { PRAYERSTONE, 0, GEM_CLASS, 1, 0, 1, 0, 0, MAT_NONE },
     { UNDEF_TYP, UNDEF_SPE, AMULET_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { SACK, UNDEF_SPE, TOOL_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
-    { FOOD_RATION, 0, FOOD_CLASS, 3, 0, 0, 0, MAT_NONE },
+    { FOOD_RATION, 0, FOOD_CLASS, 3, 0, 0, 0, 0, MAT_NONE },
     { LEATHER_ARMOR, 0, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
 
-STATIC_VAR const struct trobj Healer[] = {
+static const struct trobj Healer[] = {
     { SCALPEL, 3, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { LEATHER_GLOVES, 3, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { MEDIEVAL_ROBE, 1, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -115,7 +118,7 @@ STATIC_VAR const struct trobj Healer[] = {
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
 
-STATIC_VAR const struct trobj Knight[] = {
+static const struct trobj Knight[] = {
     { LONG_SWORD, 1, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { LANCE, 1, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { PLATE_MAIL, 0, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -125,7 +128,7 @@ STATIC_VAR const struct trobj Knight[] = {
     { LEATHER_BAG, 0, TOOL_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj Monk[] = {
+static const struct trobj Monk[] = {
     { LEATHER_GLOVES, 1, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { SIMPLE_GOWN, 1, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { POT_HEALING, 0, POTION_CLASS, 3, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -142,7 +145,7 @@ STATIC_VAR const struct trobj Monk[] = {
     { ORIENTAL_SILK_SACK, 0, TOOL_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj Priest[] = {
+static const struct trobj Priest[] = {
     { BANDED_MAIL, 0, ARMOR_CLASS, 1, 0, 1, 0, 0, MAT_NONE },
     { CLERICAL_GOWN, 0, ARMOR_CLASS, 1, 0, 1, 0, 0, MAT_NONE },
     { HOLY_SYMBOL, 0, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE }, //Blessed holy symbol is even more powerful
@@ -157,7 +160,7 @@ STATIC_VAR const struct trobj Priest[] = {
     { LEATHER_BAG, 0, TOOL_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj Ranger[] = {
+static const struct trobj Ranger[] = {
     { DAGGER, 1, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { SHORT_BOW, 0, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { ARROW, 1, WEAPON_CLASS, 15, 10, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -168,7 +171,7 @@ STATIC_VAR const struct trobj Ranger[] = {
     { CRAM_RATION, 0, FOOD_CLASS, 4, 0, 0, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj Rogue[] = {
+static const struct trobj Rogue[] = {
     { SHORT_SWORD, 0, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { DAGGER, 0, WEAPON_CLASS, 5, 5, 0, 0, 0, MAT_NONE }, /* quan is variable */
     { HAND_CROSSBOW, 1, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -180,7 +183,7 @@ STATIC_VAR const struct trobj Rogue[] = {
     { BAG_OF_TREASURE_HAULING, 0, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj Samurai[] = {
+static const struct trobj Samurai[] = {
     { KATANA, 0, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { SHORT_SWORD, 0, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE }, /* wakizashi */
     { YUMI, 0, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -190,7 +193,7 @@ STATIC_VAR const struct trobj Samurai[] = {
     { FOOD_RATION, 0, FOOD_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj Tourist[] = {
+static const struct trobj Tourist[] = {
     { DART, 3, WEAPON_CLASS, 20, 20, UNDEF_BLESS, 0, 0, MAT_NONE }, /* quan is variable */
     { GOLF_CLUB, 3, TOOL_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { POT_EXTRA_HEALING, 0, POTION_CLASS, 2, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -205,24 +208,24 @@ STATIC_VAR const struct trobj Tourist[] = {
     { UNDEF_TYP, UNDEF_SPE, FOOD_CLASS, 10, 0, 0, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj TouristMale[] = {
+static const struct trobj TouristMale[] = {
     { LEATHER_BAG, 0, TOOL_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { EXPENSIVE_WATCH, 0, MISCELLANEOUS_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj TouristFemale[] = {
+static const struct trobj TouristFemale[] = {
     { EXPENSIVE_HANDBAG, 0, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
     { GOLDEN_EARRINGS, 0, MISCELLANEOUS_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj Valkyrie[] = {
+static const struct trobj Valkyrie[] = {
     { LONG_SWORD, 1, WEAPON_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { DAGGER, 0, WEAPON_CLASS, 1, 0, UNDEF_BLESS, COLD_ENCHANTMENT, 0, MAT_NONE },
     { FOOD_RATION, 0, FOOD_CLASS, 1,0, 0, 0, 0, MAT_NONE },
     { SACK, 0, TOOL_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj Wizard[] = 
+static const struct trobj Wizard[] = 
 {
     { QUARTERSTAFF, 1, WEAPON_CLASS, 1, 0, 1, 0, 0, MAT_NONE },
     { CLOAK_OF_MAGIC_RESISTANCE, 0, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -237,7 +240,7 @@ STATIC_VAR const struct trobj Wizard[] =
     { UNDEF_TYP, UNDEF_SPE, SPBOOK_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE }
 };
-STATIC_VAR const struct trobj WizardAlternate[] = 
+static const struct trobj WizardAlternate[] = 
 {
     { STAFF_OF_FIRE, 1, WEAPON_CLASS, 1, 0, 1, 0, 0, MAT_NONE },
     { LEATHER_CLOAK, 0, ARMOR_CLASS, 1, 0, UNDEF_BLESS, 0, 0, MAT_NONE },
@@ -257,84 +260,78 @@ STATIC_VAR const struct trobj WizardAlternate[] =
  *      Optional extra inventory items.
  */
 
-STATIC_VAR const struct trobj Tinopener[] = { { TIN_OPENER, 0, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj Tinopener[] = { { TIN_OPENER, 0, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj Magicmarker[] = { { MAGIC_MARKER, UNDEF_SPE, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj Magicmarker[] = { { MAGIC_MARKER, UNDEF_SPE, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                       { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj Lamp[] = { { OIL_LAMP, 1, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj Lamp[] = { { OIL_LAMP, 1, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj Blindfold[] = { { BLINDFOLD, 0, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj Blindfold[] = { { BLINDFOLD, 0, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj Xtra_food[] = { { UNDEF_TYP, UNDEF_SPE, FOOD_CLASS, 2, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj Xtra_food[] = { { UNDEF_TYP, UNDEF_SPE, FOOD_CLASS, 2, 0, 0, 0, 0, MAT_NONE },
                                     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj Leash[] = { { LEASH, 0, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj Leash[] = { { LEASH, 0, TOOL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj Wishing[] = { { WAN_WISHING, 3, WAND_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj Wishing[] = { { WAN_WISHING, 3, WAND_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                   { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj OreDetection[] = { { WAN_ORE_DETECTION, UNDEF_SPE, WAND_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj OreDetection[] = { { WAN_ORE_DETECTION, UNDEF_SPE, WAND_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                   { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj Money[] = { { GOLD_PIECE, 0, COIN_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj Money[] = { { GOLD_PIECE, 0, COIN_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
 
-STATIC_VAR const struct trobj DeathQuarrel[] = { { CROSSBOW_BOLT, 0, WEAPON_CLASS, 1, 0, 0, DEATH_ENCHANTMENT, 0, MAT_BONE },
+static const struct trobj DeathQuarrel[] = { { CROSSBOW_BOLT, 0, WEAPON_CLASS, 1, 0, 0, DEATH_ENCHANTMENT, 0, MAT_BONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj LightningArrow[] = { { ARROW, 0, WEAPON_CLASS, 2, 0, 0, LIGHTNING_ENCHANTMENT, 0, MAT_NONE },
+static const struct trobj LightningArrow[] = { { ARROW, 0, WEAPON_CLASS, 2, 0, 0, LIGHTNING_ENCHANTMENT, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj LightningElvenArrow[] = { { ELVEN_ARROW, 0, WEAPON_CLASS, 2, 0, 0, LIGHTNING_ENCHANTMENT, 0, MAT_NONE },
+static const struct trobj LightningElvenArrow[] = { { ELVEN_ARROW, 0, WEAPON_CLASS, 2, 0, 0, LIGHTNING_ENCHANTMENT, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj LightningOrcishArrow[] = { { ORCISH_ARROW, 0, WEAPON_CLASS, 2, 0, 0, LIGHTNING_ENCHANTMENT, 0, MAT_NONE },
+static const struct trobj LightningOrcishArrow[] = { { ORCISH_ARROW, 0, WEAPON_CLASS, 2, 0, 0, LIGHTNING_ENCHANTMENT, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
 
-STATIC_VAR const struct trobj PriestSilverMace[] = { { MACE, 3, WEAPON_CLASS, 1, 0, 1, 0, 0, MAT_SILVER },
+static const struct trobj PriestSilverMace[] = { { MACE, 3, WEAPON_CLASS, 1, 0, 1, 0, 0, MAT_SILVER },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj PriestNormalMace[] = { { MACE, 3, WEAPON_CLASS, 1, 0, 1, 0, 0, MAT_NONE },
+static const struct trobj PriestNormalMace[] = { { MACE, 3, WEAPON_CLASS, 1, 0, 1, 0, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj PriestLawfulSummonSpell[] = { { SPE_SUMMON_CELESTIAL_DOVE, 0, SPBOOK_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj PriestLawfulSummonSpell[] = { { SPE_SUMMON_CELESTIAL_DOVE, 0, SPBOOK_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj PriestNeutralSummonSpell[] = { { SPE_STICK_TO_SNAKE, 0, SPBOOK_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj PriestNeutralSummonSpell[] = { { SPE_STICK_TO_SNAKE, 0, SPBOOK_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj PriestChaoticSummonSpell[] = { { SPE_RAISE_MINOR_ZOMBIE, 0, SPBOOK_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj PriestChaoticSummonSpell[] = { { SPE_RAISE_MINOR_ZOMBIE, 0, SPBOOK_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj KnightSmallShield[] = { { SMALL_SHIELD, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj KnightSmallShield[] = { { SMALL_SHIELD, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj KnightSpikedSilverShield[] = { { SPIKED_SHIELD, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_SILVER },
+static const struct trobj KnightSpikedSilverShield[] = { { SPIKED_SHIELD, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_SILVER },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj PriestSmallShield[] = { { SMALL_SHIELD, 0, ARMOR_CLASS, 1, 0, 1, 0, 0, MAT_NONE },
+static const struct trobj PriestSmallShield[] = { { SMALL_SHIELD, 0, ARMOR_CLASS, 1, 0, 1, 0, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj PriestSpikedSilverShield[] = { { SPIKED_SHIELD, 0, ARMOR_CLASS, 1, 0, 1, 0, 0, MAT_SILVER },
+static const struct trobj PriestSpikedSilverShield[] = { { SPIKED_SHIELD, 0, ARMOR_CLASS, 1, 0, 1, 0, 0, MAT_SILVER },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj ValkyrieSpikedShield[] = { { SPIKED_SHIELD, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj ValkyrieSpikedShield[] = { { SPIKED_SHIELD, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj ValkyrieSpikedSilverShield[] = { { SPIKED_SHIELD, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_SILVER },
+static const struct trobj ValkyrieSpikedSilverShield[] = { { SPIKED_SHIELD, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_SILVER },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj KnightLeatherGloves[] = { { LEATHER_GLOVES, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj KnightLeatherGloves[] = { { LEATHER_GLOVES, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj KnightSilverGauntlets[] = { { GAUNTLETS, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_SILVER },
+static const struct trobj KnightSilverGauntlets[] = { { GAUNTLETS, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_SILVER },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj KnightJumpingBoots[] = { { JUMPING_BOOTS, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj PriestSilverGauntlets[] = { { GAUNTLETS, 0, ARMOR_CLASS, 1, 0, 1, 0, 0, MAT_SILVER },
                                 { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj KnightLowBoots[] = { { LOW_BOOTS, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
-                                { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj KnightHighBoots[] = { { HIGH_BOOTS, 0, ARMOR_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
-                                { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj PriestSilverGauntlets[] = { { GAUNTLETS, 0, ARMOR_CLASS, 1, 0, 1, 0, 0, MAT_SILVER },
-                                { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj ScrollOfIdentify[] = { { SCR_IDENTIFY, 0, SCROLL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj ScrollOfIdentify[] = { { SCR_IDENTIFY, 0, SCROLL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj TwoScrollsOfIdentify[] = { { SCR_IDENTIFY, 0, SCROLL_CLASS, 2, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj TwoScrollsOfIdentify[] = { { SCR_IDENTIFY, 0, SCROLL_CLASS, 2, 0, 0, 0, 0, MAT_NONE },
                                     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj ThreeScrollsOfIdentify[] = { { SCR_IDENTIFY, 0, SCROLL_CLASS, 3, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj ThreeScrollsOfIdentify[] = { { SCR_IDENTIFY, 0, SCROLL_CLASS, 3, 0, 0, 0, 0, MAT_NONE },
                                     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj FourScrollsOfIdentify[] = { { SCR_IDENTIFY, 0, SCROLL_CLASS, 4, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj FourScrollsOfIdentify[] = { { SCR_IDENTIFY, 0, SCROLL_CLASS, 4, 0, 0, 0, 0, MAT_NONE },
                                     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj WandOfProbing[] = { { WAN_PROBING, 0, WAND_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj WandOfProbing[] = { { WAN_PROBING, 0, WAND_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
-STATIC_VAR const struct trobj ScrollOfRemoveCurse[] = { { SCR_REMOVE_CURSE, 0, SCROLL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
+static const struct trobj ScrollOfRemoveCurse[] = { { SCR_REMOVE_CURSE, 0, SCROLL_CLASS, 1, 0, 0, 0, 0, MAT_NONE },
                                     { 0, 0, 0, 0, 0, 0, 0, 0, MAT_NONE } };
 
 /* race-based substitutions for initial inventory;
    the weaker cloak for elven rangers is intentional--they shoot better */
-STATIC_VAR const struct inv_sub {
+static const struct inv_sub {
     short race_pm, item_otyp, subs_otyp;
 } inv_subs[] = {
     { PM_ELF, DAGGER, ELVEN_DAGGER },
@@ -404,7 +401,7 @@ STATIC_VAR const struct inv_sub {
     { NON_PM, STRANGE_OBJECT, STRANGE_OBJECT }
 };
 
-STATIC_VAR const struct def_skill Skill_A_Max[] = {
+static const struct def_skill Skill_A_Max[] = {
     { P_DAGGER, P_MASTER },
     { P_DIGGING, P_GRAND_MASTER },
     { P_SWORD, P_MASTER },
@@ -429,7 +426,7 @@ STATIC_VAR const struct def_skill Skill_A_Max[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_A_Init[] = {
+static const struct def_skill Skill_A_Init[] = {
     { P_WHIP, P_BASIC },
     { P_CROSSBOW, P_BASIC },
     { P_DIVINATION_SPELL, P_BASIC },
@@ -437,7 +434,7 @@ STATIC_VAR const struct def_skill Skill_A_Init[] = {
 };
 
 
-STATIC_VAR const struct def_skill Skill_B_Max[] = {
+static const struct def_skill Skill_B_Max[] = {
     { P_DAGGER, P_MASTER },
     { P_AXE, P_GRAND_MASTER },
     { P_DIGGING, P_EXPERT },
@@ -459,14 +456,14 @@ STATIC_VAR const struct def_skill Skill_B_Max[] = {
     { P_DISARM_TRAP, P_SKILLED },
     { P_NONE, 0 }
 };
-STATIC_VAR const struct def_skill Skill_B_Init[] = {
+static const struct def_skill Skill_B_Init[] = {
     { P_AXE, P_BASIC },
     { P_SWORD, P_BASIC },
     { P_BARE_HANDED_COMBAT, P_BASIC },
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_C_Max[] = {
+static const struct def_skill Skill_C_Max[] = {
     { P_DAGGER, P_EXPERT },
     { P_AXE, P_EXPERT },
     { P_DIGGING, P_MASTER },
@@ -488,7 +485,7 @@ STATIC_VAR const struct def_skill Skill_C_Max[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_C_Init[] = {
+static const struct def_skill Skill_C_Init[] = {
     { P_BLUDGEONING_WEAPON, P_SKILLED },
     { P_QUARTERSTAFF, P_BASIC },
     { P_THRUSTING_WEAPON, P_BASIC },
@@ -500,7 +497,7 @@ STATIC_VAR const struct def_skill Skill_C_Init[] = {
 };
 
 
-STATIC_VAR const struct def_skill Skill_H_Max[] = {
+static const struct def_skill Skill_H_Max[] = {
     { P_DAGGER, P_GRAND_MASTER },
     { P_SWORD, P_SKILLED },
     { P_BLUDGEONING_WEAPON, P_SKILLED },
@@ -517,7 +514,7 @@ STATIC_VAR const struct def_skill Skill_H_Max[] = {
     { P_DISARM_TRAP, P_SKILLED },
     { P_NONE, 0 }
 };
-STATIC_VAR const struct def_skill Skill_H_Init[] = {
+static const struct def_skill Skill_H_Init[] = {
     { P_DAGGER, P_SKILLED },
     { P_QUARTERSTAFF, P_BASIC },
     { P_HEALING_SPELL, P_SKILLED },
@@ -529,7 +526,7 @@ STATIC_VAR const struct def_skill Skill_H_Init[] = {
 };
 
 
-STATIC_VAR const struct def_skill Skill_K_Max[] = {
+static const struct def_skill Skill_K_Max[] = {
     { P_DAGGER, P_EXPERT },
     { P_AXE, P_MASTER },
     { P_SWORD, P_GRAND_MASTER },
@@ -554,7 +551,7 @@ STATIC_VAR const struct def_skill Skill_K_Max[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_K_Init[] = {
+static const struct def_skill Skill_K_Init[] = {
     { P_SWORD, P_BASIC },
     { P_THRUSTING_WEAPON, P_BASIC },
     { P_SHIELD, P_BASIC },
@@ -563,7 +560,7 @@ STATIC_VAR const struct def_skill Skill_K_Init[] = {
 };
 
 
-STATIC_VAR const struct def_skill Skill_Monk_Max[] = {
+static const struct def_skill Skill_Monk_Max[] = {
     { P_QUARTERSTAFF, P_EXPERT },
     { P_SLING, P_EXPERT },
     { P_ABJURATION_SPELL, P_GRAND_MASTER },
@@ -579,7 +576,7 @@ STATIC_VAR const struct def_skill Skill_Monk_Max[] = {
     { P_DISARM_TRAP, P_BASIC },
     { P_NONE, 0 }
 };
-STATIC_VAR const struct def_skill Skill_Monk_Init[] = {
+static const struct def_skill Skill_Monk_Init[] = {
     { P_BARE_HANDED_COMBAT, P_EXPERT },
     { P_MARTIAL_ARTS, P_UNSKILLED },
     { P_ABJURATION_SPELL, P_BASIC },
@@ -588,7 +585,7 @@ STATIC_VAR const struct def_skill Skill_Monk_Init[] = {
 };
 
 
-STATIC_VAR const struct def_skill Skill_P_Max_Chaotic[] = {
+static const struct def_skill Skill_P_Max_Chaotic[] = {
     { P_BLUDGEONING_WEAPON, P_EXPERT },
     { P_FLAIL, P_EXPERT },
     { P_QUARTERSTAFF, P_EXPERT },
@@ -606,7 +603,7 @@ STATIC_VAR const struct def_skill Skill_P_Max_Chaotic[] = {
     { P_WAND, P_SKILLED },
     { P_NONE, 0 }
 };
-STATIC_VAR const struct def_skill Skill_P_Max_Neutral[] = {
+static const struct def_skill Skill_P_Max_Neutral[] = {
     { P_BLUDGEONING_WEAPON, P_EXPERT },
     { P_FLAIL, P_EXPERT },
     { P_QUARTERSTAFF, P_EXPERT },
@@ -624,7 +621,7 @@ STATIC_VAR const struct def_skill Skill_P_Max_Neutral[] = {
     { P_WAND, P_SKILLED },
     { P_NONE, 0 }
 };
-STATIC_VAR const struct def_skill Skill_P_Max_Lawful[] = {
+static const struct def_skill Skill_P_Max_Lawful[] = {
     { P_BLUDGEONING_WEAPON, P_EXPERT },
     { P_FLAIL, P_EXPERT },
     { P_QUARTERSTAFF, P_EXPERT },
@@ -643,21 +640,21 @@ STATIC_VAR const struct def_skill Skill_P_Max_Lawful[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_P_Init_Chaotic[] = {
+static const struct def_skill Skill_P_Init_Chaotic[] = {
     { P_BLUDGEONING_WEAPON, P_BASIC },
     { P_CLERIC_SPELL, P_BASIC },
     { P_NECROMANCY_SPELL, P_BASIC },
     { P_HEALING_SPELL, P_BASIC },
     { P_NONE, 0 }
 };
-STATIC_VAR const struct def_skill Skill_P_Init_Neutral[] = {
+static const struct def_skill Skill_P_Init_Neutral[] = {
     { P_BLUDGEONING_WEAPON, P_BASIC },
     { P_CLERIC_SPELL, P_BASIC },
     { P_NATURE_SPELL, P_BASIC },
     { P_HEALING_SPELL, P_BASIC },
     { P_NONE, 0 }
 };
-STATIC_VAR const struct def_skill Skill_P_Init_Lawful[] = {
+static const struct def_skill Skill_P_Init_Lawful[] = {
     { P_BLUDGEONING_WEAPON, P_BASIC },
     { P_CLERIC_SPELL, P_BASIC },
     { P_CELESTIAL_SPELL, P_BASIC },
@@ -665,7 +662,7 @@ STATIC_VAR const struct def_skill Skill_P_Init_Lawful[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_Rogue_Max[] = {
+static const struct def_skill Skill_Rogue_Max[] = {
     { P_DAGGER, P_GRAND_MASTER },
     { P_SWORD, P_MASTER },
     { P_BLUDGEONING_WEAPON, P_EXPERT },
@@ -686,7 +683,7 @@ STATIC_VAR const struct def_skill Skill_Rogue_Max[] = {
     { P_DISARM_TRAP, P_GRAND_MASTER },
     { P_NONE, 0 }
 };
-STATIC_VAR const struct def_skill Skill_Rogue_Init[] = {
+static const struct def_skill Skill_Rogue_Init[] = {
     { P_DAGGER, P_BASIC },
     { P_SWORD, P_BASIC },
     { P_CROSSBOW, P_BASIC },
@@ -695,7 +692,7 @@ STATIC_VAR const struct def_skill Skill_Rogue_Init[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_Ranger_Max[] = {
+static const struct def_skill Skill_Ranger_Max[] = {
     { P_DAGGER, P_EXPERT },
     { P_AXE, P_EXPERT },
     { P_DIGGING, P_BASIC },
@@ -718,7 +715,7 @@ STATIC_VAR const struct def_skill Skill_Ranger_Max[] = {
     { P_DISARM_TRAP, P_MASTER },
     { P_NONE, 0 }
 };
-STATIC_VAR const struct def_skill Skill_Ranger_Init[] = {
+static const struct def_skill Skill_Ranger_Init[] = {
     { P_DAGGER, P_BASIC },
     { P_THRUSTING_WEAPON, P_BASIC },
     { P_BOW, P_BASIC },
@@ -728,7 +725,7 @@ STATIC_VAR const struct def_skill Skill_Ranger_Init[] = {
 };
 
 
-STATIC_VAR const struct def_skill Skill_S_Max[] = {
+static const struct def_skill Skill_S_Max[] = {
     { P_DAGGER, P_EXPERT },
     { P_SWORD, P_GRAND_MASTER },
     { P_FLAIL, P_GRAND_MASTER },
@@ -750,7 +747,7 @@ STATIC_VAR const struct def_skill Skill_S_Max[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_S_Init[] = {
+static const struct def_skill Skill_S_Init[] = {
     { P_SWORD, P_BASIC },
     { P_QUARTERSTAFF, P_BASIC },
     { P_POLEARM, P_BASIC },
@@ -759,7 +756,7 @@ STATIC_VAR const struct def_skill Skill_S_Init[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_T_Max[] = {
+static const struct def_skill Skill_T_Max[] = {
     { P_DAGGER, P_EXPERT },
     { P_AXE, P_EXPERT },
     { P_DIGGING, P_EXPERT },
@@ -794,13 +791,13 @@ STATIC_VAR const struct def_skill Skill_T_Max[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_T_Init[] = {
+static const struct def_skill Skill_T_Init[] = {
     { P_THROWN_WEAPON, P_BASIC },
     { P_NONE, 0 }
 };
 
 
-STATIC_VAR const struct def_skill Skill_V_Max[] = {
+static const struct def_skill Skill_V_Max[] = {
     { P_DAGGER, P_GRAND_MASTER },
     { P_AXE, P_GRAND_MASTER },
     { P_SWORD, P_GRAND_MASTER },
@@ -820,7 +817,7 @@ STATIC_VAR const struct def_skill Skill_V_Max[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_V_Init[] = {
+static const struct def_skill Skill_V_Init[] = {
     { P_DAGGER, P_BASIC },
     { P_AXE, P_BASIC },
     { P_SWORD, P_BASIC },
@@ -831,7 +828,7 @@ STATIC_VAR const struct def_skill Skill_V_Init[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_W_Max[] = {
+static const struct def_skill Skill_W_Max[] = {
     { P_DAGGER, P_EXPERT },
     { P_SWORD, P_BASIC },
     { P_QUARTERSTAFF, P_EXPERT },
@@ -851,7 +848,7 @@ STATIC_VAR const struct def_skill Skill_W_Max[] = {
     { P_NONE, 0 }
 };
 
-STATIC_VAR const struct def_skill Skill_W_Init[] = {
+static const struct def_skill Skill_W_Init[] = {
     { P_ARCANE_SPELL, P_BASIC },
     { P_ENCHANTMENT_SPELL, P_BASIC },
     { P_TRANSMUTATION_SPELL, P_BASIC },
@@ -860,9 +857,8 @@ STATIC_VAR const struct def_skill Skill_W_Init[] = {
 };
 
 
-STATIC_OVL void
-knows_object(otyp)
-register int otyp;
+static void
+knows_object(int otyp)
 {
     discover_object(otyp, TRUE, FALSE);
     objects[otyp].oc_pre_discovered = 1; /* not a "discovery" */
@@ -872,11 +868,10 @@ register int otyp;
 /* Know ordinary (non-magical) objects of a certain class,
  * like all gems except the loadstone and luckstone.
  */
-STATIC_OVL void
-knows_class(sym)
-register char sym;
+static void
+knows_class(char sym)
 {
-    register int ct;
+    int ct;
     for (ct = 1; ct < NUM_OBJECTS; ct++)
         if (objects[ct].oc_class == sym && !objects[ct].oc_magic)
             knows_object(ct);
@@ -884,9 +879,9 @@ register char sym;
 #endif
 
 void
-u_init()
+u_init(void)
 {
-    register int i;
+    int i;
     struct u_roleplay tmpuroleplay = u.uroleplay; /* set by rcfile options */
     debugprint("u_init");
 
@@ -915,8 +910,8 @@ u_init()
     u.ugifts   = 0;                     /* no divine gifts bestowed */
     u.uevent.uhand_of_elbereth = 0;
     u.uevent.uheard_tune = 0;
-    u.uevent.uopened_dbridge = 0;
-    u.uevent.ukilled_wizard = 0;              /* not a demi-god yet... */
+    set_uevent_uopened_dbridge(0);
+    set_uevent_ukilled_wizard(0);              /* not a demi-god yet... */
     u.uintervene_timer = 0;
     u.mh = u.mhmax = u.basehpmax = u.mtimedone = 0;
     u.uz.dnum = u.uz0.dnum = 0;
@@ -934,8 +929,9 @@ u_init()
     u.facing_right = 0;
     u.action = ACTION_TILE_NO_ACTION;
 
-    u.umonnum = u.umonster = urole.monsternum;
     u.ulycn = NON_PM;
+    u.umonnum = u.umonster = urole.monsternum;
+    u.mmlev = mons[u.umonnum].mlevel;
     set_uasmon();
     flags.female = flags.female;
 
@@ -956,6 +952,8 @@ u_init()
     nocreate2 = STRANGE_OBJECT;
     nocreate3 = STRANGE_OBJECT;
     nocreate4 = STRANGE_OBJECT;
+    nocreate5 = STRANGE_OBJECT;
+    nocreate6 = STRANGE_OBJECT;
 
     adjabil(0, 1);
     u.ulevel = u.ulevelmax = 1;
@@ -971,7 +969,10 @@ u_init()
 
     init_uhunger();
     for (i = 0; i <= MAXSPELL; i++)
+    {
         spl_book[i].sp_id = NO_SPELL;
+        spl_book[i].sp_hotkey = 0;
+    }
     u.uprayer_timeout = Role_if(PM_PRIEST) ? 150 : 300; /* no prayers just yet */
     u.ualignbase[A_CURRENT] = u.ualignbase[A_ORIGINAL] = u.ualign.type =
         aligns[flags.initalign].value;
@@ -1048,13 +1049,6 @@ u_init()
             ini_inv(KnightSilverGauntlets);
         else
             ini_inv(KnightLeatherGloves);
-
-        if (!rn2(3))
-            ini_inv(KnightJumpingBoots);
-        else if (!rn2(2))
-            ini_inv(KnightHighBoots);
-        else
-            ini_inv(KnightLowBoots);
         //knows_class(WEAPON_CLASS);
         //knows_class(ARMOR_CLASS);
         break;
@@ -1381,6 +1375,9 @@ u_init()
     /* Sort spells */
     sortspells();
 
+    /* Quick spell by role */
+    set_role_quick_spell();
+
     /* Check if any skill can be advanced */
     update_can_advance_any_skill();
 
@@ -1397,7 +1394,7 @@ u_init()
 
 
 void
-u_skills_init()
+u_skills_init(void)
 {
     /*** Role-specific skill initializations ***/
     switch (Role_switch) 
@@ -1451,9 +1448,9 @@ u_skills_init()
     }
 }
 
-STATIC_OVL
+static
 void
-add_school_specific_spellbooks(VOID_ARGS)
+add_school_specific_spellbooks(void)
 {
     int skill;
     for (skill = P_FIRST_SPELL; skill <= P_LAST_SPELL; skill++)
@@ -1501,6 +1498,7 @@ add_school_specific_spellbooks(VOID_ARGS)
                 if (OBJ_DESCR(objects[otyp]))
                     knows_object(otyp);
                 initialspell(obj);
+                add_initial_spell_to_hotbar(obj->otyp);
                 debugprint("add_school_specific_spellbooks: %d", obj->otyp);
                 useup(obj);
             }
@@ -1508,10 +1506,25 @@ add_school_specific_spellbooks(VOID_ARGS)
     }
 }
 
+/* Puts the known spell otyp in the first empty hotbar slot, silently, if the initial auto-add setting is on */
+static void
+add_initial_spell_to_hotbar(int otyp)
+{
+    int i;
+
+    for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
+    {
+        if (spellid(i) == otyp)
+        {
+            (void)auto_add_spell_to_hotbar(i, TRUE);
+            break;
+        }
+    }
+}
+
 /* skills aren't initialized, so we use the role-specific skill lists */
-STATIC_OVL boolean
-restricted_spell_discipline(otyp)
-int otyp;
+static boolean
+restricted_spell_discipline(int otyp)
 {
     const struct def_skill *skills;
     int this_skill = spell_skilltype(otyp);
@@ -1569,9 +1582,8 @@ int otyp;
     return TRUE;
 }
 
-STATIC_OVL void
-ini_inv(trop)
-register const struct trobj * trop;
+static void
+ini_inv(const struct trobj *trop)
 {
     if (!trop)
         return;
@@ -1607,7 +1619,7 @@ register const struct trobj * trop;
 
                 while (otyp == WAN_WISHING || otyp == nocreate
                     || otyp == nocreate2 || otyp == nocreate3
-                    || otyp == nocreate4 || otyp == RIN_LEVITATION
+                    || otyp == nocreate4 || otyp == nocreate5 || otyp == nocreate6 || otyp == RIN_LEVITATION
                     || otyp == AMULET_OF_LIFE_SAVING
                     /* 'useless' items */
                     || is_cursed_magic_item(obj)
@@ -1682,12 +1694,15 @@ register const struct trobj * trop;
                     break;
                 case RIN_POLYMORPH_CONTROL:
                     nocreate = RIN_POLYMORPH;
-                    nocreate2 = SPE_POLYMORPH;
+                    nocreate2 = SPE_POLYMORPH_OTHER;
                     nocreate3 = POT_POLYMORPH;
+                    nocreate4 = SPE_POLYMORPH_SELF;
+                    nocreate5 = SPE_SHAPE_CHANGE;
+                    break;
                 }
                 /* Don't have 2 of the same ring or spellbook */
                 if (obj->oclass == RING_CLASS || obj->oclass == SPBOOK_CLASS)
-                    nocreate4 = otyp;
+                    nocreate6 = otyp;
             }
 
             /* Don't start with +0 or negative rings */
@@ -1741,17 +1756,17 @@ register const struct trobj * trop;
             }
 
             /* nudist gets no armor */
-            if (u.uroleplay.nudist && obj->oclass == ARMOR_CLASS) {
+            if (u.uroleplay.nudist && obj->oclass == ARMOR_CLASS)
+            {
                 dealloc_obj(obj);
-                trop++;
-                continue;
+                break;
             }
 
             /* rogues get poisoned crossbow bolts */
             if (Role_if(PM_ROGUE))
             {
                 if (obj->otyp == CROSSBOW_BOLT)
-                    obj->opoisoned = 1;
+                    set_obj_opoisoned(obj, 1);
             }
 
             /* Set sack contents*/
@@ -1871,8 +1886,11 @@ register const struct trobj * trop;
                     int i;
 
                     otmp = mksobj(PINCH_OF_SULFUROUS_ASH, FALSE, FALSE, TRUE);
-                    otmp->known = 1;
-                    otmp->dknown = otmp->bknown = otmp->rknown = otmp->nknown = 1;
+                    set_obj_known(otmp, 1);
+                    set_obj_dknown(otmp, 1);
+                    set_obj_bknown(otmp, 1);
+                    set_obj_rknown(otmp, 1);
+                    set_obj_nknown(otmp, 1);
                     otmp = add_to_container(obj, otmp);
 
 
@@ -1883,16 +1901,22 @@ register const struct trobj * trop;
                         if (otmp)
                         {
                             knows_object(otmp->otyp);
-                            otmp->known = 1;
-                            otmp->dknown = otmp->bknown = otmp->rknown = otmp->nknown = 1;
+                            set_obj_known(otmp, 1);
+                            set_obj_dknown(otmp, 1);
+                            set_obj_bknown(otmp, 1);
+                            set_obj_rknown(otmp, 1);
+                            set_obj_nknown(otmp, 1);
                             otmp = add_to_container(obj, otmp);
                         }
                     }
 
                     otmp = mksobj(SLIME_MOLD, TRUE, FALSE, TRUE);
                     knows_object(otmp->otyp);
-                    otmp->known = 1;
-                    otmp->dknown = otmp->bknown = otmp->rknown = otmp->nknown = 1;
+                    set_obj_known(otmp, 1);
+                    set_obj_dknown(otmp, 1);
+                    set_obj_bknown(otmp, 1);
+                    set_obj_rknown(otmp, 1);
+                    set_obj_nknown(otmp, 1);
                     otmp = add_to_container(obj, otmp);
 
 
@@ -1900,8 +1924,11 @@ register const struct trobj * trop;
                     otmp = mksobj(ARROW, FALSE, FALSE, TRUE);
                     otmp->quan = 10;
                     otmp->owt = weight(otmp);
-                    otmp->known = 1;
-                    otmp->dknown = otmp->bknown = otmp->rknown = otmp->nknown = 1;
+                    set_obj_known(otmp, 1);
+                    set_obj_dknown(otmp, 1);
+                    set_obj_bknown(otmp, 1);
+                    set_obj_rknown(otmp, 1);
+                    set_obj_nknown(otmp, 1);
                     otmp = add_to_container(obj, otmp);
 
                     int n = 2 + rn2(4); //2...5
@@ -1911,8 +1938,11 @@ register const struct trobj * trop;
                         if (otmp)
                         {
                             knows_object(otmp2->otyp);
-                            otmp2->known = 1;
-                            otmp2->dknown = otmp2->bknown = otmp2->rknown = otmp2->nknown = 1;
+                            set_obj_known(otmp2, 1);
+                            set_obj_dknown(otmp2, 1);
+                            set_obj_bknown(otmp2, 1);
+                            set_obj_rknown(otmp2, 1);
+                            set_obj_nknown(otmp2, 1);
                             (void)add_to_container(obj, otmp2);
                         }
                     }
@@ -1936,7 +1966,7 @@ register const struct trobj * trop;
                     for (i = 0; i < n; i++)
                     {
                         struct obj* otmp = mkobj(REAGENT_CLASS, FALSE, TRUE);
-                        otmp->bknown = 1;
+                        set_obj_bknown(otmp, 1);
                         if (otmp)
                         {
                             knows_object(otmp->otyp);
@@ -1958,19 +1988,24 @@ register const struct trobj * trop;
             else
             {
                 if (objects[otyp].oc_uses_known)
-                    obj->known = 1;
-                obj->dknown = obj->bknown = obj->rknown = obj->nknown = 1;
+                    set_obj_known(obj, 1);
+                set_obj_dknown(obj, 1);
+                set_obj_bknown(obj, 1);
+                set_obj_rknown(obj, 1);
+                set_obj_nknown(obj, 1);
 
                 if (Is_container(obj) || obj->otyp == STATUE)
                 {
-                    obj->cknown = obj->lknown = obj->tknown = 1;
-                    obj->otrapped = 0;
+                    set_obj_cknown(obj, 1);
+                    set_obj_lknown(obj, 1);
+                    set_obj_tknown(obj, 1);
+                    set_obj_otrapped(obj, 0);
                 }
 
-                obj->cursed = 0;
+                set_obj_cursed(obj, 0);
 
-                if (obj->opoisoned && u.ualign.type != A_CHAOTIC)
-                    obj->opoisoned = 0;
+                if (is_obj_opoisoned(obj) && u.ualign.type != A_CHAOTIC)
+                    set_obj_opoisoned(obj, 0);
 
                 if (obj->oclass == WEAPON_CLASS || obj->oclass == TOOL_CLASS)
                 {
@@ -1985,7 +2020,7 @@ register const struct trobj * trop;
                 if (trop->trspe != UNDEF_SPE)
                     obj->enchantment = trop->trspe;
                 if (trop->trbless != UNDEF_BLESS)
-                    obj->blessed = trop->trbless;
+                    set_obj_blessed(obj, trop->trbless);
                 if (trop->elemental_enchantment > 0)
                     obj->elemental_enchantment = trop->elemental_enchantment;
                 if (obj->elemental_enchantment == DEATH_ENCHANTMENT && u.ualign.type != A_CHAOTIC)
@@ -2089,6 +2124,7 @@ register const struct trobj * trop;
             if (obj->oclass == SPBOOK_CLASS && obj->otyp != SPE_BLANK_PAPER)
             {
                 initialspell(obj);
+                add_initial_spell_to_hotbar(obj->otyp);
                 debugprint("ini_inv: %d", obj->otyp);
                 useup(obj);
             }
@@ -2098,25 +2134,21 @@ register const struct trobj * trop;
     }
 }
 
-STATIC_OVL
+static
 struct obj*
-mk_obj_in_container_known(container, itemtype)
-struct obj* container;
-int itemtype;
+mk_obj_in_container_known(struct obj *container, int itemtype)
 {
     return mk_obj_with_material_in_container_known(container, itemtype, MAT_NONE);
 }
 
-STATIC_OVL
+static
 struct obj* 
-mk_obj_with_material_in_container_known(container, itemtype, material)
-struct obj* container;
-int itemtype, material;
+mk_obj_with_material_in_container_known(struct obj *container, int itemtype, int material)
 {
     struct obj* otmp = mksobj_with_flags(itemtype, FALSE, FALSE, MKOBJ_TYPE_CONTAINER, (struct monst*)0, material, 0L, 0L, 0UL);
     if (otmp)
     {
-        otmp->bknown = 1;
+        set_obj_bknown(otmp, 1);
         /* Small kludge here to make sure that tourist starts with the right kind of slippers */
         if (otmp->otyp == COTTON_SLIPPERS)
         {
@@ -2131,9 +2163,12 @@ int itemtype, material;
     return otmp;
 }
 
+/*
+ * Parameters:
+ *   tense: 0 = present tense, 1 = past tense,  2 = present participle (be -ing), 3 = past participle (have -ed etc.),
+ */
 char*
-get_role_achievement_description(tense)
-uchar tense; /* 0 = present tense, 1 = past tense,  2 = present participle (be -ing), 3 = past participle (have -ed etc.), */
+get_role_achievement_description(uchar tense)
 {
     static char res[BUFSZ];
     *res = 0;
@@ -2389,9 +2424,7 @@ uchar tense; /* 0 = present tense, 1 = past tense,  2 = present participle (be -
 }
 
 boolean
-is_known_spell_school(knownspellschools, skill_id)
-uint64_t knownspellschools;
-int skill_id;
+is_known_spell_school(uint64_t knownspellschools, int skill_id)
 {
     if (skill_id < P_FIRST_SPELL || skill_id > P_LAST_SPELL)
         return FALSE;
@@ -2401,8 +2434,7 @@ int skill_id;
 }
 
 uint64_t
-mon_known_spell_schools(mon)
-struct monst* mon;
+mon_known_spell_schools(struct monst *mon)
 {
     if (!mon)
         return FALSE;
@@ -2483,7 +2515,7 @@ struct monst* mon;
 
 
 int
-common_player_selection(VOID_ARGS)
+common_player_selection(void)
 {
     int i, j, k, n;
     char pick4u = 'n', thisch, lastch = 0;
@@ -2554,7 +2586,7 @@ back_from_race:
         {
             /* Prompt for a role */
             win = create_nhwindow(NHW_MENU);
-            start_menu_ex(win, GHMENU_STYLE_CHOOSE_PLAYER);
+            start_menu_style(win, GHMENU_STYLE_CHOOSE_PLAYER);
             any = zeroany; /* zero out all bits */
             boolean didUseRecommended = FALSE;
             for (i = 0; roles[i].name.m; i++)
@@ -2705,7 +2737,7 @@ back_from_gender:
             if (n > 1)
             {
                 win = create_nhwindow(NHW_MENU);
-                start_menu_ex(win, GHMENU_STYLE_CHOOSE_PLAYER);
+                start_menu_style(win, GHMENU_STYLE_CHOOSE_PLAYER);
                 any = zeroany; /* zero out all bits */
                 boolean didUseRecommended = FALSE;
                 for (i = 0; races[i].noun; i++)
@@ -2842,7 +2874,7 @@ back_from_align:
             if (n > 1)
             {
                 win = create_nhwindow(NHW_MENU);
-                start_menu_ex(win, GHMENU_STYLE_CHOOSE_PLAYER);
+                start_menu_style(win, GHMENU_STYLE_CHOOSE_PLAYER);
                 any = zeroany; /* zero out all bits */
                 for (i = 0; i < ROLE_GENDERS; i++)
                     if (ok_gend(flags.initrole, flags.initrace, i,
@@ -2967,7 +2999,7 @@ back_from_align:
             if (n > 1)
             {
                 win = create_nhwindow(NHW_MENU);
-                start_menu_ex(win, GHMENU_STYLE_CHOOSE_PLAYER);
+                start_menu_style(win, GHMENU_STYLE_CHOOSE_PLAYER);
                 any = zeroany; /* zero out all bits */
                 for (i = 0; i < ROLE_ALIGNS; i++)
                     if (ok_align(flags.initrole, flags.initrace,
@@ -3058,7 +3090,7 @@ back_from_align:
             : NO_GLYPH;
         int glyph = player_glyph_index + GLYPH_PLAYER_OFF;
         win = create_nhwindow_ex(NHW_MENU, 0, glyph, zerocreatewindowinfo);
-        start_menu_ex(win, GHMENU_STYLE_ACCEPT_PLAYER);
+        start_menu_style(win, GHMENU_STYLE_ACCEPT_PLAYER);
         any = zeroany; /* zero out all bits */
         any.a_int = 1;
         add_menu(win, NO_GLYPH, &any, 'y', 0, ATR_NONE, NO_COLOR, "Yes; start game",

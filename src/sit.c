@@ -9,7 +9,7 @@
 
 /* take away the hero's money */
 void
-take_gold()
+take_gold(void)
 {
     struct obj *otmp, *nobj;
     int lost_money = 0;
@@ -34,11 +34,11 @@ take_gold()
 
 /* #sit command */
 int
-dosit()
+dosit(void)
 {
     static const char sit_message[] = "sit on the %s.";
-    register struct trap *trap = t_at(u.ux, u.uy);
-    register int typ = levl[u.ux][u.uy].typ;
+    struct trap *trap = t_at(u.ux, u.uy);
+    int typ = levl[u.ux][u.uy].typ;
 
     if (u.usteed) {
         play_sfx_sound(SFX_GENERAL_ALREADY_DONE);
@@ -54,7 +54,7 @@ dosit()
             play_sfx_sound(SFX_GENERAL_THATS_SILLY);
             There_ex(ATR_NONE, CLR_MSG_FAIL, "are no seats in here!");
         }
-        else if (Levitation)
+        else if (Levitating)
         {
             play_sfx_sound(SFX_TUMBLE_IN_AIR);
             You("tumble in place.");
@@ -81,7 +81,7 @@ dosit()
     if (OBJ_AT(u.ux, u.uy)
         /* ensure we're not standing on the precipice */
         && !uteetering_at_seen_pit(trap)) {
-        register struct obj *obj;
+        struct obj *obj;
 
         obj = level.objects[u.ux][u.uy];
         if (youmonst.data->mlet == S_DRAGON && obj->oclass == COIN_CLASS) {
@@ -155,7 +155,7 @@ dosit()
         if (!rn2(10) && uarm)
             (void) water_damage(uarm, "armor", TRUE);
         if (!rn2(10) && uarmf && uarmf->otyp != WATER_WALKING_BOOTS)
-            (void) water_damage(uarm, "armor", TRUE);
+            (void) water_damage(uarmf, "boots", TRUE);
     } 
     else if (IS_SINK(typ))
     {
@@ -190,7 +190,7 @@ dosit()
         play_sfx_sound(SFX_SIT);
         /* must be WWalking */
         You("sit in the %s.", defsyms[S_brazier].explanation);
-        if (levl[u.ux][u.uy].lamplit)
+        if (is_levl_lamplit(&levl[u.ux][u.uy]))
         {
             burn_away_slime();
             if (likes_fire(youmonst.data) || Fire_immunity)
@@ -362,7 +362,7 @@ dosit()
             case 10:
                 if (Luck < 0 || (HSee_invisible & INTRINSIC)) 
                 {
-                    if (level.flags.nommap) {
+                    if (is_levflag_nommap(&level.flags)) {
                         pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "A terrible drone fills your head!");
                         play_sfx_sound(SFX_ACQUIRE_CONFUSION);
                         make_confused(itimeout_incr(HConfusion, rnd(30)), FALSE);
@@ -440,7 +440,7 @@ dosit()
 
 /* curse a few inventory items at random! */
 void
-rndcurse()
+rndcurse(void)
 {
     int nobj = 0;
     int cnt, onum;
@@ -489,7 +489,7 @@ rndcurse()
             }
             /* the !otmp case should never happen; picking an already
                cursed item happens--avoid "resists" message in that case */
-            if (!otmp || otmp->cursed)
+            if (!otmp || is_obj_cursed(otmp))
                 continue; /* next target */
 
             if (otmp->oartifact && artifact_has_flag(otmp, AF_INTEL)
@@ -499,7 +499,7 @@ rndcurse()
                 continue;
             }
 
-            if (otmp->blessed)
+            if (is_obj_blessed(otmp))
             {
                 play_sfx_sound(SFX_UNBLESS_ITEM_SUCCESS);
                 unbless(otmp);
@@ -515,8 +515,8 @@ rndcurse()
 
     /* treat steed's saddle as extended part of hero's inventory */
     if (u.usteed && !rn2(4) && (otmp = which_armor(u.usteed, W_SADDLE)) != 0
-        && !otmp->cursed) { /* skip if already cursed */
-        if (otmp->blessed)
+        && !is_obj_cursed(otmp)) { /* skip if already cursed */
+        if (is_obj_blessed(otmp))
         {
             play_sfx_sound(SFX_UNBLESS_ITEM_SUCCESS);
             unbless(otmp);
@@ -527,16 +527,16 @@ rndcurse()
             curse(otmp);
         }
         if (!Blind) {
-            pline_multi_ex(ATR_NONE, otmp->cursed ? CLR_MSG_NEGATIVE : CLR_MSG_ATTENTION, no_multiattrs, multicolor_buffer, "%s %s.", Yobjnam2(otmp, "glow"),
-                  hcolor_multi_buf1(otmp->cursed ? NH_BLACK : NH_BROWN));
-            otmp->bknown = TRUE;
+            pline_multi_ex(ATR_NONE, is_obj_cursed(otmp) ? CLR_MSG_NEGATIVE : CLR_MSG_ATTENTION, no_multiattrs, multicolor_buffer, "%s %s.", Yobjnam2(otmp, "glow"),
+                  hcolor_multi_buf1(is_obj_cursed(otmp) ? NH_BLACK : NH_BROWN));
+            set_obj_bknown(otmp, TRUE);
         }
     }
 }
 
 /* remove a random INTRINSIC ability */
 void
-attrcurse(VOID_ARGS)
+attrcurse(void)
 {
     switch (rnd(12)) {
     case 1:
@@ -585,8 +585,8 @@ attrcurse(VOID_ARGS)
         }
         /*FALLTHRU*/
     case 7:
-        if (HInvis & INTRINSIC) {
-            HInvis &= ~INTRINSIC;
+        if (HInvisibility & INTRINSIC) {
+            HInvisibility &= ~INTRINSIC;
             You_feel_ex(ATR_NONE, CLR_MSG_NEGATIVE, "paranoid.");
             newsym(u.ux, u.uy);
             break;
@@ -638,8 +638,7 @@ attrcurse(VOID_ARGS)
 
 /* remove a random INTRINSIC ability */
 void
-m_attrcurse(mon)
-struct monst* mon;
+m_attrcurse(struct monst *mon)
 {
     if (!mon)
         return;

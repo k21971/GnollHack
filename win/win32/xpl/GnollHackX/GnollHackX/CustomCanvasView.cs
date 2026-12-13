@@ -1,4 +1,4 @@
-﻿using SkiaSharp;
+using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -17,5 +17,10 @@ namespace GnollHackX
         public CustomCanvasView() : base()
         {
         }
+    }
+
+    /* The gamepad hint strips; a type of its own so that Windows RenderSurfaceDiagnostics names their surfaces apart */
+    public class GamepadHintCanvasView : SKCanvasView
+    {
     }
 }

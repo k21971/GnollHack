@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -20,52 +20,70 @@ using Xamarin.Forms.PlatformConfiguration;
 using Xamarin.Forms.PlatformConfiguration.iOSSpecific;
 using Xamarin.Forms.Xaml;
 using GnollHackX.Pages.Game;
+using GnollHackX.Controls;
 using static Xamarin.Essentials.AppleSignInAuthenticator;
 
 namespace GnollHackX.Pages.MainScreen
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
-	public partial class ImportExportPage : ContentPage, ICloseablePage
+	public partial class ImportExportPage : CustomModalPage, ICloseablePage, IMessagePopupPage, IGHGamepadHandlingPage, IGHGamepadPopupPage
 	{
 		public ImportExportPage ()
 		{
 			InitializeComponent ();
-            On<iOS>().SetUseSafeArea(true);
-            UIUtils.AdjustRootLayout(RootGrid);
-            UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
-            UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
+//#if GNH_MAUI
+//            SafeAreaEdges = SafeAreaEdges.All;
+//#else
+//            On<iOS>().SetUseSafeArea(true);
+//#endif
+            //UIUtils.AdjustRootLayout(RootGrid);
+            //UIUtils.SetPageThemeOnHandler(this, GHApp.DarkMode);
+            //UIUtils.SetViewCursorOnHandler(RootGrid, GameCursorType.Normal);
             if (GHApp.DarkMode)
             {
                 lblHeader.TextColor = GHColors.White;
             }
+            InitializeGamepadNavigation();
         }
 
         private async void btnExportSavedGames_Clicked(object sender, EventArgs e)
         {
-            ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
-            string archive_file = "";
             try
             {
-                archive_file = GHApp.CreateSavedGamesZipArchive();
+                await RunFileOperationAsync(ExportSavedGamesAsync);
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Archive Creation Failure", "GnollHack failed to create a saved games archive: " + ex.Message, "OK");
+                GHApp.ReportCaughtException(ex);
+                ImportExportGrid.IsEnabled = true;
+            }
+        }
+
+        private async Task ExportSavedGamesAsync()
+        {
+            ImportExportGrid.IsEnabled = false;
+            AppUtils.PlayButtonClickedSound();
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
+            string archive_file = "";
+            try
+            {
+                archive_file = await Task.Run(() => AppUtils.CreateSavedGamesZipArchive());
+            }
+            catch (Exception ex)
+            {
+                await ShowMessagePopupAsync("Archive Creation Failure", "GnollHack failed to create a saved games archive: " + ex.Message, "OK");
                 ImportExportGrid.IsEnabled = true;
                 return;
             }
             try
             {
                 if (archive_file != "")
-                    await GHApp.ShareFile(this, archive_file, "GnollHack Saved Games");
+                    await AppUtils.ShareFile(this, archive_file, "GnollHack Saved Games");
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Share File Failure", "GnollHack failed to share a saved games archive: " + ex.Message, "OK");
+                await ShowMessagePopupAsync("Share File Failure", "GnollHack failed to share a saved games archive: " + ex.Message, "OK");
                 ImportExportGrid.IsEnabled = true;
                 return;
             }
@@ -74,17 +92,30 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnImportSavedGames_Clicked(object sender, EventArgs e)
         {
+            try
+            {
+                await RunFileOperationAsync(ImportSavedGamesAsync);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                ImportExportGrid.IsEnabled = true;
+            }
+        }
+
+        private async Task ImportSavedGamesAsync()
+        {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            AppUtils.PlayButtonClickedSound();
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
             try
             {
                 FileResult file = await FilePicker.PickAsync();
 
                 if (file != null)
                 {
-                    using (Stream s = await file.OpenReadAsync())
+                    using (Stream s = await AppUtils.OpenPickedFileAsync(file))
                     {
                         if (s != null)
                         {
@@ -92,17 +123,17 @@ namespace GnollHackX.Pages.MainScreen
                             if (file.FileName.EndsWith(GHConstants.SavedGameSharedZipFileNameSuffix, StringComparison.OrdinalIgnoreCase))
                             {
                                 string savedirpath = Path.Combine(gnhpath, GHConstants.SaveDirectory);
-                                GHApp.CheckCreateDirectory(savedirpath);
+                                AppUtils.CheckCreateDirectory(savedirpath);
 
                                 string tempdirpath = Path.Combine(gnhpath, GHConstants.SaveDirectory, GHConstants.UnzipTempSubDirectory);
                                 if (Directory.Exists(tempdirpath))
                                     Directory.Delete(tempdirpath, true);
-                                GHApp.CheckCreateDirectory(tempdirpath);
+                                AppUtils.CheckCreateDirectory(tempdirpath);
 
                                 string temp2dirpath = Path.Combine(gnhpath, GHConstants.SaveDirectory, GHConstants.UnzipZipSubDirectory);
                                 if (Directory.Exists(temp2dirpath))
                                     Directory.Delete(temp2dirpath, true);
-                                GHApp.CheckCreateDirectory(temp2dirpath);
+                                AppUtils.CheckCreateDirectory(temp2dirpath);
 
                                 string ziptargetfilename = file.FileName;
                                 string fulltargetpath = Path.Combine(tempdirpath, ziptargetfilename);
@@ -110,14 +141,17 @@ namespace GnollHackX.Pages.MainScreen
                                 if (System.IO.File.Exists(fulltargetpath2))
                                     System.IO.File.Delete(fulltargetpath2);
 
-                                using (Stream t = System.IO.File.Open(fulltargetpath, FileMode.Create))
+                                await Task.Run(() =>
                                 {
-                                    s.CopyTo(t);
-                                }
-                                using (ZipArchive ziparch = ZipFile.OpenRead(fulltargetpath))
-                                {
-                                    ziparch.ExtractToDirectory(temp2dirpath);
-                                }
+                                    using (Stream t = System.IO.File.Open(fulltargetpath, FileMode.Create))
+                                    {
+                                        s.CopyTo(t);
+                                    }
+                                    using (ZipArchive ziparch = ZipFile.OpenRead(fulltargetpath))
+                                    {
+                                        ziparch.ExtractToDirectory(temp2dirpath);
+                                    }
+                                });
                                 int nextracted = 0;
                                 string[] extractedfiles = Directory.GetFiles(temp2dirpath);
                                 if (extractedfiles != null)
@@ -140,7 +174,7 @@ namespace GnollHackX.Pages.MainScreen
                                             }
                                             else
                                             {
-                                                await GHApp.DisplayMessageBox(this, "Invalid Save Game in Zip", "Saved game \'" + filestr + "\' is invalid: " + out_str, "OK");
+                                                await ShowMessagePopupAsync("Invalid Save Game in Zip", "Saved game \'" + filestr + "\' is invalid: " + out_str, "OK");
                                             }
                                         }
                                     }
@@ -148,11 +182,11 @@ namespace GnollHackX.Pages.MainScreen
                                 Directory.Delete(tempdirpath, true);
                                 Directory.Delete(temp2dirpath, true);
                                 if (extractedfiles.Length == 0)
-                                    await GHApp.DisplayMessageBox(this, "No Files in Zip", "There are no files in \'" + ziptargetfilename + "\'.", "OK");
+                                    await ShowMessagePopupAsync("No Files in Zip", "There are no files in \'" + ziptargetfilename + "\'.", "OK");
                                 else if (nextracted > 0)
-                                    await GHApp.DisplayMessageBox(this, "Games Saved from Zip", "Saved games from \'" + ziptargetfilename + "\' have been saved to the save directory as non-scoring imported saved games.", "OK");
+                                    await ShowMessagePopupAsync("Games Saved from Zip", "Saved games from \'" + ziptargetfilename + "\' have been saved to the save directory as non-scoring imported saved games.", "OK");
                                 else
-                                    await GHApp.DisplayMessageBox(this, "No Games Saved in Zip", "No saved games from \'" + ziptargetfilename + "\' were saved to the save directory.", "OK");
+                                    await ShowMessagePopupAsync("No Games Saved in Zip", "No saved games from \'" + ziptargetfilename + "\' were saved to the save directory.", "OK");
                             }
                             else
                             {
@@ -161,22 +195,25 @@ namespace GnollHackX.Pages.MainScreen
                                 {
                                     string targetfilename = file.FileName + ".i";
                                     string savedirpath = Path.Combine(gnhpath, GHConstants.SaveDirectory);
-                                    GHApp.CheckCreateDirectory(savedirpath);
+                                    AppUtils.CheckCreateDirectory(savedirpath);
 
                                     string fulltargetpath = Path.Combine(savedirpath, targetfilename);
                                     if (System.IO.File.Exists(fulltargetpath))
                                         System.IO.File.Delete(fulltargetpath);
-                                    using (Stream t = System.IO.File.Open(fulltargetpath, FileMode.Create))
+                                    await Task.Run(() =>
                                     {
-                                        s.CopyTo(t);
-                                    }
-                                    await GHApp.DisplayMessageBox(this, "Game Saved", "Saved game \'" + file.FileName + "\' has been saved to the save directory as a non-scoring imported saved game.", "OK");
+                                        using (Stream t = System.IO.File.Open(fulltargetpath, FileMode.Create))
+                                        {
+                                            s.CopyTo(t);
+                                        }
+                                    });
+                                    await ShowMessagePopupAsync("Game Saved", "Saved game \'" + file.FileName + "\' has been saved to the save directory as a non-scoring imported saved game.", "OK");
                                     if (!string.IsNullOrWhiteSpace(out_str) && GHApp.DebugLogMessages)
-                                        await GHApp.DisplayMessageBox(this, "ValidateSaveFile Message", out_str, "OK");
+                                        await ShowMessagePopupAsync("ValidateSaveFile Message", out_str, "OK");
                                 }
                                 else
                                 {
-                                    await GHApp.DisplayMessageBox(this, "Invalid Saved Game", "Saved game \'" + file.FullPath + "\' is invalid: " + out_str, "OK");
+                                    await ShowMessagePopupAsync("Invalid Saved Game", "Saved game \'" + file.FullPath + "\' is invalid: " + out_str, "OK");
                                 }
                             }
                         }
@@ -185,36 +222,49 @@ namespace GnollHackX.Pages.MainScreen
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Error", "An error occurred while trying to import a saved game: " + ex.Message, "OK");
+                await ShowMessagePopupAsync("Error", "An error occurred while trying to import a saved game: " + ex.Message, "OK");
             }
             ImportExportGrid.IsEnabled = true;
         }
 
         private async void btnExportReplays_Clicked(object sender, EventArgs e)
         {
-            ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
-            string archive_file = "";
             try
             {
-                archive_file = GHApp.CreateReplayZipArchive();
+                await RunFileOperationAsync(ExportReplaysAsync);
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Archive Creation Failure", "GnollHack failed to create a replay archive: " + ex.Message, "OK");
+                GHApp.ReportCaughtException(ex);
+                ImportExportGrid.IsEnabled = true;
+            }
+        }
+
+        private async Task ExportReplaysAsync()
+        {
+            ImportExportGrid.IsEnabled = false;
+            AppUtils.PlayButtonClickedSound();
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
+            string archive_file = "";
+            try
+            {
+                archive_file = await Task.Run(() => AppUtils.CreateReplayZipArchive());
+            }
+            catch (Exception ex)
+            {
+                await ShowMessagePopupAsync("Archive Creation Failure", "GnollHack failed to create a replay archive: " + ex.Message, "OK");
                 ImportExportGrid.IsEnabled = true;
                 return;
             }
             try
             {
                 if (archive_file != "")
-                    await GHApp.ShareFile(this, archive_file, "GnollHack Replays");
+                    await AppUtils.ShareFile(this, archive_file, "GnollHack Replays");
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Share File Failure", "GnollHack failed to share a replay archive: " + ex.Message, "OK");
+                await ShowMessagePopupAsync("Share File Failure", "GnollHack failed to share a replay archive: " + ex.Message, "OK");
                 ImportExportGrid.IsEnabled = true;
                 return;
             }
@@ -224,17 +274,30 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnImportReplays_Clicked(object sender, EventArgs e)
         {
+            try
+            {
+                await RunFileOperationAsync(ImportReplaysAsync);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                ImportExportGrid.IsEnabled = true;
+            }
+        }
+
+        private async Task ImportReplaysAsync()
+        {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
+            AppUtils.PlayButtonClickedSound();
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
             try
             {
                 FileResult file = await FilePicker.PickAsync();
 
                 if (file != null)
                 {
-                    using (Stream s = await file.OpenReadAsync())
+                    using (Stream s = await AppUtils.OpenPickedFileAsync(file))
                     {
                         if (s != null)
                         {
@@ -242,17 +305,17 @@ namespace GnollHackX.Pages.MainScreen
                             if (file.FileName.EndsWith(GHConstants.ReplaySharedZipFileNameSuffix, StringComparison.OrdinalIgnoreCase))
                             {
                                 string savedirpath = Path.Combine(gnhpath, GHConstants.ReplayDirectory);
-                                GHApp.CheckCreateDirectory(savedirpath);
+                                AppUtils.CheckCreateDirectory(savedirpath);
 
                                 string tempdirpath = Path.Combine(gnhpath, GHConstants.ReplayDirectory, GHConstants.UnzipTempSubDirectory);
                                 if (Directory.Exists(tempdirpath))
                                     Directory.Delete(tempdirpath, true);
-                                GHApp.CheckCreateDirectory(tempdirpath);
+                                AppUtils.CheckCreateDirectory(tempdirpath);
 
                                 string temp2dirpath = Path.Combine(gnhpath, GHConstants.ReplayDirectory, GHConstants.UnzipZipSubDirectory);
                                 if (Directory.Exists(temp2dirpath))
                                     Directory.Delete(temp2dirpath, true);
-                                GHApp.CheckCreateDirectory(temp2dirpath);
+                                AppUtils.CheckCreateDirectory(temp2dirpath);
 
                                 string ziptargetfilename = file.FileName;
                                 string fulltargetpath = Path.Combine(tempdirpath, ziptargetfilename);
@@ -260,14 +323,17 @@ namespace GnollHackX.Pages.MainScreen
                                 if (System.IO.File.Exists(fulltargetpath2))
                                     System.IO.File.Delete(fulltargetpath2);
 
-                                using (Stream t = System.IO.File.Open(fulltargetpath, FileMode.Create))
+                                await Task.Run(() =>
                                 {
-                                    s.CopyTo(t);
-                                }
-                                using (ZipArchive ziparch = ZipFile.OpenRead(fulltargetpath))
-                                {
-                                    ziparch.ExtractToDirectory(temp2dirpath);
-                                }
+                                    using (Stream t = System.IO.File.Open(fulltargetpath, FileMode.Create))
+                                    {
+                                        s.CopyTo(t);
+                                    }
+                                    using (ZipArchive ziparch = ZipFile.OpenRead(fulltargetpath))
+                                    {
+                                        ziparch.ExtractToDirectory(temp2dirpath);
+                                    }
+                                });
                                 int nextracted = 0;
                                 int ntotalfiles = 0;
                                 int ninvalid = 0;
@@ -331,15 +397,15 @@ namespace GnollHackX.Pages.MainScreen
                                 Directory.Delete(tempdirpath, true);
                                 Directory.Delete(temp2dirpath, true);
                                 if (extractedfiles.Length == 0)
-                                    await GHApp.DisplayMessageBox(this, "No Files in Zip", "There are no files in \'" + ziptargetfilename + "\'.", "OK");
+                                    await ShowMessagePopupAsync("No Files in Zip", "There are no files in \'" + ziptargetfilename + "\'.", "OK");
                                 else if (nextracted > 0)
-                                    await GHApp.DisplayMessageBox(this, "Replays Saved from Zip", nextracted + " replay " + (nextracted == 1 ? "" : "s") + " (" + ntotalfiles + " file" + (ntotalfiles == 1 ? "" : "s") + ") from \'" + ziptargetfilename + "\' have been saved to the replay directory." + (ninvalid > 0 ? " (" + ninvalid + " were invalid.)" : ""), "OK");
+                                    await ShowMessagePopupAsync("Replays Saved from Zip", nextracted + " replay " + (nextracted == 1 ? "" : "s") + " (" + ntotalfiles + " file" + (ntotalfiles == 1 ? "" : "s") + ") from \'" + ziptargetfilename + "\' have been saved to the replay directory." + (ninvalid > 0 ? " (" + ninvalid + " were invalid.)" : ""), "OK");
                                 else
-                                    await GHApp.DisplayMessageBox(this, "No Replays Saved from Zip", "No replays from \'" + ziptargetfilename + "\' were saved to the replay directory." + (ninvalid > 0 ? " (" + ninvalid + " were invalid.)" : ""), "OK");
+                                    await ShowMessagePopupAsync("No Replays Saved from Zip", "No replays from \'" + ziptargetfilename + "\' were saved to the replay directory." + (ninvalid > 0 ? " (" + ninvalid + " were invalid.)" : ""), "OK");
                             }
                             else
                             {
-                                await GHApp.DisplayMessageBox(this, "Shared Zip File Not Recognized", file.FileName + " is not recognized as a shared replay zip file. Its file name must end with " + GHConstants.ReplaySharedZipFileNameSuffix + ".", "OK");
+                                await ShowMessagePopupAsync("Shared Zip File Not Recognized", file.FileName + " is not recognized as a shared replay zip file. Its file name must end with " + GHConstants.ReplaySharedZipFileNameSuffix + ".", "OK");
                             }
                         }
                     }
@@ -347,36 +413,49 @@ namespace GnollHackX.Pages.MainScreen
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Error", "An error occurred while trying to import a replay: " + ex.Message, "OK");
+                await ShowMessagePopupAsync("Error", "An error occurred while trying to import a replay: " + ex.Message, "OK");
             }
             ImportExportGrid.IsEnabled = true;
         }
 
         private async void btnExportDumplogs_Clicked(object sender, EventArgs e)
         {
-            ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
-            await GHApp.CheckAndRequestWritePermission(this);
-            await GHApp.CheckAndRequestReadPermission(this);
-            string archive_file = "";
             try
             {
-                archive_file = GHApp.CreateDumplogZipArchive();
+                await RunFileOperationAsync(ExportDumplogsAsync);
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Archive Creation Failure", "GnollHack failed to create a dumplog archive: " + ex.Message, "OK");
+                GHApp.ReportCaughtException(ex);
+                ImportExportGrid.IsEnabled = true;
+            }
+        }
+
+        private async Task ExportDumplogsAsync()
+        {
+            ImportExportGrid.IsEnabled = false;
+            AppUtils.PlayButtonClickedSound();
+            await AppUtils.CheckAndRequestWritePermission(this);
+            await AppUtils.CheckAndRequestReadPermission(this);
+            string archive_file = "";
+            try
+            {
+                archive_file = await Task.Run(() => AppUtils.CreateDumplogZipArchive());
+            }
+            catch (Exception ex)
+            {
+                await ShowMessagePopupAsync("Archive Creation Failure", "GnollHack failed to create a dumplog archive: " + ex.Message, "OK");
                 ImportExportGrid.IsEnabled = true;
                 return;
             }
             try
             {
                 if (archive_file != "")
-                    await GHApp.ShareFile(this, archive_file, "GnollHack Dumplogs");
+                    await AppUtils.ShareFile(this, archive_file, "GnollHack Dumplogs");
             }
             catch (Exception ex)
             {
-                await GHApp.DisplayMessageBox(this, "Share File Failure", "GnollHack failed to share a dumplog archive: " + ex.Message, "OK");
+                await ShowMessagePopupAsync("Share File Failure", "GnollHack failed to share a dumplog archive: " + ex.Message, "OK");
                 ImportExportGrid.IsEnabled = true;
                 return;
             }
@@ -385,7 +464,14 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void CloseButton_Clicked(object sender, EventArgs e)
         {
-            await ClosePageAsync(true);
+            try
+            {
+                await ClosePageAsync(true);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+            }
         }
 
         private async Task ClosePageAsync(bool playClickedSound)
@@ -393,7 +479,7 @@ namespace GnollHackX.Pages.MainScreen
             ImportExportGrid.IsEnabled = false;
             _backPressed = true;
             if (playClickedSound)
-                GHApp.PlayButtonClickedSound();
+                AppUtils.PlayButtonClickedSound();
             await GHApp.PopModalPageAsync();
         }
 
@@ -405,12 +491,16 @@ namespace GnollHackX.Pages.MainScreen
                 {
                     try
                     {
-                        if (ImportExportGrid.IsEnabled)
+                        if (MessagePopup.IsPopupOpen)
+                        {
+                            MessagePopup.ClosePopup();
+                        }
+                        else if (ImportExportGrid.IsEnabled && !_fileOperationInProgress)
                             await ClosePageAsync(true);
                     }
                     catch (Exception ex)
                     {
-                        System.Diagnostics.Debug.WriteLine(ex);
+                        GHApp.ReportCaughtException(ex);
                     }
 
                 });
@@ -422,10 +512,28 @@ namespace GnollHackX.Pages.MainScreen
         }
 
 
+        // Set while an export or import runs; its zip work happens off the UI thread, so back and Escape must wait
+        private bool _fileOperationInProgress = false;
+
+        private async Task RunFileOperationAsync(Func<Task> operation)
+        {
+            if (_fileOperationInProgress)
+                return;
+            _fileOperationInProgress = true;
+            try
+            {
+                await operation();
+            }
+            finally
+            {
+                _fileOperationInProgress = false;
+            }
+        }
+
         private bool _backPressed = false;
         private async Task<bool> BackButtonPressed(object sender, EventArgs e)
         {
-            if (!_backPressed)
+            if (!_backPressed && !_fileOperationInProgress)
             {
                 await ClosePageAsync(false);
             }
@@ -435,11 +543,13 @@ namespace GnollHackX.Pages.MainScreen
         private void ContentPage_Appearing(object sender, EventArgs e)
         {
             GHApp.BackButtonPressed += BackButtonPressed;
-            ImportExportGrid.IsEnabled = true;
+            ImportExportGrid.IsEnabled = !_fileOperationInProgress;
+            _gamepadNavigator.Attach();
         }
         private void ContentPage_Disappearing(object sender, EventArgs e)
         {
             GHApp.BackButtonPressed -= BackButtonPressed;
+            _gamepadNavigator.Detach();
         }
         //protected override bool OnBackButtonPressed()
         //{
@@ -464,22 +574,43 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnDeleteSavedGames_Clicked(object sender, EventArgs e)
         {
-            ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
-            bool answer = await GHApp.DisplayMessageBox(this, "Delete Saved Games?", "Are you sure to delete all saved games?", "Yes", "No");
-            if (answer)
+            try
             {
-                GHApp.GnollHackService.ClearSavedGames();
-                btnDeleteSavedGames.Text = "Done";
-                btnDeleteSavedGames.TextColor = GHColors.Red;
+                ImportExportGrid.IsEnabled = false;
+                AppUtils.PlayButtonClickedSound();
+                bool answer = await ShowMessagePopupAsync("Delete Saved Games?", "Are you sure to delete all saved games?", "Yes", "No");
+                if (answer)
+                {
+                    AppUtils.ClearSavedGames();
+                    btnDeleteSavedGames.Text = "Done";
+                    btnDeleteSavedGames.TextColor = GHColors.Red;
+                }
+                ImportExportGrid.IsEnabled = true;
             }
-            ImportExportGrid.IsEnabled = true;
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                ImportExportGrid.IsEnabled = true;
+            }
         }
 
         private async void btnDeleteReplays_Clicked(object sender, EventArgs e)
         {
+            try
+            {
+                await btnDeleteReplays_ClickedAsync(sender, e);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                ImportExportGrid.IsEnabled = true;
+            }
+        }
+
+        private async Task btnDeleteReplays_ClickedAsync(object sender, EventArgs e)
+        {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             bool didDelete = false;
             bool wasSuccess = true;
@@ -520,11 +651,11 @@ namespace GnollHackX.Pages.MainScreen
 
             if (nofiles1 == 0)
             {
-                await GHApp.DisplayMessageBox(this, "No Local Replays to Delete", "There are no files in the " + GHConstants.ReplayDirectory + " directory.", "OK");
+                await ShowMessagePopupAsync("No Local Replays to Delete", "There are no files in the " + GHConstants.ReplayDirectory + " directory.", "OK");
             }
             else
             {
-                bool answer = await GHApp.DisplayMessageBox(this, "Delete All Local Replays?", "Are you sure to delete all files ("
+                bool answer = await ShowMessagePopupAsync("Delete All Local Replays?", "Are you sure to delete all files ("
                     + nofiles1 + ": " + nofiles_main + " main, " + nofiles_cont + " continuation, "/* + nofiles_shared + " shared, "*/ + nofiles_other + " other) in the "
                     + GHConstants.ReplayDirectory + " directory?", "Yes", "No");
                 if (answer)
@@ -539,14 +670,14 @@ namespace GnollHackX.Pages.MainScreen
                     catch (Exception ex)
                     {
                         wasSuccess = false;
-                        await GHApp.DisplayMessageBox(this, "Deletion Failed", "GnollHack failed to delete the files in " + GHConstants.ReplayDirectory + ": " + ex.Message, "OK");
+                        await ShowMessagePopupAsync("Deletion Failed", "GnollHack failed to delete the files in " + GHConstants.ReplayDirectory + ": " + ex.Message, "OK");
                     }
                 }
             }
 
             if(Directory.Exists(directory2))
             {
-                bool answer = await GHApp.DisplayMessageBox(this, "Delete All Downloaded Replays?", "Are you sure to delete all downloaded replays in the "
+                bool answer = await ShowMessagePopupAsync("Delete All Downloaded Replays?", "Are you sure to delete all downloaded replays in the "
                     + GHConstants.ReplayDownloadFromCloudDirectory + " directory?", "Yes", "No");
                 if (answer)
                 {
@@ -560,7 +691,7 @@ namespace GnollHackX.Pages.MainScreen
                     catch (Exception ex)
                     {
                         wasSuccess = false;
-                        await GHApp.DisplayMessageBox(this, "Deletion Failed", "GnollHack failed to delete the files in " + GHConstants.ReplayDownloadFromCloudDirectory + ": " + ex.Message, "OK");
+                        await ShowMessagePopupAsync("Deletion Failed", "GnollHack failed to delete the files in " + GHConstants.ReplayDownloadFromCloudDirectory + ": " + ex.Message, "OK");
                     }
                 }
             }
@@ -580,45 +711,76 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnDeleteDumplogs_Clicked(object sender, EventArgs e)
         {
-            ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
-            bool answer = await GHApp.DisplayMessageBox(this, "Delete Dumplogs?", "Are you sure to delete all dumplogs?", "Yes", "No");
-            if (answer)
+            try
             {
-                GHApp.GnollHackService.ClearDumplogs();
-                btnDeleteDumplogs.Text = "Done";
-                btnDeleteDumplogs.TextColor = GHColors.Red;
+                ImportExportGrid.IsEnabled = false;
+                AppUtils.PlayButtonClickedSound();
+                bool answer = await ShowMessagePopupAsync("Delete Dumplogs?", "Are you sure to delete all dumplogs?", "Yes", "No");
+                if (answer)
+                {
+                    AppUtils.ClearDumplogs();
+                    btnDeleteDumplogs.Text = "Done";
+                    btnDeleteDumplogs.TextColor = GHColors.Red;
+                }
+                ImportExportGrid.IsEnabled = true;
             }
-            ImportExportGrid.IsEnabled = true;
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                ImportExportGrid.IsEnabled = true;
+            }
         }
 
         private async void btnDeleteSnapshots_Clicked(object sender, EventArgs e)
         {
-            ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
-            bool answer = await GHApp.DisplayMessageBox(this, "Delete Snapshots?", "Are you sure to delete all snapshots?", "Yes", "No");
-            if (answer)
+            try
             {
-                GHApp.GnollHackService.ClearSnapshots();
-                btnDeleteSnapshots.Text = "Done";
-                btnDeleteSnapshots.TextColor = GHColors.Red;
+                ImportExportGrid.IsEnabled = false;
+                AppUtils.PlayButtonClickedSound();
+                bool answer = await ShowMessagePopupAsync("Delete Snapshots?", "Are you sure to delete all snapshots?", "Yes", "No");
+                if (answer)
+                {
+                    AppUtils.ClearSnapshots();
+                    btnDeleteSnapshots.Text = "Done";
+                    btnDeleteSnapshots.TextColor = GHColors.Red;
+                }
+                ImportExportGrid.IsEnabled = true;
             }
-            ImportExportGrid.IsEnabled = true;
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                ImportExportGrid.IsEnabled = true;
+            }
         }
 
         private async void btnClearPendingTasks_Clicked(object sender, EventArgs e)
         {
+            try
+            {
+                await btnClearPendingTasks_ClickedAsync(sender, e);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                ImportExportGrid.IsEnabled = true;
+            }
+        }
+
+        private async Task btnClearPendingTasks_ClickedAsync(object sender, EventArgs e)
+        {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
 
             string directory1 = Path.Combine(GHApp.GHPath, GHConstants.ForumPostQueueDirectory);
             string directory2 = Path.Combine(GHApp.GHPath, GHConstants.XlogPostQueueDirectory);
             string directory3 = Path.Combine(GHApp.GHPath, GHConstants.BonesPostQueueDirectory);
             string directory4 = Path.Combine(GHApp.GHPath, GHConstants.ReplayPostQueueDirectory);
+            string directory5 = Path.Combine(GHApp.GHPath, GHConstants.GeneralTaskQueueDirectory);
             int nofiles1 = 0;
             int nofiles2 = 0;
             int nofiles3 = 0;
             int nofiles4 = 0;
+            int nofiles5 = 0;
             if (Directory.Exists(directory1))
             {
                 string[] files1 = Directory.GetFiles(directory1);
@@ -651,9 +813,17 @@ namespace GnollHackX.Pages.MainScreen
                     nofiles4 = files4.Length;
                 }
             }
-            int totalfiles = nofiles1 + nofiles2 + nofiles3 + nofiles4;
+            if (Directory.Exists(directory5))
+            {
+                string[] files5 = Directory.GetFiles(directory5);
+                if (files5 != null)
+                {
+                    nofiles5 = files5.Length;
+                }
+            }
+            int totalfiles = nofiles1 + nofiles2 + nofiles3 + nofiles4 + nofiles5;
 
-            bool answer = await GHApp.DisplayMessageBox(this, "Clear Pending Tasks?", "Are you sure to delete all pending tasks on disk (" + totalfiles + " file" + (totalfiles == 1 ? "" : "s") + ")?", "Yes", "No");
+            bool answer = await ShowMessagePopupAsync("Clear Pending Tasks?", "Are you sure to delete all pending tasks on disk (" + totalfiles + " file" + (totalfiles == 1 ? "" : "s") + ")?", "Yes", "No");
             if (answer)
             {
                 try
@@ -670,6 +840,9 @@ namespace GnollHackX.Pages.MainScreen
                     if (Directory.Exists(directory4))
                         Directory.Delete(directory4, true);
 
+                    if (Directory.Exists(directory5))
+                        Directory.Delete(directory5, true);
+
                     btnClearPendingTasks.Text = "Done";
                     btnClearPendingTasks.TextColor = GHColors.Red;
                 }
@@ -684,8 +857,21 @@ namespace GnollHackX.Pages.MainScreen
 
         private async void btnConvertSavedGames_Clicked(object sender, EventArgs e)
         {
+            try
+            {
+                await btnConvertSavedGames_ClickedAsync(sender, e);
+            }
+            catch (Exception ex)
+            {
+                GHApp.ReportCaughtException(ex);
+                ImportExportGrid.IsEnabled = true;
+            }
+        }
+
+        private async Task btnConvertSavedGames_ClickedAsync(object sender, EventArgs e)
+        {
             ImportExportGrid.IsEnabled = false;
-            GHApp.PlayButtonClickedSound();
+            AppUtils.PlayButtonClickedSound();
             int conversionsFound = 0;
             int conversionsRequested = 0;
             int conversionsDone = 0;
@@ -733,7 +919,7 @@ namespace GnollHackX.Pages.MainScreen
                         else
                         {
                             conversionsFound++;
-                            bool answer = await GHApp.DisplayMessageBox(this, "Convert Backup into Imported?", "A backup for saved game \'" + fileNameWithoutExtension + "' has been found. Convert it into a non-scoring imported saved game?" 
+                            bool answer = await ShowMessagePopupAsync("Convert Backup into Imported?", "A backup for saved game \'" + fileNameWithoutExtension + "' has been found. Convert it into a non-scoring imported saved game?" 
                                 + (errorFound ? " This will delete the existing error save file." : ""), "Yes", "No");
                             if(answer)
                             {
@@ -780,7 +966,7 @@ namespace GnollHackX.Pages.MainScreen
             }
             if(conversionsFound == 0)
             {
-                await GHApp.DisplayMessageBox(this, "No Convertible Backups", "No backup saved games that are convertible to imported saved games were found.", "OK");
+                await ShowMessagePopupAsync("No Convertible Backups", "No backup saved games that are convertible to imported saved games were found.", "OK");
             }
             else
             {
@@ -789,15 +975,58 @@ namespace GnollHackX.Pages.MainScreen
                     if(conversionsDone == 0)
                     {
                         if(conversionsRequested == 1)
-                            await GHApp.DisplayMessageBox(this, "No Backups Converted", "The requested backup saved game was not converted to an imported saved game.", "OK");
+                            await ShowMessagePopupAsync("No Backups Converted", "The requested backup saved game was not converted to an imported saved game.", "OK");
                         else
-                            await GHApp.DisplayMessageBox(this, "No Backups Converted", "None of the requested " + conversionsRequested + " backup saved games were converted to imported saved games.", "OK");
+                            await ShowMessagePopupAsync("No Backups Converted", "None of the requested " + conversionsRequested + " backup saved games were converted to imported saved games.", "OK");
                     }
                     else
-                        await GHApp.DisplayMessageBox(this, "Backups Converted", (conversionsDone == conversionsRequested ? "The requested " :  conversionsDone + " of the requested ") + conversionsRequested + " backup saved game" + (conversionsRequested == 1 ? " was" : "s were") + " converted to " + (conversionsRequested == 1 ? "an imported saved game" : "imported saved games") + ".", "OK");
+                        await ShowMessagePopupAsync("Backups Converted", (conversionsDone == conversionsRequested ? "The requested " :  conversionsDone + " of the requested ") + conversionsRequested + " backup saved game" + (conversionsRequested == 1 ? " was" : "s were") + " converted to " + (conversionsRequested == 1 ? "an imported saved game" : "imported saved games") + ".", "OK");
                 }
             }
             ImportExportGrid.IsEnabled = true;
         }
+
+        /* Gamepad focus: the buttons in layout order, Close last; B closes the page as Escape does */
+        private readonly GHGamepadPageNavigator _gamepadNavigator = new GHGamepadPageNavigator();
+
+        private void InitializeGamepadNavigation()
+        {
+            GHGamepadPageNavigator.Layer main = _gamepadNavigator.Main;
+            main.AddButtons(ImportExportGrid);
+            main.ScrollView = ImportExportScrollView;
+            main.SetInitialFocus(btnExportSavedGames);
+            main.Back = () =>
+            {
+                ClosePage();
+                return true;
+            };
+            main.FocusInitial();
+        }
+
+        public bool HandleGamepadButton(GHGamepadButtonEvent e)
+        {
+            return _gamepadNavigator.HandleButton(e);
+        }
+
+        public void UpdateGamepadSticks(GHGamepadSticks sticks, double dtSeconds)
+        {
+            _gamepadNavigator.UpdateSticks(sticks, dtSeconds);
+        }
+
+        public bool SendGamepadButtonToPopup(GHGamepadButtonEvent e) => MessagePopup.HandleGamepadButton(e);
+
+        public bool IsPopupOpen => MessagePopup.IsPopupOpen;
+        public void ClosePopup() => MessagePopup.ClosePopup();
+        public bool SendKeyToPopup(int key, bool isCtrl, bool isMeta) => MessagePopup.SendKeyToPopup(key, isCtrl, isMeta);
+        public bool SendSpecialKeyToPopup(GHSpecialKey spkey, bool isCtrl, bool isMeta, bool isShift) => MessagePopup.SendSpecialKeyToPopup(spkey, isCtrl, isMeta, isShift);
+        public Task<bool> ShowMessagePopupAsync(string title, string message, string okButtonText, string cancelButtonText = null,
+#if GNH_MAUI
+            Color titleColor = null,
+#else
+            Color? titleColor = null,
+#endif
+            bool acceptEnterSpaceForOkCancel = false) => MessagePopup.ShowMessagePopupAsync(title, message, okButtonText, cancelButtonText, titleColor, acceptEnterSpaceForOkCancel);
     }
 }
+
+

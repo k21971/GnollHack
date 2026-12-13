@@ -13,15 +13,30 @@ extern char bones[]; /* from files.c */
 extern int64_t bytes_counted;
 #endif
 
-STATIC_DCL boolean FDECL(no_bones_level, (d_level *));
-STATIC_DCL void FDECL(goodfruit, (int));
-STATIC_DCL void FDECL(resetobjs, (struct obj *, BOOLEAN_P));
-STATIC_DCL boolean FDECL(fixuporacle, (struct monst *));
-STATIC_DCL void FDECL(mark_all_fruits_good, (struct obj*));
+static boolean no_bones_level(d_level *);
+static void goodfruit(int);
+static void resetobjs(struct obj *, boolean);
+static boolean fixuporacle(struct monst *);
+static void mark_all_fruits_good(struct obj*);
 
-STATIC_OVL boolean
-no_bones_level(lev)
-d_level *lev;
+#if defined(DEBUG) && defined(GNH_MOBILE)
+static
+void bones_debuglog(const char* str)
+{
+    if (!str || !*str || !wizard)
+        return;
+    issue_debuglog(0, str);
+}
+#else
+static
+void bones_debuglog(const char* str UNUSED)
+{
+    return;
+}
+#endif
+
+static boolean
+no_bones_level(d_level *lev)
 {
     extern d_level save_dlevel; /* in do.c */
     s_level *sptr;
@@ -29,16 +44,55 @@ d_level *lev;
     if (ledger_no(&save_dlevel))
         assign_level(lev, &save_dlevel);
 
-    return (boolean) (((sptr = Is_special(lev)) != 0 && !sptr->boneid)
-                      || !dungeons[lev->dnum].boneid
-                      /* no bones on the last or multiway branch levels
-                         in any dungeon (level 1 isn't multiway) */
-                      || Is_botlevel(lev)
-                      || (Is_branchlev(lev) && lev->dlevel > 1)
-                      || (u.uz.dnum == main_dungeon_dnum && u.uz.dlevel == 1)
-                      /* no bones in the invocation level */
-                      || (In_hell(lev)
-                          && lev->dlevel == dunlevs_in_dungeon(lev) - 1));
+    boolean res;
+    res = (sptr = Is_special(lev)) != 0 && !sptr->boneid;
+    if (res)
+    {
+        bones_debuglog("bones_debug: NO BONES: !sptr->boneid");
+        return TRUE;
+    }
+    res = !dungeons[lev->dnum].boneid;
+    if (res)
+    {
+        bones_debuglog("NO BONES: !dungeons[lev->dnum].boneid");
+        return TRUE;
+    }
+    res = Is_botlevel(lev);
+    if (res)
+    {
+        bones_debuglog("NO BONES: Is_botlevel(lev)");
+        return TRUE;
+    }
+    res = Is_branchlev(lev) && lev->dlevel > 1;
+    if (res)
+    {
+        bones_debuglog("NO BONES: Is_branchlev(lev) && lev->dlevel > 1");
+        return TRUE;
+    }
+    res = u.uz.dnum == main_dungeon_dnum && u.uz.dlevel == 1;
+    if (res)
+    {
+        bones_debuglog("NO BONES: u.uz.dnum == main_dungeon_dnum && u.uz.dlevel == 1");
+        return TRUE;
+    }
+    res = In_hell(lev) && lev->dlevel == dunlevs_in_dungeon(lev) - 1;
+    if (res)
+    {
+        bones_debuglog("NO BONES: In_hell(lev) && lev->dlevel == dunlevs_in_dungeon(lev) - 1");
+        return TRUE;
+    }
+    bones_debuglog("YES BONES: no_bones_level == FALSE");
+    return FALSE;
+    //return (boolean) (((sptr = Is_special(lev)) != 0 && !sptr->boneid)
+    //                  || !dungeons[lev->dnum].boneid
+    //                  /* no bones on the last or multiway branch levels
+    //                     in any dungeon (level 1 isn't multiway) */
+    //                  || Is_botlevel(lev)
+    //                  || (Is_branchlev(lev) && lev->dlevel > 1)
+    //                  || (u.uz.dnum == main_dungeon_dnum && u.uz.dlevel == 1)
+    //                  /* no bones in the invocation level */
+    //                  || (In_hell(lev)
+    //                      && lev->dlevel == dunlevs_in_dungeon(lev) - 1));
 }
 
 /* Call this function for each fruit object saved in the bones level: it marks
@@ -46,9 +100,8 @@ d_level *lev;
  * ID is positive instead of negative).  This way, when we later save the
  * chain of fruit types, we know to only save the types that exist.
  */
-STATIC_OVL void
-goodfruit(id)
-int id;
+static void
+goodfruit(int id)
 {
     struct fruit *f = fruit_from_indx(-id);
 
@@ -56,10 +109,8 @@ int id;
         f->fid = id;
 }
 
-STATIC_OVL void
-resetobjs(ochain, restore)
-struct obj *ochain;
-boolean restore;
+static void
+resetobjs(struct obj *ochain, boolean restore)
 {
     struct obj *otmp, *nobj;
     debugprint("resetobjs");
@@ -71,7 +122,7 @@ boolean restore;
             resetobjs(otmp->cobj, restore);
         
         otmp->item_flags &= ~ITEM_FLAGS_LAVA_EFFECTS_SKIP;
-        if (otmp->in_use) 
+        if (is_obj_in_use(otmp)) 
         {
             obj_extract_self(otmp);
             dealloc_obj(otmp);
@@ -169,19 +220,20 @@ boolean restore;
             /* do not zero out o_ids for ghost levels anymore */
 
             if (objects[otmp->otyp].oc_uses_known)
-                otmp->known = 0;
-            otmp->dknown = otmp->bknown = 0;
-            otmp->rknown = 0;
-            otmp->lknown = 0;
-            otmp->tknown = 0;
-            otmp->cknown = 0;
-            otmp->aknown = 0;
-            otmp->nknown = 0;
-            otmp->mknown = 0;
-            otmp->rotknown = 0;
+                set_obj_known(otmp, 0);
+            set_obj_dknown(otmp, 0);
+            set_obj_bknown(otmp, 0);
+            set_obj_rknown(otmp, 0);
+            set_obj_lknown(otmp, 0);
+            set_obj_tknown(otmp, 0);
+            set_obj_cknown(otmp, 0);
+            set_obj_aknown(otmp, 0);
+            set_obj_nknown(otmp, 0);
+            set_obj_mknown(otmp, 0);
+            set_obj_rotknown(otmp, 0);
             otmp->invlet = 0;
-            otmp->no_charge = 0;
-            otmp->was_thrown = 0;
+            set_obj_no_charge(otmp, 0);
+            set_obj_was_thrown(otmp, 0);
 
             /* strip user-supplied names */
             /* Statue and some corpse names are left intact,
@@ -266,7 +318,7 @@ boolean restore;
             }
             else if (otmp->otyp == CANDELABRUM_OF_INVOCATION) 
             {
-                if (otmp->lamplit)
+                if (is_obj_lamplit(otmp))
                     end_burn(otmp, TRUE);
                 otmp->otyp = WAX_CANDLE;
                 otmp->age = 50L; /* assume used */
@@ -304,8 +356,7 @@ boolean restore;
 /* while loading bones, strip out text possibly supplied by old player
    that might accidentally or maliciously disrupt new player's display */
 void
-sanitize_name(namebuf)
-char *namebuf;
+sanitize_name(char *namebuf)
 {
     int c;
     boolean strip_8th_bit = (WINDOWPORT("tty")
@@ -329,12 +380,14 @@ char *namebuf;
     }
 }
 
+/*
+ * Parameters:
+ *   mtmp: monster if hero turned into one (other than ghost)
+ *   cont: container if hero is turned into a statue
+ */
 /* called by savebones(); also by finish_paybill(shk.c) */
 void
-drop_upon_death(mtmp, cont, x, y)
-struct monst *mtmp; /* monster if hero turned into one (other than ghost) */
-struct obj *cont; /* container if hero is turned into a statue */
-int x, y;
+drop_upon_death(struct monst *mtmp, struct obj *cont, int x, int y)
 {
     struct obj *otmp;
 
@@ -370,10 +423,9 @@ int x, y;
         cont->owt = weight(cont);
 }
 
-STATIC_OVL
+static
 void
-mark_all_fruits_good(objchn)
-struct obj* objchn;
+mark_all_fruits_good(struct obj *objchn)
 {
     if (!objchn)
         return;
@@ -390,9 +442,8 @@ struct obj* objchn;
 
 /* possibly restore oracle's room and/or put her back inside it; returns
    False if she's on the wrong level and should be removed, True otherwise */
-STATIC_OVL boolean
-fixuporacle(oracle)
-struct monst *oracle;
+static boolean
+fixuporacle(struct monst *oracle)
 {
     coord cc;
     int ridx, o_ridx;
@@ -404,7 +455,7 @@ struct monst *oracle;
     if (!Is_oracle_level(&u.uz))
         return FALSE;
 
-    oracle->mpeaceful = 1;
+    set_mon_mpeaceful(oracle, 1);
     o_ridx = levl[oracle->mx][oracle->my].roomno - ROOMOFFSET;
     if (o_ridx >= 0 && rooms[o_ridx].rtype == DELPHI)
         return TRUE; /* no fixup needed */
@@ -442,47 +493,75 @@ struct monst *oracle;
 
 /* check whether bones are feasible */
 boolean
-can_make_bones(VOID_ARGS)
+can_make_bones(void)
 {
-    register struct trap *ttmp;
+    struct trap *ttmp;
+    bones_debuglog("can_make_bones");
 
     /* don't let multiple restarts generate multiple copies of objects
        in bones files */
+#if !defined(DEBUG)
     if (discover || ModernMode || CasualMode || flags.non_scoring) // In ModernMode bones files could work, but the player is not supposed to die in that mode, so something odd would have happened to get here
         return FALSE;
-#if !defined(DEBUG) && defined(GNH_MOBILE)
     if (wizard)
         return FALSE;
+#else
+    if (!wizard && (discover || ModernMode || CasualMode || flags.non_scoring)) // In ModernMode bones files could work, but the player is not supposed to die in that mode, so something odd would have happened to get here
+        return FALSE;
 #endif
+    bones_debuglog("can_make_bones: debug and wizard confirmed");
     if (!flags.bones)
+    {
+        bones_debuglog("NO BONES: !flags.bones");
         return FALSE;
+    }
     if (ledger_no(&u.uz) <= 0 || ledger_no(&u.uz) > maxledgerno())
+    {
+        bones_debuglog("NO BONES: ledger_no(&u.uz) <= 0 || ledger_no(&u.uz) > maxledgerno()");
         return FALSE;
+    }
     if (no_bones_level(&u.uz))
         return FALSE; /* no bones for specific levels */
-    if (u.uswallow) 
-        return FALSE; /* no bones when swallowed */
 
-    if (!Is_branchlev(&u.uz)) {
+    if (u.uswallow)
+    {
+        bones_debuglog("NO BONES: u.uswallow");
+        return FALSE; /* no bones when swallowed */
+    }
+
+    if (!Is_branchlev(&u.uz)) 
+    {
         /* no bones on non-branches with portals */
         for (ttmp = ftrap; ttmp; ttmp = ttmp->ntrap)
             if (ttmp->ttyp == MAGIC_PORTAL)
+            {
+                bones_debuglog("NO BONES: MAGIC_PORTAL");
                 return FALSE;
+            }
     }
 
-    if (depth(&u.uz) <= 0                 /* bulletproofing for endgame */
-        || (!rn2(1 + (depth(&u.uz) >> 2)) /* fewer ghosts on low levels */
-            && !wizard))
+    schar dgn_depth = depth(&u.uz);
+    if (dgn_depth <= 0) /* bulletproofing for endgame */
+    {
+        bones_debuglog("NO BONES: dgn_depth <= 0");
         return FALSE;
+    }
+
+    int no_bones_chance = 1 + (int)dgn_depth / 4;
+    /* Bones generation chance for dungeon levels 1-3 is zero (1 for no bones), 1/2 chance for 4-7, 2/3 for 8-11, 3/4 for 9-15, and so on */
+    if (!wizard && (no_bones_chance == 1 || !rn2(no_bones_chance)))
+    {
+        bones_debuglog("NO BONES: !wizard && (no_bones_chance == 1 || !rn2(no_bones_chance))");
+        return FALSE;
+    }
+
+    bones_debuglog("YES BONES: can_make_bones == TRUE");
     return TRUE;
 }
 
 /* save bones and possessions of a deceased adventurer */
 void
-savebones(how, when, corpse)
-int how;
-time_t when;
-struct obj *corpse;
+savebones(int how, time_t when, struct obj *corpse)
 {
     int fd, x, y;
     struct trap *ttmp;
@@ -510,11 +589,14 @@ struct obj *corpse;
         /* compression can change the file's name, so must
            wait until after any attempt to delete this file */
         compress_bonesfile();
+        issue_debuglog(0, "savebones: existing bones file");
         return;
     }
 
 make_bones:
     program_state.in_bones = 1; /* Stays on until program termination */
+    debugprint("%s", "savebones");
+
     unleash_all();
     /* in case these characters are not in their home bases */
     int minmlev = 0, maxmlev = 0;
@@ -529,16 +611,16 @@ make_bones:
             && !(Is_sanctum(&u.uz) && mptr == &mons[PM_HIGH_PRIEST])
             && !(Inhell && mptr == &mons[PM_DEMOGORGON])
             && !(Inhell && mptr == &mons[PM_ASMODEUS])
-            && !((mtmp->mpeaceful && (mptr->geno & G_UNIQ) == 0) || mtmp->isshk || mtmp->issmith || mtmp->isnpc || mtmp->ispriest)
+            && !((is_mon_mpeaceful(mtmp) && (mptr->geno & G_UNIQ) == 0) || is_mon_isshk(mtmp) || is_mon_issmith(mtmp) || is_mon_isnpc(mtmp) || is_mon_ispriest(mtmp))
             )
-            || mtmp->iswiz 
+            || is_mon_iswiz(mtmp) 
             || (is_medusa(mptr) && !Is_medusa_level(&u.uz))
             || mptr->msound == MS_NEMESIS || mptr->msound == MS_LEADER
             || mptr == &mons[PM_VLAD_THE_IMPALER]
             || (mptr == &mons[PM_ORACLE] && !fixuporacle(mtmp)))
             mongone(mtmp);
-        else if (!mtmp->mpeaceful && (is_watch(mptr) || mptr->msound == MS_LEADER || mtmp->isshk || mtmp->issmith || mtmp->isnpc || mtmp->ispriest)) /* Shopkeepers are pacified upon loading */
-            mtmp->mpeaceful = 1;
+        else if (!is_mon_mpeaceful(mtmp) && (is_watch(mptr) || mptr->msound == MS_LEADER || is_mon_isshk(mtmp) || is_mon_issmith(mtmp) || is_mon_isnpc(mtmp) || is_mon_ispriest(mtmp))) /* Shopkeepers are pacified upon loading */
+            set_mon_mpeaceful(mtmp, 1);
     }
     if (u.usteed)
         dismount_steed(DISMOUNT_BONES);
@@ -560,11 +642,14 @@ make_bones:
 
         /* embed your possessions in your statue */
         otmp = mk_named_object(STATUE, &mons[u.umonnum], u.ux, u.uy, plname);
-        otmp->nknown = 1;
+        set_obj_nknown(otmp, 1);
 
         drop_upon_death((struct monst *) 0, otmp, u.ux, u.uy);
         if (!otmp)
+        {
+            issue_debuglog(0, "savebones: could not create a statue");
             return; /* couldn't make statue */
+        }
         mtmp = (struct monst *) 0;
     } else if (u.ugrave_arise < LOW_PM) {
         /* drop everything */
@@ -574,10 +659,13 @@ make_bones:
          */
         in_mklev = TRUE;
         mtmp = makemon(&mons[PM_GHOST], u.ux, u.uy, MM_NONAME);
-        mtmp->u_know_mname = 1;
+        set_mon_u_know_mname(mtmp, 1);
         in_mklev = FALSE;
         if (!mtmp)
+        {
+            issue_debuglog(0, "savebones: could not create a ghost");
             return;
+        }
         mtmp = christen_monst(mtmp, plname);
         if (corpse)
             (void) obj_attach_mid(corpse, mtmp->m_id);
@@ -589,10 +677,11 @@ make_bones:
         if (!mtmp) { /* arise-type might have been genocided */
             drop_upon_death((struct monst *) 0, (struct obj *) 0, u.ux, u.uy);
             u.ugrave_arise = NON_PM; /* in case caller cares */
+            issue_debuglog(0, "savebones: could not create u.ugrave_arise");
             return;
         }
         mtmp = christen_monst(mtmp, plname);
-        mtmp->u_know_mname = 1;
+        set_mon_u_know_mname(mtmp, 1);
         newsym(u.ux, u.uy);
         /* ["Your body rises from the dead as an <mname>..." used
            to be given here, but it has been moved to done() so that
@@ -610,9 +699,9 @@ make_bones:
         mtmp->mbasehpdrain = 0; /* Undead are cured on hp drain */
         update_mon_maxhp(mtmp);
         mtmp->mhp = mtmp->mhpmax;
-        mtmp->female = flags.female;
+        set_mon_female(mtmp, flags.female);
         mtmp->heads_left = mtmp->data->heads;
-        mtmp->msleeping = 1;
+        set_mon_msleeping(mtmp, 1);
     }
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
         resetobjs(mtmp->minvent, FALSE);
@@ -620,8 +709,9 @@ make_bones:
         mtmp->mlstmv = 0L;
         if (mtmp->mtame)
         {
-            mtmp->mtame = mtmp->mpeaceful = 0;
-            mtmp->ispartymember = FALSE;
+            set_mon_mpeaceful(mtmp, 0);
+            mtmp->mtame = 0;
+            set_mon_ispartymember(mtmp, FALSE);
         }
     }
     for (ttmp = ftrap; ttmp; ttmp = ttmp->ntrap) {
@@ -674,7 +764,7 @@ make_bones:
        they might already be flagged as such, even when we're playing
        in normal mode, if this level came from a previous bones file */
     if (wizard)
-        level.flags.wizard_bones = 1;
+        set_levflag_wizard_bones(&level.flags, 1);
 
     fd = create_bonesfile(&u.uz, &bonesid, whynot);
     if (fd < 0) {
@@ -683,6 +773,9 @@ make_bones:
         /* bones file creation problems are silent to the player.
          * Keep it that way, but place a clue into the paniclog.
          */
+        char failbuf[BUFSZ * 2];
+        Sprintf(failbuf, "savebones, cannot create bonesfile: %s", whynot);
+        issue_debuglog(0, failbuf);
         paniclog("savebones", whynot);
         return;
     }
@@ -712,6 +805,7 @@ make_bones:
                 pline("Insufficient space to create bones file.");
             (void) nhclose(fd);
             cancel_bonesfile();
+            issue_debuglog(0, "savebones: not enough disk space");
             return;
         }
         co_false(); /* make sure stuff before savelev() gets written */
@@ -729,7 +823,13 @@ make_bones:
     commit_bonesfile(&u.uz);
     compress_bonesfile();
 #if !defined(COMPRESS) && !defined(ZLIB_COMP)
-    if (issue_gui_command && !flags.non_scoring && flags.save_file_tracking_value)
+    if (issue_gui_command
+#if !defined(DEBUG) && defined(GNH_MOBILE)
+        && !flags.non_scoring && flags.save_file_tracking_value
+#else 
+        && (wizard || (!flags.non_scoring && flags.save_file_tracking_value))
+#endif
+       )
     {
         const char* fq_bones = fqname(bones, BONESPREFIX, 0);
         issue_gui_command(GUI_CMD_POST_BONES_FILE, context.game_difficulty - MIN_DIFFICULTY_LEVEL, 0, fq_bones);
@@ -738,10 +838,10 @@ make_bones:
 }
 
 int
-getbones(VOID_ARGS)
+getbones(void)
 {
-    register int fd;
-    register int ok;
+    int fd;
+    int ok;
     char c, *bonesid, oldbonesid[40]; /* was [10]; more should be safer */
 
     if (discover || ModernMode || CasualMode) /* save bones files for classic mode games; note that in ModernMode bones files could work but since the player does not die, bones files are a bit pointless */
@@ -762,14 +862,11 @@ getbones(VOID_ARGS)
 
     if (validate(fd, bones) != 0) 
     {
-        if (!wizard)
-        {
 #ifdef GNH_MOBILE
-            issue_debuglog(0, "Discarding unuseable bones; no need to panic...");
+        issue_debuglog(0, wizard ? "Unuseable bones found." : "Discarding unuseable bones; no need to panic...");
 #else
-            pline1("Discarding unuseable bones; no need to panic...");
+        pline1(wizard ? "Unuseable bones found." : "Discarding unuseable bones; no need to panic...");
 #endif
-        }
         ok = FALSE;
         (void)nhclose(fd);
     } 
@@ -802,6 +899,12 @@ getbones(VOID_ARGS)
 
             Sprintf(errbuf, "This is bones level '%s', not '%s'!", oldbonesid,
                     bonesid);
+#ifdef GNH_MOBILE
+            (void)nhclose(fd);
+            impossible("%s", errbuf);
+            (void)delete_bonesfile(&u.uz);
+            return 0;
+#else
             if (wizard) 
             {
                 pline1(errbuf);
@@ -809,10 +912,11 @@ getbones(VOID_ARGS)
             }
             (void)nhclose(fd);
             trickery(errbuf);
+#endif
         }
         else 
         {
-            register struct monst *mtmp;
+            struct monst *mtmp;
 
             getlev(fd, 0, 0, TRUE);
 
@@ -846,9 +950,9 @@ getbones(VOID_ARGS)
             resetobjs(level.buriedobjlist, TRUE);
         }
         (void)nhclose(fd);
+        sanitize_engravings();
+        u.uroleplay.numbones++;
     }
-    sanitize_engravings();
-    u.uroleplay.numbones++;
 
     if (wizard) 
     {

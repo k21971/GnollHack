@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -6,6 +6,8 @@ using System.Reflection;
 using System.IO;
 #if GNH_MAUI
 using GnollHackM;
+using System.Runtime.CompilerServices;
+using System.Threading;
 #else
 using Xamarin.Forms;
 using Xamarin.Essentials;
@@ -14,6 +16,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using GnollHackX;
 using System.Diagnostics;
+using System.Globalization;
 
 #if __IOS__
 using Foundation;
@@ -60,6 +63,15 @@ namespace GnollHackX.Unknown
 #elif GNH_MAUI && WINDOWS
         public const string dll = @"gnollhackwin.dll";
         public const string library = "gnollhackwin";
+#elif GNH_AVALONIA && LINUX
+        public const string dll = @"libgnollhacklinux.so";
+        public const string library = "gnollhacklinux";
+#elif GNH_AVALONIA && MACOS
+        public const string dll = @"libgnollhackmac.dylib";
+        public const string library = "gnollhackmac";
+#elif GNH_AVALONIA
+        public const string dll = @"gnollhackwin.dll";
+        public const string library = "gnollhackwin";
 #else
         public const string dll     = @"libgnollhackunknown.so";
         public const string library = "gnollhackunknown";
@@ -69,11 +81,15 @@ namespace GnollHackX.Unknown
     class GnollHackService : IGnollHackService
     {
         [DllImport(PlatformConstants.dll)]
+#if GNH_MAUI
+        public static extern unsafe int RunGnollHack(
+#else
         public static extern int RunGnollHack(
+#endif
             [MarshalAs(UnmanagedType.LPStr)] string gnhdir,
             [MarshalAs(UnmanagedType.LPStr)] string cmdlineargs,
-            [MarshalAs(UnmanagedType.LPStr)] string engrave_quicktext,
-            [MarshalAs(UnmanagedType.LPStr)] string last_used_player_name,
+            [MarshalAs(GHConstants.GHStringMarshallingType)] string engrave_quicktext,
+            [MarshalAs(GHConstants.GHStringMarshallingType)] string last_used_player_name,
             int right_mouse_button,
             int middle_mouse_button,
             int engrave_quickstyle,
@@ -94,9 +110,15 @@ namespace GnollHackX.Unknown
             DisplayWindowCallback callback_display_nhwindow,
             VoidIntCallback callback_destroy_nhwindow,
             CursCallback callback_curs,
+#if GNH_MAUI
+            delegate* unmanaged[Stdcall]<int, IntPtr, int, int, int, void> callback_putstr_ex,
+            delegate* unmanaged[Stdcall]<int, IntPtr, IntPtr, IntPtr, int, int, int, void> callback_putstr_ex2,
+            delegate* unmanaged[Stdcall]<int, IntPtr, int, int, int, void> callback_putmixed_ex,
+#else
             PutStrExColorCallback callback_putstr_ex,
             PutStrEx2ColorCallback callback_putstr_ex2,
             PutStrExColorCallback callback_putmixed_ex,
+#endif
             DisplayFileCallback callback_display_file,
             StartMenuCallback callback_start_menu_ex,
             AddMenuCallback callback_add_menu,
@@ -111,8 +133,13 @@ namespace GnollHackX.Unknown
             ClipAroundCallback callback_cliparound,
             /* If positionbar is on */
             UpdatePositionBarCallback callback_update_positionbar,
+#if GNH_MAUI
+            delegate* unmanaged[Stdcall]<int, int, int, int, int, int, int, ulong, IntPtr, void> callback_print_glyph,
+            delegate* unmanaged[Stdcall]<int, int, int, IntPtr, void> callback_issue_gui_command,
+#else
             PrintGlyphCallback callback_print_glyph,
             IssueGuiCommandCallback callback_issue_gui_command,
+#endif
             VoidConstCharCallback callback_raw_print,
             VoidConstCharCallback callback_raw_print_bold,
             IntVoidCallback callback_nhgetch,
@@ -140,14 +167,23 @@ namespace GnollHackX.Unknown
             PutMsgHistoryCallback callback_putmsghistory,
             VoidIntCallback callback_status_init,
             VoidVoidCallback callback_status_finish,
+#if GNH_MAUI
+            delegate* unmanaged[Stdcall]<int, IntPtr, IntPtr, byte, void> callback_status_enablefield,
+            delegate* unmanaged[Stdcall]<int, IntPtr, long, int, int, int, IntPtr, void> callback_status_update,
+#else
             StatusEnableFieldCallback callback_status_enablefield,
             StatusUpdateCallback callback_status_update,
+#endif
             CanSuspendYesCallback callback_can_suspend_yes,
             VoidVoidCallback callback_stretch_window,
             VoidUlongCallback callback_set_animation_timer_interval,
             OpenSpecialViewCallback callback_open_special_view,
             StopAllSoundsCallback callback_stop_all_sounds,
+#if GNH_MAUI
+            delegate* unmanaged[Stdcall]<int, IntPtr, int, double, double, IntPtr, IntPtr, int, int, int, uint, uint, int> callback_play_immediate_ghsound,
+#else
             PlayImmediateSoundCallback callback_play_immediate_ghsound,
+#endif
             PlayOccupationAmbientCallback callback_play_ghsound_occupation_ambient,
             PlayEffectAmbientCallback callback_play_ghsound_effect_ambient,
             SetEffectAmbientVolumeCallback callback_set_effect_ambient_volume,
@@ -158,27 +194,288 @@ namespace GnollHackX.Unknown
             AddAmbientSoundCallback callback_add_ambient_ghsound,
             DeleteAmbientSoundCallback callback_delete_ambient_ghsound,
             SetAmbientSoundVolumeCallback callback_set_ambient_ghsound_volume,
+#if GNH_MAUI
+            delegate* unmanaged[Stdcall]<void> callback_clear_context_menu,
+            delegate* unmanaged[Stdcall]<int, int, int, int, IntPtr, IntPtr, int, int, void> callback_add_context_menu,
+#else
             VoidVoidCallback callback_clear_context_menu,
             AddContextMenuCallback callback_add_context_menu,
+#endif
             UpdateStatusButtonCallback callback_update_status_button,
+#if GNH_MAUI
+            delegate* unmanaged[Stdcall]<int, int, int, int, int, int, ulong, void> callback_toggle_animation_timer,
+            delegate* unmanaged[Stdcall]<int, int, IntPtr, int, int, int, ulong, void> callback_display_floating_text,
+#else
             ToggleAnimationTimerCallback callback_toggle_animation_timer,
             DisplayFloatingTextCallback callback_display_floating_text,
+#endif
             DisplayScreenTextCallback callback_display_screen_text,
             DisplayPopupTextCallback callback_display_popup_text,
             DisplayGUIEffectCallback callback_display_gui_effect,
             UpdateCursorCallback callback_update_cursor,
+#if GNH_MAUI
+            delegate* unmanaged[Stdcall]<int> callback_ui_has_input,
+#else
             UIHasInputCallback callback_ui_has_input,
+#endif
+#if GNH_MAUI
+            delegate* unmanaged[Stdcall]<int, void> callback_exit_hack,
+#else
             VoidIntCallback callback_exit_hack,
+#endif
             CharVoidCallback callback_getcwd,
             IntCharCharUintCallback callback_messagebox,
 
             FreeMemoryCallback callback_free_memory,
             ReportPlayerNameCallback callback_report_player_name,
             ReportPlayTimeCallback callback_report_play_time,
+#if GNH_MAUI
+            delegate* unmanaged[Stdcall]<int, int, IntPtr, int, int, IntPtr, ulong, void> callback_send_object_data,
+            delegate* unmanaged[Stdcall]<int, int, int, IntPtr, ulong, void> callback_send_monster_data,
+#else
             SendObjectDataCallback callback_send_object_data,
             SendMonsterDataCallback callback_send_monster_data,
+#endif
             SendEngravingDataCallback callback_send_engraving_data
         );
+
+#if GNH_MAUI
+        /* The game whose engine is running; the engine calls back only on that game's thread. Set by
+           StartGnollHack, cleared by NativeExitHack, or by StartGnollHack when RunGnollHack returns without calling it */
+        private static GHGame _callbackGame;
+        private static int _callbackFailureReported;
+
+        /* Reports only the first callback failure of each game: a failing callback can fail on every map cell */
+        private static void ReportCallbackException(Exception ex, [CallerMemberName] string memberName = "")
+        {
+            if (Interlocked.Exchange(ref _callbackFailureReported, 1) == 0)
+                GHApp.ReportCaughtException(ex, memberName);
+        }
+
+        /* The last callback of a game. After it the engine thread returns from RunGnollHack, or ends inside native code */
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativeExitHack(int status)
+        {
+            GHGame game = _callbackGame;
+            try
+            {
+                game?.ClientCallback_ExitHack(status);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+            finally
+            {
+                if (game != null)
+                    Interlocked.CompareExchange(ref _callbackGame, null, game);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativePutStrEx(int win_id, IntPtr str, int attributes, int color, int append)
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_PutStrEx(win_id, GHUtils.PtrToEngineString(str), attributes, color, append);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativePutStrEx2(int win_id, IntPtr str, IntPtr attributes_ptr, IntPtr colors_ptr, int attr, int color, int append)
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_PutStrEx2(win_id, GHUtils.PtrToEngineString(str), attributes_ptr, colors_ptr, attr, color, append);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativePrintGlyph(int winHandle, int x, int y, int glyph, int bkglyph, int symbol, int ocolor, ulong special, IntPtr layers_ptr)
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_PrintGlyph(winHandle, x, y, glyph, bkglyph, symbol, ocolor, special, layers_ptr);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativeIssueGuiCommand(int cmd_id, int cmd_param, int cmd_param2, IntPtr cmd_str)
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_IssueGuiCommand(cmd_id, cmd_param, cmd_param2, GHUtils.PtrToEngineString(cmd_str));
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativeStatusEnable(int fieldidx, IntPtr nm, IntPtr fmt, byte enable)
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_StatusEnable(fieldidx, GHUtils.PtrToEngineString(nm), GHUtils.PtrToEngineString(fmt), enable);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativeStatusUpdate(int fieldidx, IntPtr text, long condbits, int cng, int percent, int color, IntPtr condcolorptr)
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_StatusUpdate(fieldidx, GHUtils.PtrToEngineString(text), condbits, cng, percent, color, condcolorptr);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static int NativePlayImmediateSound(int ghsound, IntPtr eventPath, int bankid, double eventVolume, double soundVolume, IntPtr parameterNames, IntPtr parameterValues, int arraysize, int sound_type, int play_group, uint dialogue_mid, uint play_flags)
+        {
+            try
+            {
+                GHGame game = _callbackGame;
+                if (game == null)
+                    return 1;
+
+                /* Fresh arrays on every call: recordings keep them by reference */
+                string[] names = null;
+                float[] values = null;
+                if (parameterNames != IntPtr.Zero)
+                {
+                    names = new string[GHConstants.MaxSoundParameters];
+                    int i;
+                    for (i = 0; i < GHConstants.MaxSoundParameters; i++)
+                        names[i] = GHUtils.PtrToEngineString(Marshal.ReadIntPtr(parameterNames, i * IntPtr.Size));
+                }
+                if (parameterValues != IntPtr.Zero)
+                {
+                    values = new float[GHConstants.MaxSoundParameters];
+                    Marshal.Copy(parameterValues, values, 0, GHConstants.MaxSoundParameters);
+                }
+                return game.ClientCallback_PlayImmediateSound(ghsound, GHUtils.PtrToEngineString(eventPath), bankid, eventVolume, soundVolume, names, values, arraysize, sound_type, play_group, dialogue_mid, play_flags);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+                return 1;
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativeClearContextMenu()
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_ClearContextMenu();
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativeAddContextMenu(int cmd_def_char, int cmd_cur_char, int style, int glyph, IntPtr cmd_text, IntPtr target_text, int attr, int color)
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_AddContextMenu(cmd_def_char, cmd_cur_char, style, glyph, GHUtils.PtrToEngineString(cmd_text), GHUtils.PtrToEngineString(target_text), attr, color);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativeToggleAnimationTimer(int timertype, int timerid, int state, int x, int y, int layer, ulong tflags)
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_ToggleAnimationTimer(timertype, timerid, state, x, y, layer, tflags);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativeDisplayFloatingText(int x, int y, IntPtr text, int style, int attr, int color, ulong tflags)
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_DisplayFloatingText(x, y, GHUtils.PtrToEngineString(text), style, attr, color, tflags);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static int NativeUIHasInput()
+        {
+            try
+            {
+                GHGame game = _callbackGame;
+                return game != null ? game.ClientCallback_UIHasInput() : 0;
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+                return 0;
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativeSendObjectData(int x, int y, IntPtr otmp_ptr, int cmdtype, int where, IntPtr otypdata_ptr, ulong oflags)
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_SendObjectData(x, y, otmp_ptr, cmdtype, where, otypdata_ptr, oflags);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+
+        [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
+        private static void NativeSendMonsterData(int cmdtype, int x, int y, IntPtr monster_data_ptr, ulong oflags)
+        {
+            try
+            {
+                _callbackGame?.ClientCallback_SendMonsterData(cmdtype, x, y, monster_data_ptr, oflags);
+            }
+            catch (Exception ex)
+            {
+                ReportCallbackException(ex);
+            }
+        }
+#endif
 
         [DllImport(PlatformConstants.dll)]
         public static extern int LibInitializeTileData();
@@ -279,15 +576,23 @@ namespace GnollHackX.Unknown
         public static extern byte LibGlyphIsZap(int glyph);
         [DllImport(PlatformConstants.dll)]
         public static extern byte LibGlyphIsAnyDying(int glyph);
+#if GNH_MAUI
+        /* Pointer parameters keep the signature blittable, so ReadyToRun precompiles the call instead of the runtime
+           generating a marshalling stub, which iOS would interpret */
         [DllImport(PlatformConstants.dll)]
-        public static extern int LibMaybeGetAnimatedTile(int ntile, int tile_animation_idx, int play_type, long interval_counter, 
+        private static extern unsafe int LibMaybeGetAnimatedTile(int ntile, int tile_animation_idx, int play_type, long interval_counter,
+            int* frame_idx_ptr, int* main_tile_idx_ptr, sbyte* mapAnimated, int* autodraw_ptr);
+#else
+        [DllImport(PlatformConstants.dll)]
+        public static extern int LibMaybeGetAnimatedTile(int ntile, int tile_animation_idx, int play_type, long interval_counter,
             out int frame_idx_ptr, out int main_tile_idx_ptr, out sbyte mapAnimated, ref int autodraw_ptr);
+#endif
         [DllImport(PlatformConstants.dll)]
         public static extern int LibZapGlyphToCornerGlyph(int adjglyph, ulong adjflags, int source_dir);
         [DllImport(PlatformConstants.dll)]
         public static extern void LibSetPetMID(uint m_id);
         [DllImport(PlatformConstants.dll)]
-        public static extern int LibChmod(string filename, uint mode);
+        public static extern int LibChmod([MarshalAs(UnmanagedType.LPStr)] string filename, uint mode);
         [DllImport(PlatformConstants.dll)]
         public static extern void LibSaveAndRestoreSavedGame(int save_style);
         [DllImport(PlatformConstants.dll)]
@@ -299,19 +604,25 @@ namespace GnollHackX.Unknown
         [DllImport(PlatformConstants.dll)]
         public static extern int LibGetNumCatalogues();
         [DllImport(PlatformConstants.dll)]
-        public static extern int LibGetMaxMajorConsultations(string filename);
+        public static extern int LibGetMaxMajorConsultations([MarshalAs(UnmanagedType.LPStr)] string filename);
         [DllImport(PlatformConstants.dll)]
         public static extern int LibIsDebug();
         [DllImport(PlatformConstants.dll)]
-        public static extern int LibValidateSaveFile(string filename, [MarshalAs(UnmanagedType.LPArray), Out] byte[] out_buffer);
+        public static extern int LibValidateSaveFile([MarshalAs(UnmanagedType.LPStr)] string filename,[MarshalAs(UnmanagedType.LPArray), Out] byte[] out_buffer);
         [DllImport(PlatformConstants.dll)]
-        public static extern int LibCheckCurrentFileDescriptor(string dir);
+        public static extern int LibGetSaveFileInfo([MarshalAs(UnmanagedType.LPStr)] string filename,ref ulong out_version, ref ulong out_compat, ref uint out_save_flags, ref long out_time_stamp, ref int out_glyph, ref int out_gui_glyph, ref long out_umoves);
+        [DllImport(PlatformConstants.dll)]
+        public static extern int LibGetSaveFileDescription([MarshalAs(UnmanagedType.LPStr)] string filename,[MarshalAs(UnmanagedType.LPArray), Out] byte[] out_char_desc, int char_desc_len, [MarshalAs(UnmanagedType.LPArray), Out] byte[] out_loc_desc, int loc_desc_len, [MarshalAs(UnmanagedType.LPArray), Out] byte[] out_mode_desc, int mode_desc_len);
+        [DllImport(PlatformConstants.dll)]
+        public static extern int LibCheckCurrentFileDescriptor([MarshalAs(UnmanagedType.LPStr)] string dir);
         [DllImport(PlatformConstants.dll)]
         public static extern int LibReportFileDescriptors();
         [DllImport(PlatformConstants.dll)]
         public static extern int LibIncreaseFileDescriptorLimitToAtLeast(int min_cur);
         [DllImport(PlatformConstants.dll)]
         public static extern int LibGetFileDescriptorLimit(int is_max_limit);
+        [DllImport(PlatformConstants.dll)]
+        public static extern IntPtr LibGenerateAiSnapshot();
         [DllImport(PlatformConstants.dll)]
         public static extern int LibGetCharacterClickAction();
         [DllImport(PlatformConstants.dll)]
@@ -323,9 +634,15 @@ namespace GnollHackX.Unknown
         [DllImport(PlatformConstants.dll)]
         public static extern void LibSetGetPositionArrows(int new_value);
         [DllImport(PlatformConstants.dll)]
+        public static extern int LibGetGetPositionLookArrows();
+        [DllImport(PlatformConstants.dll)]
+        public static extern void LibSetGetPositionLookArrows(int new_value);
+        [DllImport(PlatformConstants.dll)]
         public static extern int LibGetDiceAsRanges();
         [DllImport(PlatformConstants.dll)]
         public static extern void LibSetDiceAsRanges(int new_value);
+        [DllImport(PlatformConstants.dll)]
+        public static extern void LibSetDamageFormula(int new_value);
         [DllImport(PlatformConstants.dll)]
         public static extern int LibGetWornShowsEquipment();
         [DllImport(PlatformConstants.dll)]
@@ -337,12 +654,16 @@ namespace GnollHackX.Unknown
         [DllImport(PlatformConstants.dll)]
         public static extern void LibSetIgnoreStopping(int new_value);
         [DllImport(PlatformConstants.dll)]
+        public static extern void LibSetSpellHotbarAutoAdd(int on);
+        [DllImport(PlatformConstants.dll)]
+        public static extern void LibSetSpellHotbarAutoAddInitial(int on);
+        [DllImport(PlatformConstants.dll)]
         public static extern int LibGetMouseCommand(int is_middle);
         [DllImport(PlatformConstants.dll)]
         public static extern void LibSetMouseCommand(int new_value, int is_middle);
 
         [DllImport(PlatformConstants.dll)]
-        public static extern void LibSetEngraveQuickText(string newValue);
+        public static extern void LibSetEngraveQuickText([MarshalAs(GHConstants.GHStringMarshallingType)] string newValue);
         [DllImport(PlatformConstants.dll)]
         public static extern void LibSetEngraveQuickStyle(int newValue);
 
@@ -360,6 +681,8 @@ namespace GnollHackX.Unknown
         public static extern void LibTerminateGnollHack(int used_exit_hack_code);
         [DllImport(PlatformConstants.dll)]
         public static extern IntPtr LibGetCommandFunctionPointer(int cmd);
+        [DllImport(PlatformConstants.dll)]
+        public static extern void LibUpdateGameMusic();
 
         private void LoadNativeLibrary(string libName)
         {
@@ -382,145 +705,6 @@ namespace GnollHackX.Unknown
         {
             UnloadNativeLibrary(PlatformConstants.library);
         }
-        public void ClearFiles()
-        {
-            ClearCoreFiles();
-            ClearTopScores();
-            ClearSavedGames();
-            ClearDumplogs();
-            ClearSnapshots();
-        }
-
-        public void ClearAllFilesInMainDirectory()
-        {
-            string filesdir = GetGnollHackPath();
-            DirectoryInfo di = new DirectoryInfo(filesdir);
-            foreach (FileInfo file in di.GetFiles())
-            {
-                file.Delete();
-            }
-        }
-
-        public void ClearCoreFiles()
-        {
-            string filesdir = GetGnollHackPath();
-            DirectoryInfo di = new DirectoryInfo(filesdir);
-            foreach (FileInfo file in di.GetFiles())
-            {
-                bool found = false;
-                foreach(string txtfile in _txtfileslist)
-                {
-                    if(file.Name == txtfile)
-                    {
-                        found = true;
-                        break;
-                    }
-                }
-                if(!found)
-                {
-                    foreach (string binfile in _binfileslist)
-                    {
-                        if (file.Name == binfile)
-                        {
-                            found = true;
-                            break;
-                        }
-                    }
-                }
-                if (found)
-                {
-                    if (file.Name != "logfile" && file.Name != "xlogfile" && file.Name != "record" && file.Name != "defaults.gnh")
-                        file.Delete();
-                }
-            }
-        }
-
-        public void ClearTopScores()
-        {
-            string filesdir = GetGnollHackPath();
-            DirectoryInfo di = new DirectoryInfo(filesdir);
-            foreach (FileInfo file in di.GetFiles())
-            {
-                if (file.Name == "logfile" || file.Name == "xlogfile")
-                    file.Delete();
-            }
-        }
-
-        public void ClearSavedGames()
-        {
-            string filesdir = GetGnollHackPath();
-            string fulldirepath = Path.Combine(filesdir, GHConstants.SaveDirectory);
-            if (Directory.Exists(fulldirepath))
-            {
-                DirectoryInfo disave = new DirectoryInfo(fulldirepath);
-                foreach (FileInfo file in disave.GetFiles())
-                {
-                    file.Delete();
-                }
-            }
-        }
-
-        public void ClearDumplogs()
-        {
-            string filesdir = GetGnollHackPath();
-            string fulldirepath = Path.Combine(filesdir, GHConstants.DumplogDirectory);
-            if (Directory.Exists(fulldirepath))
-            {
-                DirectoryInfo disave = new DirectoryInfo(fulldirepath);
-                foreach (FileInfo file in disave.GetFiles())
-                {
-                    try
-                    {
-                        file.Delete();
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine(ex);
-                    }
-                }
-            }
-        }
-
-        public void ClearSnapshots()
-        {
-            string filesdir = GetGnollHackPath();
-            string fulldirepath = Path.Combine(filesdir, GHConstants.SnapshotDirectory);
-            if (Directory.Exists(fulldirepath))
-            {
-                DirectoryInfo disave = new DirectoryInfo(fulldirepath);
-                foreach (FileInfo file in disave.GetFiles())
-                {
-                    try
-                    {
-                        file.Delete();
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine(ex);
-                    }
-                }
-            }
-        }
-
-        public void ClearBones()
-        {
-            string filesdir = GetGnollHackPath();
-            DirectoryInfo di = new DirectoryInfo(filesdir);
-            foreach (FileInfo file in di.GetFiles())
-            {
-                if(file.Name.Length > 4 && file.Name.Substring(0, 4) == "bon-")
-                {
-                    try
-                    {
-                        file.Delete();
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine(ex);
-                    }
-                }
-            }
-        }
 
         public async Task ResetDefaultsFile()
         {
@@ -542,6 +726,10 @@ namespace GnollHackX.Unknown
                 string fullsourcepath = Path.Combine(assetsourcedir, txtfile);
                 using Stream fileStream = await FileSystem.Current.OpenAppPackageFileAsync(fullsourcepath);
                 using (StreamReader sr = new StreamReader(fileStream))
+#elif GNH_AVALONIA
+                string fullsourcepath = Path.Combine(assetsourcedir, txtfile);
+                using Stream fileStream = File.OpenRead(Path.Combine(GHAvaloniaPaths.AssetDirectory, fullsourcepath));
+                using (StreamReader sr = new StreamReader(fileStream))
 #else
                 string fullsourcepath = Path.Combine(assetsourcedir, txtfile);
                 using (StreamReader sr = new StreamReader(fullsourcepath))
@@ -550,14 +738,7 @@ namespace GnollHackX.Unknown
                     content = sr.ReadToEnd();
                 }
                 string fulltargetpath = Path.Combine(filesdir, txtfile);
-                if (File.Exists(fulltargetpath))
-                {
-                    File.Delete(fulltargetpath);
-                }
-                using (StreamWriter sw = new StreamWriter(fulltargetpath))
-                {
-                    sw.Write(content);
-                }
+                GnollHackX.Performance.GHAtomicFile.WriteAllText(fulltargetpath, content, null);
             }
             catch (Exception)
             {
@@ -587,7 +768,7 @@ namespace GnollHackX.Unknown
                 string library = Path.Combine(documents, "..", "Library");
                 string path = Path.Combine(library, "GnollHackData");
                 if (!Directory.Exists(path))
-                    GHApp.CheckCreateDirectory(path);
+                    AppUtils.CheckCreateDirectory(path);
                 return path;
             }
             catch
@@ -596,14 +777,13 @@ namespace GnollHackX.Unknown
             }
 #elif WINDOWS
             return FileSystem.Current.AppDataDirectory;
+#elif GNH_AVALONIA
+            return GHAvaloniaPaths.DataDirectory;
 #else
             return ".";
 #endif
         }
 
-
-        private string[] _txtfileslist = { "xcredits", "license", "logfile", "perm", "record", "symbols", "sysconf", "xlogfile", "defaults.gnh" };
-        private string[] _binfileslist = { "nhdat" };
 
         public async Task InitializeGnollHack()
         {
@@ -622,11 +802,11 @@ namespace GnollHackX.Unknown
                 //}
 
                 /* Make relevant directories */
-                string[] ghdirlist = { GHConstants.SaveDirectory, GHConstants.DumplogDirectory, GHConstants.SnapshotDirectory };
+                string[] ghdirlist = { GHConstants.SaveDirectory, GHConstants.DumplogDirectory, GHConstants.SnapshotDirectory, GHConstants.AiDirectory };
                 foreach (string ghdir in ghdirlist)
                 {
                     string fulldirepath = Path.Combine(filesdir, ghdir);
-                    GHApp.CheckCreateDirectory(fulldirepath);
+                    AppUtils.CheckCreateDirectory(fulldirepath);
                 }
 
                 /* Copy missing files from resources */
@@ -645,7 +825,7 @@ namespace GnollHackX.Unknown
                 AssetManager assets = MainActivity.StaticAssets;
 #endif
 
-                foreach (string txtfile in _txtfileslist)
+                foreach (string txtfile in GHApp.TxtFilesList)
                 {
 #if __IOS__
                     string extension = Path.GetExtension(txtfile);
@@ -662,6 +842,10 @@ namespace GnollHackX.Unknown
                     string fullsourcepath = Path.Combine(assetsourcedir, txtfile);
                     using Stream fileStream = await FileSystem.Current.OpenAppPackageFileAsync(fullsourcepath);
                     using (StreamReader sr = new StreamReader(fileStream))
+#elif GNH_AVALONIA
+                    string fullsourcepath = Path.Combine(assetsourcedir, txtfile);
+                    using Stream fileStream = File.OpenRead(Path.Combine(GHAvaloniaPaths.AssetDirectory, fullsourcepath));
+                    using (StreamReader sr = new StreamReader(fileStream))
 #else
                     string fullsourcepath = Path.Combine(filesdir, assetsourcedir, txtfile);
                     using (StreamReader sr = new StreamReader(fullsourcepath))
@@ -676,55 +860,93 @@ namespace GnollHackX.Unknown
                         //File.Delete(fulltargetpath);
                     }
 
-                    using (StreamWriter sw = new StreamWriter(fulltargetpath))
-                    {
-                        sw.Write(content);
-                    }
+                    GnollHackX.Performance.GHAtomicFile.WriteAllText(fulltargetpath, content, null);
                 }
 
-                byte[] data;
-                int maxsize = 2048 * 1024;
-                foreach (string binfile in _binfileslist)
+                string versionKey = "";
+                try
                 {
+                    string versionId = GetVersionId();
+                    if (!string.IsNullOrEmpty(versionId))
+                        versionKey = versionId + "|" + AppUtils.GetPortVersionString() + "|" + AppUtils.GetPortBuildString();
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(ex.Message);
+                }
+
+                foreach (string binfile in GHApp.BinFilesList)
+                {
+                    string fulltargetpath = Path.Combine(filesdir, binfile);
+                    string stampkey = "BinFile_" + binfile + "_Stamp";
+#if !DEBUG
+                    /* Debug builds always copy, so dat/ edits take effect without a version change */
+                    if (IsBinFileCurrent(fulltargetpath, stampkey, versionKey))
+                        continue;
+#endif
+
 #if __IOS__
-                string extension = Path.GetExtension(binfile);
-                if (extension != null && extension.Length > 0)
-                    extension = extension.Substring(1); /* Remove . from the start */
-                string fname = Path.GetFileNameWithoutExtension(binfile);
-                string fullsourcepath = NSBundle.MainBundle.PathForResource(fname, extension, assetsourcedir);
-                using (BinaryReader br = new BinaryReader(File.OpenRead(fullsourcepath)))
+                    string extension = Path.GetExtension(binfile);
+                    if (extension != null && extension.Length > 0)
+                        extension = extension.Substring(1); /* Remove . from the start */
+                    string fname = Path.GetFileNameWithoutExtension(binfile);
+                    string fullsourcepath = NSBundle.MainBundle.PathForResource(fname, extension, assetsourcedir);
+                    Stream src = File.OpenRead(fullsourcepath);
 #elif __ANDROID__
                     string fullsourcepath = Path.Combine(assetsourcedir, binfile);
-                    using (BinaryReader br = new BinaryReader(assets.Open(fullsourcepath)))
+                    Stream src = assets.Open(fullsourcepath);
 #elif WINDOWS
-                string fullsourcepath = Path.Combine(assetsourcedir, binfile);
-                using Stream fileStream = await FileSystem.Current.OpenAppPackageFileAsync(fullsourcepath);
-                using (BinaryReader br = new BinaryReader(fileStream))
+                    string fullsourcepath = Path.Combine(assetsourcedir, binfile);
+                    Stream src = await FileSystem.Current.OpenAppPackageFileAsync(fullsourcepath);
+#elif GNH_AVALONIA
+                    string fullsourcepath = Path.Combine(assetsourcedir, binfile);
+                    Stream src = File.OpenRead(Path.Combine(GHAvaloniaPaths.AssetDirectory, fullsourcepath));
 #else
-                string fullsourcepath = Path.Combine(assetsourcedir, binfile);
-                using (BinaryReader br = new BinaryReader(File.OpenRead(fullsourcepath)))
+                    string fullsourcepath = Path.Combine(assetsourcedir, binfile);
+                    Stream src = File.OpenRead(fullsourcepath);
 #endif
+                    /* Copied whole to a temporary file first, so an interrupted copy never replaces a good one */
+                    string temppath = fulltargetpath + ".tmp";
+                    using (src)
+                    using (FileStream dst = new FileStream(temppath, FileMode.Create, FileAccess.Write))
                     {
-                        data = br.ReadBytes(maxsize);
+                        src.CopyTo(dst);
+                        dst.Flush(true);
                     }
-
-                    string fulltargetpath = Path.Combine(filesdir, binfile);
                     if (File.Exists(fulltargetpath))
-                    {
-                        /* Should check whether the current one is an up-to-date version; assume for now that it is not */
                         File.Delete(fulltargetpath);
-                        //continue;
-                    }
-
-                    using (BinaryWriter sw = new BinaryWriter(File.Open(fulltargetpath, FileMode.Create)))
-                    {
-                        sw.Write(data);
-                    }
+                    File.Move(temppath, fulltargetpath);
+                    if (versionKey != "")
+                        Preferences.Set(stampkey, GetBinFileStamp(fulltargetpath, versionKey));
                 }
             }
             catch (Exception)
             {
                 await Task.Delay(5);
+            }
+        }
+
+        /* The version key, length and last write time of a bin file, as stored after copying it */
+        private static string GetBinFileStamp(string filepath, string versionKey)
+        {
+            FileInfo fileinfo = new FileInfo(filepath);
+            return versionKey + "|" + fileinfo.Length.ToString(CultureInfo.InvariantCulture)
+                + "|" + fileinfo.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /* True if the bin file exists and its stamp matches the one stored when it was copied for this version key */
+        private static bool IsBinFileCurrent(string filepath, string stampkey, string versionKey)
+        {
+            try
+            {
+                if (versionKey == "" || !File.Exists(filepath))
+                    return false;
+                return Preferences.Get(stampkey, "") == GetBinFileStamp(filepath, versionKey);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.Message);
+                return false;
             }
         }
 
@@ -742,7 +964,7 @@ namespace GnollHackX.Unknown
                 string fulldirepath = Path.Combine(filesdir, sdir.name);
                 if (!Directory.Exists(fulldirepath))
                 {
-                    GHApp.CheckCreateDirectory(fulldirepath);
+                    AppUtils.CheckCreateDirectory(fulldirepath);
                 }
                 else
                 {
@@ -809,6 +1031,8 @@ namespace GnollHackX.Unknown
                     using (Stream s = File.OpenRead(fullsourcepath))
 #elif WINDOWS
                     using (Stream s = await FileSystem.Current.OpenAppPackageFileAsync(fullsourcepath))
+#elif GNH_AVALONIA
+                    using (Stream s = File.OpenRead(Path.Combine(GHAvaloniaPaths.AssetDirectory, fullsourcepath)))
 #else
                     using (Stream s = File.OpenRead(fullsourcepath))
 #endif
@@ -1046,8 +1270,24 @@ namespace GnollHackX.Unknown
             //frame_idx_ptr = main_tile_idx_ptr = autodraw_ptr = 0;
             //mapAnimated = 0;
 
+#if GNH_MAUI
+            int frame_idx = 0, main_tile_idx = 0, autodraw = autodraw_ptr;
+            sbyte map_animated = 0; /* The engine reads this before writing it; every caller passes a new zero */
+            int res;
+            unsafe
+            {
+                res = LibMaybeGetAnimatedTile(ntile, tile_animation_idx, play_type, interval_counter,
+                    &frame_idx, &main_tile_idx, &map_animated, &autodraw);
+            }
+            frame_idx_ptr = frame_idx;
+            main_tile_idx_ptr = main_tile_idx;
+            mapAnimated = map_animated;
+            autodraw_ptr = autodraw;
+            return res;
+#else
             return LibMaybeGetAnimatedTile(ntile, tile_animation_idx, play_type, interval_counter,
                 out frame_idx_ptr, out main_tile_idx_ptr, out mapAnimated, ref autodraw_ptr);
+#endif
         }
 
         public int ZapGlyphToCornerGlyph(int adjglyph, ulong adjflags, int source_dir)
@@ -1062,13 +1302,13 @@ namespace GnollHackX.Unknown
         public string GetVersionString()
         {
             IntPtr resptr = LibGetVersionString();
-            string ret = Marshal.PtrToStringAnsi(resptr);
+            string ret = GHUtils.PtrToEngineString(resptr);
             return ret;
         }
         public string GetVersionId()
         {
             IntPtr resptr = LibGetVersionId();
-            string ret = Marshal.PtrToStringAnsi(resptr);
+            string ret = GHUtils.PtrToEngineString(resptr);
             return ret;
         }
         public ulong GetVersionNumber()
@@ -1082,13 +1322,13 @@ namespace GnollHackX.Unknown
         public string GetPropertyName(int prop_index)
         {
             IntPtr resptr = LibGetPropertyName(prop_index);
-            string ret = Marshal.PtrToStringAnsi(resptr);
+            string ret = GHUtils.PtrToEngineString(resptr);
             return ret;
         }
         public string DumplogDateString(long startdate)
         {
             IntPtr resptr = LibDumplogDateString(startdate);
-            string ret = Marshal.PtrToStringAnsi(resptr);
+            string ret = GHUtils.PtrToEngineString(resptr);
             return ret;
         }
         public List<string> GetExtendedCommands()
@@ -1105,6 +1345,13 @@ namespace GnollHackX.Unknown
 
         public int Chmod(string filename, uint mode)
         {
+#if WINDOWS || WINDOWS_AVALONIA
+            if (!GHWindowsCodePage.CanMarshalPath(filename))
+            {
+                GHApp.MaybeWriteGHLog("Chmod: path cannot be passed in code page " + GHWindowsCodePage.AnsiCodePage);
+                return -1;
+            }
+#endif
             int res = LibChmod(filename, mode);
             return res;
         }
@@ -1126,6 +1373,13 @@ namespace GnollHackX.Unknown
         public int GetMaxMajorConsultations()
         {
             string filesdir = GetGnollHackPath();
+#if WINDOWS || WINDOWS_AVALONIA
+            if (!GHWindowsCodePage.CanMarshalPath(filesdir))
+            {
+                GHApp.MaybeWriteGHLog("GetMaxMajorConsultations: path cannot be passed in code page " + GHWindowsCodePage.AnsiCodePage);
+                return 0;
+            }
+#endif
             return LibGetMaxMajorConsultations(filesdir);
         }
 
@@ -1146,6 +1400,16 @@ namespace GnollHackX.Unknown
 
         public bool ValidateSaveFile(string filename, out string res_str)
         {
+            GHApp.AddSentryBreadcrumb("ValidateSaveFile: " + (filename != null ? filename : "null"), GHConstants.SentryGnollHackGeneralCategoryName);
+
+#if WINDOWS || WINDOWS_AVALONIA
+            if (!GHWindowsCodePage.CanMarshalPath(filename))
+            {
+                GHApp.MaybeWriteGHLog("ValidateSaveFile: path cannot be passed in code page " + GHWindowsCodePage.AnsiCodePage);
+                res_str = "The file path contains characters that cannot be passed to the game engine on this system.";
+                return false;
+            }
+#endif
             byte[] buffer = new byte[256 * 4];
             Array.Clear(buffer, 0, buffer.Length);
             int res = LibValidateSaveFile(filename, buffer);
@@ -1162,9 +1426,97 @@ namespace GnollHackX.Unknown
             return res != 0;
         }
 
+        public bool GetSaveFileInfo(string filename, out ulong version, out ulong compat, out uint saveFlags, out long timeStamp, out int glyph, out int guiGlyph, out long turnCount)
+        {
+            GHApp.AddSentryBreadcrumb("GetSaveFileInfo: " + (filename != null ? filename : "null"), GHConstants.SentryGnollHackGeneralCategoryName);
+
+#if WINDOWS || WINDOWS_AVALONIA
+            if (!GHWindowsCodePage.CanMarshalPath(filename))
+            {
+                GHApp.MaybeWriteGHLog("GetSaveFileInfo: path cannot be passed in code page " + GHWindowsCodePage.AnsiCodePage);
+                version = 0;
+                compat = 0;
+                saveFlags = 0;
+                timeStamp = 0;
+                glyph = 0;
+                guiGlyph = 0;
+                turnCount = 0;
+                return false;
+            }
+#endif
+
+            ulong ver = 0;
+            ulong comp = 0;
+            uint flags = 0;
+            long stamp = 0;
+            int gl = 0;
+            int gg = 0;
+            long tc = 0;
+            int res = LibGetSaveFileInfo(filename, ref ver, ref comp, ref flags, ref stamp, ref gl, ref gg, ref tc);
+            version = ver;
+            compat = comp;
+            saveFlags = flags;
+            timeStamp = stamp;
+            glyph = gl;
+            guiGlyph = gg;
+            turnCount = tc;
+            return res != 0;
+        }
+
+        public bool GetSaveFileDescription(string filename, out string characterDesc, out string locationDesc, out string modeDesc)
+        {
+            GHApp.AddSentryBreadcrumb("GetSaveFileDescription: " + (filename != null ? filename : "null"), GHConstants.SentryGnollHackGeneralCategoryName);
+
+            characterDesc = "";
+            locationDesc = "";
+            modeDesc = "";
+
+#if WINDOWS || WINDOWS_AVALONIA
+            if (!GHWindowsCodePage.CanMarshalPath(filename))
+            {
+                GHApp.MaybeWriteGHLog("GetSaveFileDescription: path cannot be passed in code page " + GHWindowsCodePage.AnsiCodePage);
+                return false;
+            }
+#endif
+
+            byte[] charBuf = new byte[512];
+            byte[] locBuf = new byte[512];
+            byte[] modeBuf = new byte[512];
+
+            int res = LibGetSaveFileDescription(filename, charBuf, charBuf.Length, locBuf, locBuf.Length, modeBuf, modeBuf.Length);
+            if (res != 0)
+            {
+                characterDesc = Encoding.UTF8.GetString(charBuf);
+                int idx = characterDesc.IndexOf('\0');
+                if (idx >= 0) characterDesc = characterDesc.Remove(idx);
+                characterDesc = characterDesc.Trim();
+
+                locationDesc = Encoding.UTF8.GetString(locBuf);
+                idx = locationDesc.IndexOf('\0');
+                if (idx >= 0) locationDesc = locationDesc.Remove(idx);
+                locationDesc = locationDesc.Trim();
+
+                modeDesc = Encoding.UTF8.GetString(modeBuf);
+                idx = modeDesc.IndexOf('\0');
+                if (idx >= 0) modeDesc = modeDesc.Remove(idx);
+                modeDesc = modeDesc.Trim();
+
+                return true;
+            }
+            return false;
+        }
+
         public int CheckCurrentFileDescriptor()
         {
-            return LibCheckCurrentFileDescriptor(GetGnollHackPath());
+            string filesdir = GetGnollHackPath();
+#if WINDOWS || WINDOWS_AVALONIA
+            if (!GHWindowsCodePage.CanMarshalPath(filesdir))
+            {
+                GHApp.MaybeWriteGHLog("CheckCurrentFileDescriptor: path cannot be passed in code page " + GHWindowsCodePage.AnsiCodePage);
+                return -4;
+            }
+#endif
+            return LibCheckCurrentFileDescriptor(filesdir);
         }
 
         public void ReportFileDescriptors()
@@ -1178,6 +1530,14 @@ namespace GnollHackX.Unknown
         public int GetFileDescriptorLimit(bool is_max_limit)
         {
             return LibGetFileDescriptorLimit(is_max_limit ? 1 : 0);
+        }
+        public string GenerateAiSnapshot()
+        {
+            IntPtr resptr = LibGenerateAiSnapshot();
+            if (resptr == IntPtr.Zero)
+                return null;
+            string ret = Marshal.PtrToStringAnsi(resptr);
+            return ret;
         }
 
         public bool GetCharacterClickAction()
@@ -1203,6 +1563,14 @@ namespace GnollHackX.Unknown
         {
             LibSetGetPositionArrows(newValue ? 1 : 0);
         }
+        public bool GetGetPositionLookArrows()
+        {
+            return LibGetGetPositionLookArrows() != 0;
+        }
+        public void SetGetPositionLookArrows(bool newValue)
+        {
+            LibSetGetPositionLookArrows(newValue ? 1 : 0);
+        }
 
         public bool GetDiceAsRanges()
         {
@@ -1212,6 +1580,11 @@ namespace GnollHackX.Unknown
         public void SetDiceAsRanges(bool newValue)
         {
             LibSetDiceAsRanges(newValue ? 1 : 0);
+        }
+
+        public void SetDamageFormula(bool newValue)
+        {
+            LibSetDamageFormula(newValue ? 1 : 0);
         }
 
         public bool GetWornShowsEquipment()
@@ -1238,6 +1611,16 @@ namespace GnollHackX.Unknown
             LibSetIgnoreStopping(newValue ? 1 : 0);
         }
 
+        public void SetSpellHotbarAutoAdd(bool on)
+        {
+            LibSetSpellHotbarAutoAdd(on ? 1 : 0);
+        }
+
+        public void SetSpellHotbarAutoAddInitial(bool on)
+        {
+            LibSetSpellHotbarAutoAddInitial(on ? 1 : 0);
+        }
+
         public int GetMouseCommand(bool isMiddle)
         {
             return LibGetMouseCommand(isMiddle ? 1 : 0);
@@ -1259,7 +1642,7 @@ namespace GnollHackX.Unknown
         public string GetEventPathForGHSound(int ghsound)
         {
             IntPtr resptr = LibGetEventPathForGHSound(ghsound);
-            string ret = Marshal.PtrToStringAnsi(resptr);
+            string ret = GHUtils.PtrToEngineString(resptr);
             return ret;
         }
 
@@ -1287,17 +1670,35 @@ namespace GnollHackX.Unknown
             return LibGetCommandFunctionPointer(cmd);
         }
 
+        public void UpdateGameMusic()
+        {
+            LibUpdateGameMusic();
+        }
+
         public int StartGnollHack(GHGame ghGame)
         {
             GHApp.AddSentryBreadcrumb("StartGnollHack", GHConstants.SentryGnollHackGeneralCategoryName);
             GHApp.SetMirroredOptionsToDefaults();
             string filesdir = GetGnollHackPath();
+#if DEBUG
+            string simulatedFailure = System.Environment.GetEnvironmentVariable("GNOLLHACK_SIMULATE_START_FAILURE");
+            if (simulatedFailure == "data-directory")
+                return GHConstants.RunGnollHackErrorDataDirectory;
+            if (simulatedFailure == "path")
+                return GHConstants.RunGnollHackErrorPathNotRepresentable;
+#endif
+#if WINDOWS || WINDOWS_AVALONIA
+            if (!GHWindowsCodePage.CanMarshalPath(filesdir))
+                return GHConstants.RunGnollHackErrorPathNotRepresentable;
+#endif
             bool allowbones = GHApp.AllowBones;
             bool getposarrows = GHApp.GetPositionArrows;
+            bool getposlookarrows = GHApp.GetPositionLookArrows;
             bool nopet = GHApp.MirroredPetsNotGifted;
             bool characterclickaction = GHApp.MirroredCharacterClickAction;
             bool metricsystem = GHApp.MirroredMetricSystem;
             bool diceasranges = GHApp.MirroredDiceAsRanges;
+            bool damageformula = GHApp.MirroredDamageFormula;
             bool wornshowsequipment = GHApp.MirroredWornShowsEquipment;
             bool autodig = GHApp.MirroredAutoDig;
             bool ignorestopping = GHApp.MirroredIgnoreStopping;
@@ -1320,17 +1721,29 @@ namespace GnollHackX.Unknown
                 (ulong)(GHApp.SaveFileTracking ? RunGnollHackFlags.SaveFileTrackingOn : 0) |
                 (ulong)(GHApp.IsDebug ? RunGnollHackFlags.GUIDebugMode : 0) |
                 (ulong)(getposarrows ? RunGnollHackFlags.GetPositionArrows : 0) | /* Set the iflag to right value */
+                (ulong)(getposlookarrows ? RunGnollHackFlags.GetPositionLookArrows : 0) | /* Set the iflag to right value */
                 (ulong)(characterclickaction ? RunGnollHackFlags.CharacterClickAction : 0) | /* Use the default; GHApp.CharacterClickAction may contain the option value from the last game */
                 (ulong)(metricsystem ? RunGnollHackFlags.MetricSystem : 0) |
-                (ulong)(diceasranges ? RunGnollHackFlags.DiceAsRanges : 0) | 
+                (ulong)(diceasranges ? RunGnollHackFlags.DiceAsRanges : 0) |
+                (ulong)(damageformula ? RunGnollHackFlags.DamageFormula : 0) |
                 (ulong)(wornshowsequipment ? RunGnollHackFlags.WornShowsEquipment : 0) |
                 (ulong)(autodig ? RunGnollHackFlags.AutoDig : 0) | /* Use the default; GHApp.AutoDig may contain the option value from the last game */
+                (ulong)(GHApp.SpellFavoritesAutoAdd ? RunGnollHackFlags.SpellHotbarAutoAdd : 0) |
+                (ulong)(GHApp.SpellFavoritesInitialAdd ? RunGnollHackFlags.SpellHotbarAutoAddInitial : 0) |
                 (ulong)(ignorestopping ? RunGnollHackFlags.IgnoreStopping : 0) | /* Use the default; GHApp.IgnoreStopping may contain the option value from the last game */
                 (ulong)(defaultvikeys ? RunGnollHackFlags.DefaultVIKeys : 0) | /* Use the default */
                 (ulong)ghGame.StartFlags;
             ulong foundManuals = GHApp.FoundManuals;
             string lastusedplname = GHApp.TournamentMode && !ghGame.PlayingReplay ? GHApp.LastUsedTournamentPlayerName : GHApp.LastUsedPlayerName;
 
+#if GNH_MAUI
+            _callbackGame = ghGame;
+            Interlocked.Exchange(ref _callbackFailureReported, 0);
+            try
+            {
+                unsafe
+                {
+#endif
             return RunGnollHack(
                 filesdir,
                 "",
@@ -1356,9 +1769,15 @@ namespace GnollHackX.Unknown
                 ghGame.ClientCallback_DisplayGHWindow,
                 ghGame.ClientCallback_DestroyGHWindow,
                 ghGame.ClientCallback_Curs,
+#if GNH_MAUI
+                &NativePutStrEx,
+                &NativePutStrEx2,
+                &NativePutStrEx,
+#else
                 ghGame.ClientCallback_PutStrEx,
                 ghGame.ClientCallback_PutStrEx2,
                 ghGame.ClientCallback_PutStrEx,
+#endif
                 ghGame.ClientCallback_VoidConstCharBooleanDummy,
                 ghGame.ClientCallback_StartMenu,
                 ghGame.ClientCallback_AddMenu,
@@ -1373,8 +1792,13 @@ namespace GnollHackX.Unknown
                 ghGame.ClientCallback_Cliparound,
                 /* If positionbar is on */
                 ghGame.ClientCallback_VoidCharDummy,
+#if GNH_MAUI
+                &NativePrintGlyph,
+                &NativeIssueGuiCommand,
+#else
                 ghGame.ClientCallback_PrintGlyph,
                 ghGame.ClientCallback_IssueGuiCommand,
+#endif
                 ghGame.ClientCallback_RawPrint,
                 ghGame.ClientCallback_RawPrintBold,
                 ghGame.ClientCallback_nhgetch,
@@ -1402,14 +1826,23 @@ namespace GnollHackX.Unknown
                 ghGame.ClientCallback_PutMsgHistory,
                 ghGame.ClientCallback_StatusInit,
                 ghGame.ClientCallback_StatusFinish,
+#if GNH_MAUI
+                &NativeStatusEnable,
+                &NativeStatusUpdate,
+#else
                 ghGame.ClientCallback_StatusEnable,
                 ghGame.ClientCallback_StatusUpdate,
+#endif
                 ghGame.ClientCallback_BooleanVoidDummy,
                 ghGame.ClientCallback_VoidVoidDummy,
                 ghGame.ClientCallback_VoidUlongDummy,
                 ghGame.ClientCallback_OpenSpecialView,
                 ghGame.ClientCallback_StopAllSounds,
+#if GNH_MAUI
+                &NativePlayImmediateSound,
+#else
                 ghGame.ClientCallback_PlayImmediateSound,
+#endif
                 ghGame.ClientCallback_PlayOccupationAmbient,
                 ghGame.ClientCallback_PlayEffectAmbient,
                 ghGame.ClientCallback_SetEffectAmbientVolume,
@@ -1420,26 +1853,57 @@ namespace GnollHackX.Unknown
                 ghGame.ClientCallback_AddAmbientSound,
                 ghGame.ClientCallback_DeleteAmbientSound,
                 ghGame.ClientCallback_SetAmbientSoundVolume,
+#if GNH_MAUI
+                &NativeClearContextMenu,
+                &NativeAddContextMenu,
+#else
                 ghGame.ClientCallback_ClearContextMenu,
                 ghGame.ClientCallback_AddContextMenu,
+#endif
                 ghGame.ClientCallback_UpdateStatusButton,
+#if GNH_MAUI
+                &NativeToggleAnimationTimer,
+                &NativeDisplayFloatingText,
+#else
                 ghGame.ClientCallback_ToggleAnimationTimer,
                 ghGame.ClientCallback_DisplayFloatingText,
+#endif
                 ghGame.ClientCallback_DisplayScreenText,
                 ghGame.ClientCallback_DisplayPopupText,
                 ghGame.ClientCallback_DisplayGUIEffect,
                 ghGame.ClientCallback_UpdateCursor,
+#if GNH_MAUI
+                &NativeUIHasInput,
+#else
                 ghGame.ClientCallback_UIHasInput,
+#endif
+#if GNH_MAUI
+                &NativeExitHack,
+#else
                 ghGame.ClientCallback_ExitHack,
+#endif
                 ghGame.ClientCallback_GetCwd,
                 ghGame.ClientCallback_MessageBox,
                 ghGame.ClientCallback_FreeMemory,
                 ghGame.ClientCallback_ReportPlayerName,
                 ghGame.ClientCallback_ReportPlayTime,
+#if GNH_MAUI
+                &NativeSendObjectData,
+                &NativeSendMonsterData,
+#else
                 ghGame.ClientCallback_SendObjectData,
                 ghGame.ClientCallback_SendMonsterData,
+#endif
                 ghGame.ClientCallback_SendEngravingData
                 );
+#if GNH_MAUI
+                }
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref _callbackGame, null, ghGame);
+            }
+#endif
 
         }
     }

@@ -13,13 +13,13 @@
 #include "hack.h"
 #include "qtext.h"
 
-STATIC_DCL short FDECL(which_arti, (uint64_t));
-STATIC_DCL boolean FDECL(mon_has_arti, (struct monst *, SHORT_P));
-STATIC_DCL struct monst *FDECL(other_mon_has_arti, (struct monst *, SHORT_P));
-STATIC_DCL struct obj *FDECL(on_ground, (SHORT_P));
-STATIC_DCL boolean FDECL(you_have_item, (uint64_t));
-STATIC_DCL uint64_t FDECL(target_on, (uint64_t, struct monst *));
-STATIC_DCL uint64_t FDECL(strategy, (struct monst *));
+static short which_arti(uint64_t);
+static boolean mon_has_arti(struct monst *, short);
+static struct monst *other_mon_has_arti(struct monst *, short);
+static struct obj *on_ground(short);
+static boolean you_have_item(uint64_t);
+static uint64_t target_on(uint64_t, struct monst *);
+static uint64_t strategy(struct monst *);
 
 /* adding more neutral creatures will tend to reduce the number of monsters
    summoned by summon_nasties(); adding more lawful creatures will reduce the number
@@ -28,7 +28,7 @@ STATIC_DCL uint64_t FDECL(strategy, (struct monst *));
    only four lawful candidates, so lawful summoners tended to summon more
    (trying to get lawful or neutral but obtaining chaotic instead) than
    their chaotic counterparts */
-STATIC_VAR NEARDATA const int nasties[] = {
+static NEARDATA const int nasties[] = {
     /* neutral */
     PM_GARGANTUAN_COCKATRICE, PM_GIANT_COCKATRICE, PM_MINOTAUR,
     PM_OWLBEAR_PATRIARCH, PM_OWLBEAR_MATRIARCH, PM_PURPLE_WORM, 
@@ -50,7 +50,7 @@ STATIC_VAR NEARDATA const int nasties[] = {
        they're summoners so would aggravate excessive summoning) */
 };
 
-STATIC_VAR NEARDATA const unsigned wizapp[] = {
+static NEARDATA const unsigned wizapp[] = {
     PM_HUMAN,      PM_WATER_DEMON,  PM_VAMPIRE,       PM_RED_DRAGON,
     PM_TROLL,      PM_UMBRAL_HULK,   PM_XORN,          PM_XAN,
     PM_COCKATRICE, PM_FLOATING_EYE, PM_GUARDIAN_NAGA, PM_TRAPPER,
@@ -59,14 +59,14 @@ STATIC_VAR NEARDATA const unsigned wizapp[] = {
 /* If you've found the Amulet, make the Wizard appear after some time */
 /* Also, give hints about portal locations, if amulet is worn/wielded -dlc */
 void
-amulet()
+amulet(void)
 {
     struct monst *mtmp;
     struct trap *ttmp;
     struct obj *amu;
 
 #if 0 /* caller takes care of this check */
-    if (!u.uhave.amulet)
+    if (!is_uhave_amulet())
         return;
 #endif
     if ((((amu = uamul) != 0 && amu->otyp == AMULET_OF_YENDOR)
@@ -93,10 +93,10 @@ amulet()
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon) {
         if (DEADMONSTER(mtmp))
             continue;
-        if (mtmp->iswiz && mtmp->msleeping && !rn2(40)) {
-            if (mtmp->msleeping)
+        if (is_mon_iswiz(mtmp) && is_mon_msleeping(mtmp) && !rn2(40)) {
+            if (is_mon_msleeping(mtmp))
             {
-                mtmp->msleeping = 0;
+                set_mon_msleeping(mtmp, 0);
                 refresh_m_tile_gui_info(mtmp, TRUE);
             }
             if (distu(mtmp->mx, mtmp->my) > 2)
@@ -108,10 +108,9 @@ amulet()
 }
 
 int
-mon_has_amulet(mtmp)
-register struct monst *mtmp;
+mon_has_amulet(struct monst *mtmp)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     for (otmp = mtmp->minvent; otmp; otmp = otmp->nobj)
         if (otmp->otyp == AMULET_OF_YENDOR)
@@ -120,10 +119,9 @@ register struct monst *mtmp;
 }
 
 int
-mon_has_special(mtmp)
-register struct monst *mtmp;
+mon_has_special(struct monst *mtmp)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     for (otmp = mtmp->minvent; otmp; otmp = otmp->nobj)
         if (otmp->otyp == AMULET_OF_YENDOR
@@ -148,9 +146,8 @@ register struct monst *mtmp;
 
 #define M_Wants(mask) (mtmp->data->mflags3 & (mask))
 
-STATIC_OVL short
-which_arti(mask)
-uint64_t mask;
+static short
+which_arti(uint64_t mask)
 {
     switch (mask) {
     case M3_WANTSAMUL:
@@ -172,12 +169,10 @@ uint64_t mask;
  *      since bell, book, candle, and amulet are all objects, not really
  *      artifacts right now.  [MRS]
  */
-STATIC_OVL boolean
-mon_has_arti(mtmp, otyp)
-register struct monst *mtmp;
-register short otyp;
+static boolean
+mon_has_arti(struct monst *mtmp, short otyp)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     for (otmp = mtmp->minvent; otmp; otmp = otmp->nobj) {
         if (otyp) {
@@ -189,12 +184,10 @@ register short otyp;
     return 0;
 }
 
-STATIC_OVL struct monst *
-other_mon_has_arti(mtmp, otyp)
-register struct monst *mtmp;
-register short otyp;
+static struct monst *
+other_mon_has_arti(struct monst *mtmp, short otyp)
 {
-    register struct monst *mtmp2;
+    struct monst *mtmp2;
 
     for (mtmp2 = fmon; mtmp2; mtmp2 = mtmp2->nmon)
         /* no need for !DEADMONSTER check here since they have no inventory */
@@ -205,11 +198,10 @@ register short otyp;
     return (struct monst *) 0;
 }
 
-STATIC_OVL struct obj *
-on_ground(otyp)
-register short otyp;
+static struct obj *
+on_ground(short otyp)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     for (otmp = fobj; otmp; otmp = otmp->nobj)
         if (otyp) {
@@ -220,35 +212,32 @@ register short otyp;
     return (struct obj *) 0;
 }
 
-STATIC_OVL boolean
-you_have_item(mask)
-register uint64_t mask;
+static boolean
+you_have_item(uint64_t mask)
 {
     switch (mask) {
     case M3_WANTSAMUL:
-        return (boolean) u.uhave.amulet;
+        return (boolean) is_uhave_amulet();
     case M3_WANTSBELL:
-        return (boolean) u.uhave.bell;
+        return (boolean) is_uhave_bell();
     case M3_WANTSCAND:
-        return (boolean) u.uhave.menorah;
+        return (boolean) is_uhave_menorah();
     case M3_WANTSBOOK:
-        return (boolean) u.uhave.book;
+        return (boolean) is_uhave_book();
     case M3_WANTSARTI:
-        return (boolean) u.uhave.questart;
+        return (boolean) is_uhave_questart();
     default:
         break;
     }
     return 0;
 }
 
-STATIC_OVL uint64_t
-target_on(mask, mtmp)
-register uint64_t mask;
-register struct monst *mtmp;
+static uint64_t
+target_on(uint64_t mask, struct monst *mtmp)
 {
-    register short otyp;
-    register struct obj *otmp;
-    register struct monst *mtmp2;
+    short otyp;
+    struct obj *otmp;
+    struct monst *mtmp2;
 
     if (!M_Wants(mask))
         return (uint64_t) STRAT_NONE;
@@ -263,15 +252,14 @@ register struct monst *mtmp;
                  /* when seeking the Amulet, avoid targetting the Wizard
                     or temple priests (to protect Moloch's high priest) */
                  && (otyp != AMULET_OF_YENDOR
-                     || (!mtmp2->iswiz && !inhistemple(mtmp2))))
+                     || (!is_mon_iswiz(mtmp2) && !inhistemple(mtmp2))))
             return STRAT(STRAT_MONSTR, mtmp2->mx, mtmp2->my, mask);
     }
     return (uint64_t) STRAT_NONE;
 }
 
-STATIC_OVL uint64_t
-strategy(mtmp)
-register struct monst *mtmp;
+static uint64_t
+strategy(struct monst *mtmp)
 {
     uint64_t strat, dstrat;
 
@@ -280,9 +268,9 @@ register struct monst *mtmp;
         /* perhaps a shopkeeper has been polymorphed into a master
            lich; we don't want it teleporting to the stairs to heal
            because that will leave its shop untended */
-        || (mtmp->isshk && inhishop(mtmp))
+        || (is_mon_isshk(mtmp) && inhishop(mtmp))
         /* likewise for temple priests */
-        || (mtmp->ispriest && inhistemple(mtmp)))
+        || (is_mon_ispriest(mtmp) && inhistemple(mtmp)))
         return (uint64_t) STRAT_NONE;
 
     switch ((mtmp->mhp * 3) / mtmp->mhpmax) { /* 0-3 */
@@ -309,7 +297,7 @@ register struct monst *mtmp;
         if ((strat = target_on(M3_WANTSAMUL, mtmp)) != STRAT_NONE)
             return strat;
 
-    if (u.uevent.invoked) { /* priorities change once gate opened */
+    if (is_uevent_invoked()) { /* priorities change once gate opened */
         if ((strat = target_on(M3_WANTSARTI, mtmp)) != STRAT_NONE)
             return strat;
         if ((strat = target_on(M3_WANTSBOOK, mtmp)) != STRAT_NONE)
@@ -332,9 +320,7 @@ register struct monst *mtmp;
 }
 
 void
-choose_stairs(sx, sy)
-xchar *sx;
-xchar *sy;
+choose_stairs(xchar *sx, xchar *sy)
 {
     xchar x = 0, y = 0;
 
@@ -369,8 +355,7 @@ xchar *sy;
 }
 
 int
-tactics(mtmp)
-register struct monst *mtmp;
+tactics(struct monst *mtmp)
 {
     uint64_t strat = strategy(mtmp);
     xchar sx = 0, sy = 0;
@@ -383,9 +368,9 @@ register struct monst *mtmp;
     case STRAT_HEAL: /* hide and recover */
         /* if wounded, hole up on or near the stairs (to block them) */
         choose_stairs(&sx, &sy);
-        mtmp->mavenge = 1; /* covetous monsters attack while fleeing */
+        set_mon_mavenge(mtmp, 1); /* covetous monsters attack while fleeing */
         if (In_W_tower(mtmp->mx, mtmp->my, &u.uz)
-            || (mtmp->iswiz && !sx && !mon_has_amulet(mtmp)))
+            || (is_mon_iswiz(mtmp) && !sx && !mon_has_amulet(mtmp)))
         {
             if (!rn2(3 + mtmp->mhp / 10))
             {
@@ -474,8 +459,7 @@ register struct monst *mtmp;
 
 /* are there any monsters mon could aggravate? */
 boolean
-has_aggravatables(mon)
-struct monst *mon;
+has_aggravatables(struct monst *mon)
 {
     struct monst *mtmp;
     boolean in_w_tower = In_W_tower(mon->mx, mon->my, &u.uz);
@@ -496,9 +480,9 @@ struct monst *mon;
 }
 
 void
-aggravate()
+aggravate(void)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
     boolean in_w_tower = In_W_tower(u.ux, u.uy, &u.uz);
     int cnt = 0;
 
@@ -507,18 +491,18 @@ aggravate()
             continue;
         if (in_w_tower != In_W_tower(mtmp->mx, mtmp->my, &u.uz))
             continue;
-        if (mtmp->iswiz) /* Exclude Wizard of Yendor from aggravation */
+        if (is_mon_iswiz(mtmp)) /* Exclude Wizard of Yendor from aggravation */
             continue;
         mtmp->mstrategy &= ~(STRAT_WAITFORU | STRAT_APPEARMSG);
         boolean refresh = FALSE;
-        if (mtmp->msleeping)
+        if (is_mon_msleeping(mtmp))
         {
-            mtmp->msleeping = 0;
+            set_mon_msleeping(mtmp, 0);
             refresh = TRUE;
         }
-        if (!mtmp->mcanmove && !rn2(5)) {
+        if (!is_mon_mcanmove(mtmp) && !rn2(5)) {
             mtmp->mfrozen = 0;
-            mtmp->mcanmove = 1;
+            set_mon_mcanmove(mtmp, 1);
             refresh = TRUE;
         }
         if (refresh)
@@ -532,15 +516,17 @@ aggravate()
 }
 
 void
-clonewiz()
+clonewiz(void)
 {
-    register struct monst *mtmp2;
+    struct monst *mtmp2;
 
     if ((mtmp2 = makemon(&mons[PM_WIZARD_OF_YENDOR], u.ux, u.uy, MM_PLAY_SUMMON_ANIMATION | MM_SUMMON_NASTY_ANIMATION | MM_PLAY_SUMMON_SOUND | MM_ANIMATION_WAIT_UNTIL_END))
         != 0) {
-        mtmp2->msleeping = mtmp2->mtame = mtmp2->mpeaceful = 0;
+        set_mon_mpeaceful(mtmp2, 0);
+        mtmp2->mtame = 0;
+        set_mon_msleeping(mtmp2, 0);
         mtmp2->mon_flags |= MON_FLAGS_CLONED_WIZ;
-        if (!u.uhave.amulet && rn2(2)) { /* give clone a fake */
+        if (!is_uhave_amulet() && rn2(2)) { /* give clone a fake */
             (void) add_to_minv(mtmp2,
                                mksobj(FAKE_AMULET_OF_YENDOR, TRUE, FALSE, FALSE));
         }
@@ -552,9 +538,7 @@ clonewiz()
 
 /* also used by newcham() */
 int
-pick_nasty(summoner_level, rnd_type)
-int summoner_level;
-int rnd_type;
+pick_nasty(int summoner_level, int rnd_type)
 {
     int res = NON_PM;
     int roguetrycnt = 0;
@@ -604,11 +588,10 @@ int rnd_type;
    creatures on average (in 3.6.0 and earlier, Null was treated as chaotic);
    returns the number of monsters created */
 int
-summon_nasties(summoner)
-struct monst *summoner;
+summon_nasties(struct monst *summoner)
 {
-    register struct monst *mtmp;
-    register int i;
+    struct monst *mtmp;
+    int i;
     //int castalign = (summoner ? sgn(summoner->data->maligntyp) : 0);
     coord bypos;
     int count, census, summon_num, makeindex, s_cls, m_cls;
@@ -632,7 +615,7 @@ struct monst *summoner;
         s_cls = summoner ? summoner->data->mlet : 0;
         if (summoner)
         {
-            if (summoner != &youmonst && (summoner->iswiz || summoner->m_lev >= 50))
+            if (summoner != &youmonst && (is_mon_iswiz(summoner) || summoner->m_lev >= 50))
                 summon_num = rnd(3) + 1;
             else if (summoner != &youmonst && summoner->m_lev >= 30)
                 summon_num = 1 + rnd(2);
@@ -667,7 +650,7 @@ struct monst *summoner;
                 inside-hell-only (G_HELL) & outside-hell-only (G_NOHELL) */
             if ((mtmp = makemon(&mons[makeindex], bypos.x, bypos.y, MM_ANGRY | MM_PLAY_SUMMON_ANIMATION | MM_SUMMON_NASTY_ANIMATION | (context.makemon_spef_idx == 0 ? MM_PLAY_SUMMON_SOUND : 0UL))) != 0)
             {
-                mtmp->msleeping = 0;
+                set_mon_msleeping(mtmp, 0);
                 newsym(mtmp->mx, mtmp->my);
             }
             else /* random monster to substitute for geno'd selection */
@@ -696,11 +679,10 @@ struct monst *summoner;
 }
 
 int
-summon_level_appropriate_monsters(summoner)
-struct monst* summoner;
+summon_level_appropriate_monsters(struct monst *summoner)
 {
-    register struct monst* mtmp;
-    register int i;
+    struct monst* mtmp;
+    int i;
     coord bypos;
     int count, census, summon_num;
 
@@ -711,7 +693,7 @@ struct monst* summoner;
 
     count = 0;
     int ml = 0;
-    if (summoner && !summoner->iswiz)
+    if (summoner && !is_mon_iswiz(summoner))
     {
         ml = summoner->m_lev;
         if (summoner == &youmonst)
@@ -783,7 +765,7 @@ struct monst* summoner;
 
 /* Let's resurrect the wizard, for some unexpected fun. */
 void
-resurrect()
+resurrect(void)
 {
     struct monst *mtmp, **mmtmp;
     int64_t elapsed;
@@ -801,7 +783,7 @@ resurrect()
         verb = "elude";
         mmtmp = &migrating_mons;
         while ((mtmp = *mmtmp) != 0) {
-            if (mtmp->iswiz
+            if (is_mon_iswiz(mtmp)
                 /* if he has the Amulet, he won't bring it to you */
                 && !mon_has_amulet(mtmp)
                 && (elapsed = monstermoves - mtmp->mlstmv) > 0L) {
@@ -809,10 +791,12 @@ resurrect()
                 if (elapsed >= LARGEST_INT)
                     elapsed = LARGEST_INT - 1;
                 elapsed /= 50L;
-                if (mtmp->msleeping && rn2((int) elapsed + 1))
-                    mtmp->msleeping = 0;
-                if (mtmp->mfrozen == 1) /* would unfreeze on next move */
-                    mtmp->mfrozen = 0, mtmp->mcanmove = 1;
+                if (is_mon_msleeping(mtmp) && rn2((int) elapsed + 1))
+                    set_mon_msleeping(mtmp, 0);
+                if (mtmp->mfrozen == 1) { /* would unfreeze on next move */
+                    mtmp->mfrozen = 0;
+                    set_mon_mcanmove(mtmp, 1);
+                }
 
                 for(int i = 1; i <= LAST_PROP; i++)
                     mtmp->mprops[i] = 0;
@@ -833,7 +817,8 @@ resurrect()
     }
 
     if (mtmp) {
-        mtmp->mtame = mtmp->mpeaceful = 0; /* paranoia */
+        set_mon_mpeaceful(mtmp, 0);
+        mtmp->mtame = 0; /* paranoia */
         set_mhostility(mtmp);
         newsym(mtmp->mx, mtmp->my);
         check_boss_fight(mtmp);
@@ -854,7 +839,7 @@ resurrect()
 /* Here, we make trouble for the poor shmuck who actually
    managed to do in the Wizard. */
 void
-intervene()
+intervene(void)
 {
     int which = Is_astralevel(&u.uz) ? rnd(4) : rn2(6);
     /* cases 0 and 5 don't apply on the Astral level */
@@ -882,11 +867,11 @@ intervene()
 }
 
 void
-wizdead()
+wizdead(void)
 {
     context.no_of_wizards--;
-    if (!u.uevent.ukilled_wizard) {
-        u.uevent.ukilled_wizard = TRUE;
+    if (!is_uevent_ukilled_wizard()) {
+        set_uevent_ukilled_wizard(TRUE);
         u.uintervene_timer = rn1(250, 50);
         issue_achievement(GUI_ACHIEVEMENT_DEFEATED_WIZARD_OF_YENDOR);
     }
@@ -914,22 +899,21 @@ const char *const random_malediction[] = {
 
 /* Insult or intimidate the player */
 boolean
-cuss(mtmp)
-register struct monst *mtmp;
+cuss(struct monst *mtmp)
 {
     if (Deaf)
         return FALSE;
 
     boolean res = TRUE;
 
-    if (mtmp->iswiz)
+    if (is_mon_iswiz(mtmp))
     {
         if (!rn2(5)) /* typical bad guy action */
         {
             play_simple_monster_sound(mtmp, MONSTER_SOUND_TYPE_LAUGHTER);
             pline_ex(ATR_NONE, CLR_MSG_TALK_CUSS, "%s laughs fiendishly.", Monnam(mtmp));
         }
-        else if (u.uhave.amulet && !rn2(SIZE(random_insult)))
+        else if (is_uhave_amulet() && !rn2(SIZE(random_insult)))
         {
             int iroll = rn2(SIZE(random_insult));
             play_voice_wizard_of_yendor_cuss(mtmp, 11, iroll);
@@ -962,7 +946,7 @@ register struct monst *mtmp;
         }
     } 
     else if (is_lminion(mtmp)
-               && !(mtmp->isminion && EMIN(mtmp)->renegade)) 
+               && !(is_mon_isminion(mtmp) && EMIN(mtmp)->renegade)) 
     {
         int cuss_rnd = 1;
         do

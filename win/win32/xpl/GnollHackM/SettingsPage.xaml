@@ -1,5 +1,5 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+<gnh:CustomModalPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" 
              xmlns:gnh="clr-namespace:GnollHackM" 
              xmlns:controls="clr-namespace:GnollHackM"
@@ -16,8 +16,13 @@
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <Label Grid.Row="0" x:Name="lblHeader" Text="Settings" FontSize="24" FontAttributes="Bold" FontFamily="Diablo" TextColor="Black"
-                    HorizontalOptions="Center" VerticalOptions="Center" Margin="0,10,0,0" />
+                <StackLayout Grid.Row="0" Spacing="0" HorizontalOptions="Fill" VerticalOptions="Center">
+                    <Label x:Name="lblHeader" Text="Settings" FontSize="24" FontAttributes="Bold" FontFamily="Diablo" TextColor="Black"
+                        HorizontalOptions="Center" VerticalOptions="Center" Margin="0,10,0,0" />
+                    <Label x:Name="GamepadInfoHintLabel" IsVisible="False"
+                        FontFamily="Underwood" TextColor="Black" FontSize="13"
+                        HorizontalOptions="Center" HorizontalTextAlignment="Center" />
+                </StackLayout>
                 <Grid Grid.Row="1" MaximumWidthRequest="440" HorizontalOptions="Fill" VerticalOptions="Fill">
                     <ScrollView x:Name="MainScrollView" HorizontalOptions="Fill" VerticalOptions="Fill" BackgroundColor="Transparent">
                         <StackLayout x:Name="RootLayout" Spacing="6" Margin="18,0">
@@ -77,7 +82,7 @@
                             <Grid x:Name="ScreenResolutionGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Screen Resolution"
                                             FontFamily="Underwood" TextColor="Black"
-                                            FontSize="16"
+                                            FontSize="15"
                                             VerticalOptions="Center" 
                                             HorizontalOptions="Start" />
                                 <Picker Grid.Column="1" x:Name="ScreenResolutionPicker"
@@ -189,6 +194,15 @@
                                             HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="WindowedModeSwitch" HorizontalOptions="End" VerticalOptions="Center" Toggled="WindowedModeSwitch_Toggled" />
                             </Grid>
+                            <Grid x:Name="Edge2EdgeStackLayout" RowSpacing="6" HeightRequest="40">
+                                <Label Text="Edge to Edge"
+                                            x:Name="Edge2EdgeLabel"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="Edge2EdgeSwitch" HorizontalOptions="End" VerticalOptions="Center" Toggled="Edge2EdgeSwitch_Toggled" />
+                            </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Silent Mode"
                                             FontFamily="Underwood" TextColor="Black"
@@ -238,6 +252,22 @@
                                     VerticalOptions="Center" 
                                     HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="AllowBonesSwitch" Toggled="AllowBonesSwitch_Toggled" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Initial Spells to Favorites" x:Name="SpellFavoritesInitialAddLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="SpellFavoritesInitialAddSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="New Spells to Favorites" x:Name="SpellFavoritesAutoAddLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="SpellFavoritesAutoAddSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
 
                             <Label Text="Layout" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
@@ -557,7 +587,6 @@
                                             HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="ForceMaxMessageSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
-
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Walk Arrows"
                                             FontFamily="Underwood" TextColor="Black"
@@ -567,12 +596,38 @@
                                 <Switch Grid.Column="1" x:Name="WalkArrowSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Default Auto-Center"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="YesClipNormalSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Show Keyboard Shortcuts"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="ShowKeyboardShortcutsSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+
+                            <Label Text="Drawing" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Lighter Unlit Areas"
                                             FontFamily="Underwood" TextColor="Black"
                                             FontSize="15"
                                             VerticalOptions="Center" 
                                             HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="LighterDarkeningSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Colored X-Ray Vision"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="ColoredXRayVisionSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Draw Wall Ends"
@@ -591,13 +646,15 @@
                                 <Switch Grid.Column="1" x:Name="BreatheAnimationSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                <Label Text="Default Auto-Center"
+                                <Label Text="Item Twinkles"
                                             FontFamily="Underwood" TextColor="Black"
                                             FontSize="15"
                                             VerticalOptions="Center"
                                             HorizontalOptions="Start" />
-                                <Switch Grid.Column="1" x:Name="YesClipNormalSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                                <Switch Grid.Column="1" x:Name="ItemTwinklesSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
+
+                            <Label Text="Format" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Metric System"
                                     FontFamily="Underwood" TextColor="Black"
@@ -615,12 +672,12 @@
                                 <Switch Grid.Column="1" x:Name="DiceAsRangesSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                <Label Text="Show Keyboard Shortcuts"
+                                <Label Text="Show Damage Formula"
                                     FontFamily="Underwood" TextColor="Black"
                                     FontSize="15"
                                     VerticalOptions="Center" 
                                     HorizontalOptions="Start" />
-                                <Switch Grid.Column="1" x:Name="ShowKeyboardShortcutsSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                                <Switch Grid.Column="1" x:Name="DamageFormulaSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
 
                             <Label Text="Menu Appearance" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
@@ -701,12 +758,28 @@
                                 <Switch Grid.Column="1" x:Name="DoubleClickSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                <Label Text="Traditional Get Position"
+                                <Label Text="Get Position Arrows"
                                     FontFamily="Underwood" TextColor="Black"
                                     FontSize="15"
-                                    VerticalOptions="Center" 
+                                    VerticalOptions="Center"
                                     HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="GetPositionArrowsSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Look Arrows"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="GetPositionLookArrowsSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Hover in Get Position"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="HoverInGetPositionSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Auto-Dig"
@@ -799,17 +872,33 @@
                                 </Picker>
                             </Grid>
 
-                            <Label Text="Bar Commands" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
-                            <StackLayout x:Name="SimpleCommandBarButtonsLayout" Spacing="6" >
+                            <StackLayout x:Name="GamepadSettingsLayout" Spacing="6" IsVisible="False">
+                                <Label Text="Controller" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
                                 <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 1" x:Name="SimpleCommandBarButton1Label"
+                                    <Label Text="Use Controller" x:Name="GamepadEnabledLabel"
                                                 FontFamily="Underwood" TextColor="Black"
                                                 FontSize="15"
-                                                VerticalOptions="Center" 
+                                                VerticalOptions="Center"
                                                 HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="SimpleCommandBarButton1Picker"
-                                                Title="Select command"
-                                                FontFamily="Underwood" 
+                                    <Switch Grid.Column="1" x:Name="GamepadEnabledSwitch" HorizontalOptions="End" VerticalOptions="Center" Toggled="GamepadEnabledSwitch_Toggled" />
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Hide Command Bar" x:Name="GamepadHideCommandBarLabel"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Switch Grid.Column="1" x:Name="GamepadHideCommandBarSwitch" HorizontalOptions="End" VerticalOptions="Center" Toggled="GamepadHideCommandBarSwitch_Toggled" />
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Hint Size" x:Name="GamepadHintSizeLabel"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadHintSizePicker"
+                                                Title="Select size"
+                                                FontFamily="Underwood"
                                                 FontSize="17"
                                                 TextColor="Black"
                                                 TitleColor="Black"
@@ -821,14 +910,22 @@
                                     </Picker>
                                 </Grid>
                                 <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 2" x:Name="SimpleCommandBarButton2Label"
+                                    <Label Text="Aim and Confirm" x:Name="GamepadAimAndConfirmLabel"
                                                 FontFamily="Underwood" TextColor="Black"
                                                 FontSize="15"
-                                                VerticalOptions="Center" 
+                                                VerticalOptions="Center"
                                                 HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="SimpleCommandBarButton2Picker"
+                                    <Switch Grid.Column="1" x:Name="GamepadAimAndConfirmSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="R2 Action" x:Name="GamepadTriggerRTLabel"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerRTPicker"
                                                 Title="Select command"
-                                                FontFamily="Underwood" 
+                                                FontFamily="Underwood"
                                                 FontSize="17"
                                                 TextColor="Black"
                                                 TitleColor="Black"
@@ -839,333 +936,820 @@
                                                 HorizontalOptions="End" >
                                     </Picker>
                                 </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="L2 Action" x:Name="GamepadTriggerLTLabel"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerLTPicker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="L1 + R2 Action" x:Name="GamepadTriggerRTSecondaryLabel"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerRTSecondaryPicker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="R1 + L2 Action" x:Name="GamepadTriggerLTSecondaryLabel"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerLTSecondaryPicker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <StackLayout x:Name="GamepadGripLayout" Spacing="6" IsVisible="False">
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Back Grip L4" x:Name="GamepadGripL4Label"
+                                                    FontFamily="Underwood" TextColor="Black"
+                                                    FontSize="15"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="GamepadGripL4Picker"
+                                                    Title="Select command"
+                                                    FontFamily="Underwood"
+                                                    FontSize="17"
+                                                    TextColor="Black"
+                                                    TitleColor="Black"
+                                                    HorizontalTextAlignment="End"
+                                                    BackgroundColor="Transparent"
+                                                    WidthRequest="200"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Back Grip L5" x:Name="GamepadGripL5Label"
+                                                    FontFamily="Underwood" TextColor="Black"
+                                                    FontSize="15"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="GamepadGripL5Picker"
+                                                    Title="Select command"
+                                                    FontFamily="Underwood"
+                                                    FontSize="17"
+                                                    TextColor="Black"
+                                                    TitleColor="Black"
+                                                    HorizontalTextAlignment="End"
+                                                    BackgroundColor="Transparent"
+                                                    WidthRequest="200"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Back Grip R4" x:Name="GamepadGripR4Label"
+                                                    FontFamily="Underwood" TextColor="Black"
+                                                    FontSize="15"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="GamepadGripR4Picker"
+                                                    Title="Select command"
+                                                    FontFamily="Underwood"
+                                                    FontSize="17"
+                                                    TextColor="Black"
+                                                    TitleColor="Black"
+                                                    HorizontalTextAlignment="End"
+                                                    BackgroundColor="Transparent"
+                                                    WidthRequest="200"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Back Grip R5" x:Name="GamepadGripR5Label"
+                                                    FontFamily="Underwood" TextColor="Black"
+                                                    FontSize="15"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="GamepadGripR5Picker"
+                                                    Title="Select command"
+                                                    FontFamily="Underwood"
+                                                    FontSize="17"
+                                                    TextColor="Black"
+                                                    TitleColor="Black"
+                                                    HorizontalTextAlignment="End"
+                                                    BackgroundColor="Transparent"
+                                                    WidthRequest="200"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                </StackLayout>
+                            </StackLayout>
 
+                            <StackLayout x:Name="GamepadTriggerLayout" Spacing="6" IsVisible="False">
+                                <Label Text="Quick Radials" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
                                 <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 3" x:Name="SimpleCommandBarButton3Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="SimpleCommandBarButton3Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
+                                    <Label Text="Right Quick 1" x:Name="GamepadTriggerRTSlot1Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerRTSlot1Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
                                     </Picker>
                                 </Grid>
                                 <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 4" x:Name="SimpleCommandBarButton4Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="SimpleCommandBarButton4Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
+                                    <Label Text="Right Quick 2" x:Name="GamepadTriggerRTSlot2Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerRTSlot2Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
                                     </Picker>
                                 </Grid>
                                 <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 5" x:Name="SimpleCommandBarButton5Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="SimpleCommandBarButton5Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
+                                    <Label Text="Right Quick 3" x:Name="GamepadTriggerRTSlot3Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerRTSlot3Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
                                     </Picker>
                                 </Grid>
                                 <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 6" x:Name="SimpleCommandBarButton6Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="SimpleCommandBarButton6Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
+                                    <Label Text="Right Quick 4" x:Name="GamepadTriggerRTSlot4Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerRTSlot4Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Right Quick 5" x:Name="GamepadTriggerRTSlot5Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerRTSlot5Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Right Quick 6" x:Name="GamepadTriggerRTSlot6Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerRTSlot6Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Right Quick 7" x:Name="GamepadTriggerRTSlot7Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerRTSlot7Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Right Quick 8" x:Name="GamepadTriggerRTSlot8Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerRTSlot8Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Left Quick 1" x:Name="GamepadTriggerLTSlot1Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerLTSlot1Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Left Quick 2" x:Name="GamepadTriggerLTSlot2Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerLTSlot2Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Left Quick 3" x:Name="GamepadTriggerLTSlot3Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerLTSlot3Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Left Quick 4" x:Name="GamepadTriggerLTSlot4Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerLTSlot4Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Left Quick 5" x:Name="GamepadTriggerLTSlot5Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerLTSlot5Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Left Quick 6" x:Name="GamepadTriggerLTSlot6Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerLTSlot6Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Left Quick 7" x:Name="GamepadTriggerLTSlot7Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerLTSlot7Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
+                                    </Picker>
+                                </Grid>
+                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                    <Label Text="Left Quick 8" x:Name="GamepadTriggerLTSlot8Label"
+                                                FontFamily="Underwood" TextColor="Black"
+                                                FontSize="15"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="Start" />
+                                    <Picker Grid.Column="1" x:Name="GamepadTriggerLTSlot8Picker"
+                                                Title="Select command"
+                                                FontFamily="Underwood"
+                                                FontSize="17"
+                                                TextColor="Black"
+                                                TitleColor="Black"
+                                                HorizontalTextAlignment="End"
+                                                BackgroundColor="Transparent"
+                                                WidthRequest="200"
+                                                VerticalOptions="Center"
+                                                HorizontalOptions="End" >
                                     </Picker>
                                 </Grid>
                             </StackLayout>
-                            <StackLayout x:Name="FullCommandBarButtonsLayout" IsVisible="False" Spacing="6">
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 1" x:Name="FullCommandBarButton1Label"
-                                                FontFamily="Underwood" TextColor="Black"
-                                                FontSize="15"
-                                                VerticalOptions="Center" 
-                                                HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton1Picker"
-                                                Title="Select command"
-                                                FontFamily="Underwood" 
-                                                FontSize="17"
-                                                TextColor="Black"
-                                                TitleColor="Black"
-                                                HorizontalTextAlignment="End"
-                                                BackgroundColor="Transparent"
-                                                WidthRequest="200"
-                                                VerticalOptions="Center"
-                                                HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 2" x:Name="FullCommandBarButton2Label"
-                                                FontFamily="Underwood" TextColor="Black"
-                                                FontSize="15"
-                                                VerticalOptions="Center" 
-                                                HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton2Picker"
-                                                Title="Select command"
-                                                FontFamily="Underwood" 
-                                                FontSize="17"
-                                                TextColor="Black"
-                                                TitleColor="Black"
-                                                HorizontalTextAlignment="End"
-                                                BackgroundColor="Transparent"
-                                                WidthRequest="200"
-                                                VerticalOptions="Center"
-                                                HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
 
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 3" x:Name="FullCommandBarButton3Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton3Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 4" x:Name="FullCommandBarButton4Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton4Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 5" x:Name="FullCommandBarButton5Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton5Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 6" x:Name="FullCommandBarButton6Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton6Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 7" x:Name="FullCommandBarButton7Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton7Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 8" x:Name="FullCommandBarButton8Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton8Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 9" x:Name="FullCommandBarButton9Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton9Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 10" x:Name="FullCommandBarButton10Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton10Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 11" x:Name="FullCommandBarButton11Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton11Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 12" x:Name="FullCommandBarButton12Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton12Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
-                                <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
-                                    <Label Text="Bar Command 13" x:Name="FullCommandBarButton13Label"
-                                        FontFamily="Underwood" TextColor="Black"
-                                        FontSize="15"
-                                        VerticalOptions="Center" 
-                                        HorizontalOptions="Start" />
-                                    <Picker Grid.Column="1" x:Name="FullCommandBarButton13Picker"
-                                        Title="Select command"
-                                        FontFamily="Underwood" 
-                                        FontSize="17"
-                                        TextColor="Black"
-                                        TitleColor="Black"
-                                        HorizontalTextAlignment="End"
-                                        BackgroundColor="Transparent"
-                                        WidthRequest="200"
-                                        VerticalOptions="Center"
-                                        HorizontalOptions="End" >
-                                    </Picker>
-                                </Grid>
+                            <StackLayout x:Name="BarCommandsLayout" Spacing="6">
+                                <Label Text="Bar Commands" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
+                                <StackLayout x:Name="SimpleCommandBarButtonsLayout" Spacing="6" >
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 1" x:Name="SimpleCommandBarButton1Label"
+                                                    FontFamily="Underwood" TextColor="Black"
+                                                    FontSize="15"
+                                                    VerticalOptions="Center" 
+                                                    HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="SimpleCommandBarButton1Picker"
+                                                    Title="Select command"
+                                                    FontFamily="Underwood" 
+                                                    FontSize="17"
+                                                    TextColor="Black"
+                                                    TitleColor="Black"
+                                                    HorizontalTextAlignment="End"
+                                                    BackgroundColor="Transparent"
+                                                    WidthRequest="200"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 2" x:Name="SimpleCommandBarButton2Label"
+                                                    FontFamily="Underwood" TextColor="Black"
+                                                    FontSize="15"
+                                                    VerticalOptions="Center" 
+                                                    HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="SimpleCommandBarButton2Picker"
+                                                    Title="Select command"
+                                                    FontFamily="Underwood" 
+                                                    FontSize="17"
+                                                    TextColor="Black"
+                                                    TitleColor="Black"
+                                                    HorizontalTextAlignment="End"
+                                                    BackgroundColor="Transparent"
+                                                    WidthRequest="200"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 3" x:Name="SimpleCommandBarButton3Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="SimpleCommandBarButton3Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 4" x:Name="SimpleCommandBarButton4Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="SimpleCommandBarButton4Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 5" x:Name="SimpleCommandBarButton5Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="SimpleCommandBarButton5Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 6" x:Name="SimpleCommandBarButton6Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="SimpleCommandBarButton6Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                </StackLayout>
+                                <StackLayout x:Name="FullCommandBarButtonsLayout" IsVisible="False" Spacing="6">
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 1" x:Name="FullCommandBarButton1Label"
+                                                    FontFamily="Underwood" TextColor="Black"
+                                                    FontSize="15"
+                                                    VerticalOptions="Center" 
+                                                    HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton1Picker"
+                                                    Title="Select command"
+                                                    FontFamily="Underwood" 
+                                                    FontSize="17"
+                                                    TextColor="Black"
+                                                    TitleColor="Black"
+                                                    HorizontalTextAlignment="End"
+                                                    BackgroundColor="Transparent"
+                                                    WidthRequest="200"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 2" x:Name="FullCommandBarButton2Label"
+                                                    FontFamily="Underwood" TextColor="Black"
+                                                    FontSize="15"
+                                                    VerticalOptions="Center" 
+                                                    HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton2Picker"
+                                                    Title="Select command"
+                                                    FontFamily="Underwood" 
+                                                    FontSize="17"
+                                                    TextColor="Black"
+                                                    TitleColor="Black"
+                                                    HorizontalTextAlignment="End"
+                                                    BackgroundColor="Transparent"
+                                                    WidthRequest="200"
+                                                    VerticalOptions="Center"
+                                                    HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 3" x:Name="FullCommandBarButton3Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton3Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 4" x:Name="FullCommandBarButton4Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton4Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 5" x:Name="FullCommandBarButton5Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton5Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 6" x:Name="FullCommandBarButton6Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton6Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 7" x:Name="FullCommandBarButton7Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton7Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 8" x:Name="FullCommandBarButton8Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton8Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 9" x:Name="FullCommandBarButton9Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton9Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 10" x:Name="FullCommandBarButton10Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton10Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 11" x:Name="FullCommandBarButton11Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton11Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 12" x:Name="FullCommandBarButton12Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton12Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                    <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                        <Label Text="Bar Command 13" x:Name="FullCommandBarButton13Label"
+                                            FontFamily="Underwood" TextColor="Black"
+                                            FontSize="15"
+                                            VerticalOptions="Center" 
+                                            HorizontalOptions="Start" />
+                                        <Picker Grid.Column="1" x:Name="FullCommandBarButton13Picker"
+                                            Title="Select command"
+                                            FontFamily="Underwood" 
+                                            FontSize="17"
+                                            TextColor="Black"
+                                            TitleColor="Black"
+                                            HorizontalTextAlignment="End"
+                                            BackgroundColor="Transparent"
+                                            WidthRequest="200"
+                                            VerticalOptions="Center"
+                                            HorizontalOptions="End" >
+                                        </Picker>
+                                    </Grid>
+                                </StackLayout>
                             </StackLayout>
                             
                             <Label Text="Volume" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
@@ -1262,9 +1846,6 @@
                                        FontSize="15"
                                        VerticalOptions="Center" 
                                        HorizontalOptions="Start">
-                                    <Label.GestureRecognizers>
-                                        <TapGestureRecognizer Tapped="PostDiagnosticDataLabel_TapGestureRecognizer_Tapped" />
-                                    </Label.GestureRecognizers>
                                 </Label>
                                 <Switch Grid.Column="1" x:Name="PostDiagnosticDataSwitch" HorizontalOptions="End" VerticalOptions="Center" Toggled="PostDiagnosticDataSwitch_Toggled" />
                             </Grid>
@@ -1407,9 +1988,6 @@
                                     FontSize="15"
                                     VerticalOptions="Center" 
                                     HorizontalOptions="Start" >
-                                    <Label.GestureRecognizers>
-                                        <TapGestureRecognizer Tapped="BonesAllowedUsersLabel_TapGestureRecognizer_Tapped" />
-                                    </Label.GestureRecognizers>
                                 </Label>
                                 <Entry Grid.Column="1" x:Name="BonesAllowedUsersEntry" MaxLength="2047" HorizontalOptions="End" VerticalOptions="Center" Placeholder="All users" PlaceholderColor="Gray"
                                     Keyboard="Plain" TextColor="Black" FontFamily="DejaVuSansMono" FontSize="16" BackgroundColor="Transparent" HorizontalTextAlignment="Center" WidthRequest="200" />
@@ -1477,6 +2055,93 @@
                                         HorizontalOptions="End" />
                                 </StackLayout>
                             </Grid>
+                            <Label Text="Overseer" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Send Game Context"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="OverseerSendContextSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40"
+                                  x:Name="OverseerLocalAddressGrid" IsVisible="False">
+                                    <Label Text="Use Local Address"
+                                        x:Name="OverseerLocalAddressLabel"
+                                        FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="OverseerLocalAddressSwitch" HorizontalOptions="End" VerticalOptions="Center" Toggled="OverseerLocalAddressSwitch_Toggled" />
+                            </Grid>
+                            <Grid x:Name="OverseerLocalAddressEntryGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
+                                <Label Text="  Local Address"
+                                    x:Name="OverseerLocalAddressEntryLabel" 
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Entry Grid.Column="1" x:Name="OverseerLocalAddressEntry" MaxLength="255" HorizontalOptions="End" VerticalOptions="Center" Placeholder="Enter local address" PlaceholderColor="Gray" IsEnabled="False"
+                                    Keyboard="Plain" TextColor="Black" FontFamily="LatoRegular" FontSize="14" BackgroundColor="Transparent" HorizontalTextAlignment="Center" WidthRequest="200" />
+                            </Grid>
+                            <Grid x:Name="OverseerLocalUserNameGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
+                                <Label Text="  Local User Name"
+                                    x:Name="OverseerLocalUserNameLabel" 
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Entry Grid.Column="1" x:Name="OverseerLocalUserNameEntry" MaxLength="255" HorizontalOptions="End" VerticalOptions="Center" Placeholder="Enter user name" PlaceholderColor="Gray" IsEnabled="False"
+                                    Keyboard="Plain" TextColor="Black" FontFamily="LatoRegular" FontSize="14" BackgroundColor="Transparent" HorizontalTextAlignment="Center" WidthRequest="200" />
+                            </Grid>
+                            <Grid x:Name="OverseerLocalPasswordGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
+                                <Label Text="  Local Password"
+                                    x:Name="OverseerLocalPasswordLabel" 
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Entry Grid.Column="1" x:Name="OverseerLocalPasswordEntry" MaxLength="255" HorizontalOptions="End" VerticalOptions="Center" Placeholder="Enter password" PlaceholderColor="Gray" IsEnabled="False"
+                                    IsPassword="True" Keyboard="Plain" TextColor="Black" FontFamily="LatoRegular" FontSize="14" BackgroundColor="Transparent" HorizontalTextAlignment="Center" WidthRequest="200" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Client Data Access"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="OverseerClientToolsSwitch" HorizontalOptions="End" VerticalOptions="Center" Toggled="OverseerClientToolsSwitch_Toggled" />
+                            </Grid>
+                            <Grid x:Name="OverseerGameActionsGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Game Actions"
+                                    x:Name="OverseerGameActionsLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="OverseerGameActionsSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="Auto,*" HeightRequest="40" HorizontalOptions="Fill">
+                                <Label Grid.Column="0" Text="Data Consent"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <StackLayout Grid.Column="1" Spacing="6" Orientation="Horizontal" HeightRequest="40" HorizontalOptions="End">
+                                    <Label x:Name="OverseerConsentStatusLabel"
+                                        Text="None"
+                                        FontFamily="Underwood" TextColor="Blue"
+                                        FontSize="14"
+                                        VerticalOptions="Center" 
+                                        HorizontalOptions="End" />
+                                    <controls:CustomImageButton x:Name="OverseerConsentResetButton"
+                                        Text="Revoke" Clicked="OverseerConsentResetButton_Clicked"
+                                        FontFamily="Diablo" FontSize="13" TextColor="White"
+                                        BackgroundColor="Transparent"
+                                        WidthRequest="100" HeightRequest="35"
+                                        HorizontalOptions="End" VerticalOptions="Center" />
+                                </StackLayout>
+                            </Grid>
                             <Label Text="System" FontSize="23" FontAttributes="Bold" FontFamily="Immortal" TextColor="Black" Margin="0,18,0,2" />
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Developer Mode"
@@ -1515,6 +2180,24 @@
                                 <Switch Grid.Column="1" x:Name="ScreenLogSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="  Frame Time Profiler"
+                                    x:Name="FrameProfilerLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center" 
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="FrameProfilerSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="  Frame Marker"
+                                    x:Name="FrameMarkerLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="FrameMarkerSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Debug Post Channel"
                                     x:Name="DebugPostChannelLabel"
                                     FontFamily="Underwood" TextColor="Black"
@@ -1538,6 +2221,14 @@
                                     VerticalOptions="Center" 
                                     HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="WarnLowDiskSpaceSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid x:Name="CrashInfoWarningsGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Crash Info Warnings"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="CrashInfoWarningsSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
                             <Grid x:Name="AlternativeDrawingStackLayout" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Alternative Layer Drawing"
@@ -1674,6 +2365,42 @@
                                     HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="FixVerticalSwitch" HorizontalOptions="End" VerticalOptions="Center" />
                             </Grid>
+                            <Grid x:Name="TileBatchingGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Tile Batching"
+                                    x:Name="TileBatchingLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="TileBatchingSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid x:Name="TextBlobCachingGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Text Caching"
+                                    x:Name="TextBlobCachingLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="TextBlobCachingSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid x:Name="SurfaceViewGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Direct GL Draw"
+                                    x:Name="SurfaceViewLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="SurfaceViewSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid x:Name="MetalGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
+                                <Label Text="Metal Rendering"
+                                    x:Name="MetalLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="MetalSwitch" HorizontalOptions="End" VerticalOptions="Center" Toggled="MetalSwitch_Toggled" />
+                            </Grid>
                             <Grid x:Name="DisableWindowsKeyGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
                                 <Label Text="Disable Windows Key"
                                     x:Name="DisableWindowsKeyLabel"
@@ -1682,6 +2409,24 @@
                                     VerticalOptions="Center" 
                                     HorizontalOptions="Start" />
                                 <Switch Grid.Column="1" x:Name="DisableWindowsKeySwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid x:Name="AllowOptionKeysGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
+                                <Label Text="Allow Option Keys"
+                                    x:Name="AllowOptionKeysLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="AllowOptionKeysSwitch" HorizontalOptions="End" VerticalOptions="Center" />
+                            </Grid>
+                            <Grid x:Name="ApplicationMenuEntryGrid" ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40" IsVisible="False">
+                                <Label Text="Application Menu Entry"
+                                    x:Name="ApplicationMenuEntryLabel"
+                                    FontFamily="Underwood" TextColor="Black"
+                                    FontSize="15"
+                                    VerticalOptions="Center"
+                                    HorizontalOptions="Start" />
+                                <Switch Grid.Column="1" x:Name="ApplicationMenuEntrySwitch" HorizontalOptions="End" VerticalOptions="Center" Toggled="ApplicationMenuEntrySwitch_Toggled" />
                             </Grid>
                             <Grid ColumnSpacing="6" ColumnDefinitions="*,Auto" HorizontalOptions="Fill" HeightRequest="40">
                                 <Label Text="Default Vi-Keys"
@@ -1765,9 +2510,9 @@
                         Clicked="CloseButton_Clicked" />
             </Grid>
             <Grid x:Name="TextGrid" HorizontalOptions="Fill" VerticalOptions="Fill" 
-                         Padding="10" BackgroundColor="#66000000" IsVisible="False">
+                         Padding="10" BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" IsVisible="False">
                 <Grid MaximumWidthRequest="440" HorizontalOptions="Center" VerticalOptions="Start" Margin="0,50,0,10" >
-                    <Border x:Name="TextFrame" BackgroundColor="#66000000" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Fill" VerticalOptions="Center">
+                    <Border x:Name="TextFrame" BackgroundColor="{x:Static gnh:GHColors.SemiTransparentDarkenedFrameBackgroundColor}" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Fill" VerticalOptions="Center">
                         <StackLayout x:Name="TextLayout" Spacing="6" HorizontalOptions="Fill" VerticalOptions="Center">
                             <Label x:Name="TextCaption" Text="" FontFamily="Immortal" FontSize="20" HorizontalOptions="Center" TextColor="White" />
                             <Entry x:Name="TextEntry" WidthRequest="320" HorizontalOptions="Center" Placeholder="Enter the link here" PlaceholderColor="Gray" TextColor="White" BackgroundColor="#40000000"
@@ -1795,16 +2540,38 @@
                 </Grid.GestureRecognizers>
             </Grid>
 
+            <Grid x:Name="PickerListGrid" HorizontalOptions="Fill" VerticalOptions="Fill"
+                         BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" IsVisible="False">
+                <Grid x:Name="PickerListBackdrop" BackgroundColor="Transparent" HorizontalOptions="Fill" VerticalOptions="Fill">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="PickerListBackdrop_Tapped" />
+                    </Grid.GestureRecognizers>
+                </Grid>
+                <Grid MaximumWidthRequest="440" Margin="10" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Border x:Name="PickerListFrame" BackgroundColor="{x:Static gnh:GHColors.MsgBoxLightModeBkgColor}" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Fill" VerticalOptions="Center">
+                        <StackLayout Spacing="6" HorizontalOptions="Fill" VerticalOptions="Center">
+                            <Label x:Name="PickerListCaption" Text="" FontFamily="Immortal" FontSize="20" HorizontalOptions="Center" TextColor="{x:Static gnh:GHColors.TitleGoldColor}" />
+                            <ScrollView x:Name="PickerListScrollView" HorizontalOptions="Fill">
+                                <StackLayout x:Name="PickerListLayout" Spacing="2" HorizontalOptions="Fill" />
+                            </ScrollView>
+                        </StackLayout>
+                    </Border>
+                </Grid>
+                <Grid.GestureRecognizers>
+                    <TapGestureRecognizer />
+                </Grid.GestureRecognizers>
+            </Grid>
+
             <Grid x:Name="PopupGrid" HorizontalOptions="Fill" VerticalOptions="Fill" 
-              BackgroundColor="#66000000" AbsoluteLayout.LayoutBounds="0,0,1,1"
+              BackgroundColor="{x:Static gnh:GHColors.GeneralPageOverlayColor}" AbsoluteLayout.LayoutBounds="0,0,1,1"
               AbsoluteLayout.LayoutFlags="All"  IsVisible="False">
                 <Grid MaximumWidthRequest="600" Margin="5" HorizontalOptions="Center" VerticalOptions="Center">
-                    <Border x:Name="PopupFrame"  BackgroundColor="#99000000" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Border x:Name="PopupFrame"  BackgroundColor="{x:Static gnh:GHColors.MsgBoxLightModeBkgColor}" Stroke="Black" Padding="12,12" StrokeThickness="1" StrokeShape="RoundRectangle 10,10,10,10" HorizontalOptions="Center" VerticalOptions="Center">
                         <StackLayout x:Name="PopupLayout" Padding="5" Spacing="6"
                                      HorizontalOptions="Center" VerticalOptions="Center">
                             <Label Text="" x:Name="PopupTitleLabel" FontFamily="Immortal" FontSize="20" TextColor="White"
                                        VerticalTextAlignment="Center" HorizontalOptions="Center"  />
-                            <Label Text="" x:Name="PopupLabel" FontFamily="Underwood" FontSize="16" TextColor="White"
+                            <Label Text="" x:Name="PopupLabel" FontFamily="Underwood" FontSize="16" TextColor="White" LineHeight="1.3" 
                                        VerticalTextAlignment="Start" HorizontalOptions="Center"  />
                             <controls:CustomImageButton x:Name="PopupOkButton" Text="OK" FontSize="19" WidthRequest="170" HeightRequest="60" Margin="0,10,0,0" FontFamily="Diablo" HorizontalOptions="Center" BackgroundColor="Transparent" TextColor="White"
                                         Clicked="PopupOkButton_Clicked" />
@@ -1816,13 +2583,20 @@
                 </Grid.GestureRecognizers>
             </Grid>
 
-            <AbsoluteLayout x:Name="WaitLayout" IsVisible="False" HorizontalOptions="Fill" VerticalOptions="Fill" BackgroundColor="#AA000000">
+            <AbsoluteLayout x:Name="WaitLayout" IsVisible="False" HorizontalOptions="Fill" VerticalOptions="Fill" BackgroundColor="{x:Static gnh:GHColors.DarkerPageOverlayColor}">
                 <Label Text="Please Wait..." FontFamily="Immortal" FontSize="30" TextColor="White"
                                        VerticalTextAlignment="Center" HorizontalOptions="Center" AbsoluteLayout.LayoutBounds="0.5, 0.5, 1, 1" AbsoluteLayout.LayoutFlags="All" />
                 <AbsoluteLayout.GestureRecognizers>
                     <TapGestureRecognizer />
                 </AbsoluteLayout.GestureRecognizers>
             </AbsoluteLayout>
+
+            <controls:OverlayCanvasView x:Name="PickerRadialCanvas" IsVisible="False" CanvasType="RadialCanvas"
+                                        EnableTouchEvents="True" PaintSurface="PickerRadialCanvas_PaintSurface" Touch="PickerRadialCanvas_Touch"
+                                        HorizontalOptions="Fill" VerticalOptions="Fill" />
+
+            <!-- FileDialogView is inserted here at run time (GHFileDialogHost). Keep MessagePopupView the last child, so that a popup stays above it. -->
+            <controls:MessagePopupView x:Name="MessagePopup" />
         </Grid>
     
-</ContentPage>
+</gnh:CustomModalPage>

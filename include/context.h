@@ -217,7 +217,7 @@ struct context_info
     uchar zap_animation_y[MAX_PLAYED_ZAP_ANIMATIONS];
     uchar spef_action_animation_x[MAX_PLAYED_SPECIAL_EFFECTS];
     uchar spef_action_animation_y[MAX_PLAYED_SPECIAL_EFFECTS];
-    enum layer_types spef_action_animation_layer[MAX_PLAYED_SPECIAL_EFFECTS];
+    int32_t /* enum layer_types */ spef_action_animation_layer[MAX_PLAYED_SPECIAL_EFFECTS];
 
     uint64_t u_intervals_to_wait_until_action;
     uint64_t u_intervals_to_wait_until_end;
@@ -260,8 +260,8 @@ struct context_info
     boolean reserved_boolA; // suppress_container_deletion_warning;
     boolean save_checkpoint;
     boolean is_click_looking; // if so, do not clip
-    boolean reserved_boolD;
-    boolean reserved_boolE;
+    xchar leader_start_x;
+    xchar leader_start_y;
     boolean reserved_boolF;
     boolean reserved_boolG;
 
@@ -275,7 +275,16 @@ struct context_info
     unsigned quick_engrave_obj_oid;
     unsigned quick_pickaxe_obj_oid;
     unsigned quick_bag_obj_oid;
-    /* Note: out of emergency ints now */
+
+    int quest_guardians_and_companions_killed;
+    int reserved_int2;
+    int reserved_int3;
+    int reserved_int4;
+
+    unsigned reserved_uint1;
+    unsigned reserved_uint2;
+    unsigned reserved_uint3;
+    unsigned reserved_uint4;
 
     short reserved_short1;
     short reserved_short2;

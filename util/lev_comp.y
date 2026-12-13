@@ -42,55 +42,55 @@
 #define NewTab(type, size)      (type **) alloc(sizeof (type *) * size)
 #define Free(ptr)               free((genericptr_t) ptr)
 
-extern void VDECL(lc_error, (const char *, ...));
-extern void VDECL(lc_warning, (const char *, ...));
-extern void FDECL(yyerror, (const char *));
-extern void FDECL(yywarning, (const char *));
-extern int NDECL(yylex);
-int NDECL(yyparse);
+extern void lc_error(const char *, ...);
+extern void lc_warning(const char *, ...);
+extern void yyerror(const char *);
+extern void yywarning(const char *);
+extern int yylex(void);
+int yyparse(void);
 
-extern int FDECL(get_floor_type, (CHAR_P));
-extern int FDECL(get_room_type, (char *));
-extern int FDECL(get_trap_type, (char *));
-extern int FDECL(get_monster_id, (char *,CHAR_P));
-extern int FDECL(get_object_id, (char *,CHAR_P));
-extern boolean FDECL(check_monster_char, (CHAR_P));
-extern boolean FDECL(check_object_char, (CHAR_P));
-extern char FDECL(what_map_char, (CHAR_P));
-extern void FDECL(scan_map, (char *, sp_lev *));
-extern void FDECL(add_opcode, (sp_lev *, int, genericptr_t));
-extern genericptr_t FDECL(get_last_opcode_data1, (sp_lev *, int));
-extern genericptr_t FDECL(get_last_opcode_data2, (sp_lev *, int, int));
-extern boolean FDECL(check_subrooms, (sp_lev *));
-extern boolean FDECL(write_level_file, (char *,sp_lev *));
-extern struct opvar *FDECL(set_opvar_int, (struct opvar *, int64_t));
-extern void VDECL(add_opvars, (sp_lev *, const char *, ...));
-extern void FDECL(start_level_def, (sp_lev * *, char *));
+extern int get_floor_type(char);
+extern int get_room_type(char *);
+extern int get_trap_type(char *);
+extern int get_monster_id(char *,char);
+extern int get_object_id(char *,char);
+extern boolean check_monster_char(char);
+extern boolean check_object_char(char);
+extern char what_map_char(char);
+extern void scan_map(char *, sp_lev *);
+extern void add_opcode(sp_lev *, int, genericptr_t);
+extern genericptr_t get_last_opcode_data1(sp_lev *, int);
+extern genericptr_t get_last_opcode_data2(sp_lev *, int, int);
+extern boolean check_subrooms(sp_lev *);
+extern boolean write_level_file(char *,sp_lev *);
+extern struct opvar *set_opvar_int(struct opvar *, int64_t);
+extern void add_opvars(sp_lev *, const char *, ...);
+extern void start_level_def(sp_lev * *, char *);
 
-extern struct lc_funcdefs *FDECL(funcdef_new, (int64_t,char *));
-extern void FDECL(funcdef_free_all, (struct lc_funcdefs *));
-extern struct lc_funcdefs *FDECL(funcdef_defined, (struct lc_funcdefs *,
-                                                   char *, int));
-extern char *FDECL(funcdef_paramtypes, (struct lc_funcdefs *));
-extern char *FDECL(decode_parm_str, (char *));
+extern struct lc_funcdefs *funcdef_new(int64_t,char *);
+extern void funcdef_free_all(struct lc_funcdefs *);
+extern struct lc_funcdefs *funcdef_defined(struct lc_funcdefs *,
+                                                   char *, int);
+extern char *funcdef_paramtypes(struct lc_funcdefs *);
+extern char *decode_parm_str(char *);
 
-extern struct lc_vardefs *FDECL(vardef_new, (int64_t,char *));
-extern void FDECL(vardef_free_all, (struct lc_vardefs *));
-extern struct lc_vardefs *FDECL(vardef_defined, (struct lc_vardefs *,
-                                                 char *, int));
+extern struct lc_vardefs *vardef_new(int64_t,char *);
+extern void vardef_free_all(struct lc_vardefs *);
+extern struct lc_vardefs *vardef_defined(struct lc_vardefs *,
+                                                 char *, int);
 
-extern void NDECL(break_stmt_start);
-extern void FDECL(break_stmt_end, (sp_lev *));
-extern void FDECL(break_stmt_new, (sp_lev *, int64_t));
+extern void break_stmt_start(void);
+extern void break_stmt_end(sp_lev *);
+extern void break_stmt_new(sp_lev *, int64_t);
 
-extern void FDECL(splev_add_from, (sp_lev *, sp_lev *));
+extern void splev_add_from(sp_lev *, sp_lev *);
 
-extern void FDECL(check_vardef_type, (struct lc_vardefs *, char *, int64_t));
-extern void FDECL(vardef_used, (struct lc_vardefs *, char *));
-extern struct lc_vardefs *FDECL(add_vardef_type, (struct lc_vardefs *,
-                                                  char *, int64_t));
+extern void check_vardef_type(struct lc_vardefs *, char *, int64_t);
+extern void vardef_used(struct lc_vardefs *, char *);
+extern struct lc_vardefs *add_vardef_type(struct lc_vardefs *,
+                                                  char *, int64_t);
 
-extern int FDECL(reverse_jmp_opcode, (int64_t));
+extern int reverse_jmp_opcode(int64_t);
 
 struct coord {
     int64_t x;
@@ -140,7 +140,7 @@ struct lc_funcdefs_parm * curr_function_param = NULL;
 int in_function_definition = 0;
 sp_lev *function_splev_backup = NULL;
 
-extern int fatal_error;
+extern int fatal_errors;
 extern int got_errors;
 extern int line_number;
 extern const char *fname;
@@ -214,7 +214,7 @@ extern char curr_token[512];
 %token	<i> FOR_ID TO_ID
 %token	<i> SWITCH_ID CASE_ID BREAK_ID DEFAULT_ID
 %token	<i> ERODED_ID TRAPPED_STATE RECHARGED_ID INVIS_ID GREASED_ID INDESTRUCTIBLE_ID
-%token	<i> FEMALE_ID MALE_ID WAITFORU_ID PROTECTOR_ID CANCELLED_ID REVIVED_ID AVENGE_ID FLEEING_ID BLINDED_ID MAXHP_ID LEVEL_ADJUSTMENT_ID KEEP_ORIGINAL_INVENTORY_ID
+%token	<i> FEMALE_ID MALE_ID WAITFORU_ID PROTECTOR_ID CANCELLED_ID REVIVED_ID AVENGE_ID FLEEING_ID BLINDED_ID MAXHP_ID QUEST_COMPANION_ID LEVEL_ADJUSTMENT_ID KEEP_ORIGINAL_INVENTORY_ID
 %token	<i> PARALYZED_ID STUNNED_ID CONFUSED_ID SEENTRAPS_ID ALL_ID
 %token	<i> MONTYPE_ID OBJTYPE_ID TERTYPE_ID TERTYPE2_ID LEVER_EFFECT_TYPE SWITCHABLE_ID CONTINUOUSLY_USABLE_ID TARGET_ID TRAPTYPE_ID EFFECT_FLAG_ID
 %token	<i> GRAVE_ID BRAZIER_ID SIGNPOST_ID TREE_ID ERODEPROOF_ID
@@ -294,11 +294,11 @@ levels		: level
 
 level		: level_def flags levstatements
 		  {
-			if (fatal_error > 0) {
+			if (fatal_errors > 0) {
 				(void) fprintf(stderr,
               "%s: %d errors detected for level \"%s\". No output created!\n",
-					       fname, fatal_error, $1);
-				fatal_error = 0;
+					       fname, fatal_errors, $1);
+				fatal_errors = 0;
 				got_errors++;
 			} else if (!got_errors) {
 				if (!write_level_file($1, splev)) {
@@ -1757,6 +1757,11 @@ monster_info	: string_expr
 		  {
 		      add_opvars(splev, "ii", VA_PASS2(1, SP_M_V_HAS_BACKUP));
 		      $$ = 0x00800000;
+		  }
+		| QUEST_COMPANION_ID
+		  {
+		      add_opvars(splev, "ii", VA_PASS2(1, SP_M_V_QUEST_COMPANION));
+		      $$ = 0x01000000;
 		  }
 		;
 

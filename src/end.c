@@ -19,6 +19,8 @@
 #include "dlb.h"
 #include <math.h>
 
+extern const char *hu_stat[]; /* hunger status from eat.c */
+
 /* add b to int64_t a, convert wraparound to max value */
 #define nowrap_add(a, b) (a = ((a + game_score_difficulty_adjustment(b)) < 0 ? LONG_MAX : (a + game_score_difficulty_adjustment(b))))
 
@@ -28,12 +30,12 @@ struct valuable_data {
     int typ;
 };
 
-STATIC_VAR struct valuable_data
+static struct valuable_data
     gems[LAST_GEM + 1 - FIRST_GEM + 1], /* 1 extra for glass */
     amulets[LAST_AMULET + 1 - FIRST_AMULET],
     miscellaneousitems[LAST_MISCITEM + 1 - FIRST_MISCITEM];
 
-STATIC_VAR struct val_list {
+static struct val_list {
     struct valuable_data *list;
     int size;
 } valuables[] = { { gems, sizeof gems / sizeof *gems },
@@ -43,42 +45,43 @@ STATIC_VAR struct val_list {
 #endif
 
 #ifndef NO_SIGNAL
-STATIC_PTR void FDECL(done_intr, (int));
+static void done_intr(int);
 #if defined(UNIX) || defined(VMS) || defined(__EMX__)
-STATIC_DCL void FDECL(done_hangup, (int));
+static void done_hangup(int);
 #endif
 #endif
-STATIC_DCL void FDECL(disclose, (int, BOOLEAN_P));
+static void disclose(int, boolean);
 #if 0
-STATIC_DCL void FDECL(get_valuables, (struct obj *));
-STATIC_DCL void FDECL(sort_valuables, (struct valuable_data *, int));
-STATIC_DCL void FDECL(artifact_score, (struct obj *, BOOLEAN_P, winid));
+static void get_valuables(struct obj *);
+static void sort_valuables(struct valuable_data *, int);
+static void artifact_score(struct obj *, boolean, winid);
 #endif
-STATIC_DCL void FDECL(really_done, (int)) NORETURN;
-STATIC_DCL void FDECL(savelife, (int));
-STATIC_PTR int FDECL(CFDECLSPEC vanqsort_cmp, (const genericptr,
-                                               const genericptr));
-STATIC_DCL int NDECL(set_vanq_order);
-STATIC_DCL void FDECL(list_vanquished, (CHAR_P, BOOLEAN_P, BOOLEAN_P));
-STATIC_DCL void FDECL(list_genocided, (CHAR_P, BOOLEAN_P, BOOLEAN_P));
-STATIC_DCL boolean FDECL(should_query_disclose_option, (int, char *));
+static void really_done(int) NORETURN;
+static void savelife(int);
+static int CFDECLSPEC vanqsort_cmp(const genericptr,
+                                               const genericptr);
+static int set_vanq_order(void);
+static void list_vanquished(char, boolean, boolean);
+static void list_genocided(char, boolean, boolean);
+static boolean should_query_disclose_option(int, char *);
 #if defined (DUMPLOG) || defined (DUMPHTML)
-STATIC_DCL void NDECL(dump_plines);
+static void dump_plines(int);
+static void dump_prayer_line_ai(void);
 #endif
-STATIC_DCL void FDECL(dump_everything, (int, time_t));
-STATIC_DCL int NDECL(num_extinct);
+static void dump_everything(int, time_t);
+static int num_extinct(void);
 
-STATIC_DCL void FDECL(reset_objchn, (struct obj*));
-STATIC_DCL void FDECL(reset_monchn, (struct monst*));
-STATIC_DCL void FDECL(reset_trapchn, (struct trap*));
-STATIC_DCL void NDECL(reset_lev);
-STATIC_DCL void NDECL(reset_levchn);
-STATIC_DCL void NDECL(reset_damage);
-STATIC_DCL void NDECL(reset_msghistory);
-STATIC_DCL void NDECL(reset_remaining_dynamic_data);
-STATIC_DCL void NDECL(reset_remaining_static_variables);
+static void reset_objchn(struct obj*);
+static void reset_monchn(struct monst*);
+static void reset_trapchn(struct trap*);
+static void reset_lev(void);
+static void reset_levchn(void);
+static void reset_damage(void);
+static void reset_msghistory(void);
+static void reset_remaining_dynamic_data(void);
+static void reset_remaining_static_variables(void);
 
-STATIC_DCL char FDECL(special_yn_query, (const char*, const char*));
+static char special_yn_query(const char*, const char*);
 
 #define done_stopprint program_state.stopprint
 
@@ -134,19 +137,18 @@ STATIC_DCL char FDECL(special_yn_query, (const char*, const char*));
 #endif
 #endif
 
-STATIC_DCL void NDECL(NH_abort);
+static void NH_abort(void);
 #ifndef NO_SIGNAL
-STATIC_DCL void FDECL(panictrace_handler, (int));
+static void panictrace_handler(int);
 #endif
-STATIC_DCL boolean NDECL(NH_panictrace_libc);
-STATIC_DCL boolean NDECL(NH_panictrace_gdb);
+static boolean NH_panictrace_libc(void);
+static boolean NH_panictrace_gdb(void);
 
 #ifndef NO_SIGNAL
 /* called as signal() handler, so sent at least one arg */
 /*ARGUSED*/
 void
-panictrace_handler(sig_unused)
-int sig_unused UNUSED;
+panictrace_handler(int sig_unused UNUSED)
 {
 #define SIG_MSG "\nSignal received.\n"
     int f2;
@@ -157,8 +159,7 @@ int sig_unused UNUSED;
 }
 
 void
-panictrace_setsignals(set)
-boolean set;
+panictrace_setsignals(boolean set)
 {
 #define SETSIGNAL(sig) \
     (void) signal(sig, set ? (SIG_RET_TYPE) panictrace_handler : SIG_DFL);
@@ -193,8 +194,8 @@ boolean set;
 }
 #endif /* NO_SIGNAL */
 
-STATIC_VAR boolean aborting = FALSE;
-STATIC_OVL void
+static boolean aborting = FALSE;
+static void
 NH_abort()
 {
     int gdb_prio = SYSOPT_PANICTRACE_GDB;
@@ -229,8 +230,8 @@ NH_abort()
     NH_abort_();
 }
 
-STATIC_OVL boolean
-NH_panictrace_libc()
+static boolean
+NH_panictrace_libc(void)
 {
 #ifdef PANICTRACE_LIBC
     void *bt[20];
@@ -264,8 +265,8 @@ NH_panictrace_libc()
 #endif /* SYSCF */
 #endif /* PANICTRACE_GDB */
 
-STATIC_OVL boolean
-NH_panictrace_gdb()
+static boolean
+NH_panictrace_gdb(void)
 {
 #ifdef PANICTRACE_GDB
     /* A (more) generic method to get a stack trace - invoke
@@ -302,7 +303,7 @@ NH_panictrace_gdb()
 /*
  * The order of these needs to match the macros in hack.h.
  */
-STATIC_VAR NEARDATA const char *deaths[NUM_GAME_END_TYPES] = {
+static NEARDATA const char *deaths[NUM_GAME_END_TYPES] = {
     /* the array of death */
     "died", "choked", "poisoned", "starvation", "drowning", "drowned", "burning",
     "dissolving under the heat and pressure", "crushed", "strangled", "suffocated", "turned to stone", "disintegrated",
@@ -310,7 +311,7 @@ STATIC_VAR NEARDATA const char *deaths[NUM_GAME_END_TYPES] = {
     "escaped", "ascended", "snapshot"
 };
 
-STATIC_VAR NEARDATA const char *ends[NUM_GAME_END_TYPES] = {
+static NEARDATA const char *ends[NUM_GAME_END_TYPES] = {
     /* "when you %s" */
     "died", "choked", "were poisoned",
     "starved", "drowned", "were drowned", "burned",
@@ -321,12 +322,11 @@ STATIC_VAR NEARDATA const char *ends[NUM_GAME_END_TYPES] = {
     "escaped", "ascended", "snapshot"
 };
 
-STATIC_VAR boolean Schroedingers_cat = FALSE;
+static boolean Schroedingers_cat = FALSE;
 
 /*ARGSUSED*/
 void
-done1(sig_unused) /* called as signal() handler, so sent at least one arg */
-int sig_unused UNUSED;
+done1(int sig_unused UNUSED) /* called as signal() handler, so sent at least one arg */
 {
 #ifndef NO_SIGNAL
     (void) signal(SIGINT, SIG_IGN);
@@ -347,7 +347,7 @@ int sig_unused UNUSED;
 
 /* "#quit" command or keyboard interrupt */
 int
-done2()
+done2(void)
 {
     if (iflags.debug_fuzzer)
         return 0;
@@ -405,7 +405,7 @@ done2()
 
 #ifndef NO_SIGNAL
 /*ARGSUSED*/
-STATIC_PTR void
+static void
 done_intr(sig_unused) /* called as signal() handler, so sent at least 1 arg */
 int sig_unused UNUSED;
 {
@@ -419,12 +419,11 @@ int sig_unused UNUSED;
 
 #if (defined(UNIX) || defined(VMS) || defined(__EMX__))  && !defined(GNH_MOBILE)
 /* signal() handler */
-STATIC_OVL void
-done_hangup(sig)
-int sig;
+static void
+done_hangup(int sig)
 {
     program_state.done_hup++;
-    sethanguphandler((void FDECL((*), (int) )) SIG_IGN);
+    sethanguphandler((void (*)(int)) SIG_IGN);
     done_intr(sig);
     return;
 }
@@ -432,10 +431,7 @@ int sig;
 #endif /* NO_SIGNAL */
 
 void
-get_killer_name_and_format(mtmp, buf, fmt_ptr)
-struct monst* mtmp;
-char* buf;
-int* fmt_ptr;
+get_killer_name_and_format(struct monst *mtmp, char *buf, int *fmt_ptr)
 {
     struct permonst* mptr = mtmp->data,
         * champtr = ((mtmp->cham >= LOW_PM)
@@ -451,7 +447,7 @@ int* fmt_ptr;
     /* "killed by the high priest of Crom" is okay,
        "killed by the high priest" alone isn't */
     if ((mptr->geno & G_UNIQ) != 0 && !(imitator && !mimicker)
-        && !(mptr == &mons[PM_HIGH_PRIEST] && !mtmp->ispriest)) {
+        && !(mptr == &mons[PM_HIGH_PRIEST] && !is_mon_ispriest(mtmp))) {
         if (!is_mname_proper_name(mptr))
             Strcat(buf, "the ");
         *fmt_ptr = KILLED_BY;
@@ -468,14 +464,14 @@ int* fmt_ptr;
 
     if (imitator) {
         char shape[BUFSZ];
-        const char* realnm = pm_monster_name(champtr, mtmp->female), * fakenm = pm_monster_name(mptr, mtmp->female);
+        const char* realnm = pm_monster_name(champtr, is_mon_female(mtmp)), * fakenm = pm_monster_name(mptr, is_mon_female(mtmp));
         boolean alt = is_vampshifter(mtmp);
 
         if (mimicker) {
             /* realnm is already correct because champtr==mptr;
                set up fake mptr for is_mname_proper_name/the_unique_pm */
             mptr = &mons[mtmp->mappearance];
-            fakenm = pm_monster_name(mptr, mtmp->female);
+            fakenm = pm_monster_name(mptr, is_mon_female(mtmp));
         }
         else if (alt && strstri(realnm, "vampire")
             && !strcmp(fakenm, "vampire bat")) {
@@ -505,35 +501,33 @@ int* fmt_ptr;
         if (has_mname(mtmp))
             Sprintf(eos(buf), " of %s", MNAME(mtmp));
     }
-    else if (mtmp->isshk) {
+    else if (is_mon_isshk(mtmp)) {
         const char* shknm = true_shkname(mtmp), //True shopkeeper name, not hallucinated
             * honorific = shkname_is_pname(mtmp) ? ""
-            : mtmp->female ? "Ms. " : "Mr. ";
+            : is_mon_female(mtmp) ? "Ms. " : "Mr. ";
 
         Sprintf(eos(buf), "%s%s, the shopkeeper", honorific, shknm);
         *fmt_ptr = KILLED_BY;
     }
-    else if (mtmp->ispriest || mtmp->isminion) {
+    else if (is_mon_ispriest(mtmp) || is_mon_isminion(mtmp)) {
         /* m_monnam() suppresses "the" prefix plus "invisible", and
            it overrides the effect of Hallucination on priestname() */
         Strcat(buf, m_monnam(mtmp));
     }
     else {
-        if (has_mname(mtmp) && mtmp->u_know_mname)
+        if (has_mname(mtmp) && is_mon_u_know_mname(mtmp))
         {
             *fmt_ptr = KILLED_BY;
             Sprintf(eos(buf), "%s, the ", MNAME(mtmp));
         }
-        Strcat(buf, pm_monster_name(mptr, mtmp->female));
+        Strcat(buf, pm_monster_name(mptr, is_mon_female(mtmp)));
         if (has_umname(mtmp))
             Sprintf(eos(buf), " called %s", UMNAME(mtmp));
     }
 }
 
 void
-done_in_by(mtmp, how)
-struct monst *mtmp;
-int how;
+done_in_by(struct monst *mtmp, int how)
 {
     char buf[BUFSZ];
     Strcpy(buf, "");
@@ -559,7 +553,7 @@ int how;
     ///* "killed by the high priest of Crom" is okay,
     //   "killed by the high priest" alone isn't */
     //if ((mptr->geno & G_UNIQ) != 0 && !(imitator && !mimicker)
-    //    && !(mptr == &mons[PM_HIGH_PRIEST] && !mtmp->ispriest)) {
+    //    && !(mptr == &mons[PM_HIGH_PRIEST] && !is_mon_ispriest(mtmp))) {
     //    if (!is_mname_proper_name(mptr))
     //        Strcat(buf, "the ");
     //    killer.format = KILLED_BY;
@@ -576,14 +570,14 @@ int how;
 
     //if (imitator) {
     //    char shape[BUFSZ];
-    //    const char *realnm = pm_monster_name(champtr, mtmp->female), *fakenm = pm_monster_name(mptr, mtmp->female);
+    //    const char *realnm = pm_monster_name(champtr, is_mon_female(mtmp)), *fakenm = pm_monster_name(mptr, is_mon_female(mtmp));
     //    boolean alt = is_vampshifter(mtmp);
 
     //    if (mimicker) {
     //        /* realnm is already correct because champtr==mptr;
     //           set up fake mptr for is_mname_proper_name/the_unique_pm */
     //        mptr = &mons[mtmp->mappearance];
-    //        fakenm = pm_monster_name(mptr, mtmp->female);
+    //        fakenm = pm_monster_name(mptr, is_mon_female(mtmp));
     //    } else if (alt && strstri(realnm, "vampire")
     //               && !strcmp(fakenm, "vampire bat")) {
     //        /* special case: use "vampire in bat form" in preference
@@ -610,24 +604,24 @@ int how;
     //    Strcat(buf, "ghost");
     //    if (has_mname(mtmp))
     //        Sprintf(eos(buf), " of %s", MNAME(mtmp));
-    //} else if (mtmp->isshk) {
+    //} else if (is_mon_isshk(mtmp)) {
     //    const char *shknm = true_shkname(mtmp), //True shopkeeper name, not hallucinated
     //               *honorific = shkname_is_pname(mtmp) ? ""
-    //                               : mtmp->female ? "Ms. " : "Mr. ";
+    //                               : is_mon_female(mtmp) ? "Ms. " : "Mr. ";
 
     //    Sprintf(eos(buf), "%s%s, the shopkeeper", honorific, shknm);
     //    killer.format = KILLED_BY;
-    //} else if (mtmp->ispriest || mtmp->isminion) {
+    //} else if (is_mon_ispriest(mtmp) || is_mon_isminion(mtmp)) {
     //    /* m_monnam() suppresses "the" prefix plus "invisible", and
     //       it overrides the effect of Hallucination on priestname() */
     //    Strcat(buf, m_monnam(mtmp));
     //} else {
-    //    if (has_mname(mtmp) && mtmp->u_know_mname)
+    //    if (has_mname(mtmp) && is_mon_u_know_mname(mtmp))
     //    {
     //        killer.format = KILLED_BY;
     //        Sprintf(eos(buf), "%s, the ", MNAME(mtmp));
     //    }
-    //    Strcat(buf, pm_monster_name(mptr, mtmp->female));
+    //    Strcat(buf, pm_monster_name(mptr, is_mon_female(mtmp)));
     //    if (has_umname(mtmp))
     //        Sprintf(eos(buf), " called %s", UMNAME(mtmp));
     //}
@@ -675,7 +669,7 @@ int how;
 }
 
 /* some special cases for overriding while-helpless reason */
-STATIC_VAR const struct {
+static const struct {
     int why, unmulti;
     const char *exclude, *include;
 } death_fixups[] = {
@@ -691,9 +685,8 @@ STATIC_VAR const struct {
 
 /* clear away while-helpless when the cause of death caused that
    helplessness (ie, "petrified by <foo> while getting stoned") */
-STATIC_DCL void
-fixup_death(how)
-int how;
+static void
+fixup_death(int how)
 {
     int i;
 
@@ -717,25 +710,22 @@ int how;
 #endif
 
 void
-set_panic_handling(handling, require_restoring)
-int handling;
-boolean require_restoring;
+set_panic_handling(int handling, boolean require_restoring)
 {
     if (!require_restoring || restoring)
         program_state.panic_handling = handling;
 }
 
 #ifdef GNOLLHACK_MAIN_PROGRAM
-STATIC_VAR char* dbufs = 0;
+static char* dbufs = 0;
 #endif
 
 /*VARARGS1*/
 void panic
-VA_DECL(const char *, str)
+(const char *str, ...)
 {
-    VA_START(str);
-    VA_INIT(str, char *);
-
+    va_list the_args;
+    va_start(the_args, str);
     issue_breadcrumb("Panic: Start");
 
 #ifdef GNOLLHACK_MAIN_PROGRAM
@@ -761,7 +751,7 @@ VA_DECL(const char *, str)
     }
 
     char buf[BUFSZ];
-    Vsprintf(buf, str, VA_ARGS);
+    Vsprintf(buf, str, the_args);
 
 #ifdef GNOLLHACK_MAIN_PROGRAM
     if (issue_gui_command)
@@ -806,7 +796,7 @@ VA_DECL(const char *, str)
     /* XXX can we move this above the prints?  Then we'd be able to
      * suppress "it may be possible to rebuild" based on dosave0()
      * or say it's NOT possible to rebuild. */
-    if (program_state.something_worth_saving && !iflags.debug_fuzzer) 
+    if (program_state.something_worth_saving && !iflags.debug_fuzzer && !saving && !restoring)
     {
         set_error_savefile();
         issue_breadcrumb("Panic: Saving Error savefile");
@@ -832,7 +822,7 @@ VA_DECL(const char *, str)
         dbufs = 0;
     }
 
-    if (open_special_view)
+    if (open_special_view && !iflags.debug_fuzzer)
     {
         /* Add mode to posted panic */
         char mbuf[BUFSZ] = "";
@@ -859,14 +849,12 @@ VA_DECL(const char *, str)
         NH_abort(); /* generate core dump */
 #endif
 #endif
-    VA_END();
+    va_end(the_args);
     really_done(PANICKED);
 }
 
-STATIC_OVL boolean
-should_query_disclose_option(category, defquery)
-int category;
-char *defquery;
+static boolean
+should_query_disclose_option(int category, char *defquery)
 {
     int idx;
     char disclose, *dop;
@@ -907,48 +895,115 @@ char *defquery;
 }
 
 #if defined (DUMPLOG) || defined (DUMPHTML)
-STATIC_OVL void
-dump_plines()
+static void
+dump_plines(int how)
 {
-    int i, j;
+    int i, j, msg_count;
     char buf[BUFSZ], buf2[BUFSZ], buf3[BUFSZ], ** strp;
     extern char *saved_plines[];
     extern char* saved_pline_attrs[];
     extern char* saved_pline_colors[];
     extern unsigned saved_pline_index;
 
+    /* AI snapshot gets all stored messages; normal dumps get fewer */
+    msg_count = iflags.dumping_ai_snapshot
+        ? AI_SNAPSHOT_MESSAGE_COUNT : DUMPLOG_MSG_COUNT;
+
     Strcpy(buf, " "); /* one space for indentation */
     *buf2 = ATR_NONE;
     *buf3 = NO_COLOR;
     putstr(0, ATR_HEADING, "Latest messages:");
-    for (i = 0, j = (int) saved_pline_index; i < DUMPLOG_MSG_COUNT;
-         ++i, j = (j + 1) % DUMPLOG_MSG_COUNT) {
+    for (i = 0, j = (int)((saved_pline_index + SAVED_PLINE_COUNT - msg_count) % SAVED_PLINE_COUNT);
+         i < msg_count;
+         ++i, j = (j + 1) % SAVED_PLINE_COUNT)
+    {
         strp = &saved_plines[j];
         if (*strp) {
             copynchars(&buf[1], *strp, BUFSZ - 1 - 1);
+            buf[BUFSZ - 1] = 0;
             size_t len = strlen(&buf[1]);
             memcpy(&buf2[1], saved_pline_attrs[j], min(BUFSZ - 1, len));
             memcpy(&buf3[1], saved_pline_colors[j], min(BUFSZ - 1, len));
+            buf2[BUFSZ - 1] = 0;
+            buf3[BUFSZ - 1] = 0;
             putstr_ex2(0, buf, buf2, buf3, ATR_NONE, NO_COLOR, 0);
 #ifdef FREE_ALL_MEMORY
-            free(*strp), *strp = 0;
-            free((genericptr_t)saved_pline_attrs[j]), saved_pline_attrs[j] = 0;
-            free((genericptr_t)saved_pline_colors[j]), saved_pline_colors[j] = 0;
+            /* a snapshot leaves the game running, and the next one needs
+               these messages again; so does #wizdumplog, which passes a
+               game-ending how */
+            if (how != SNAPSHOT && how != SNAPSHOT_AI
+                && program_state.gameover)
+            {
+                free(*strp);
+                *strp = 0;
+                free((genericptr_t)saved_pline_attrs[j]);
+                saved_pline_attrs[j] = 0;
+                free((genericptr_t)saved_pline_colors[j]);
+                saved_pline_colors[j] = 0;
+            }
 #endif
         }
     }
 }
+
+/* first version whose every build logs prayers as LL_AI "prayed to" */
+#define AI_PRAYER_LOG_FIRST_VERSION \
+    (((uint64_t) 4 << 24) | ((uint64_t) 3 << 16) | ((uint64_t) 0 << 8) \
+     | (uint64_t) 21)
+
+/* The AI snapshot's one-line prayer history, from the logged events and
+   the conduct counter; the prayer timeout stays unprinted */
+static void
+dump_prayer_line_ai(void)
+{
+    struct gamelog_line *llmsg;
+    int64_t last_turn = -1, ago;
+    char buf[BUFSZ];
+
+    for (llmsg = gamelog; llmsg; llmsg = llmsg->next)
+    {
+        if ((llmsg->flags & LL_AI) != 0 && llmsg->text
+            && !strncmp(llmsg->text, "prayed to ", 10)
+            && llmsg->turn > last_turn)
+            last_turn = llmsg->turn;
+    }
+
+    if (!u.uconduct.gnostic)
+    {
+        Strcpy(buf, "Prayer: the hero has never prayed in this game.");
+    }
+    else if (last_turn >= 0)
+    {
+        ago = moves - last_turn;
+        Sprintf(buf, "Prayer: last prayed at turn %lld, %lld turn%s ago.",
+                (long long) last_turn, (long long) ago, plur(ago));
+    }
+    else if (flags.version_number_at_start >= AI_PRAYER_LOG_FIRST_VERSION)
+    {
+        Strcpy(buf, "Prayer: the hero has not prayed in this game.");
+    }
+    else
+    {
+        Strcpy(buf, "Prayer: none is logged, but this game began on a"
+                    " version that did not log prayers, so an earlier"
+                    " prayer cannot be ruled out.");
+    }
+    putstr(0, ATR_NONE, buf);
+}
 #endif
 
 
+/*
+ * Parameters:
+ *   when: date+time at end of game
+ */
 /*ARGSUSED*/
-STATIC_OVL void
-dump_everything(how, when)
-int how;
-time_t when; /* date+time at end of game */
+static void
+dump_everything(int how, time_t when)
 {
 #if defined (DUMPLOG) || defined (DUMPHTML)
     char pbuf[BUFSZ], datetimebuf[24]; /* [24]: room for 64-bit bogus value */
+    winid winno = how == SNAPSHOT_AI ? 0 : NHW_DUMPTXT;
 
     dump_redirect(TRUE);
     if (!iflags.in_dumplog)
@@ -956,12 +1011,20 @@ time_t when; /* date+time at end of game */
 
     //init_symbols(); /* Dumplog should now handle UTF-8 */ /* revert to default symbol set */
 
+    debugprint("%s", "dump_everything");
+
+    if (how == SNAPSHOT_AI)
+    {
+        Sprintf(pbuf, "Snapshot format: %d", AI_SNAPSHOT_FORMAT_VERSION);
+        putstr(0, ATR_NONE, pbuf);
+    }
+
     /* one line version ID, which includes build date+time;
        it's conceivable that the game started with a different
        build date+time or even with an older GnollHack version,
        but we only have access to the one it finished under */
     putstr(0, ATR_SUBHEADING, getversionstring(pbuf));
-    putstr(NHW_DUMPTXT, 0, "");
+    putstr(winno, 0, "");
 
     /* game start and end date+time to disambiguate version date+time */
     Strcpy(datetimebuf, yyyymmddhhmmss(ubirthday));
@@ -970,11 +1033,11 @@ time_t when; /* date+time at end of game */
             &datetimebuf[8], &datetimebuf[10], &datetimebuf[12]);
     Strcpy(datetimebuf, yyyymmddhhmmss(when));
     Sprintf(eos(pbuf), ", %s %4.4s-%2.2s-%2.2s %2.2s:%2.2s:%2.2s",
-            how == SNAPSHOT ? "snapshot at" : "ended",
+            (how == SNAPSHOT || how == SNAPSHOT_AI) ? "snapshot at" : "ended",
             &datetimebuf[0], &datetimebuf[4], &datetimebuf[6],
             &datetimebuf[8], &datetimebuf[10], &datetimebuf[12]);
     putstr(0, ATR_SUBHEADING, pbuf);
-    putstr(NHW_DUMPTXT, 0, "");
+    putstr(winno, 0, "");
 
     /* character name and basic role info */
     Sprintf(pbuf, "%s, %s %s %s %s", plname,
@@ -983,18 +1046,37 @@ time_t when; /* date+time at end of game */
             urace.adj,
             (Ufemale && urole.name.f) ? urole.name.f : urole.name.m);
     putstr(0, ATR_SUBHEADING, pbuf);
-    putstr(NHW_DUMPTXT, 0, "");
+    putstr(winno, 0, "");
 
+    if (how == SNAPSHOT_AI)
+    {
+        putstr(0, ATR_HEADING, "Map:");
+        /* The legend goes between the heading and the map grid: it is
+           ordinary prose, whereas the map and its ruler are column-aligned. */
+        debugprint("%s", "dump_map_legend_ai");
+        dump_map_legend_ai();
+    }
     dump_start_screendump();
-    dump_map();
+    debugprint("%s", "dump_map");
+    /* dump_map() writes only to dumplog_file and dumphtml_file, neither of
+       which is open during an AI snapshot; dump_map_ai() writes to the AI
+       file instead */
+    if (how == SNAPSHOT_AI)
+        dump_map_ai();
+    else
+        dump_map();
+    debugprint("%s", "dump: do_statusline1");
     putstr(NHW_DUMPTXT, 0, do_statusline1());
+    debugprint("%s", "dump: do_statusline2");
     putstr(NHW_DUMPTXT, 0, do_statusline2());
     if (iflags.wc2_statuslines > 2)
     {
+        debugprint("%s", "dump: do_statusline3");
         putstr(NHW_DUMPTXT, 0, do_statusline3());
     }
     if (iflags.wc2_statuslines > 3)
     {
+        debugprint("%s", "dump: compose_partystatline");
         char partybuf[BUFSZ * 3];
         char partybuf2[BUFSZ * 3];
         char partybuf3[BUFSZ * 3];
@@ -1008,34 +1090,192 @@ time_t when; /* date+time at end of game */
             putstr(NHW_DUMPTXT, 0, partylines[i]);
         }
     }
+    /* The status rows reach the AI snapshot from dump_status_line(), inside
+       the screendump and directly after the map, with no marker of their own.
+       Label them so that the reader is not left inferring where the map stops.
+       dump_ai_write() writes only to the AI file, so the human dumplogs
+       are unaffected either way. */
+    if (how == SNAPSHOT_AI)
+        dump_ai_write("\nStatus:\n");
     status_initialize(TRUE);
     bot();
     dump_end_screendump();
-    putstr(NHW_DUMPTXT, 0, "");
 
-    dump_plines();
-    putstr(NHW_DUMPTXT, 0, "");
+    if (how == SNAPSHOT_AI)
+    {
+        /* hu_stat[NOT_HUNGRY] is blank and the others are space padded */
+        if (u.uhs == NOT_HUNGRY)
+            Strcpy(pbuf, "Hunger: not hungry");
+        else
+        {
+            char hungerbuf[BUFSZ];
+
+            Strcpy(hungerbuf, hu_stat[u.uhs]);
+            (void) mungspaces(hungerbuf);
+            *hungerbuf = lowc(*hungerbuf);
+            Sprintf(pbuf, "Hunger: %s", hungerbuf);
+        }
+        putstr(0, ATR_NONE, pbuf);
+        {
+            char termsbuf[BUFSZ * 2];
+            char linebuf[BUFSZ * 3];
+            int item_terms = 0;
+            double usage = current_known_nutrition_usage_ex(termsbuf, sizeof termsbuf, &item_terms);
+
+            Sprintf(pbuf,
+                    "Known nutrition usage: %.2f per turn, as on the character"
+                    " statistics screen (1 is the normal rate). The nutrition"
+                    " counter itself is not shown to the player.",
+                    usage);
+            putstr(0, ATR_NONE, pbuf);
+            Sprintf(linebuf, "Nutrition usage by source: %s.%s", termsbuf,
+                    item_terms > 0
+                        ? " Each item listed at 0.05 uses 1 point of nutrition"
+                          " every 20 turns."
+                        : "");
+            putstr(0, ATR_NONE, linebuf);
+        }
+        putstr(0, ATR_NONE,
+               "Status key: MC = magic cancellation level/percent chance that"
+               " the special effect of a monster's attack or spell is blocked"
+               " (some attacks shift the chance or bypass it); it is not magic"
+               " resistance. MS = movement speed (12 is normal; monster"
+               " speeds use the same scale), XL = experience level/points, S = score, T ="
+               " turns, \"Skill\" = a skill can be advanced now, \"2Weap\" ="
+               " fighting with two weapons. The game mode and difficulty"
+               " letters are spelled out under \"Game:\". Fields the player"
+               " has switched off are absent.");
+        dump_weapon_style_key_ai();
+        putstr(0, ATR_NONE,
+               "This snapshot does not print the hero's numeric Luck,"
+               " alignment record or prayer cooldown. Their absence says"
+               " nothing about their values. Use what is printed, such as"
+               " messages and cues on items like (shimmering), and otherwise"
+               " say that advice depending on them is uncertain.");
+        dump_prayer_line_ai();
+        /* Printed in both states, so that its absence means an older
+           snapshot.  The spoiler rule is restated here because spoiler-free
+           mode is an Overseer setting the game does not know about.  The
+           AI may quote this text to the player, so it says nothing about
+           what Elbereth is or does. */
+        if (is_uevent_elbereth_known() || u.uconduct.elbereths > 0)
+            putstr(0, ATR_NONE,
+                   "Elbereth: the hero has learned of it in this game, so"
+                   " explaining it to the player is not a spoiler.");
+        else
+            putstr(0, ATR_NONE,
+                   "Elbereth: the hero has not learned of it in this game."
+                   " If the player has spoiler-free mode on, everything about"
+                   " Elbereth is a spoiler, even when the player asks about"
+                   " it by name: do not explain, describe or hint at it."
+                   " Decline as you would for any other spoiler, and do not"
+                   " quote or paraphrase this note. Only a fortune or rumor"
+                   " about Elbereth in Latest messages means the player has"
+                   " read of it, and then explaining it is not a spoiler.");
+        debugprint("%s", "dump_key_bindings_ai");
+        dump_key_bindings_ai();
+    }
+    putstr(winno, 0, "");
+
+    debugprint("%s", "dump_plines");
+    dump_plines(how);
+    /* Pets go with the map, the status rows and the messages -- they are
+       creatures on the level, not carried goods -- and putting them ahead of
+       the inventory keeps them clear of the character limit at which the
+       client truncates the snapshot. */
+    if (how == SNAPSHOT_AI)
+    {
+        debugprint("%s", "dump: dump_pet_statistics");
+        putstr(0, ATR_NONE, "");
+        putstr(0, ATR_HEADING, "Pets:");
+        dump_pet_statistics();
+    }
+    debugprint("%s", "dump: display_inventory");
+    putstr(winno, 0, "");
     putstr(0, ATR_HEADING, "Inventory:");
-    (void) display_inventory((char *) 0, TRUE, SHOWWEIGHTS_NONE, FALSE);
-    container_contents(invent, how != SNAPSHOT, TRUE, FALSE, SHOWWEIGHTS_NONE, FALSE);
-    magic_chest_contents(how != SNAPSHOT, TRUE, FALSE, SHOWWEIGHTS_NONE, FALSE);
-    enlightenment(how == SNAPSHOT ? BASICENLIGHTENMENT | GAMEENLIGHTENMENT : (BASICENLIGHTENMENT | MAGICENLIGHTENMENT | GAMEENLIGHTENMENT),
-                  how == SNAPSHOT ? ENL_GAMEINPROGRESS : (how >= PANICKED) ? ENL_GAMEOVERALIVE : ENL_GAMEOVERDEAD);
-    putstr(NHW_DUMPTXT, 0, "");
+    if (how == SNAPSHOT_AI)
+    {
+        putstr(0, ATR_NONE,
+               "Tags in square brackets: [unidentified] = known only by an"
+               " appearance that is randomized every game; only Discoveries"
+               " maps appearances to types, and only the absence of the tag"
+               " means identified. A quoted name, player-named or"
+               " player-labelled = the player's own note, no evidence of what"
+               " the item is; the one exception is a chest labeled \"<hero"
+               " name>'s stash\" in the starting room, a label the game itself"
+               " writes on the magic chest there. [BUC unknown] = blessed or"
+               " cursed state not known. [contents not yet seen] = a container not yet looked"
+               " into; one known to be empty says \"empty\" in its name.");
+        putstr(0, ATR_NONE,
+               "Each item's weight follows it in parentheses; a stack shows"
+               " the weight of the whole stack. Weights are rounded, so they"
+               " may not add up exactly to the total in the weight summary,"
+               " which is authoritative.");
+        putstr(0, ATR_NONE,
+               "An item that uses charges shows them as (N charges, M"
+               " rechargings) when the count is known. When no count is"
+               " printed the remaining charges are not known; a word such as"
+               " empty in the name may still say something.");
+        if (!u.uconduct.unvegan || !u.uconduct.unvegetarian)
+            putstr(0, ATR_NONE,
+                   "not vegan and not vegetarian inside a tag mark known food"
+                   " that would break a conduct the hero still keeps; the"
+                   " Voluntary challenges section says which conducts those"
+                   " are. A food with no such tag is not thereby safe for the"
+                   " conduct: unidentified food and a tin whose contents are"
+                   " not known are never tagged.");
+        putstr(0, ATR_NONE,
+               "A spellbook's tag gives its spell's level and school, and for"
+               " a spell the hero cannot cast at present, what casting it"
+               " would be like if it were learned now: the success chance,"
+               " with the unlimited base figure when that is below 0% or"
+               " above 100%, the mana cost, any material components, and the"
+               " turns of uninterrupted study needed to learn it. Studying is"
+               " never instant and danger interrupts it; unless the book is"
+               " blessed it can fail, and a cursed book always fails. A"
+               " spellbook whose tag says nothing about its spell is either"
+               " unidentified or not a book of a castable spell.");
+        putstr(0, ATR_NONE,
+               "An artifact's tag names what the invoke command does with it,"
+               " once the player knows the artifact. That is separate from"
+               " what applying, quaffing, wearing or wielding it does, and an"
+               " artifact marked repowering cannot be invoked again yet.");
+    }
+    (void) display_inventory((char *) 0, TRUE, how == SNAPSHOT_AI ? SHOWWEIGHTS_INVENTORY : SHOWWEIGHTS_NONE, FALSE);
+    container_contents(invent, how != SNAPSHOT && how != SNAPSHOT_AI, TRUE, FALSE, how == SNAPSHOT_AI ? SHOWWEIGHTS_OTHER_INVENTORY : SHOWWEIGHTS_NONE, FALSE);
+    magic_chest_contents(how != SNAPSHOT && how != SNAPSHOT_AI, TRUE, FALSE, how == SNAPSHOT_AI ? SHOWWEIGHTS_OTHER_INVENTORY : SHOWWEIGHTS_NONE, FALSE);
+    enlightenment((how == SNAPSHOT || how == SNAPSHOT_AI) ? BASICENLIGHTENMENT | GAMEENLIGHTENMENT : (BASICENLIGHTENMENT | MAGICENLIGHTENMENT | GAMEENLIGHTENMENT),
+                  (how == SNAPSHOT || how == SNAPSHOT_AI) ? ENL_GAMEINPROGRESS : (how >= PANICKED) ? ENL_GAMEOVERALIVE : ENL_GAMEOVERDEAD);
+    putstr(winno, 0, "");
+    debugprint("%s", "dump_skills");
     dump_skills();
-    putstr(NHW_DUMPTXT, 0, "");
+    putstr(winno, 0, "");
+    debugprint("%s", "dump_spells");
     dump_spells();
-    putstr(NHW_DUMPTXT, 0, "");
-    show_gamelog(how == SNAPSHOT ? ENL_GAMEINPROGRESS : (how >= PANICKED) ? ENL_GAMEOVERALIVE : ENL_GAMEOVERDEAD);
-    putstr(NHW_DUMPTXT, 0, "");
-    list_vanquished('d', FALSE, TRUE); /* 'd' => 'y' */
-    putstr(NHW_DUMPTXT, 0, "");
+    putstr(winno, 0, "");
+    if (how == SNAPSHOT_AI)
+    {
+        debugprint("%s", "dump: dump_discoveries");
+        dump_discoveries(TRUE); /* format_for_ai */
+        putstr(winno, 0, "");
+    }
+    debugprint("%s", "dump: show_gamelog");
+    show_gamelog((how == SNAPSHOT || how == SNAPSHOT_AI) ? ENL_GAMEINPROGRESS : (how >= PANICKED) ? ENL_GAMEOVERALIVE : ENL_GAMEOVERDEAD);
+    putstr(winno, 0, "");
+    if (how != SNAPSHOT_AI)
+    {
+        debugprint("%s", "dump: list_vanquished");
+        list_vanquished('d', FALSE, TRUE); /* 'd' => 'y' */
+        putstr(winno, 0, "");
+    }
+    debugprint("%s", "dump: list_genocided");
     list_genocided('d', FALSE, TRUE); /* 'd' => 'y' */
-    putstr(NHW_DUMPTXT, 0, "");
-    show_conduct(how == SNAPSHOT ? 0 : (how >= PANICKED) ? 1 : 2);
-    putstr(NHW_DUMPTXT, 0, "");
-    show_overview(how == SNAPSHOT ? 0 : (how >= PANICKED) ? 1 : 2, how);
-    putstr(NHW_DUMPTXT, 0, "");
+    putstr(winno, 0, "");
+    show_conduct((how == SNAPSHOT || how == SNAPSHOT_AI) ? 0 : (how >= PANICKED) ? 1 : 2);
+    putstr(winno, 0, "");
+    debugprint("%s", "dump: show_overview");
+    show_overview((how == SNAPSHOT || how == SNAPSHOT_AI) ? 0 : (how >= PANICKED) ? 1 : 2, how);
+    putstr(winno, 0, "");
     dump_redirect(FALSE);
 #else
     nhUse(how);
@@ -1043,9 +1283,90 @@ time_t when; /* date+time at end of game */
 #endif
 }
 
+void
+dump_everything_ai(time_t when)
+{
+#if defined (DUMPLOG) || defined (DUMPHTML)
+    uint64_t saved_wincap2 = windowprocs.wincap2;
+    boolean saved_implicit_uncursed = iflags.implicit_uncursed;
+    boolean saved_inventory_weights_last = flags.inventory_weights_last;
+    boolean saved_show_weight_summary = flags.show_weight_summary;
+    boolean saved_detailed_weights = flags.detailed_weights;
+    boolean saved_long_charge_text = flags.long_charge_text;
+    boolean saved_dark_room = flags.dark_room;
+    boolean saved_lit_corridor = flags.lit_corridor;
+    boolean saved_use_color = iflags.use_color;
+    boolean saved_classic_colors = flags.classic_colors;
+    boolean saved_classic_statue_symbol = flags.classic_statue_symbol;
+    boolean saved_show_decorations = flags.show_decorations;
+    boolean saved_showrace = flags.showrace;
+
+    /* The AI snapshot is plain text for a machine reader.  Frontend symbol
+       entities ("&status-3;", "&gold;") would reach that reader as literal
+       noise.  Every producer of them offers a plain-word alternative behind
+       this same flag, so clear it for the dump.
+       dump_redirect(FALSE) restores the whole windowprocs struct at the end
+       of dump_everything(), which would undo this anyway; restoring by hand
+       keeps the invariant local. */
+    windowprocs.wincap2 &= ~WC2_SPECIAL_SYMBOLS;
+    /* Player display options that change the wording of the inventory are
+       pinned, so that one game state always produces one snapshot: every
+       known-uncursed item says "uncursed", weights follow the item name in
+       pounds or kilograms, the weight summary is present, and charges are
+       written out as "(N charges, M rechargings)".  The choice between
+       pounds and kilograms stays the player's.  This function must
+       keep a single exit path, or the player's options are left changed.
+
+       The map and its legend are drawn through mapglyph(), so every display
+       option it reads is pinned to its default as well: floor out of view
+       shows as "in dark", corridors are not shown lit, colours are on and
+       not the classic set, a statue shows its monster's letter, decorations
+       are coloured, and the hero is shown by role. */
+    iflags.implicit_uncursed = FALSE;
+    flags.inventory_weights_last = TRUE;
+    flags.show_weight_summary = TRUE;
+    flags.detailed_weights = FALSE;
+    flags.long_charge_text = TRUE;
+    flags.dark_room = TRUE;
+    flags.lit_corridor = FALSE;
+    iflags.use_color = TRUE;
+    flags.classic_colors = FALSE;
+    flags.classic_statue_symbol = FALSE;
+    flags.show_decorations = TRUE;
+    flags.showrace = FALSE;
+    iflags.dumping_ai_snapshot = TRUE;
+
+    dump_everything(SNAPSHOT_AI, when);
+
+    iflags.dumping_ai_snapshot = FALSE;
+    flags.showrace = saved_showrace;
+    flags.show_decorations = saved_show_decorations;
+    flags.classic_statue_symbol = saved_classic_statue_symbol;
+    flags.classic_colors = saved_classic_colors;
+    iflags.use_color = saved_use_color;
+    flags.lit_corridor = saved_lit_corridor;
+    flags.dark_room = saved_dark_room;
+    flags.long_charge_text = saved_long_charge_text;
+    flags.detailed_weights = saved_detailed_weights;
+    flags.show_weight_summary = saved_show_weight_summary;
+    flags.inventory_weights_last = saved_inventory_weights_last;
+    iflags.implicit_uncursed = saved_implicit_uncursed;
+    windowprocs.wincap2 = saved_wincap2;
+
+    /* dump_everything() -> dump_redirect(FALSE) calls status_initialize(FALSE)
+       which clears the frontend's StatusFields. The AI snapshot runs on the
+       game thread from inside a frontend wait loop, so no game-loop bot()
+       follows to repopulate the status bar.
+       Force-refresh now so the status bar is not left empty. */
+    bot();
+#else
+    nhUse(when);
+#endif
+}
+
 /* #wizdumplog command - test dump_everything(). */
 int
-wiz_dumplog(VOID_ARGS)
+wiz_dumplog(void)
 {
 #if defined (DUMPLOG) || defined (DUMPHTML)
     if (wizard) {
@@ -1080,7 +1401,7 @@ wiz_dumplog(VOID_ARGS)
 }
 
 int
-dosnapshot(VOID_ARGS)
+dosnapshot(void)
 {
 #if (defined (DUMPLOG) || defined (DUMPHTML)) && defined(ALLOW_SNAPSHOT)
     time_t dumptime = getnow();
@@ -1124,10 +1445,9 @@ dosnapshot(VOID_ARGS)
 
 
 
-STATIC_OVL void
-disclose(how, taken)
-int how;
-boolean taken;
+
+static void
+disclose(int how, boolean taken)
 {
     char c = '\0', defquery;
     char qbuf[QBUFSZ];
@@ -1200,9 +1520,8 @@ boolean taken;
 }
 
 /* try to get the player back in a viable state after being killed */
-STATIC_OVL void
-savelife(how)
-int how;
+static void
+savelife(int how)
 {
     int uhpmin = max(2 * u.ulevel, 10);
 
@@ -1263,15 +1582,18 @@ int how;
 
 #if 0
 /*
+ * Parameters:
+ *   list: inventory or container contents
+ */
+/*
  * Get valuables from the given list.  Revised code: the list always remains
  * intact.
  */
-STATIC_OVL void
-get_valuables(list)
-struct obj *list; /* inventory or container contents */
+static void
+get_valuables(struct obj *list)
 {
-    register struct obj *obj;
-    register int i;
+    struct obj *obj;
+    int i;
 
     /* find amulets and gems, ignoring all artifacts */
     for (obj = list; obj; obj = obj->nobj)
@@ -1307,15 +1629,17 @@ struct obj *list; /* inventory or container contents */
 }
 
 /*
+ * Parameters:
+ *   size: max value is less than 20
+ */
+/*
  *  Sort collected valuables, most frequent to least.  We could just
  *  as easily use qsort, but we don't care about efficiency here.
  */
-STATIC_OVL void
-sort_valuables(list, size)
-struct valuable_data list[];
-int size; /* max value is less than 20 */
+static void
+sort_valuables(struct valuable_data list[], int size)
 {
-    register int i, j;
+    int i, j;
     struct valuable_data ltmp;
 
     /* move greater quantities to the front of the list */
@@ -1340,14 +1664,12 @@ int size; /* max value is less than 20 */
  * odds_and_ends() was used for 3.6.0 and 3.6.1.
  * Schroedinger's Cat is handled differently starting with 3.6.2.
  */
-STATIC_DCL boolean FDECL(odds_and_ends, (struct obj *, int));
+static boolean odds_and_ends(struct obj *, int);
 
 #define CAT_CHECK 2
 
-STATIC_OVL boolean
-odds_and_ends(list, what)
-struct obj *list;
-int what;
+static boolean
+odds_and_ends(struct obj *list, int what)
 {
     struct obj *otmp;
 
@@ -1368,12 +1690,13 @@ int what;
 
 
 #if 0
+/*
+ * Parameters:
+ *   counting: true => add up points; false => display them
+ */
 /* called twice; first to calculate total, then to list relevant items */
-STATIC_OVL void
-artifact_score(list, counting, endwin)
-struct obj *list;
-boolean counting; /* true => add up points; false => display them */
-winid endwin;
+static void
+artifact_score(struct obj *list, boolean counting, winid endwin)
 {
     char pbuf[BUFSZ];
     struct obj *otmp;
@@ -1390,7 +1713,11 @@ winid endwin;
                 nowrap_add(u.u_gamescore, points);
             } else {
                 discover_object(otmp->otyp, TRUE, FALSE);
-                otmp->known = otmp->dknown = otmp->bknown = otmp->rknown = otmp->nknown = 1;
+                set_obj_known(otmp, 1);
+                set_obj_dknown(otmp, 1);
+                set_obj_bknown(otmp, 1);
+                set_obj_rknown(otmp, 1);
+                set_obj_nknown(otmp, 1);
                 /* assumes artifacts don't have quan > 1 */
                 Sprintf(pbuf, "%s%s (worth %ld %s and %ld points)",
                         the_unique_obj(otmp) ? "The " : "",
@@ -1407,14 +1734,13 @@ winid endwin;
 #endif
 
 int64_t
-count_archaeologist_item_score(list)
-struct obj* list;
+count_archaeologist_item_score(struct obj *list)
 {
     struct obj* otmp;
     int64_t score = 0;
     for (otmp = list; otmp; otmp = otmp->nobj)
     {
-        if (otmp->oartifact && (program_state.gameover || otmp->nknown || otmp->aknown))
+        if (otmp->oartifact && (program_state.gameover || is_obj_nknown(otmp) || is_obj_aknown(otmp)))
         {
             score += ARCHAEOLOGIST_PER_ARTIFACT_SCORE * otmp->quan;
         }
@@ -1445,14 +1771,13 @@ struct obj* list;
 }
 
 struct item_score_count_result
-count_artifacts(list)
-struct obj* list;
+count_artifacts(struct obj *list)
 {
     struct obj* otmp;
     struct item_score_count_result cnt = { 0 };
     for (otmp = list; otmp; otmp = otmp->nobj) 
     {
-        if (otmp->oartifact && (program_state.gameover || otmp->nknown || otmp->aknown))
+        if (otmp->oartifact && (program_state.gameover || is_obj_nknown(otmp) || is_obj_aknown(otmp)))
         {
             cnt.quantity += otmp->quan;
             cnt.score += ARCHAEOLOGIST_PER_ARTIFACT_SCORE * otmp->quan;
@@ -1468,8 +1793,7 @@ struct obj* list;
 }
 
 struct item_score_count_result
-count_historic_statues(list)
-struct obj* list;
+count_historic_statues(struct obj *list)
 {
     struct obj* otmp;
     struct item_score_count_result cnt = { 0 };
@@ -1491,8 +1815,7 @@ struct obj* list;
 }
 
 struct item_score_count_result
-count_sarcophaguses(list)
-struct obj* list;
+count_sarcophaguses(struct obj *list)
 {
     struct obj* otmp;
     struct item_score_count_result cnt = { 0 };
@@ -1514,8 +1837,7 @@ struct obj* list;
 }
 
 struct item_score_count_result
-count_mummy_wrappings(list)
-struct obj* list;
+count_mummy_wrappings(struct obj *list)
 {
     struct obj* otmp;
     struct item_score_count_result cnt = { 0 };
@@ -1537,8 +1859,7 @@ struct obj* list;
 }
 
 struct item_score_count_result
-count_valuable_art_objects(list)
-struct obj* list;
+count_valuable_art_objects(struct obj *list)
 {
     struct obj* otmp;
     struct item_score_count_result cnt = { 0 };
@@ -1560,8 +1881,7 @@ struct obj* list;
 }
 
 struct item_score_count_result
-count_powerful_melee_weapon_score(list)
-struct obj* list;
+count_powerful_melee_weapon_score(struct obj *list)
 {
     struct obj* otmp;
     struct item_score_count_result cnt = { 0 };
@@ -1569,7 +1889,7 @@ struct obj* list;
     {
         if (is_wieldable_weapon(otmp) && !is_appliable_pole_type_weapon(otmp)
             && !(is_launcher(otmp) || is_ammo(otmp) || is_missile(otmp))
-            && ((otmp->oartifact && (program_state.gameover || otmp->nknown || otmp->aknown)) || (otmp->mythic_prefix && otmp->mythic_suffix)))
+            && ((otmp->oartifact && (program_state.gameover || is_obj_nknown(otmp) || is_obj_aknown(otmp))) || (otmp->mythic_prefix && otmp->mythic_suffix)))
         {
             cnt.quantity += otmp->quan;
             cnt.score += BARBARIAN_PER_WEAPON_SCORE * otmp->quan;
@@ -1585,8 +1905,7 @@ struct obj* list;
 }
 
 struct item_score_count_result
-count_powerful_ranged_weapon_score(list)
-struct obj* list;
+count_powerful_ranged_weapon_score(struct obj *list)
 {
     struct obj* otmp;
     struct item_score_count_result cnt = { 0 };
@@ -1594,7 +1913,7 @@ struct obj* list;
     {
         if (is_wieldable_weapon(otmp)
             && (is_launcher(otmp) || is_ammo(otmp) || is_missile(otmp))
-            && ((otmp->oartifact && (program_state.gameover || otmp->nknown || otmp->aknown)) || (otmp->mythic_prefix || otmp->mythic_suffix || otmp->exceptionality >= EXCEPTIONALITY_ELITE)))
+            && ((otmp->oartifact && (program_state.gameover || is_obj_nknown(otmp) || is_obj_aknown(otmp))) || (otmp->mythic_prefix || otmp->mythic_suffix || otmp->exceptionality >= EXCEPTIONALITY_ELITE)))
         {
             cnt.quantity += otmp->quan;
             if (is_launcher(otmp))
@@ -1621,14 +1940,13 @@ struct obj* list;
 }
 
 struct item_score_count_result
-count_powerful_Japanese_item_score(list)
-struct obj* list;
+count_powerful_Japanese_item_score(struct obj *list)
 {
     struct obj* otmp;
     struct item_score_count_result cnt = { 0 };
     for (otmp = list; otmp; otmp = otmp->nobj)
     {
-        if (((otmp->oartifact && (program_state.gameover || otmp->nknown || otmp->aknown)) && (artilist[otmp->oartifact].aflags2 & AF2_JAPANESE) != 0)
+        if (((otmp->oartifact && (program_state.gameover || is_obj_nknown(otmp) || is_obj_aknown(otmp))) && (artilist[otmp->oartifact].aflags2 & AF2_JAPANESE) != 0)
             || ((otmp->mythic_prefix || otmp->mythic_suffix || otmp->exceptionality >= EXCEPTIONALITY_EXCEPTIONAL) && ((objects[otmp->otyp].oc_flags6 & O6_JAPANESE_ITEM) != 0 || Japanese_item_name(otmp->otyp) != 0))
            )
         {
@@ -1657,8 +1975,7 @@ struct obj* list;
 }
 
 struct item_score_count_result
-count_powerful_valkyrie_item_score(list)
-struct obj* list;
+count_powerful_valkyrie_item_score(struct obj *list)
 {
     struct obj* otmp;
     struct item_score_count_result cnt = { 0 };
@@ -1691,8 +2008,7 @@ struct obj* list;
 }
 
 struct amulet_count_result
-count_amulets(list)
-struct obj* list;
+count_amulets(struct obj *list)
 {
     struct obj* otmp;
     struct amulet_count_result cnt = { 0, 0 };
@@ -1726,8 +2042,7 @@ struct obj* list;
 
 /* Be careful not to call panic from here! */
 void
-done(how)
-int how;
+done(int how)
 {
     boolean survive = FALSE;
     if (how == TRICKED) {
@@ -1819,6 +2134,11 @@ int how;
     }
     if (Lifesaved && (how <= GENOCIDED)) 
     {
+        int saved_killer_format = killer.format;
+        int saved_killer_hint_idx = killer.hint_idx;
+        char saved_killer_name[BUFSZ];
+
+        Strcpy(saved_killer_name, killer.name);
         pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "But wait...");
         play_special_effect_at(SPECIAL_EFFECT_GENERIC_SPELL, 0, u.ux, u.uy, FALSE);
         play_sfx_sound(SFX_LIFE_SAVED);
@@ -1845,7 +2165,9 @@ int how;
                 if (uamul)
                 {
                     debugprint("done3: %d", uamul->otyp);
+                    program_state.in_lifesaving++;
                     useup(uamul);
+                    program_state.in_lifesaving--;
                 }
             }
             else
@@ -1862,7 +2184,9 @@ int how;
                     if (lifesaver)
                     {
                         debugprint("done2: %d", lifesaver->otyp);
+                        program_state.in_lifesaving++;
                         useup(lifesaver);
+                        program_state.in_lifesaving--;
                     }
                 }
             }
@@ -1870,6 +2194,10 @@ int how;
         }
         (void) adjattrib(A_CON, -1, TRUE);
         savelife(how);
+        /* a death nested in the life saving above resets killer */
+        killer.format = saved_killer_format;
+        killer.hint_idx = saved_killer_hint_idx;
+        Strcpy(killer.name, saved_killer_name);
         if (how == GENOCIDED) {
             pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Unfortunately you are still genocided...");
         } else {
@@ -1900,7 +2228,7 @@ int how;
             if (!In_endgame(&u.uz))
             {
                 d_level dl = { 0 };
-                if (u.uachieve.amulet)
+                if (is_uachieve_amulet())
                 {
                     dl = sanctum_level;
                 }
@@ -1962,9 +2290,8 @@ int how;
 }
 
 /* separated from done() in order to specify the __noreturn__ attribute */
-STATIC_OVL void
-really_done(how)
-int how;
+static void
+really_done(int how)
 {
     boolean taken;
     char pbuf[BUFSZ];
@@ -2074,6 +2401,7 @@ int how;
     {
         delete_tmp_backup_savefile();
         delete_backup_savefile();
+        delete_prerecovery_savefile();
         delete_error_savefile(); /* Normal end from a loaded game, so do�not leave any error save files behind, either */
     }
 
@@ -2102,6 +2430,7 @@ int how;
     urealtime.realtime += ((int64_t)endtime - urealtime.start_timing);
     realtime = urealtime.realtime;
     issue_simple_gui_command(GUI_CMD_REPORT_PLAY_TIME);
+    debugprint("%s", "really_done playtime");
 
     fixup_death(how); /* actually, fixup multi_reason */
 
@@ -2217,6 +2546,8 @@ int how;
 
     if (how != PANICKED && how != TRICKED && disclose_and_dumplog_ok)
     {
+        debugprint("%s", "really_done disclose");
+
         struct obj *obj;
 
         /*
@@ -2227,9 +2558,18 @@ int how;
         for (obj = invent; obj; obj = obj->nobj) 
         {
             discover_object(obj->otyp, TRUE, FALSE);
-            obj->known = obj->bknown = obj->dknown = obj->rknown = obj->nknown = obj->aknown = obj->mknown = 1;
-            if (Is_container(obj) || obj->otyp == STATUE)
-                obj->cknown = obj->lknown = obj->tknown = 1;
+            set_obj_known(obj, 1);
+            set_obj_bknown(obj, 1);
+            set_obj_dknown(obj, 1);
+            set_obj_rknown(obj, 1);
+            set_obj_nknown(obj, 1);
+            set_obj_aknown(obj, 1);
+            set_obj_mknown(obj, 1);
+            if (Is_container(obj) || obj->otyp == STATUE) {
+                set_obj_cknown(obj, 1);
+                set_obj_lknown(obj, 1);
+                set_obj_tknown(obj, 1);
+            }
             /* we resolve Schroedinger's cat now in case of both
                disclosure and dumplog, where the 50:50 chance for
                live cat has to be the same both times */
@@ -2265,6 +2605,8 @@ int how;
             has_existing_save_file && !(how == PANICKED && restoring) ? "You can load the game from the point at which you last saved the game." : "");
         display_popup_text(ebuf, "Game Over", POPUP_TEXT_MESSAGE, ATR_NONE, clr, NO_GLYPH, POPUP_FLAGS_NONE);
     }
+
+    debugprint("%s", "really_done move_monsters_to_mydogs");
 
     /* if pets will contribute to score, populate mydogs list now
        (bones creation isn't a factor, but pline() messaging is; used to
@@ -2381,6 +2723,7 @@ int how;
 
     if (u.ugrave_arise >= LOW_PM && !done_stopprint)
     {
+        issue_breadcrumb2("really_done: body rises from the dead", u.ugrave_arise);
         /* give this feedback even if bones aren't going to be created,
            so that its presence or absence doesn't tip off the player to
            new bones or their lack; it might be a lie if makemon fails */
@@ -2428,6 +2771,8 @@ int how;
 
     if (disclose_and_dumplog_ok)
     {
+        debugprint("%s", "really_done final text");
+
         int dumpwin = endwin;
 #if defined (DUMPLOG) || defined (DUMPHTML)
         /* 'how' reasons beyond genocide shouldn't show tombstone;
@@ -2441,7 +2786,7 @@ int how;
             dump_redirect(FALSE);
         }
 #endif
-        if (u.uhave.amulet)
+        if (is_uhave_amulet())
         {
             Strcat(killer.name, " (with the Amulet)");
         }
@@ -2469,8 +2814,8 @@ int how;
 
 #if 0
             struct obj* otmp;
-            register struct val_list* val;
-            register int i;
+            struct val_list* val;
+            int i;
 
             for (val = valuables; val->list; val++)
                 for (i = 0; i < val->size; i++)
@@ -2568,8 +2913,8 @@ int how;
                     {
                         otmp = mksobj(typ, FALSE, FALSE, FALSE);
                         discover_object(otmp->otyp, TRUE, FALSE);
-                        otmp->known = 1;  /* for fake amulets */
-                        otmp->dknown = 1; /* seen it (blindness fix) */
+                        set_obj_known(otmp, 1);  /* for fake amulets */
+                        set_obj_dknown(otmp, 1); /* seen it (blindness fix) */
                         if (has_oname(otmp))
                             free_oname(otmp);
                         otmp->quan = count;
@@ -2650,6 +2995,8 @@ int how;
         IfModeAllowsPostToForum
         {
     #if defined (DUMPLOG) || defined (DUMPHTML)
+            debugprint("%s", "really_done forum posting");
+
             char dlbuf[BUFSZ * 4];
             char* dlfilename = print_dumplog_filename_to_buffer(dlbuf);
             if (dlfilename)
@@ -2664,6 +3011,8 @@ int how;
             }
     #endif
     #endif
+            debugprint("%s", "really_done post game status");
+
             char totalpostbuf[BUFSZ * 4];
             char mbuf[BUFSZ] = "";
             char cbuf[BUFSZ];
@@ -2687,6 +3036,7 @@ int how;
         && !(mvitals[u.umonnum].mvflags & MV_NOCORPSE))
     {
         int mnum = u.umonnum;
+        issue_breadcrumb2("really_done make grave", mnum);
 
         if (!Upolyd)
         {
@@ -2697,7 +3047,7 @@ int how;
             mnum = urace.monsternum;
         }
         corpse = mk_named_object(CORPSE, &mons[mnum], u.ux, u.uy, plname);
-        corpse->nknown = 1;
+        set_obj_nknown(corpse, 1);
         Sprintf(pbuf, "%s, ", plname);
         formatkiller(eos(pbuf), sizeof pbuf - strlen(pbuf), how, TRUE);
         make_grave(u.ux, u.uy, pbuf, TRUE);
@@ -2712,6 +3062,8 @@ int how;
             ensure that it isn't used again */
         corpse = (struct obj*)0;
     }
+
+    debugprint("%s", "really_done exiting windows");
 
     /* "So when I die, the first thing I will see in Heaven is a
      * score list?" */
@@ -2735,16 +3087,15 @@ int how;
         raw_print("");
     }
     livelog_dump_url(LL_DUMP_ALL | (how == ASCENDED ? LL_DUMP_ASC : 0));
+
+    debugprint("%s", "really_done nh_terminate");
     nh_terminate(EXIT_SUCCESS);
 }
 
 void
-container_contents(list, identified, all_containers, reportempty, show_weights, show_quick)
-struct obj *list;
-boolean identified, all_containers, reportempty, show_quick;
-int show_weights;
+container_contents(struct obj *list, boolean identified, boolean all_containers, boolean reportempty, int show_weights, boolean show_quick)
 {
-    register struct obj *box, *obj;
+    struct obj *box, *obj;
     char buf[BUFSZ];
     boolean cat, dumping = iflags.in_dumplog;
     int count = 0;
@@ -2758,14 +3109,14 @@ int show_weights;
             if (dumping)
             {
                 if (identified)
-                    box->cknown = 1; /* we're looking at the contents now */
-                else if (!box->cknown) /* Do not list containers whose contents we do not know */
+                    set_obj_cknown(box, 1); /* we're looking at the contents now */
+                else if (!is_obj_cknown(box)) /* Do not list containers whose contents we do not know */
                     continue;
             }
             else
-                box->cknown = 1; /* we're looking at the contents now */
+                set_obj_cknown(box, 1); /* we're looking at the contents now */
             if (identified)
-                box->lknown = 1;
+                set_obj_lknown(box, 1);
             if (Is_noncontainer(box) /*->otyp == BAG_OF_TRICKS*/) 
             {
                 continue; /* wrong type of container */
@@ -2797,17 +3148,25 @@ int show_weights;
                                      ? SORTLOOT_LOOT : 0)
                                  | (flags.sortpack ? SORTLOOT_PACK : 0));
                     sortedcobj = sortloot(contained_object_chain_ptr(box), sortflags, FALSE,
-                                          (boolean FDECL((*), (OBJ_P))) 0);
+                                          (boolean (*)(struct obj *)) 0);
                     totalweight = 0;
                     for (srtc = sortedcobj; ((obj = srtc->obj) != 0); ++srtc) 
                     {
                         if (identified) 
                         {
                             discover_object(obj->otyp, TRUE, FALSE);
-                            obj->known = obj->bknown = obj->dknown
-                                = obj->rknown = obj->nknown = obj->aknown = obj->mknown = 1;
-                            if (Is_container(obj) || obj->otyp == STATUE)
-                                obj->cknown = obj->lknown = obj->tknown = 1;
+                            set_obj_known(obj, 1);
+                            set_obj_bknown(obj, 1);
+                            set_obj_dknown(obj, 1);
+                            set_obj_rknown(obj, 1);
+                            set_obj_nknown(obj, 1);
+                            set_obj_aknown(obj, 1);
+                            set_obj_mknown(obj, 1);
+                            if (Is_container(obj) || obj->otyp == STATUE) {
+                                set_obj_cknown(obj, 1);
+                                set_obj_lknown(obj, 1);
+                                set_obj_tknown(obj, 1);
+                            }
                         }
                         count++;
 
@@ -2855,11 +3214,9 @@ int show_weights;
 }
 
 void
-magic_chest_contents(identified, all_containers, reportempty, show_weights, show_quick)
-boolean identified, all_containers, reportempty, show_quick;
-int show_weights;
+magic_chest_contents(boolean identified, boolean all_containers, boolean reportempty, int show_weights, boolean show_quick)
 {
-    register struct obj* obj;
+    struct obj* obj;
     char buf[BUFSZ];
     boolean dumping = iflags.in_dumplog;
     int count = 0;
@@ -2875,7 +3232,14 @@ int show_weights;
 
         count = 0;
 
-        Sprintf(buf, "Contents of your %s:", chest_name);
+        if (iflags.dumping_ai_snapshot)
+            Sprintf(buf,
+                    "Contents of the shared %s storage (every %s, which looks like a %s,"
+                    " opens onto this one list):",
+                    OBJ_NAME(objects[MAGIC_CHEST]), OBJ_NAME(objects[MAGIC_CHEST]),
+                    OBJ_DESCR(objects[MAGIC_CHEST]));
+        else
+            Sprintf(buf, "Contents of your %s:", chest_name);
         putstr(tmpwin, ATR_TITLE, buf);
         if (!dumping)
             putstr(tmpwin, ATR_HALF_SIZE, " ");
@@ -2887,17 +3251,25 @@ int show_weights;
                 ? SORTLOOT_LOOT : 0)
                 | (flags.sortpack ? SORTLOOT_PACK : 0));
             sortedcobj = sortloot(&magic_objs, sortflags, FALSE,
-                (boolean FDECL((*), (OBJ_P))) 0);
+                (boolean (*)(struct obj *)) 0);
             totalweight = 0;
             for (srtc = sortedcobj; ((obj = srtc->obj) != 0); ++srtc)
             {
                 if (identified)
                 {
                     discover_object(obj->otyp, TRUE, FALSE);
-                    obj->known = obj->bknown = obj->dknown
-                        = obj->rknown = obj->nknown = obj->aknown = obj->mknown = 1;
-                    if (Is_container(obj) || obj->otyp == STATUE)
-                        obj->cknown = obj->lknown = obj->tknown = 1;
+                    set_obj_known(obj, 1);
+                    set_obj_bknown(obj, 1);
+                    set_obj_dknown(obj, 1);
+                    set_obj_rknown(obj, 1);
+                    set_obj_nknown(obj, 1);
+                    set_obj_aknown(obj, 1);
+                    set_obj_mknown(obj, 1);
+                    if (Is_container(obj) || obj->otyp == STATUE) {
+                        set_obj_cknown(obj, 1);
+                        set_obj_lknown(obj, 1);
+                        set_obj_tknown(obj, 1);
+                    }
                 }
                 count++;
 
@@ -2938,10 +3310,7 @@ int show_weights;
 /* should be called with either EXIT_SUCCESS or EXIT_FAILURE */
 /* called between displaying gamewindows and before newgame / restore, after getlock doclearlocks must be set to TRUE */
 void
-nh_bail(status, mesg, fullterminate)
-int status;
-const char* mesg;
-boolean fullterminate;
+nh_bail(int status, const char *mesg, boolean fullterminate)
 {
     issue_breadcrumb3("nh_bail", status, (int)fullterminate);
     clearlocks();
@@ -2960,10 +3329,69 @@ boolean fullterminate;
     }
 }
 
+#ifdef GNH_MOBILE
+static boolean in_fatal_error = FALSE;
+
+/* Ends the session the way the legacy ports' error() does, but tells the
+   player first and files a report carrying the debug buffers and game state.
+   Unlike panic(), it does not run the game-over path and does not present
+   itself as a GnollHack bug. Does not return. */
+/*VARARGS1*/
+void fatal_error
+(const char *str, ...)
+{
+    char buf[BUFSZ];
+    char buf2[BUFSZ * 2];
+    va_list the_args;
+
+    va_start(the_args, str);
+    Vsnprintf(buf, BUFSZ, str, the_args);
+    buf[BUFSZ - 1] = '\0'; /* sanity */
+    va_end(the_args);
+
+    Sprintf(buf2, "Fatal error: %s", buf);
+    issue_breadcrumb(buf2);
+
+    if (in_fatal_error)
+    {
+        /* A second one raised from inside the reporting or teardown below;
+           exit directly rather than re-entering nh_bail(), like panic() */
+        debugprint("%s", buf);
+        NH_abort();
+    }
+    in_fatal_error = TRUE;
+
+    raw_print(buf);
+    paniclog("error", buf);
+
+    if (issue_gui_command)
+    {
+        char* dbufs = allocate_buffer_with_debug_buffers(buf);
+        if (dbufs)
+        {
+            issue_debuglog_error(DEBUGLOG_ERROR_FATAL, dbufs);
+            free(dbufs);
+        }
+    }
+
+    /* Inform the player before the windows go away; nh_bail() tears them
+       down below. */
+    if (open_special_view && iflags.window_inited && !iflags.debug_fuzzer)
+    {
+        struct special_view_info info = { 0 };
+        info.viewtype = SPECIAL_VIEW_MESSAGE;
+        info.title = "Error";
+        info.text = buf;
+        (void) open_special_view(info);
+    }
+
+    nh_bail(EXIT_FAILURE, buf, TRUE);
+}
+#endif /* GNH_MOBILE */
+
 /* should be called with either EXIT_SUCCESS or EXIT_FAILURE */
 void
-nh_terminate(status)
-int status;
+nh_terminate(int status)
 {
     issue_breadcrumb2("nh_terminate", status);
     program_state.in_moveloop = 0; /* won't be returning to normal play */
@@ -2982,9 +3410,25 @@ int status;
 
     if (program_state.panicking && restoring)
     {
-        if (sysopt.make_backup_savefiles && (program_state.panic_handling & 2) != 0 && check_has_backup_savefile())
+        int earlier;
+
+        /* Windows can neither replace nor delete a save file the failed load holds open */
+        if (restoring_savefile_fd >= 0)
+            (void) nhclose(restoring_savefile_fd);
+
+        /* The save file crash recovery replaced is newer than the backup */
+        earlier = offer_prerecovery_savefile_after_panic();
+
+        if (earlier != 1 && sysopt.make_backup_savefiles && (program_state.panic_handling & 2) != 0
+            && check_has_backup_savefile())
         {
-            char res = special_yn_query("Replace Save File with Backup", "Your save file appears corrupted. Do you want to replace it with its backup?");
+            char res = special_yn_query("Replace Save File with Backup",
+                                        earlier == 0
+                                            ? "Your save file appears corrupted. "
+                                              "Do you want to replace it with its backup? "
+                                              "The earlier save file is discarded once the backup has loaded."
+                                            : "Your save file appears corrupted. "
+                                              "Do you want to replace it with its backup?");
             if (res == 'y')
             {
                 (void)restore_backup_savefile(TRUE);
@@ -3030,7 +3474,7 @@ enum vanq_order_modes {
 };
 
 
-STATIC_VAR const char *vanqorders[NUM_VANQ_ORDER_MODES] = {
+static const char *vanqorders[NUM_VANQ_ORDER_MODES] = {
     "traditional: by monster level, by internal monster index",
     "by monster toughness, by internal monster index",
     "alphabetically, first unique monsters, then others",
@@ -3040,12 +3484,10 @@ STATIC_VAR const char *vanqorders[NUM_VANQ_ORDER_MODES] = {
     "by count, high to low, by internal index within tied count",
     "by count, low to high, by internal index within tied count",
 };
-STATIC_VAR int vanq_sortmode = VANQ_MLVL_MNDX;
+static int vanq_sortmode = VANQ_MLVL_MNDX;
 
-STATIC_PTR int CFDECLSPEC
-vanqsort_cmp(vptr1, vptr2)
-const genericptr vptr1;
-const genericptr vptr2;
+static int CFDECLSPEC
+vanqsort_cmp(const genericptr vptr1, const genericptr vptr2)
 {
     int indx1 = *(short *) vptr1, indx2 = *(short *) vptr2,
         mlev1, mlev2, mstr1, mstr2, uniq1, uniq2, died1, died2, res;
@@ -3056,7 +3498,7 @@ const genericptr vptr2;
     default:
     case VANQ_MLVL_MNDX:
         /* sort by monster level */
-        mlev1 = mons[indx1].mlevel, mlev2 = mons[indx2].mlevel;
+        mlev1 = (int)mons[indx1].mlevel, mlev2 = (int)mons[indx2].mlevel;
         res = mlev2 - mlev1; /* mlevel high to low */
         break;
     case VANQ_MSTR_MNDX:
@@ -3102,7 +3544,7 @@ const genericptr vptr2;
         }
         res = mcls1 - mcls2; /* class */
         if (res == 0) {
-            mlev1 = mons[indx1].mlevel, mlev2 = mons[indx2].mlevel;
+            mlev1 = (int)mons[indx1].mlevel, mlev2 = (int)mons[indx2].mlevel;
             res = mlev1 - mlev2; /* mlevel low to high */
             if (vanq_sortmode == VANQ_MCLS_HTOL)
                 res = -res; /* mlevel high to low */
@@ -3123,8 +3565,8 @@ const genericptr vptr2;
 }
 
 /* returns -1 if cancelled via ESC */
-STATIC_OVL int
-set_vanq_order()
+static int
+set_vanq_order(void)
 {
     winid tmpwin;
     menu_item *selected;
@@ -3132,7 +3574,7 @@ set_vanq_order()
     int i, n, choice;
 
     tmpwin = create_nhwindow(NHW_MENU);
-    start_menu_ex(tmpwin, GHMENU_STYLE_CHOOSE_SIMPLE);
+    start_menu_style(tmpwin, GHMENU_STYLE_CHOOSE_SIMPLE);
     any = zeroany; /* zero out all bits */
     for (i = 0; i < SIZE(vanqorders); i++) {
         if (i == VANQ_ALPHA_MIX || i == VANQ_MCLS_HTOL) /* skip these */
@@ -3158,7 +3600,7 @@ set_vanq_order()
 
 /* #vanquished command */
 int
-dovanquished()
+dovanquished(void)
 {
     list_vanquished('a', FALSE, FALSE);
     return 0;
@@ -3166,7 +3608,7 @@ dovanquished()
 
 /* #killed command */
 int
-dokilledmonsters()
+dokilledmonsters(void)
 {
     list_vanquished('b', FALSE, FALSE);
     return 0;
@@ -3174,18 +3616,16 @@ dokilledmonsters()
 
 /* #genocided command */
 int
-dogenocidedmonsters()
+dogenocidedmonsters(void)
 {
     list_genocided('a', FALSE, FALSE);
     return 0;
 }
 
-STATIC_OVL void
-list_vanquished(defquery, ask, isend)
-char defquery;
-boolean ask, isend;
+static void
+list_vanquished(char defquery, boolean ask, boolean isend)
 {
-    register int i;
+    int i;
     int pfx, nkilled, fkilled;
     boolean all_female, no_female;
     unsigned ntypes, ni;
@@ -3340,9 +3780,7 @@ boolean ask, isend;
 }
 
 void
-print_selfies(enwin, final)
-winid enwin;
-int final;
+print_selfies(winid enwin, int final)
 {
     short mindx[NUM_MONSTERS] = { 0 };
     int ntypes = 0;
@@ -3401,7 +3839,7 @@ int final;
             issue_debuglog(0, dbuf);
             context.role_score = selfiescore;
         }
-        int64_t score_percentage = ((selfiescore + (int64_t)u.uachieve.role_achievement * TOURIST_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage = ((selfiescore + (int64_t)is_uachieve_role_achievement() * TOURIST_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
         score_percentage = min(100, score_percentage);
         Sprintf(buf, " You %s gained %lld%% of your maximum role score.", final ? "had" : "have", (long long)score_percentage);
         putstr(enwin, ATR_PARAGRAPH_LINE, buf);
@@ -3409,9 +3847,7 @@ int final;
 }
 
 void
-print_knight_slayings(enwin, final)
-winid enwin;
-int final;
+print_knight_slayings(winid enwin, int final)
 {
     short mindx[NUM_MONSTERS] = { 0 };
     int ntypes = 0;
@@ -3501,7 +3937,7 @@ int final;
             issue_debuglog(0, dbuf);
             context.role_score = killscore;
         }
-        int64_t score_percentage = ((killscore + (int64_t)u.uachieve.role_achievement * KNIGHT_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
+        int64_t score_percentage = ((killscore + (int64_t)is_uachieve_role_achievement() * KNIGHT_ROLE_ACHIEVEMENT_SCORE) * 100) / MAXIMUM_ROLE_SCORE;
         score_percentage = min(100, score_percentage);
         Sprintf(buf, " You %s gained %lld%% of your maximum role score.", final ? "had" : "have", (long long)score_percentage);
         putstr(enwin, ATR_PARAGRAPH_LINE, buf);
@@ -3509,7 +3945,7 @@ int final;
 }
 
 void
-recalculate_knight_slaying_score(VOID_ARGS)
+recalculate_knight_slaying_score(void)
 {
     int i;
     int64_t score = 0L;
@@ -3541,7 +3977,7 @@ recalculate_knight_slaying_score(VOID_ARGS)
 
 /* number of monster species which have been genocided */
 int
-num_genocides()
+num_genocides(void)
 {
     int i, n = 0;
 
@@ -3556,8 +3992,8 @@ num_genocides()
     return n;
 }
 
-STATIC_OVL int
-num_extinct()
+static int
+num_extinct(void)
 {
     int i, n = 0;
 
@@ -3570,12 +4006,10 @@ num_extinct()
     return n;
 }
 
-STATIC_OVL void
-list_genocided(defquery, ask, isend)
-char defquery;
-boolean ask, isend;
+static void
+list_genocided(char defquery, boolean ask, boolean isend)
 {
-    register int i;
+    int i;
     int ngenocided, nextinct;
     char c;
     winid klwin;
@@ -3673,11 +4107,7 @@ boolean ask, isend;
 
 /* set a delayed killer, ensure non-delayed killer is cleared out */
 void
-delayed_killer(id, format, killername, killerhintidx)
-int id;
-int format;
-const char *killername;
-int killerhintidx;
+delayed_killer(int id, int format, const char *killername, int killerhintidx)
 {
     struct kinfo *k = find_delayed_killer(id);
 
@@ -3697,8 +4127,7 @@ int killerhintidx;
 }
 
 struct kinfo *
-find_delayed_killer(id)
-int id;
+find_delayed_killer(int id)
 {
     struct kinfo *k;
 
@@ -3710,8 +4139,7 @@ int id;
 }
 
 void
-dealloc_killer(kptr)
-struct kinfo *kptr;
+dealloc_killer(struct kinfo *kptr)
 {
     struct kinfo *prev = &killer, *k;
 
@@ -3733,9 +4161,7 @@ struct kinfo *kptr;
 }
 
 void
-save_killers(fd, mode)
-int fd;
-int mode;
+save_killers(int fd, int mode)
 {
     struct kinfo *kptr;
 
@@ -3754,7 +4180,7 @@ int mode;
 }
 
 void
-reset_killers(VOID_ARGS)
+reset_killers(void)
 {
     struct kinfo* kptr;
     while (killer.next) {
@@ -3766,8 +4192,7 @@ reset_killers(VOID_ARGS)
 }
 
 void
-restore_killers(fd)
-int fd;
+restore_killers(int fd)
 {
     struct kinfo *kptr;
     //debugprint("restore_killers");
@@ -3780,9 +4205,8 @@ int fd;
     }
 }
 
-STATIC_OVL int
-wordcount(p)
-char *p;
+static int
+wordcount(char *p)
 {
     int words = 0;
 
@@ -3797,9 +4221,8 @@ char *p;
     return words;
 }
 
-STATIC_OVL void
-bel_copy1(inp, out)
-char **inp, *out;
+static void
+bel_copy1(char **inp, char *out)
 {
     char *in = *inp;
 
@@ -3813,8 +4236,7 @@ char **inp, *out;
 }
 
 char *
-build_english_list(in)
-char *in;
+build_english_list(char *in)
 {
     char *out, *p = in;
     size_t len = strlen(p), words = (size_t)wordcount(p);
@@ -3853,7 +4275,7 @@ char *in;
 }
 
 int64_t
-get_conduct_score_upon_ascension(VOID_ARGS)
+get_conduct_score_upon_ascension(void)
 {
     return (int64_t)(
         50 * (u.uconduct.food == 0)
@@ -3881,7 +4303,7 @@ get_conduct_score_upon_ascension(VOID_ARGS)
 }
 
 int64_t
-get_current_game_score(VOID_ARGS)
+get_current_game_score(void)
 {
 #if 0
     /* Old NetHack score */
@@ -3902,20 +4324,20 @@ get_current_game_score(VOID_ARGS)
 
     int64_t utotal = 0;
     int64_t Deepest_Dungeon_Level = deepest_lev_reached(FALSE);
-    int64_t Achievements_Score = (int64_t)(u.uachieve.amulet + u.uachieve.ascended + u.uachieve.bell + u.uachieve.book + u.uachieve.enter_gehennom + u.uachieve.finish_sokoban +
-        u.uachieve.killed_medusa + u.uachieve.killed_yacc + u.uachieve.killed_demogorgon + u.uachieve.menorah + u.uachieve.prime_codex + u.uachieve.mines_luckstone +
-        + u.uachieve.entered_astral_plane + u.uachieve.entered_elemental_planes + u.uevent.invoked + u.uachieve.crowned + u.uachieve.learned_castle_tune
+    int64_t Achievements_Score = (int64_t)(is_uachieve_amulet() + is_uachieve_ascended() + is_uachieve_bell() + is_uachieve_book() + is_uachieve_enter_gehennom() + is_uachieve_finish_sokoban() +
+        is_uachieve_killed_medusa() + is_uachieve_killed_yacc() + is_uachieve_killed_demogorgon() + is_uachieve_menorah() + is_uachieve_prime_codex() + is_uachieve_mines_luckstone() +
+        + is_uachieve_entered_astral_plane() + is_uachieve_entered_elemental_planes() + is_uevent_invoked() + is_uachieve_crowned() + is_uachieve_learned_castle_tune()
         );
 
-    int64_t Small_Achievements_Score = (int64_t)(u.uachieve.consulted_oracle + u.uachieve.read_discworld_novel
-        + u.uachieve.entered_gnomish_mines + u.uachieve.entered_mine_town 
-        + u.uachieve.entered_shop + u.uachieve.entered_temple
-        + u.uachieve.entered_sokoban + u.uachieve.entered_bigroom
-        + u.uachieve.entered_large_circular_dungeon + u.uachieve.entered_plane_of_modron 
-        + u.uachieve.entered_hellish_pastures
+    int64_t Small_Achievements_Score = (int64_t)(is_uachieve_consulted_oracle() + is_uachieve_read_discworld_novel()
+        + is_uachieve_entered_gnomish_mines() + is_uachieve_entered_mine_town() 
+        + is_uachieve_entered_shop() + is_uachieve_entered_temple()
+        + is_uachieve_entered_sokoban() + is_uachieve_entered_bigroom()
+        + is_uachieve_entered_large_circular_dungeon() + is_uachieve_entered_plane_of_modron() 
+        + is_uachieve_entered_hellish_pastures()
         );
 
-    int64_t Conduct_Score = (int64_t)(u.uachieve.ascended) * get_conduct_score_upon_ascension();
+    int64_t Conduct_Score = (int64_t)(is_uachieve_ascended()) * get_conduct_score_upon_ascension();
 
     int64_t Role_Specific_Score = 0L;
     int64_t Role_Achievement_Score = 0L;  /* Special role-specific achievement */
@@ -3939,7 +4361,7 @@ get_current_game_score(VOID_ARGS)
         int64_t score1 = count_archaeologist_item_score(invent);
         int64_t score2 = count_archaeologist_item_score(magic_objs);
         Role_Specific_Score = score1 + score2;
-        Role_Achievement_Score = ARCHAEOLOGIST_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = ARCHAEOLOGIST_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_BARBARIAN:
@@ -3947,7 +4369,7 @@ get_current_game_score(VOID_ARGS)
         struct item_score_count_result cnt = count_powerful_melee_weapon_score(invent);
         struct item_score_count_result cnt2 = count_powerful_melee_weapon_score(magic_objs);
         Role_Specific_Score = cnt.score + cnt2.score;
-        Role_Achievement_Score = BARBARIAN_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = BARBARIAN_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_CAVEMAN:
@@ -3956,7 +4378,7 @@ get_current_game_score(VOID_ARGS)
         struct amulet_count_result cnt2 = count_amulets(magic_objs);
         Role_Specific_Score = CAVEMAN_PER_AMULET_OF_LIFE_SAVING_SCORE * cnt.amulets_of_life_saving + CAVEMAN_PER_OTHER_AMULET_SCORE * cnt.other_amulets;
         Role_Specific_Score += CAVEMAN_PER_AMULET_OF_LIFE_SAVING_SCORE * cnt2.amulets_of_life_saving + CAVEMAN_PER_OTHER_AMULET_SCORE * cnt2.other_amulets;
-        Role_Achievement_Score = CAVEMAN_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = CAVEMAN_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_HEALER:
@@ -3969,7 +4391,7 @@ get_current_game_score(VOID_ARGS)
             if (!P_RESTRICTED(objects[spl_book[i].sp_id].oc_skill) && !objects[spl_book[i].sp_id].oc_pre_discovered)
                 Role_Specific_Score += HEALER_PER_SPELL_LEVEL_SCORE * (int64_t)(spl_book[i].sp_lev + 2); /* Healer has the fewest spells */
         }
-        Role_Achievement_Score = HEALER_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = HEALER_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_KNIGHT:
@@ -3990,13 +4412,13 @@ get_current_game_score(VOID_ARGS)
         //    }
         //}
         Role_Specific_Score = context.role_score;
-        Role_Achievement_Score = KNIGHT_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = KNIGHT_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_MONK:
     {
         Role_Specific_Score = Conduct_Score * MONK_EXTRA_CONDUCT_SCORE_MULTIPLIER;
-        Role_Achievement_Score = MONK_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = MONK_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_PRIEST:
@@ -4009,7 +4431,7 @@ get_current_game_score(VOID_ARGS)
             if (!P_RESTRICTED(objects[spl_book[i].sp_id].oc_skill) && !objects[spl_book[i].sp_id].oc_pre_discovered)
                 Role_Specific_Score += PRIEST_PER_SPELL_LEVEL_SCORE * (int64_t)(spl_book[i].sp_lev + 2); /* Priest has the fewer spell than wizard */
         }
-        Role_Achievement_Score = PRIEST_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = PRIEST_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_RANGER:
@@ -4017,7 +4439,7 @@ get_current_game_score(VOID_ARGS)
         struct item_score_count_result cnt = count_powerful_ranged_weapon_score(invent);
         struct item_score_count_result cnt2 = count_powerful_ranged_weapon_score(magic_objs);
         Role_Specific_Score = cnt.score + cnt2.score;
-        Role_Achievement_Score = RANGER_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = RANGER_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_ROGUE:
@@ -4029,8 +4451,8 @@ get_current_game_score(VOID_ARGS)
         struct item_score_count_result cnt = count_valuable_art_objects(invent);
         struct item_score_count_result cnt2 = count_valuable_art_objects(magic_objs);
         lootvalue += cnt.score + cnt2.score;
-        Role_Specific_Score = lootvalue;
-        Role_Achievement_Score = ROGUE_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Specific_Score = ROGUE_PER_GOLD_SCORE * lootvalue;
+        Role_Achievement_Score = ROGUE_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_SAMURAI:
@@ -4038,7 +4460,7 @@ get_current_game_score(VOID_ARGS)
         struct item_score_count_result cnt = count_powerful_Japanese_item_score(invent);
         struct item_score_count_result cnt2 = count_powerful_Japanese_item_score(magic_objs);
         Role_Specific_Score = cnt.score + cnt2.score;
-        Role_Achievement_Score = SAMURAI_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = SAMURAI_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_TOURIST:
@@ -4052,7 +4474,7 @@ get_current_game_score(VOID_ARGS)
         //    }
         //}
         Role_Specific_Score = context.role_score;
-        Role_Achievement_Score = TOURIST_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = TOURIST_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_VALKYRIE:
@@ -4060,7 +4482,7 @@ get_current_game_score(VOID_ARGS)
         struct item_score_count_result cnt = count_powerful_valkyrie_item_score(invent);
         struct item_score_count_result cnt2 = count_powerful_valkyrie_item_score(magic_objs);
         Role_Specific_Score = cnt.score + cnt2.score;
-        Role_Achievement_Score = VALKYRIE_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = VALKYRIE_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     case PM_WIZARD:
@@ -4073,7 +4495,7 @@ get_current_game_score(VOID_ARGS)
             if (!P_RESTRICTED(objects[spl_book[i].sp_id].oc_skill) && !objects[spl_book[i].sp_id].oc_pre_discovered)
                 Role_Specific_Score += WIZARD_PER_SPELL_LEVEL_SCORE * (int64_t)(spl_book[i].sp_lev + 2);
         }
-        Role_Achievement_Score = WIZARD_ROLE_ACHIEVEMENT_SCORE * (int64_t)u.uachieve.role_achievement;
+        Role_Achievement_Score = WIZARD_ROLE_ACHIEVEMENT_SCORE * (int64_t)is_uachieve_role_achievement();
         break;
     }
     default:
@@ -4087,7 +4509,7 @@ get_current_game_score(VOID_ARGS)
     Base_Score = max(0L, Base_Score);
 
     double Turn_Count_Multiplier = sqrt(50000.0) / sqrt((double)max(1L, moves));
-    double Ascension_Multiplier = u.uachieve.ascended ? min(16.0, max(2.0, 4.0 * Turn_Count_Multiplier)) : 1.0;
+    double Ascension_Multiplier = is_uachieve_ascended() ? min(16.0, max(2.0, 4.0 * Turn_Count_Multiplier)) : 1.0;
     double Difficulty_Multiplier = pow(10.0, 0.5 * (double)context.game_difficulty);
     double mortexp = (double)(u.utruemortality > 2 ? 3 : u.utruemortality + 1);
     double mortmult = (double)(u.utruemortality > 2 ? u.utruemortality - 1 : 1);
@@ -4099,9 +4521,8 @@ get_current_game_score(VOID_ARGS)
 
 
 
-STATIC_OVL void
-reset_objchn(otmp)
-struct obj* otmp;
+static void
+reset_objchn(struct obj *otmp)
 {
     struct obj* otmp2;
     while (otmp) {
@@ -4112,16 +4533,15 @@ struct obj* otmp;
         otmp->nobj = NULL;      /* nobj saved into otmp2 */
         otmp->cobj = NULL;      /* contents handled above */
         otmp->timed = 0;        /* not timed any more */
-        otmp->lamplit = 0;      /* caller handled lights */
-        otmp->makingsound = 0;  /* caller handled sounds */
+        set_obj_lamplit(otmp, 0);      /* caller handled lights */
+        set_obj_makingsound(otmp, 0);  /* caller handled sounds */
         dealloc_obj(otmp);
         otmp = otmp2;
     }
 }
 
-STATIC_OVL void
-reset_monchn(mtmp)
-struct monst* mtmp;
+static void
+reset_monchn(struct monst *mtmp)
 {
     struct monst* mtmp2;
     while (mtmp)
@@ -4136,8 +4556,7 @@ struct monst* mtmp;
 }
 
 void
-reset_cemetery(cemeteryaddr)
-struct cemetery** cemeteryaddr;
+reset_cemetery(struct cemetery **cemeteryaddr)
 {
     struct cemetery* thisbones, * nextbones;
 
@@ -4150,9 +4569,8 @@ struct cemetery** cemeteryaddr;
 }
 
 /* save traps; ftrap is the only trap chain so the 2nd arg is superfluous */
-STATIC_OVL void
-reset_trapchn(trap)
-struct trap* trap;
+static void
+reset_trapchn(struct trap *trap)
 {
     struct trap* trap2;
     while (trap) {
@@ -4162,10 +4580,10 @@ struct trap* trap;
     }
 }
 
-STATIC_OVL void
-reset_damage(VOID_ARGS)
+static void
+reset_damage(void)
 {
-    register struct damage* damageptr, * tmp_dam;
+    struct damage* damageptr, * tmp_dam;
     unsigned int xl = 0;
 
     damageptr = level.damagelist;
@@ -4181,8 +4599,8 @@ reset_damage(VOID_ARGS)
 }
 
 
-STATIC_OVL void
-reset_lev(VOID_ARGS)
+static void
+reset_lev(void)
 {
     reset_cemetery(&level.bonesinfo);
     memset((genericptr_t)levl, 0, sizeof levl);
@@ -4233,8 +4651,8 @@ reset_lev(VOID_ARGS)
     clear_regions();
 }
 
-STATIC_OVL void
-reset_levchn(VOID_ARGS)
+static void
+reset_levchn(void)
 {
     s_level* tmplev, * tmplev2;
     //int cnt = 0;
@@ -4249,8 +4667,8 @@ reset_levchn(VOID_ARGS)
     sp_levchn = 0;
 }
 
-STATIC_OVL void
-reset_msghistory(VOID_ARGS)
+static void
+reset_msghistory(void)
 {
     issue_simple_gui_command(GUI_CMD_CLEAR_MESSAGE_HISTORY);
 
@@ -4261,8 +4679,8 @@ reset_msghistory(VOID_ARGS)
 }
 
 
-STATIC_OVL void
-reset_gamestate(VOID_ARGS)
+static void
+reset_gamestate(void)
 {
     memset((genericptr_t)&context, 0, sizeof(struct context_info));
     memset((genericptr_t)&urealtime.realtime, 0, sizeof urealtime.realtime);
@@ -4320,14 +4738,18 @@ reset_gamestate(VOID_ARGS)
     reset_gamelog();
 }
 
-STATIC_DCL void
-reset_remaining_static_variables(VOID_ARGS)
+static void
+reset_remaining_static_variables(void)
 {
 #ifdef PANICTRACE
     aborting = FALSE;
 #endif
+#ifdef GNH_MOBILE
+    in_fatal_error = FALSE;
+#endif
     reset_allmain();
     reset_apply();
+    reset_cmd();
     reset_hunger_status();
     reset_drawbridge();
     reset_dig();
@@ -4344,6 +4766,7 @@ reset_remaining_static_variables(VOID_ARGS)
     reset_mhitu();
     reset_mon();
     reset_mthrowu();
+    reset_pager();
     reset_pickup();
     reset_pline();
     reset_polyself();
@@ -4358,14 +4781,15 @@ reset_remaining_static_variables(VOID_ARGS)
     reset_splev();
     reset_teleport();
     reest_track();
+    reset_uhitm();
     reset_vision();
     reset_windows();
     reset_urolerace();
     reset_zap();
 }
 
-STATIC_DCL void
-reset_remaining_dynamic_data(VOID_ARGS)
+static void
+reset_remaining_dynamic_data(void)
 {
     free_dynamic_data_A();
     free_dynamic_data_B();
@@ -4373,9 +4797,10 @@ reset_remaining_dynamic_data(VOID_ARGS)
 }
 
 void
-reset_game(VOID_ARGS)
+reset_game(void)
 {
     issue_breadcrumb("reset_game");
+    debugprint("%s", "reset_game");
     dmonsfree();
     *plname = 0;
     *recovery_plname = 0;
@@ -4394,7 +4819,7 @@ reset_game(VOID_ARGS)
 }
 
 void
-reset_gamestate_ex(VOID_ARGS)
+reset_gamestate_ex(void)
 {
     reset_lev();
     reset_rooms(); /* no dynamic memory to reclaim */
@@ -4403,7 +4828,7 @@ reset_gamestate_ex(VOID_ARGS)
 }
 
 void
-tally_realtime(VOID_ARGS)
+tally_realtime(void)
 {
     if (!context.game_started)
         return;
@@ -4415,10 +4840,8 @@ tally_realtime(VOID_ARGS)
 }
 
 /* yes/no question via GUI when the game windows may already have been closed */
-STATIC_OVL char
-special_yn_query(title, query)
-const char* title;
-const char* query;
+static char
+special_yn_query(const char *title, const char *query)
 {
     struct special_view_info info = { 0 };
     info.viewtype = SPECIAL_VIEW_GUI_YN_CONFIRMATION_DEFAULT_N;

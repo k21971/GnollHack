@@ -19,35 +19,34 @@
 #define CONTAINED_SYM '>' /* designator for inside a container */
 #define HANDS_SYM '-'
 
-STATIC_DCL void FDECL(loot_classify, (Loot *, struct obj *));
-STATIC_DCL char *FDECL(loot_xname, (struct obj *));
-STATIC_DCL int FDECL(CFDECLSPEC sortloot_cmp, (const genericptr,
-                                               const genericptr));
-STATIC_DCL void NDECL(reorder_invent);
-STATIC_DCL void FDECL(noarmor, (BOOLEAN_P));
-STATIC_DCL void FDECL(invdisp_nothing, (const char *, const char *));
-STATIC_DCL boolean FDECL(worn_wield_only, (struct obj *));
-STATIC_DCL boolean FDECL(only_here, (struct obj *));
-STATIC_DCL void FDECL(compactify, (char *));
-STATIC_DCL boolean FDECL(taking_off, (const char *));
-STATIC_DCL boolean FDECL(putting_on, (const char *));
-STATIC_DCL boolean FDECL(trading_items, (const char*));
-STATIC_PTR int FDECL(ckvalidcat, (struct obj *));
-STATIC_PTR int FDECL(ckunpaid, (struct obj *));
-STATIC_PTR char *FDECL(safeq_xprname, (struct obj *));
-STATIC_PTR char *FDECL(safeq_shortxprname, (struct obj *));
-STATIC_DCL char FDECL(display_pickinv, (const char *, char *, char *, BOOLEAN_P, int64_t *, int, BOOLEAN_P, const char*, UCHAR_P, BOOLEAN_P));
-STATIC_DCL char FDECL(display_used_invlets, (CHAR_P));
-STATIC_DCL boolean FDECL(this_type_only, (struct obj *));
-STATIC_DCL void NDECL(dounpaid);
-STATIC_DCL void NDECL(dounidentified);
-STATIC_DCL void NDECL(dounknown);
-STATIC_DCL struct obj *FDECL(find_unpaid, (struct obj *, struct obj **));
-STATIC_DCL int FDECL(menu_identify, (int));
-STATIC_DCL boolean FDECL(tool_in_use, (struct obj *));
-STATIC_DCL char FDECL(obj_to_let, (struct obj *));
-STATIC_DCL void FDECL(add_inventory_menu_item, (winid, struct obj*, CHAR_P, BOOLEAN_P, BOOLEAN_P, int, BOOLEAN_P, BOOLEAN_P, BOOLEAN_P, int*));
-STATIC_DCL boolean FDECL(is_special_show_condition_satisfied, (int));
+static void loot_classify(Loot *, struct obj *);
+static char *loot_xname(struct obj *);
+static int CFDECLSPEC sortloot_cmp(const genericptr, const genericptr);
+static void reorder_invent(void);
+static void noarmor(boolean);
+static void invdisp_nothing(const char *, const char *);
+static boolean worn_wield_only(struct obj *);
+static boolean only_here(struct obj *);
+static void compactify(char *);
+static boolean taking_off(const char *);
+static boolean putting_on(const char *);
+static boolean trading_items(const char*);
+static int ckvalidcat(struct obj *);
+static int ckunpaid(struct obj *);
+static char *safeq_xprname(struct obj *);
+static char *safeq_shortxprname(struct obj *);
+static char display_pickinv(const char *, char *, char *, boolean, int64_t *, int, boolean, const char*, uchar, boolean);
+static char display_used_invlets(char, boolean);
+static boolean this_type_only(struct obj *);
+static void dounpaid(void);
+static void dounidentified(void);
+static void dounknown(void);
+static struct obj *find_unpaid(struct obj *, struct obj **);
+static int menu_identify(int);
+static boolean tool_in_use(struct obj *);
+static char obj_to_let(struct obj *);
+static void add_inventory_menu_item(winid, struct obj*, char, boolean, boolean, int, boolean, boolean, boolean, int*);
+static boolean is_special_show_condition_satisfied(int);
 
 static int lastinvnr = 51; /* 0 ... 51 (never saved&restored) */
 
@@ -63,10 +62,8 @@ static int lastinvnr = 51; /* 0 ... 51 (never saved&restored) */
 static char venom_inv[] = { VENOM_CLASS, 0 }; /* (constant) */
 
 /* sortloot() classification; called at most once [per sort] for each object */
-STATIC_OVL void
-loot_classify(sort_item, obj)
-Loot *sort_item;
-struct obj *obj;
+static void
+loot_classify(Loot *sort_item, struct obj *obj)
 {
     /* we may eventually make this a settable option to always use
        with sortloot instead of only when the 'sortpack' option isn't
@@ -88,8 +85,8 @@ struct obj *obj;
      * will put lower valued ones before higher valued ones.
      */
     if (!Blind)
-        obj->dknown = 1; /* xname(obj) does this; we want it sooner */
-    seen = obj->dknown ? TRUE : FALSE,
+        set_obj_dknown(obj, 1); /* xname(obj) does this; we want it sooner */
+    seen = is_obj_dknown(obj) ? TRUE : FALSE,
     /* class order */
     classorder = flags.sortpack ? flags.inv_order : def_srt_order;
     p = index(classorder, oclass);
@@ -171,7 +168,7 @@ struct obj *obj;
             break;
         default:
             /* [maybe separate one-bite foods from rations and such?] */
-            k = obj->globby ? 6 : 2;
+            k = is_obj_globby(obj) ? 6 : 2;
             break;
         case TIN:
             k = 3;
@@ -232,9 +229,8 @@ struct obj *obj;
 }
 
 /* sortloot() formatting routine; for alphabetizing, not shown to user */
-STATIC_OVL char *
-loot_xname(obj)
-struct obj *obj;
+static char *
+loot_xname(struct obj *obj)
 {
     struct obj saveo;
     boolean save_debug;
@@ -246,7 +242,9 @@ struct obj *obj;
      * remember 'obj's current settings.
      */
     saveo.odiluted = obj->odiluted;
-    saveo.blessed = obj->blessed, saveo.cursed = obj->cursed;
+    saveo.bitflags = 0;
+    set_obj_blessed(&(saveo), is_obj_blessed(obj));
+    set_obj_cursed(&(saveo), is_obj_cursed(obj));
     saveo.enchantment = obj->enchantment;
     saveo.special_quality = obj->special_quality;
     saveo.charges = obj->charges;
@@ -259,15 +257,17 @@ struct obj *obj;
        sortloot() will deal with them using other criteria than name */
     if (obj->oclass == POTION_CLASS) {
         obj->odiluted = 0;
-        if (obj->otyp == POT_WATER)
-            obj->blessed = 0, obj->cursed = 0;
+        if (obj->otyp == POT_WATER) {
+            set_obj_blessed(obj, 0);
+            set_obj_cursed(obj, 0);
+        }
     }
     /* make "wet towel" and "moist towel" format as "towel" so that all
        three group together */
     if (obj->otyp == TOWEL)
         obj->special_quality = 0;
     /* group "<size> glob of <foo>" by <foo> rather than by <size> */
-    if (obj->globby)
+    if (is_obj_globby(obj))
         obj->owt = 200; /* 200: weight of combined glob from ten creatures
                            (five or fewer is "small", more than fifteen is
                            "large", in between has no prefix) */
@@ -294,8 +294,10 @@ struct obj *obj;
     /* restore the object */
     if (obj->oclass == POTION_CLASS) {
         obj->odiluted = saveo.odiluted;
-        if (obj->otyp == POT_WATER)
-            obj->blessed = saveo.blessed, obj->cursed = saveo.cursed;
+        if (obj->otyp == POT_WATER) {
+            set_obj_blessed(obj, is_obj_blessed(&(saveo)));
+            set_obj_cursed(obj, is_obj_cursed(&(saveo)));
+        }
     }
     if (obj->otyp == TOWEL) {
         obj->special_quality = saveo.special_quality;
@@ -304,7 +306,7 @@ struct obj *obj;
            they've been flagged as having enchantment known */
         Strcat(res, is_wet_towel(obj) ? ((obj->special_quality >= 3) ? "x" : "y") : "z");
     }
-    if (obj->globby) {
+    if (is_obj_globby(obj)) {
         obj->owt = saveo.owt;
         /* we've suppressed the size prefix (above); there normally won't
            be more than one of a given creature type because they coalesce,
@@ -328,10 +330,8 @@ struct obj *obj;
 static unsigned sortlootmode = 0;
 
 /* qsort comparison routine for sortloot() */
-STATIC_OVL int CFDECLSPEC
-sortloot_cmp(vptr1, vptr2)
-const genericptr vptr1;
-const genericptr vptr2;
+static int CFDECLSPEC
+sortloot_cmp(const genericptr vptr1, const genericptr vptr2)
 {
     struct sortloot_item *sli1 = (struct sortloot_item *) vptr1,
                          *sli2 = (struct sortloot_item *) vptr2;
@@ -424,14 +424,14 @@ const genericptr vptr2;
         return namcmp;
 
     /* Sort by BUCX. */
-    val1 = obj1->bknown ? (obj1->blessed ? 3 : !obj1->cursed ? 2 : 1) : 0;
-    val2 = obj2->bknown ? (obj2->blessed ? 3 : !obj2->cursed ? 2 : 1) : 0;
+    val1 = is_obj_bknown(obj1) ? (is_obj_blessed(obj1) ? 3 : !is_obj_cursed(obj1) ? 2 : 1) : 0;
+    val2 = is_obj_bknown(obj2) ? (is_obj_blessed(obj2) ? 3 : !is_obj_cursed(obj2) ? 2 : 1) : 0;
     if (val1 != val2)
         return val2 - val1; /* bigger is better */
 
     /* Sort by greasing.  This will put the objects in degreasing order. */
-    val1 = obj1->greased;
-    val2 = obj2->greased;
+    val1 = is_obj_greased(obj1);
+    val2 = is_obj_greased(obj2);
     if (val1 != val2)
         return val2 - val1; /* bigger is better */
 
@@ -444,20 +444,20 @@ const genericptr vptr2;
     /* Sort by erodeproofing.  Map known-invulnerable to 1, and both
        known-vulnerable and unknown-vulnerability to 0, because that's
        how they're displayed. */
-    val1 = obj1->rknown && obj1->oerodeproof;
-    val2 = obj2->rknown && obj2->oerodeproof;
+    val1 = is_obj_rknown(obj1) && is_obj_oerodeproof(obj1);
+    val2 = is_obj_rknown(obj2) && is_obj_oerodeproof(obj2);
     if (val1 != val2)
         return val2 - val1; /* bigger is better */
 
     /* Sort by enchantment.  Map unknown to -1000, which is comfortably
-       below the range of obj->enchantment.  oc_uses_known means that obj->known
+       below the range of obj->enchantment.  oc_uses_known means that is_obj_known(obj)
        matters, which usually indirectly means that obj->enchantment is relevant.
        Lots of objects use obj->enchantment for some other purpose (see obj.h). */
     if (objects[obj1->otyp].oc_uses_known
         /* exclude eggs (laid by you) and tins (homemade, pureed, &c) */
         && obj1->oclass != FOOD_CLASS) {
-        val1 = obj1->known ? obj1->enchantment : -1000;
-        val2 = obj2->known ? obj2->enchantment : -1000;
+        val1 = is_obj_known(obj1) ? obj1->enchantment : -1000;
+        val2 = is_obj_known(obj2) ? obj2->enchantment : -1000;
         if (val1 != val2)
             return val2 - val1; /* bigger is better */
     }
@@ -469,6 +469,12 @@ const genericptr vptr2;
     return (sli1->indx - sli2->indx);
 }
 
+/*
+ * Parameters:
+ *   olist: previous version might have changed *olist, we don't
+ *   mode: flags for sortloot_cmp()
+ *   by_nexthere: T: traverse via obj->nexthere, F: via obj->nobj
+ */
 /*
  * sortloot() - the story so far...
  *
@@ -513,11 +519,7 @@ const genericptr vptr2;
  *      instead of simple 'struct obj *' entries.
  */
 Loot *
-sortloot(olist, mode, by_nexthere, filterfunc)
-struct obj **olist; /* previous version might have changed *olist, we don't */
-unsigned mode; /* flags for sortloot_cmp() */
-boolean by_nexthere; /* T: traverse via obj->nexthere, F: via obj->nobj */
-boolean FDECL((*filterfunc), (OBJ_P));
+sortloot(struct obj **olist, unsigned mode, boolean by_nexthere, boolean (*filterfunc)(struct obj*))
 {
     Loot *sliarray;
     struct obj *o;
@@ -568,19 +570,20 @@ boolean FDECL((*filterfunc), (OBJ_P));
 
 /* sortloot() callers should use this to free up memory it allocates */
 void
-unsortloot(loot_array_p)
-Loot **loot_array_p;
+unsortloot(Loot **loot_array_p)
 {
     if (*loot_array_p)
         free((genericptr_t) *loot_array_p), *loot_array_p = (Loot *) 0;
 }
 
 #if 0 /* 3.6.0 'revamp' */
+/*
+ * Parameters:
+ *   mode: flags for sortloot_cmp()
+ *   by_nexthere: T: traverse via obj->nexthere, F: via obj->nobj
+ */
 void
-sortloot(olist, mode, by_nexthere)
-struct obj **olist;
-unsigned mode; /* flags for sortloot_cmp() */
-boolean by_nexthere; /* T: traverse via obj->nexthere, F: via obj->nobj */
+sortloot(struct obj **olist, unsigned mode, boolean by_nexthere)
 {
     struct sortloot_item *sliarray, osli, nsli;
     struct obj *o, **nxt_p;
@@ -616,12 +619,11 @@ boolean by_nexthere; /* T: traverse via obj->nexthere, F: via obj->nobj */
 #endif /*0*/
 
 void
-assigninvlet(otmp)
-register struct obj *otmp;
+assigninvlet(struct obj *otmp)
 {
     boolean inuse[52];
-    register int i;
-    register struct obj *obj;
+    int i;
+    struct obj *obj;
 
     /* there should be at most one of these in inventory... */
     if (otmp->oclass == COIN_CLASS) {
@@ -661,8 +663,8 @@ register struct obj *otmp;
 #define inv_rank(o) ((o)->invlet ^ 040)
 
 /* sort the inventory; used by addinv() and doorganize() */
-STATIC_OVL void
-reorder_invent()
+static void
+reorder_invent(void)
 {
     struct obj *otmp, *prev, *next;
     boolean need_more_sorting;
@@ -698,8 +700,7 @@ reorder_invent()
    one of them; used in pickup.c when all 52 inventory slots are in use,
    to figure out whether another object could still be picked up */
 struct obj *
-merge_choice(objlist, obj)
-struct obj *objlist, *obj;
+merge_choice(struct obj *objlist, struct obj *obj)
 {
     struct monst *shkp;
     int save_nocharge;
@@ -709,12 +710,12 @@ struct obj *objlist, *obj;
     /* if this is an item on the shop floor, the attributes it will
        have when carried are different from what they are now; prevent
        that from eliciting an incorrect result from mergable() */
-    save_nocharge = obj->no_charge;
+    save_nocharge = is_obj_no_charge(obj);
     debugprint_pos();
     if (objlist == invent && obj->where == OBJ_FLOOR
         && (shkp = shop_keeper(inside_shop(obj->ox, obj->oy))) != 0) {
-        if (obj->no_charge)
-            obj->no_charge = 0;
+        if (is_obj_no_charge(obj))
+            set_obj_no_charge(obj, 0);
         /* A billable object won't have its `unpaid' bit set, so would
            erroneously seem to be a candidate to merge with a similar
            ordinary object.  That's no good, because once it's really
@@ -730,16 +731,15 @@ struct obj *objlist, *obj;
             break;
         objlist = objlist->nobj;
     }
-    obj->no_charge = save_nocharge;
+    set_obj_no_charge(obj, save_nocharge);
     return objlist;
 }
 
 /* merge obj with otmp and delete obj if types agree; if so, return TRUE, otherwise FALSE */
 boolean
-merged(potmp, pobj)
-struct obj **potmp, **pobj;
+merged(struct obj **potmp, struct obj **pobj)
 {
-    register struct obj *otmp = *potmp, *obj = *pobj;
+    struct obj *otmp = *potmp, *obj = *pobj;
 
     if (mergable(otmp, obj)) {
         /* Approximate age: we do it this way because if we were to
@@ -753,14 +753,16 @@ struct obj **potmp, **pobj;
          * absorb routine, which uses weight rather than quantity
          * to adjust for proportion (glob quantity is always 1).
          */
-        if (!obj->lamplit && !obj->globby)
+        if (!is_obj_lamplit(obj) && !is_obj_globby(obj))
             otmp->age = ((otmp->age * otmp->quan) + (obj->age * obj->quan))
                         / (otmp->quan + obj->quan);
 
         otmp->quan += obj->quan;
         /* temporary special case for gold objects!!!! */
-        if (otmp->oclass == COIN_CLASS)
-            otmp->owt = weight(otmp), otmp->bknown = 0;
+        if (otmp->oclass == COIN_CLASS) {
+            otmp->owt = weight(otmp);
+            set_obj_bknown(otmp, 0);
+        }
         /* and puddings!!!1!!one! */
         else if (!Is_pudding(otmp))
             otmp->owt += obj->owt;
@@ -772,9 +774,9 @@ struct obj **potmp, **pobj;
         obj_extract_self(obj);
 
         /* really should merge the timeouts */
-        if (obj->lamplit)
+        if (is_obj_lamplit(obj))
             obj_merge_light_sources(obj, otmp);
-        if (obj->makingsound)
+        if (is_obj_makingsound(obj))
             obj_merge_sound_sources(obj, otmp);
         if (obj->timed)
             obj_stop_timers(obj); /* follows lights */
@@ -829,7 +831,7 @@ struct obj **potmp, **pobj;
         {
             /* handle puddings a bit differently; absorption will free the
                other object automatically so we can just return out from here */
-            if (obj->globby) {
+            if (is_obj_globby(obj)) {
                 pudding_merge_message(otmp, obj);
                 obj_absorb(potmp, pobj);
                 return TRUE;
@@ -855,8 +857,7 @@ struct obj **potmp, **pobj;
  * It may be valid to merge this code with with addinv_core2().
  */
 void
-addinv_core1(obj)
-struct obj *obj;
+addinv_core1(struct obj *obj)
 {
     if (obj->oclass == COIN_CLASS) 
     {
@@ -864,12 +865,12 @@ struct obj *obj;
     } 
     else if (obj->otyp == AMULET_OF_YENDOR) 
     {
-        if (u.uhave.amulet && no_wizard_or_debug)
+        if (is_uhave_amulet() && no_wizard_or_debug)
             impossible("already have amulet?");
-        u.uhave.amulet = 1;
-        if (flags.showscore && !u.uachieve.amulet)
+        set_uhave_amulet(1);
+        if (flags.showscore && !is_uachieve_amulet())
             context.botl = 1;
-        if (!u.uachieve.amulet)
+        if (!is_uachieve_amulet())
         {
             achievement_gained("Amulet of Yendor");
             livelog_printf(LL_ACHIEVE, "%s", "acquired the Amulet of Yendor");
@@ -887,53 +888,53 @@ struct obj *obj;
             }
             custompline_ex_prefix(ATR_NONE, CLR_MSG_HINT, "HINT", ATR_NONE, NO_COLOR, " - ", ATR_BOLD, CLR_MSG_HIGHLIGHT, 0, "%s", "Exit the dungeon on level 1 to enter the Elemental Planes");
         }
-        u.uachieve.amulet = 1;
+        set_uachieve_amulet(1);
     }
     else if (obj->otyp == CANDELABRUM_OF_INVOCATION) 
     {
-        if (u.uhave.menorah && no_wizard_or_debug)
+        if (is_uhave_menorah() && no_wizard_or_debug)
             impossible("already have candelabrum?");
-        u.uhave.menorah = 1;
-        if (flags.showscore && !u.uachieve.menorah)
+        set_uhave_menorah(1);
+        if (flags.showscore && !is_uachieve_menorah())
             context.botl = 1;
-        if (!u.uachieve.menorah)
+        if (!is_uachieve_menorah())
         {
             achievement_gained("Candelabrum of Invocation");
             livelog_printf(LL_ACHIEVE, "%s", "acquired the Candelabrum of Invocation");
             issue_achievement(GUI_ACHIEVEMENT_FOUND_CANDELABRUM_OF_INVOCATION);
-            u.uachieve.menorah = 1;
+            set_uachieve_menorah(1);
             invocation_ritual_quest_update(TRUE);
         }
     }
     else if (obj->otyp == BELL_OF_OPENING)
     {
-        if (u.uhave.bell && no_wizard_or_debug)
+        if (is_uhave_bell() && no_wizard_or_debug)
             impossible("already have silver bell?");
-        u.uhave.bell = 1;
-        if (flags.showscore && !u.uachieve.bell)
+        set_uhave_bell(1);
+        if (flags.showscore && !is_uachieve_bell())
             context.botl = 1;
-        if (!u.uachieve.bell)
+        if (!is_uachieve_bell())
         {
             achievement_gained("Bell of Opening");
             livelog_printf(LL_ACHIEVE, "%s", "acquired the Bell of Opening");
             issue_achievement(GUI_ACHIEVEMENT_FOUND_BELL_OF_OPENING);
-            u.uachieve.bell = 1;
+            set_uachieve_bell(1);
             invocation_ritual_quest_update(TRUE);
         }
     }
     else if (obj->otyp == SPE_BOOK_OF_THE_DEAD)
     {
-        if (u.uhave.book && no_wizard_or_debug)
+        if (is_uhave_book() && no_wizard_or_debug)
             impossible("already have the book?");
-        u.uhave.book = 1;
-        if (flags.showscore && !u.uachieve.book)
+        set_uhave_book(1);
+        if (flags.showscore && !is_uachieve_book())
             context.botl = 1;
-        if (!u.uachieve.book)
+        if (!is_uachieve_book())
         {
             achievement_gained("Book of the Dead");
             livelog_printf(LL_ACHIEVE, "%s", "acquired the Book of the Dead");
             issue_achievement(GUI_ACHIEVEMENT_FOUND_BOOK_OF_THE_DEAD);
-            u.uachieve.book = 1;
+            set_uachieve_book(1);
             invocation_ritual_quest_update(TRUE);
         }
     } 
@@ -941,25 +942,25 @@ struct obj *obj;
     {
         if (is_quest_artifact(obj)) 
         {
-            if (u.uhave.questart && no_wizard_or_debug)
+            if (is_uhave_questart() && no_wizard_or_debug)
                 impossible("already have quest artifact?");
-            u.uhave.questart = 1;
+            set_uhave_questart(1);
             artitouch(obj);
         }
         else if (obj->otyp == SPE_BOOK_OF_MODRON)
         {
-            if (u.uhave.prime_codex && no_wizard_or_debug)
+            if (is_uhave_prime_codex() && no_wizard_or_debug)
                 impossible("already have Prime Codex?");
-            u.uhave.prime_codex = 1;
-            if (flags.showscore && !u.uachieve.prime_codex)
+            set_uhave_prime_codex(1);
+            if (flags.showscore && !is_uachieve_prime_codex())
                 context.botl = 1;
-            if (!u.uachieve.prime_codex)
+            if (!is_uachieve_prime_codex())
             {
                 achievement_gained("Prime Codex");
                 livelog_printf(LL_ACHIEVE, "%s", "acquired the Prime Codex");
                 issue_achievement(GUI_ACHIEVEMENT_FOUND_PRIME_CODEX);
             }
-            u.uachieve.prime_codex = 1;
+            set_uachieve_prime_codex(1);
         }
 
         boolean check_achievement = FALSE;
@@ -969,30 +970,30 @@ struct obj *obj;
             if (u.ualignbase[A_ORIGINAL] == A_CHAOTIC)
             {
                 if (obj->oartifact == ART_STORMBRINGER)
-                    u.uevent.role_achievement_1 = 1;
+                    set_uevent_role_achievement_1(1);
                 if (obj->oartifact == ART_MOURNBLADE)
-                    u.uevent.role_achievement_2 = 1;
+                    set_uevent_role_achievement_2(1);
             }
             else
             {
                 if (obj->oartifact == ART_VORPAL_BLADE)
-                    u.uevent.role_achievement_1 = 1;
+                    set_uevent_role_achievement_1(1);
                 if (obj->oartifact == ART_CLEAVER)
-                    u.uevent.role_achievement_2 = 1;
+                    set_uevent_role_achievement_2(1);
             }
         }
         else if (Role_if(PM_SAMURAI))
         {
             check_achievement = TRUE;
             if (obj->oartifact == ART_KUSANAGI)
-                u.uevent.role_achievement_1 = 1;
+                set_uevent_role_achievement_1(1);
             if (obj->oartifact == ART_KATANA_OF_MASAMUNE)
-                u.uevent.role_achievement_2 = 1;
+                set_uevent_role_achievement_2(1);
         }
 
-        if (check_achievement && u.uevent.role_achievement_1 && u.uevent.role_achievement_2 && !u.uachieve.role_achievement)
+        if (check_achievement && is_uevent_role_achievement_1() && is_uevent_role_achievement_2() && !is_uachieve_role_achievement())
         {
-            u.uachieve.role_achievement = 1;
+            set_uachieve_role_achievement(1);
             char* ra_desc = get_role_achievement_description(1);
             char abuf[BUFSZ];
             strcpy_capitalized_for_title(abuf, ra_desc);
@@ -1009,39 +1010,39 @@ struct obj *obj;
 
     if (is_mines_prize(obj))
     {
-        if (flags.showscore && !u.uachieve.mines_luckstone)
+        if (flags.showscore && !is_uachieve_mines_luckstone())
             context.botl = 1;
-        if (!u.uachieve.mines_luckstone)
+        if (!is_uachieve_mines_luckstone())
         {
             achievement_gained("Gladstone");
             livelog_printf(LL_ACHIEVE, "%s", "acquired the Gladstone from Mines' End");
             issue_achievement(GUI_ACHIEVEMENT_FOUND_GLADSTONE);
         }
-        u.uachieve.mines_luckstone = 1;
+        set_uachieve_mines_luckstone(1);
         obj->speflags &= ~(SPEFLAGS_MINES_PRIZE);
-        //obj->nomerge = 0;
+        //set_obj_nomerge(obj, 0);
     }
     else if (is_soko_prize(obj)) 
     {
-        if (flags.showscore && !u.uachieve.finish_sokoban)
+        if (flags.showscore && !is_uachieve_finish_sokoban())
             context.botl = 1;
-        if (!u.uachieve.finish_sokoban)
+        if (!is_uachieve_finish_sokoban())
         {
             achievement_gained("Sokoban Solved");
             livelog_printf(LL_ACHIEVE, "completed Sokoban, acquiring %s", an(xname(obj)));
             issue_achievement(GUI_ACHIEVEMENT_SOLVED_SOKOBAN);
         }
-        u.uachieve.finish_sokoban = 1;
+        set_uachieve_finish_sokoban(1);
         obj->speflags &= ~(SPEFLAGS_SOKO_PRIZE1 | SPEFLAGS_SOKO_PRIZE2);
-        //obj->nomerge = 0;
+        //set_obj_nomerge(obj, 0);
     }
     else if (obj->otyp == GRAIL_OF_HEALING && Role_if(PM_KNIGHT)) // Holy Grail
     {
-        if (!u.uachieve.role_achievement)
+        if (!is_uachieve_role_achievement())
         {
             if (flags.showscore)
                 context.botl = 1;
-            u.uachieve.role_achievement = 1;
+            set_uachieve_role_achievement(1);
             achievement_gained("Found the Holy Grail");
             livelog_printf(LL_ACHIEVE, "%s", "found the Holy Grail");
         }
@@ -1049,8 +1050,7 @@ struct obj *obj;
 }
 
 void
-play_hint_sound_with_delay(dodelay)
-boolean dodelay;
+play_hint_sound_with_delay(boolean dodelay)
 {
     if (iflags.using_gui_sounds)
     {
@@ -1061,50 +1061,49 @@ boolean dodelay;
 }
 
 void
-invocation_ritual_quest_update(dodelay)
-boolean dodelay;
+invocation_ritual_quest_update(boolean dodelay)
 {
-    if ((u.uevent.invocation_ritual_known || u.uevent.heard_of_invocation_ritual) && !u.uevent.invoked)
+    if ((is_uevent_invocation_ritual_known() || is_uevent_heard_of_invocation_ritual()) && !is_uevent_invoked())
     {
-        if (!u.uachieve.bell && !u.uachieve.book && !u.uachieve.menorah)
+        if (!is_uachieve_bell() && !is_uachieve_book() && !is_uachieve_menorah())
         {
             play_hint_sound_with_delay(dodelay);
             custompline_ex_prefix(ATR_NONE, CLR_MSG_HINT, "QUEST UPDATE", ATR_NONE, NO_COLOR, " - ", ATR_BOLD, CLR_MSG_HIGHLIGHT, 0, "Find the Candelabrum of Invocation, Silver Bell, and the Book of the Dead");
         }
-        else if (!u.uachieve.bell && !u.uachieve.book)
+        else if (!is_uachieve_bell() && !is_uachieve_book())
         {
             play_hint_sound_with_delay(dodelay);
             custompline_ex_prefix(ATR_NONE, CLR_MSG_HINT, "QUEST UPDATE", ATR_NONE, NO_COLOR, " - ", ATR_BOLD, CLR_MSG_HIGHLIGHT, 0, "Find the Silver Bell and the Book of the Dead");
         }
-        else if (!u.uachieve.bell && !u.uachieve.menorah)
+        else if (!is_uachieve_bell() && !is_uachieve_menorah())
         {
             play_hint_sound_with_delay(dodelay);
             custompline_ex_prefix(ATR_NONE, CLR_MSG_HINT, "QUEST UPDATE", ATR_NONE, NO_COLOR, " - ", ATR_BOLD, CLR_MSG_HIGHLIGHT, 0, "Find the Candelabrum of Invocation and the Silver Bell");
         }
-        else if (!u.uachieve.book && !u.uachieve.menorah)
+        else if (!is_uachieve_book() && !is_uachieve_menorah())
         {
             play_hint_sound_with_delay(dodelay);
             custompline_ex_prefix(ATR_NONE, CLR_MSG_HINT, "QUEST UPDATE", ATR_NONE, NO_COLOR, " - ", ATR_BOLD, CLR_MSG_HIGHLIGHT, 0, "Find the Candelabrum of Invocation and the Book of the Dead");
         }
-        else if (!u.uachieve.menorah)
+        else if (!is_uachieve_menorah())
         {
             play_hint_sound_with_delay(dodelay);
             custompline_ex_prefix(ATR_NONE, CLR_MSG_HINT, "QUEST UPDATE", ATR_NONE, NO_COLOR, " - ", ATR_BOLD, CLR_MSG_HIGHLIGHT, 0, "Find the Candelabrum of Invocation");
         }
-        else if (!u.uachieve.book)
+        else if (!is_uachieve_book())
         {
             play_hint_sound_with_delay(dodelay);
             custompline_ex_prefix(ATR_NONE, CLR_MSG_HINT, "QUEST UPDATE", ATR_NONE, NO_COLOR, " - ", ATR_BOLD, CLR_MSG_HIGHLIGHT, 0, "Find the Book of the Dead");
         }
-        else if (!u.uachieve.bell)
+        else if (!is_uachieve_bell())
         {
             play_hint_sound_with_delay(dodelay);
             custompline_ex_prefix(ATR_NONE, CLR_MSG_HINT, "QUEST UPDATE", ATR_NONE, NO_COLOR, " - ", ATR_BOLD, CLR_MSG_HIGHLIGHT, 0, "Find the Silver Bell");
         }
-        else if (u.uevent.invocation_ritual_known)
+        else if (is_uevent_invocation_ritual_known())
         {
             play_hint_sound_with_delay(dodelay);
-            if (!u.uevent.uvibrated)
+            if (!is_uevent_uvibrated())
                 custompline_ex_prefix(ATR_NONE, CLR_MSG_HINT, "QUEST UPDATE", ATR_NONE, NO_COLOR, " - ", ATR_BOLD, CLR_MSG_HIGHLIGHT, 0, "Locate the Vibrating Square at the bottom of Gehennom");
             else
                 custompline_ex_prefix(ATR_NONE, CLR_MSG_HINT, "QUEST UPDATE", ATR_NONE, NO_COLOR, " - ", ATR_BOLD, CLR_MSG_HIGHLIGHT, 0, "Perform the Invocation Ritual at the Vibrating Square");
@@ -1112,23 +1111,27 @@ boolean dodelay;
     }
 }
 
+/*
+ * Parameters:
+ *   otmp: object to be identified if any state change happens
+ */
 void
-update_all_character_properties(otmp, verbose)
-struct obj* otmp; /* object to be identified if any state change happens */
-boolean verbose;
+update_all_character_properties(struct obj *otmp, boolean verbose)
 {
     boolean state_change_detected = FALSE;
     boolean condition_change = FALSE;
+    boolean hallucination_changed = FALSE;
     
     boolean was_invisible = Invis;
     boolean was_wearing_blindfold = Blindfolded;
     boolean was_blocking_blindness = Blocks_Blindness;
-    boolean saw_invisible = See_invisible;
+    boolean saw_invisible = Can_see_invisible;
     boolean was_blocking_invisibility = Blocks_Invisibility;
     boolean was_telepathic = Telepat;
     boolean was_blind_telepathic = Blind_telepat;
     boolean had_xray_vision = XRay_vision;
     boolean had_astral_vision = Astral_vision;
+    boolean had_true_seeing = True_seeing;
     boolean had_magical_breathing = Magical_breathing;
     boolean had_warning = Warning;
     boolean had_warning_of_mon = Warning;
@@ -1164,7 +1167,7 @@ boolean verbose;
 
     /* Conditions */
     boolean was_flying = !!Flying;
-    boolean was_levitating = !!Levitation;
+    boolean was_levitating = !!Levitating;
     boolean had_hallucination = !!Hallucination;
     boolean was_blind = !!Blind;
     boolean was_deaf = !!Deaf;
@@ -1209,8 +1212,8 @@ boolean verbose;
         return;
 
     /* PROPERTY STATE TRANSITIONS */
-    /* Levitation and flying */
-    if ((was_flying || was_levitating) && !Flying && !Levitation)
+    /* Levitating and flying */
+    if ((was_flying || was_levitating) && !Flying && !Levitating)
     {
         state_change_detected = TRUE;
         if(was_levitating)
@@ -1218,11 +1221,11 @@ boolean verbose;
         else
             pline("You stop flying%s.", !Is_airlevel(&u.uz) ? " and land down" : "");
     }
-    else if (!(was_flying || was_levitating) && (Levitation || Flying))
+    else if (!(was_flying || was_levitating) && (Levitating || Flying))
     {
         float_vs_flight();
         state_change_detected = TRUE;
-        if (Levitation)
+        if (Levitating)
         {
             float_up();
             spoteffects(FALSE);
@@ -1291,35 +1294,22 @@ boolean verbose;
     }
 
     /* Hallucination */
-    if (Hallucination && !had_hallucination)
+    if (hallucination_drawn != Hallucination)
     {
         state_change_detected = TRUE;
-        pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Oh wow! Everything %s so cosmic!", (!Blind) ? "looks" : "feels");
-    }
-    else if (!Hallucination && had_hallucination)
-    {
-        state_change_detected = TRUE;
-        eatmupdate();
-        if (u.uswallow) {
-            swallowed(0); /* redraw swallow display */
-        }
-        else {
-            /* The see_* routines should be called *before* the pline. */
-            see_monsters();
-            see_objects();
-            see_traps();
-        }
-
-        update_inventory();
-        context.botl = context.botlx = TRUE;
-        pline_ex(ATR_NONE, CLR_MSG_POSITIVE, "Everything %s SO boring now.", (!Blind) ? "looks" : "feels");
+        hallucination_changed = TRUE;
+        redraw_hallucination_change();
+        if (Hallucination)
+            pline_ex(ATR_NONE, CLR_MSG_NEGATIVE, "Oh wow! Everything %s so cosmic!", (!Blind) ? "looks" : "feels");
+        else
+            pline_ex(ATR_NONE, CLR_MSG_POSITIVE, "Everything %s SO boring now.", (!Blind) ? "looks" : "feels");
     }
 
 
     /* Invisibility */
     if (!Blind)
     {
-        if (See_invisible && !saw_invisible)
+        if (Can_see_invisible && !saw_invisible)
         {
             /* can now see invisible monsters */
             set_mimic_blocking(); /* do special mimic handling */
@@ -1341,7 +1331,7 @@ boolean verbose;
             }
             check_seen_bosses();
         }
-        else if (!See_invisible && saw_invisible)
+        else if (!Can_see_invisible && saw_invisible)
         {
             set_mimic_blocking(); /* do special mimic handling */
             see_monsters();
@@ -1357,14 +1347,14 @@ boolean verbose;
         {
             state_change_detected = TRUE;
             newsym(u.ux, u.uy);
-            You_ex(ATR_NONE, CLR_MSG_ATTENTION, "can %s!", See_invisible ? "no longer see through yourself"
+            You_ex(ATR_NONE, CLR_MSG_ATTENTION, "can %s!", Can_see_invisible ? "no longer see through yourself"
                 : "see yourself");
         }
         else if (!Blocks_Invisibility && was_blocking_invisibility && Invis && !was_invisible)
         {
             state_change_detected = TRUE;
             newsym(u.ux, u.uy);
-            You_ex(ATR_NONE, CLR_MSG_ATTENTION, "can %s.", See_invisible ? "see through yourself"
+            You_ex(ATR_NONE, CLR_MSG_ATTENTION, "can %s.", Can_see_invisible ? "see through yourself"
                 : "no longer see yourself");
         }
         else if (Invis && !was_invisible)
@@ -1378,7 +1368,7 @@ boolean verbose;
             state_change_detected = TRUE;
             newsym(u.ux, u.uy);
             Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "body seems to unfade%s.",
-                See_invisible ? " completely" : "..");
+                Can_see_invisible ? " completely" : "..");
         }
     }
 
@@ -1426,6 +1416,14 @@ boolean verbose;
         see_monsters();
     }
 
+    /* True seeing */
+    if ((True_seeing && !had_true_seeing)
+        || (!True_seeing && had_true_seeing)
+        )
+    {
+        see_monsters();
+    }
+
     /* X-ray vision */
     if (!Astral_vision && ((XRay_vision && !had_xray_vision)
         || (!XRay_vision && had_xray_vision))
@@ -1448,7 +1446,7 @@ boolean verbose;
     }
 
     /* Magical breathing*/
-    if(!Magical_breathing || had_magical_breathing)
+    if (!program_state.in_lifesaving && !Magical_breathing && had_magical_breathing)
     {
         if (Underwater) 
         {
@@ -1656,8 +1654,8 @@ boolean verbose;
 
     /* Condition change check */
     if ((was_flying != !!Flying)
-        || (was_levitating != !!Levitation)
-        || (had_hallucination != !!Hallucination)
+        || (was_levitating != !!Levitating)
+        || hallucination_changed
         || (was_blind != !!Blind)
         || (was_deaf != !!Deaf)
         || (was_stunned != !!Stunned)
@@ -1708,8 +1706,7 @@ boolean verbose;
  * in-place.
  */
 void
-addinv_core2(obj)
-struct obj *obj;
+addinv_core2(struct obj *obj)
 {
     update_all_character_properties(obj, TRUE);
 }
@@ -1719,8 +1716,7 @@ struct obj *obj;
  * Adjust hero attributes as necessary.
  */
 struct obj *
-addinv(obj)
-struct obj *obj;
+addinv(struct obj *obj)
 {
     if (!obj)
         return obj;
@@ -1748,11 +1744,11 @@ struct obj *obj;
     }
     /* normally addtobill() clears no_charge when items in a shop are
        picked up, but won't do so if the shop has become untended */
-    obj->no_charge = 0; /* should not be set in hero's invent */
+    set_obj_no_charge(obj, 0); /* should not be set in hero's invent */
     if (Has_contents(obj))
         picked_container(obj); /* clear no_charge */
-    obj_was_thrown = obj->was_thrown;
-    obj->was_thrown = 0;       /* not meaningful for invent */
+    obj_was_thrown = is_obj_was_thrown(obj);
+    set_obj_was_thrown(obj, 0);       /* not meaningful for invent */
     obj->speflags &= ~(SPEFLAGS_GRABBED_FROM_YOU | SPEFLAGS_CAUGHT_IN_LEAVES | SPEFLAGS_PREVIOUSLY_WIELDED | SPEFLAGS_NO_PREVIOUS_WEAPON); /* You got it back / Not in leaves / Not previously held if was not in inventory */
     obj_clear_found(obj); /* Not relevant in inventory */
     obj->speflags |= SPEFLAGS_HAS_BEEN_PICKED_UP_BY_HERO; /* Has been owned by the hero */
@@ -1873,12 +1869,11 @@ struct obj *obj;
  * and after hero's intrinsics have been updated.
  */
 void
-carry_obj_effects(obj)
-struct obj *obj;
+carry_obj_effects(struct obj *obj)
 {
     /* Cursed figurines can spontaneously transform when carried. */
     if (obj->otyp == FIGURINE) {
-        if (obj->cursed && obj->corpsenm != NON_PM
+        if (is_obj_cursed(obj) && obj->corpsenm != NON_PM
             && !dead_species(obj->corpsenm, TRUE)) {
             attach_fig_transform_timeout(obj);
         }
@@ -1893,19 +1888,16 @@ struct obj *obj;
  * touch_artifact will print its own messages if they are warranted.
  */
 struct obj *
-hold_another_object(obj, drop_fmt, drop_arg, hold_msg, doprinv)
-struct obj *obj;
-const char *drop_fmt, *drop_arg, *hold_msg;
-boolean doprinv;
+hold_another_object(struct obj *obj, const char *drop_fmt, const char *drop_arg, const char *hold_msg, boolean doprinv)
 {
     char buf[BUFSZ];
 
     if (!Blind)
-        obj->dknown = 1; /* maximize mergibility */
+        set_obj_dknown(obj, 1); /* maximize mergibility */
     if (obj->oartifact) {
         /* place_object may change these */
         //boolean crysknife = (obj->otyp == CRYSKNIFE);
-        //int oerode = obj->oerodeproof;
+        //int oerode = is_obj_oerodeproof(obj);
         boolean wasUpolyd = Upolyd;
 
         /* in case touching this object turns out to be fatal */
@@ -1936,12 +1928,12 @@ boolean doprinv;
         if (crysknife) {
             obj->otyp = CRYSKNIFE;
             obj->material = objects[obj->otyp].oc_material;
-            obj->oerodeproof = oerode;
+            set_obj_oerodeproof(obj, oerode);
         }
 #endif
     }
     if (Fumbling) {
-        obj->nomerge = 1;
+        set_obj_nomerge(obj, 1);
         obj = addinv(obj); /* dropping expects obj to be in invent */
         goto drop_it;
     } else {
@@ -1958,7 +1950,7 @@ boolean doprinv;
             drop_arg = strcpy(buf, drop_arg);
 
         obj = addinv(obj);
-        if (inv_cnt(FALSE) > 52 || ((obj->otyp != LOADSTONE || !obj->cursed)
+        if (inv_cnt(FALSE) > 52 || ((obj->otyp != LOADSTONE || !is_obj_cursed(obj))
                                     && near_capacity() > prev_encumbr)) {
             /* undo any merge which took place */
             if (obj->quan > oquan)
@@ -1979,7 +1971,7 @@ boolean doprinv;
  drop_it:
     if (drop_fmt)
         pline(drop_fmt, drop_arg);
-    obj->nomerge = 0;
+    set_obj_nomerge(obj, 0);
     if (can_reach_floor(TRUE)) {
         (void)dropxf(obj);
     } else {
@@ -1992,8 +1984,7 @@ boolean doprinv;
 
 /* useup() all of an item regardless of its quantity */
 void
-useupall(obj)
-struct obj *obj;
+useupall(struct obj *obj)
 {
     if (!setnotworn(obj))
     {
@@ -2004,13 +1995,12 @@ struct obj *obj;
 }
 
 void
-useup(obj)
-register struct obj *obj;
+useup(struct obj *obj)
 {
     /* Note:  This works correctly for containers because they (containers)
        don't merge. */
     if (obj->quan > 1L) {
-        obj->in_use = FALSE; /* no longer in use */
+        set_obj_in_use(obj, FALSE); /* no longer in use */
         obj->quan--;
         obj->owt = weight(obj);
         update_inventory();
@@ -2020,16 +2010,18 @@ register struct obj *obj;
     }
 }
 
+/*
+ * Parameters:
+ *   maybe_unpaid: false if caller handles shop billing
+ */
 /* use one charge from an item and possibly incur shop debt for it */
 void
-consume_obj_charge(obj, maybe_unpaid)
-struct obj *obj;
-boolean maybe_unpaid; /* false if caller handles shop billing */
+consume_obj_charge(struct obj *obj, boolean maybe_unpaid)
 {
     if (maybe_unpaid)
         check_unpaid(obj);
     obj->charges -= 1;
-    if (obj->known)
+    if (is_obj_known(obj))
         update_inventory();
 }
 
@@ -2041,8 +2033,7 @@ boolean maybe_unpaid; /* false if caller handles shop billing */
  * Should think of a better name...
  */
 void
-freeinv_core(obj)
-struct obj *obj;
+freeinv_core(struct obj *obj)
 {
     if (obj->oclass == COIN_CLASS) 
     {
@@ -2051,41 +2042,41 @@ struct obj *obj;
     } 
     else if (obj->otyp == AMULET_OF_YENDOR) 
     {
-        if (!u.uhave.amulet && no_wizard_or_debug)
+        if (!is_uhave_amulet() && no_wizard_or_debug)
             impossible("don't have amulet?");
-        u.uhave.amulet = 0;
+        set_uhave_amulet(0);
     }
     else if (obj->otyp == CANDELABRUM_OF_INVOCATION) 
     {
-        if (!u.uhave.menorah && no_wizard_or_debug)
+        if (!is_uhave_menorah() && no_wizard_or_debug)
             impossible("don't have candelabrum?");
-        u.uhave.menorah = 0;
+        set_uhave_menorah(0);
     }
     else if (obj->otyp == BELL_OF_OPENING)
     {
-        if (!u.uhave.bell && no_wizard_or_debug)
+        if (!is_uhave_bell() && no_wizard_or_debug)
             impossible("don't have silver bell?");
-        u.uhave.bell = 0;
+        set_uhave_bell(0);
     } 
     else if (obj->otyp == SPE_BOOK_OF_THE_DEAD)
     {
-        if (!u.uhave.book && no_wizard_or_debug)
+        if (!is_uhave_book() && no_wizard_or_debug)
             impossible("don't have the book?");
-        u.uhave.book = 0;
+        set_uhave_book(0);
     } 
     else if (obj->oartifact) 
     {
         if (is_quest_artifact(obj)) 
         {
-            if (!u.uhave.questart && no_wizard_or_debug)
+            if (!is_uhave_questart() && no_wizard_or_debug)
                 impossible("don't have quest artifact?");
-            u.uhave.questart = 0;
+            set_uhave_questart(0);
         }
         else if (obj->otyp == SPE_BOOK_OF_MODRON)
         {
-            if (!u.uhave.prime_codex && no_wizard_or_debug)
+            if (!is_uhave_prime_codex() && no_wizard_or_debug)
                 impossible("don't have Prime Codex?");
-            u.uhave.prime_codex = 0;
+            set_uhave_prime_codex(0);
         }
     }
 
@@ -2108,8 +2099,7 @@ struct obj *obj;
 
 /* remove an object from the hero's inventory */
 void
-freeinv(obj)
-register struct obj *obj;
+freeinv(struct obj *obj)
 {
     if (obj->o_id == context.last_picked_obj_oid)
     {
@@ -2123,8 +2113,7 @@ register struct obj *obj;
 }
 
 void
-delallobj(x, y)
-int x, y;
+delallobj(int x, int y)
 {
     struct obj *otmp, *otmp2;
     debugprint("delallobj");
@@ -2142,16 +2131,13 @@ int x, y;
 
 /* destroy object in fobj chain (if unpaid, it remains on the bill) */
 void
-delobj(obj)
-register struct obj* obj;
+delobj(struct obj *obj)
 {
     delobj_with_flags(obj, 0UL);
 }
 
 void
-delobj_with_flags(obj, newsym_flags)
-register struct obj *obj;
-uint64_t newsym_flags;
+delobj_with_flags(struct obj *obj, uint64_t newsym_flags)
 {
     boolean update_map;
 
@@ -2171,17 +2157,18 @@ uint64_t newsym_flags;
     debugprint("delobj_with_flags: %d, %u", obj->otyp, obj->o_id);
     obj_extract_self(obj);
     if (update_map)
+    {
+        maybe_unhide_at(obj->ox, obj->oy);
         newsym_with_flags(obj->ox, obj->oy, newsym_flags);
+    }
     obfree(obj, (struct obj *) 0); /* frees contents also */
 }
 
 /* try to find a particular type of object at designated map location */
 struct obj *
-sobj_at(otyp, x, y)
-int otyp;
-int x, y;
+sobj_at(int otyp, int x, int y)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     for (otmp = level.objects[x][y]; otmp; otmp = otmp->nexthere)
         if (otmp->otyp == otyp)
@@ -2192,14 +2179,12 @@ int x, y;
 
 /* try to find a particular type of noncursed object at designated map location */
 struct obj*
-noncursed_sobj_at(otyp, x, y)
-int otyp;
-int x, y;
+noncursed_sobj_at(int otyp, int x, int y)
 {
-    register struct obj* otmp;
+    struct obj* otmp;
 
     for (otmp = level.objects[x][y]; otmp; otmp = otmp->nexthere)
-        if (otmp->otyp == otyp && !otmp->cursed)
+        if (otmp->otyp == otyp && !is_obj_cursed(otmp))
             return otmp;
 
     return otmp;
@@ -2207,14 +2192,12 @@ int x, y;
 
 /* try to find a particular type of object at designated map location */
 struct obj*
-any_obj_at(otyp, x, y)
-int otyp;
-int x, y;
+any_obj_at(int otyp, int x, int y)
 {
     if (!isok(x, y))
         return (struct obj*)0;
 
-    register struct obj* otmp;
+    struct obj* otmp;
 
     /* Memory objects first */
     for (otmp = level.locations[x][y].hero_memory_layers.memory_objchn; otmp; otmp = otmp->nexthere)
@@ -2261,9 +2244,7 @@ int x, y;
 
 /* Note: uses nobj, not nexthere */
 struct obj*
-otyp_in_objchn(otyp, objchn)
-int otyp;
-struct obj* objchn;
+otyp_in_objchn(int otyp, struct obj *objchn)
 {
     struct obj* otmp;
     for (otmp = objchn; otmp; otmp = otmp->nobj)
@@ -2283,12 +2264,9 @@ struct obj* objchn;
 
 /* sobj_at(&c) traversal -- find next object of specified type */
 struct obj *
-nxtobj(obj, type, by_nexthere)
-struct obj *obj;
-int type;
-boolean by_nexthere;
+nxtobj(struct obj *obj, int type, boolean by_nexthere)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     otmp = obj; /* start with the object after this one */
     do {
@@ -2301,10 +2279,9 @@ boolean by_nexthere;
 }
 
 struct obj *
-carrying(type)
-register int type;
+carrying(int type)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     for (otmp = invent; otmp; otmp = otmp->nobj)
         if (otmp->otyp == type)
@@ -2313,10 +2290,9 @@ register int type;
 }
 
 struct obj *
-carrying_class(oclass)
-char oclass;
+carrying_class(char oclass)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     for (otmp = invent; otmp; otmp = otmp->nobj)
         if (otmp->oclass == oclass)
@@ -2326,9 +2302,9 @@ char oclass;
 
 
 struct obj*
-carrying_leashed_leash()
+carrying_leashed_leash(void)
 {
-    register struct obj* otmp;
+    struct obj* otmp;
 
     for (otmp = invent; otmp; otmp = otmp->nobj)
         if (otmp->otyp == LEASH && otmp->leashmon != 0)
@@ -2338,13 +2314,12 @@ carrying_leashed_leash()
 
 
 struct obj *
-carrying_fitting_unlocking_tool_for_box(box)
-struct obj* box;
+carrying_fitting_unlocking_tool_for_box(struct obj *box)
 {
     if (!box)
         return (struct obj*)0;
 
-    register struct obj *otmp;
+    struct obj *otmp;
 
     /* is_unlocking_tool in order of preference */
 
@@ -2367,13 +2342,12 @@ struct obj* box;
 }
 
 struct obj*
-carrying_fitting_unlocking_tool_for_door(door)
-struct rm* door;
+carrying_fitting_unlocking_tool_for_door(struct rm *door)
 {
     if (!door)
         return (struct obj*)0;
 
-    register struct obj* otmp;
+    struct obj* otmp;
 
     /* is_unlocking_tool in order of preference */
 
@@ -2423,8 +2397,7 @@ static const char *const currencies[] = {
 };
 
 const char *
-currency(amount)
-int64_t amount;
+currency(int64_t amount)
 {
     const char *res;
 
@@ -2435,9 +2408,9 @@ int64_t amount;
 }
 
 boolean
-have_lizard()
+have_lizard(void)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     for (otmp = invent; otmp; otmp = otmp->nobj)
         if (otmp->otyp == CORPSE && otmp->corpsenm == PM_LIZARD)
@@ -2447,9 +2420,9 @@ have_lizard()
 
 /* 3.6 tribute */
 struct obj *
-u_have_novel()
+u_have_novel(void)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     for (otmp = invent; otmp; otmp = otmp->nobj)
         if (otmp->otyp == SPE_NOVEL)
@@ -2458,13 +2431,12 @@ u_have_novel()
 }
 
 struct obj *
-o_on(id, objchn)
-unsigned int id;
-register struct obj *objchn;
+o_on(unsigned int id, struct obj *objchn)
 {
     struct obj *temp;
 
-    while (objchn) {
+    while (objchn) 
+    {
         if (objchn->o_id == id)
             return objchn;
         if (Has_contents(objchn) && (temp = o_on(id, objchn->cobj)))
@@ -2475,11 +2447,38 @@ register struct obj *objchn;
 }
 
 struct obj*
-o_on_open_inventory(id)
-unsigned int id;
+o_on_ex(unsigned int id, struct obj* objchn, boolean* is_contained_ptr)
+{
+    struct obj* temp;
+
+    while (objchn) 
+    {
+        if (objchn->o_id == id)
+        {
+            if (is_contained_ptr)
+                *is_contained_ptr = FALSE;
+            return objchn;
+        }
+        if (Has_contents(objchn) && (temp = o_on_ex(id, objchn->cobj, (boolean*)0)))
+        {
+            if (is_contained_ptr)
+                *is_contained_ptr = TRUE;
+            return temp;
+        }
+        objchn = objchn->nobj;
+    }
+    if (is_contained_ptr)
+        *is_contained_ptr = FALSE;
+    return (struct obj*)0;
+}
+
+
+struct obj*
+o_on_open_inventory(unsigned int id)
 {
     struct obj* objchn = invent;
-    while (objchn) {
+    while (objchn) 
+    {
         if (objchn->o_id == id)
             return objchn;
         /* Does not check contents, since the item needs to be in open inventory */
@@ -2489,13 +2488,12 @@ unsigned int id;
 }
 
 struct obj*
-o_on_memory(id, objchn)
-unsigned int id;
-register struct obj* objchn;
+o_on_memory(unsigned int id, struct obj *objchn)
 {
     struct obj* temp;
 
-    while (objchn) {
+    while (objchn) 
+    {
         if (objchn->o_id_memory == id)
             return objchn;
         if (Has_contents(objchn) && (temp = o_on_memory(id, objchn->cobj)))
@@ -2506,13 +2504,12 @@ register struct obj* objchn;
 }
 
 struct obj*
-m_on_memory(mid, objchn)
-unsigned int mid;
-register struct obj* objchn;
+m_on_memory(unsigned int mid, struct obj *objchn)
 {
     struct obj* temp;
 
-    while (objchn) {
+    while (objchn) 
+    {
         if (objchn->m_id_memory == mid)
             return objchn;
         if (Has_contents(objchn) && (temp = m_on_memory(mid, objchn->cobj)))
@@ -2523,12 +2520,12 @@ register struct obj* objchn;
 }
 
 void
-reduce_item_cooldown(objchn)
-register struct obj *objchn;
+reduce_item_cooldown(struct obj *objchn)
 {
     boolean reached_zero = FALSE;
 
-    while (objchn) {
+    while (objchn) 
+    {
         //Reduce cooldown timer
         if (objchn->cooldownleft > 0)
         {
@@ -2563,11 +2560,9 @@ register struct obj *objchn;
 }
 
 boolean
-obj_here(obj, x, y)
-register struct obj *obj;
-int x, y;
+obj_here(struct obj *obj, int x, int y)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
 
     for (otmp = level.objects[x][y]; otmp; otmp = otmp->nexthere)
         if (obj == otmp)
@@ -2576,12 +2571,12 @@ int x, y;
 }
 
 struct obj *
-g_at(x, y)
-register int x, y;
+g_at(int x, int y)
 {
-    register struct obj *obj = level.objects[x][y];
+    struct obj *obj = level.objects[x][y];
 
-    while (obj) {
+    while (obj) 
+    {
         if (obj->oclass == COIN_CLASS)
             return obj;
         obj = obj->nexthere;
@@ -2590,12 +2585,11 @@ register int x, y;
 }
 
 /* compact a string of inventory letters by dashing runs of letters */
-STATIC_OVL void
-compactify(buf)
-register char *buf;
+static void
+compactify(char *buf)
 {
-    register int i1 = 1, i2 = 1;
-    register char ilet, ilet1, ilet2;
+    int i1 = 1, i2 = 1;
+    char ilet, ilet1, ilet2;
 
     ilet2 = buf[0];
     ilet1 = buf[1];
@@ -2629,33 +2623,29 @@ register char *buf;
 
 /* some objects shouldn't be split when count given to getobj or askchain */
 boolean
-splittable(obj)
-struct obj *obj;
+splittable(struct obj *obj)
 {
-    return !(((objects[obj->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && obj->cursed)
+    return !(((objects[obj->otyp].oc_flags & O1_CANNOT_BE_DROPPED_IF_CURSED) && is_obj_cursed(obj))
              || (obj == uwep && welded(uwep, &youmonst)));
 }
 
 /* match the prompt for either 'T' or 'R' command */
-STATIC_OVL boolean
-taking_off(action)
-const char *action;
+static boolean
+taking_off(const char *action)
 {
     return !strcmp(action, "take off") || !strcmp(action, "remove");
 }
 
 /* match the prompt for either 'W' or 'P' command */
-STATIC_OVL boolean
-putting_on(action)
-const char *action;
+static boolean
+putting_on(const char *action)
 {
     return !strcmp(action, "wear") || !strcmp(action, "put on");
 }
 
 
-STATIC_OVL boolean
-trading_items(action)
-const char* action;
+static boolean
+trading_items(const char *action)
 {
     return !strcmp(action, "buy") || !strcmp(action, "trade");
 }
@@ -2665,31 +2655,25 @@ const char* action;
  * getobj returns:
  *      struct obj *xxx:        object to do something with.
  *      (struct obj *) 0        error return: no object.
- *      &zeroobj                explicitly no object (as in w-).
+ *      &naughtobj              explicitly no object (as in w-). (zeroobj is a const so you cannot return it.)
 !!!! test if gold can be used in unusual ways (eaten etc.)
 !!!! may be able to remove "usegold"
  */
 struct obj*
-getobj(let, word, show_weights, headertext)
-register const char* let, * word;
-int show_weights;
-const char* headertext;
+getobj(const char *let, const char *word, int show_weights, const char *headertext)
 {
     return getobj_ex(let, word, show_weights, TRUE, headertext, (boolean (*)(struct obj*))0, (int64_t)0, 0U);
 }
 
+/*
+ * Parameters:
+ *   getobjflags: 1 = cost is specified; 2 = header text is about cost
+ */
 struct obj *
-getobj_ex(let, word, show_weights, show_quick, headertext, validitemfunc, cost, getobjflags)
-register const char *let, *word;
-int show_weights;
-boolean show_quick;
-const char* headertext;
-boolean (*validitemfunc)(struct obj*);
-int64_t cost;
-unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cost */
+getobj_ex(const char *let, const char *word, int show_weights, boolean show_quick, const char *headertext, boolean (*validitemfunc)(struct obj*), int64_t cost, unsigned int getobjflags)
 {
-    register struct obj *otmp;
-    register char ilet = 0;
+    struct obj *otmp;
+    char ilet = 0;
     char buf[BUFSZ], qbuf[QBUFSZ]; // , leftbuf[BUFSZ], rightbuf[BUFSZ];
     char lets[BUFSZ], altlets[BUFSZ]; //, * ap;
     int foo = 0;
@@ -2801,7 +2785,7 @@ unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cos
     /* force invent to be in invlet order before collecting candidate
        inventory letters */
     sortedinvent = sortloot(&invent, SORTLOOT_INVLET, FALSE,
-                            (boolean FDECL((*), (OBJ_P))) 0);
+                            (boolean (*)(struct obj *)) 0);
 
     for (srtinv = sortedinvent; (otmp = srtinv->obj) != 0; ++srtinv) {
         if (&bp[foo] == &buf[sizeof buf - 1]
@@ -2814,7 +2798,7 @@ unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cos
         if (!*let || index(let, otmp->oclass)
             || (usegold && otmp->invlet == GOLD_SYM)
             || (useboulder && otmp->otyp == BOULDER)) {
-            register int otyp = otmp->otyp;
+            int otyp = otmp->otyp;
 
             bp[foo++] = otmp->invlet;
 /* clang-format off */
@@ -2826,7 +2810,7 @@ unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cos
              || (putting_on(word) /* exclude if already worn */
                  && (otmp->owornmask & (W_ARMOR | W_ACCESSORY)))
              || (trading_items(word) /* exclude if already worn and unpaid items */
-                 && ((otmp->owornmask & (W_ARMOR | W_ACCESSORY)) || otmp->unpaid))
+                 && ((otmp->owornmask & (W_ARMOR | W_ACCESSORY)) || is_obj_unpaid(otmp)))
 #if 0 /* 3.4.1 -- include currently wielded weapon among 'wield' choices */
              || (!strcmp(word, "wield")
                  && (otmp->owornmask & W_WEP))
@@ -2870,34 +2854,34 @@ unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cos
                      || (otmp->oclass == POTION_CLASS
                          /* only applicable potion is oil, and it will only
                             be offered as a choice when already discovered */
-                         && (otyp != POT_OIL || !otmp->dknown
+                         && (otyp != POT_OIL || !is_obj_dknown(otmp)
                              || !objects[POT_OIL].oc_name_known))
                      || (otmp->oclass == FOOD_CLASS
                          && otyp != CREAM_PIE && otyp != EUCALYPTUS_LEAF)
                      || (otmp->oclass == MISCELLANEOUS_CLASS
                          && !is_obj_appliable(otmp))
-                     || (otmp->oclass == GEM_CLASS && !is_graystone(otmp))))
+                     || (otmp->oclass == GEM_CLASS && (!objects[otmp->otyp].oc_name_known || !is_obj_appliable(otmp)))))
              || (!strcmp(word, "invoke")
                  && !otmp->oartifact
                  && !is_otyp_unique(otyp)
                  && !is_otyp_invokable(otyp)
-                 && (otyp != FAKE_AMULET_OF_YENDOR || otmp->known)
+                 && (otyp != FAKE_AMULET_OF_YENDOR || is_obj_known(otmp))
                  /* note: presenting the possibility of invoking non-artifact
                     mirrors and/or lamps is simply a cruel deception... */
                  && (otyp != OIL_LAMP /* don't list known oil lamp */
-                     || (otmp->dknown && objects[OIL_LAMP].oc_name_known)))
+                     || (is_obj_dknown(otmp) && objects[OIL_LAMP].oc_name_known)))
                 || (!strcmp(word, "untrap with")
                  && ((otmp->oclass == TOOL_CLASS && otyp != CAN_OF_GREASE)
                      || (otmp->oclass == POTION_CLASS
                          /* only applicable potion is oil, and it will only
                             be offered as a choice when already discovered */
-                         && (otyp != POT_OIL || !otmp->dknown
+                         && (otyp != POT_OIL || !is_obj_dknown(otmp)
                              || !objects[POT_OIL].oc_name_known))))
              || (!strcmp(word, "tip") && !Is_container(otmp)
                  /* include horn of plenty if sufficiently discovered */
-                 && (otmp->otyp != HORN_OF_PLENTY || !otmp->dknown
+                 && (otmp->otyp != HORN_OF_PLENTY || !is_obj_dknown(otmp)
                      || !objects[HORN_OF_PLENTY].oc_name_known))
-              || (!strcmp(word, "detect blessedness for") && otmp->bknown)
+              || (!strcmp(word, "detect blessedness for") && is_obj_bknown(otmp))
               || (!strcmp(word, "refill") && !is_refillable_with_oil(otmp))
               || (!strcmp(word, "enchant") && otmp->oclass == TOOL_CLASS && !is_obj_enchantable(otmp))
               || (!strcmp(word, "protect") && otmp->oclass == TOOL_CLASS && !is_obj_enchantable(otmp))
@@ -2923,7 +2907,7 @@ unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cos
                  && ((*let == ARMOR_CLASS) ^ (otmp->oclass == ARMOR_CLASS)))
              /* or unsuitable items rubbed on known touchstone */
              || (!strncmp(word, "rub on the stone", 16)
-                 && *let == GEM_CLASS && otmp->dknown
+                 && *let == GEM_CLASS && is_obj_dknown(otmp)
                  && objects[otyp].oc_name_known)
              /* suppress corpses on astral, amulets elsewhere */
              || (!strcmp(word, "sacrifice")
@@ -2938,7 +2922,7 @@ unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cos
                                       (boolean) (otmp->oclass == RING_CLASS), TRUE))
              || (!strcmp(word, "write on")
                  && (!(otyp == SCR_BLANK_PAPER || otyp == SPE_BLANK_PAPER)
-                     || !otmp->dknown || !objects[otyp].oc_name_known))
+                     || !is_obj_dknown(otmp) || !objects[otyp].oc_name_known))
              ) {
                 /* acceptable but not listed as likely candidate */
                 foo--;
@@ -3078,7 +3062,7 @@ unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cos
                 You("mime %s something%s%s.", ing_suffix(bp), suf ? " " : "",
                     suf ? suf : "");
             }
-            return (allownone ? (struct obj *) &zeroobj : (struct obj *) 0);
+            return (allownone ? &naughtobj : (struct obj *) 0);
         }
  redo_menu:
         /* since gold is now kept in inventory, we need to do processing for
@@ -3114,7 +3098,7 @@ unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cos
             if (!ilet || ilet == SWAP_LET)
                 continue;
             if (ilet == HANDS_SYM)
-                return (struct obj *) &zeroobj; /* cast away 'const' */
+                return &naughtobj; /* naughtobj instead of zeroobj, so no need to cast away 'const', which would be very dangerous, if one subsequently accidently writes to it */
             if (ilet == '\033') {
                 if (flags.verbose)
                     pline1(Never_mind);
@@ -3192,6 +3176,7 @@ unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cos
     if (!allowall && let && otmp && !index(let, otmp->oclass)
         && !(usegold && otmp->oclass == COIN_CLASS)
         && !(!strcmp(word, "read") && (objects[otmp->otyp].oc_flags3 & O3_READABLE))
+        && !(!strcmp(word, "use or apply") && (otmp->oclass == GEM_CLASS || (objects[otmp->otyp].oc_flags3 & O3_APPLIABLE)))
         ) {
         silly_thing(word, otmp);
         return (struct obj *) 0;
@@ -3203,7 +3188,7 @@ unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cos
             /* don't split a stack of cursed loadstones */
             if (splittable(otmp))
                 otmp = splitobj(otmp, cnt);
-            else if (otmp->otyp == LOADSTONE && otmp->cursed)
+            else if (otmp->otyp == LOADSTONE && is_obj_cursed(otmp))
                 /* kludge for canletgo()'s can't-drop-this message */
                 otmp->corpsenm = (int) cnt;
         }
@@ -3212,18 +3197,9 @@ unsigned int getobjflags; /* 1 = cost is specified; 2 = header text is about cos
 }
 
 void
-construct_getobj_letters(let, word, validitemfunc, lets, altlets, buf, lets_size, altlets_size, buf_size, foo_ptr, foox_ptr, bp_ptr, allowcnt_ptr, usegold_ptr, allowall_ptr, allownone_ptr, useboulder_ptr, otmp_only)
-register const char *let, *word;
-boolean (*validitemfunc)(struct obj*);
-char* lets, *altlets, *buf;
-size_t lets_size UNUSED, altlets_size, buf_size;
-int* foo_ptr;
-xchar *foox_ptr, *allowcnt_ptr;
-char** bp_ptr;
-boolean *usegold_ptr, *allowall_ptr, *allownone_ptr, *useboulder_ptr;
-struct obj* otmp_only;
+construct_getobj_letters(const char *let, const char *word, boolean (*validitemfunc)(struct obj*), char *lets, char *altlets, char *buf, size_t lets_size UNUSED, size_t altlets_size, size_t buf_size, int *foo_ptr, xchar *foox_ptr, char **bp_ptr, xchar *allowcnt_ptr, boolean *usegold_ptr, boolean *allowall_ptr, boolean *allownone_ptr, boolean *useboulder_ptr, struct obj *otmp_only)
 {
-    register struct obj* otmp;
+    struct obj* otmp;
     char leftbuf[BUFSZ], rightbuf[BUFSZ];
     char *ap;
     boolean is_dip_into = FALSE;
@@ -3310,7 +3286,7 @@ struct obj* otmp_only;
     /* force invent to be in invlet order before collecting candidate
        inventory letters */
     sortedinvent = sortloot(&invent, SORTLOOT_INVLET, FALSE,
-        (boolean FDECL((*), (OBJ_P))) 0);
+        (boolean (*)(struct obj *)) 0);
 
     for (srtinv = sortedinvent; (otmp = srtinv->obj) != 0; ++srtinv) 
     {
@@ -3329,7 +3305,7 @@ struct obj* otmp_only;
             || (usegold && otmp->invlet == GOLD_SYM)
             || (useboulder && otmp->otyp == BOULDER))
         {
-            register int otyp = otmp->otyp;
+            int otyp = otmp->otyp;
 
             bp[foo++] = otmp->invlet;
             /* clang-format off */
@@ -3357,7 +3333,7 @@ struct obj* otmp_only;
                 || (!strcmp(word, "unset as quick pick-axe") /* exclude if not a quick pick-axe */
                     && otmp->o_id != context.quick_pickaxe_obj_oid)
                 || (!strcmp(word, "set as quick bag") /* exclude if already a quick bag */
-                    && (otmp->o_id == context.quick_bag_obj_oid || !Is_container(otmp) || (Is_box(otmp) && (!otmp->lknown || otmp->olocked)) || (!objects[otmp->otyp].oc_name_known && !otmp->cknown) || (objects[otmp->otyp].oc_name_known && !Is_proper_container(otmp)) || Is_specialized_container(otmp) || Is_container_with_closed_lid(otmp)))
+                    && (otmp->o_id == context.quick_bag_obj_oid || !Is_container(otmp) || (Is_box(otmp) && (!is_obj_lknown(otmp) || is_obj_olocked(otmp))) || (!objects[otmp->otyp].oc_name_known && !is_obj_cknown(otmp)) || (objects[otmp->otyp].oc_name_known && !Is_proper_container(otmp)) || Is_specialized_container(otmp) || Is_container_with_closed_lid(otmp)))
                 || (!strcmp(word, "unset as quick bag") /* exclude if not a quick bag */
                     && otmp->o_id != context.quick_bag_obj_oid)
                 || (!strcmp(word, "set as quick wand") /* exclude if already a quick wand */
@@ -3367,7 +3343,7 @@ struct obj* otmp_only;
                 || (putting_on(word) /* exclude if already worn */
                     && (otmp->owornmask & (W_ARMOR | W_ACCESSORY | W_MISCITEMS)))
                 || (trading_items(word) /* exclude if already worn and unpaid items */
-                    && ((otmp->owornmask & (W_ARMOR | W_ACCESSORY | W_MISCITEMS)) || otmp->unpaid))
+                    && ((otmp->owornmask & (W_ARMOR | W_ACCESSORY | W_MISCITEMS)) || is_obj_unpaid(otmp)))
 #if 0 /* 3.4.1 -- include currently wielded weapon among 'wield' choices */
                 || (!strcmp(word, "wield")
                     && (otmp->owornmask & W_WEP))
@@ -3413,36 +3389,36 @@ struct obj* otmp_only;
                         || (otmp->oclass == POTION_CLASS
                             /* only applicable potion is oil, and it will only
                                be offered as a choice when already discovered */
-                            && (otyp != POT_OIL || !otmp->dknown
+                            && (otyp != POT_OIL || !is_obj_dknown(otmp)
                                 || !objects[POT_OIL].oc_name_known))
                         || (otmp->oclass == FOOD_CLASS
                             && otyp != CREAM_PIE && otyp != EUCALYPTUS_LEAF)
                         || (otmp->oclass == MISCELLANEOUS_CLASS
                             && !is_obj_appliable(otmp))
-                        || (otmp->oclass == GEM_CLASS && !is_graystone(otmp))))
-                || (!strcmp(word, "take items out of") && (!Is_container(otmp) || (objects[otmp->otyp].oc_name_known && !Is_proper_container(otmp)) || (otmp->otyp == BAG_OF_TRICKS && otmp->cknown && otmp->charges == 0) || (Is_proper_container(otmp) && otmp->cknown && !Has_contained_contents(otmp))))
+                        || (otmp->oclass == GEM_CLASS && (!objects[otmp->otyp].oc_name_known || !is_obj_appliable(otmp)))))
+                || (!strcmp(word, "take items out of") && (!Is_container(otmp) || (objects[otmp->otyp].oc_name_known && !Is_proper_container(otmp)) || (otmp->otyp == BAG_OF_TRICKS && is_obj_cknown(otmp) && otmp->charges == 0) || (Is_proper_container(otmp) && is_obj_cknown(otmp) && !Has_contained_contents(otmp))))
                 || (!strcmp(word, "put items in") && (!Is_container(otmp) || (objects[otmp->otyp].oc_name_known && !Is_proper_container(otmp))))
                 || (!strcmp(word, "invoke")
                     && !otmp->oartifact
                     && !is_otyp_unique(otyp)
                     && !is_otyp_invokable(otyp)
-                    && (otyp != FAKE_AMULET_OF_YENDOR || otmp->known)
+                    && (otyp != FAKE_AMULET_OF_YENDOR || is_obj_known(otmp))
                     /* note: presenting the possibility of invoking non-artifact
                        mirrors and/or lamps is simply a cruel deception... */
                     && (otyp != OIL_LAMP /* don't list known oil lamp */
-                        || (otmp->dknown && objects[OIL_LAMP].oc_name_known)))
+                        || (is_obj_dknown(otmp) && objects[OIL_LAMP].oc_name_known)))
                 || (!strcmp(word, "untrap with")
                     && ((otmp->oclass == TOOL_CLASS && otyp != CAN_OF_GREASE)
                         || (otmp->oclass == POTION_CLASS
                             /* only applicable potion is oil, and it will only
                                be offered as a choice when already discovered */
-                            && (otyp != POT_OIL || !otmp->dknown
+                            && (otyp != POT_OIL || !is_obj_dknown(otmp)
                                 || !objects[POT_OIL].oc_name_known))))
                 || (!strcmp(word, "tip") && !Is_container(otmp)
                     /* include horn of plenty if sufficiently discovered */
-                    && (otmp->otyp != HORN_OF_PLENTY || !otmp->dknown
+                    && (otmp->otyp != HORN_OF_PLENTY || !is_obj_dknown(otmp)
                         || !objects[HORN_OF_PLENTY].oc_name_known))
-                || (!strcmp(word, "detect blessedness for") && otmp->bknown)
+                || (!strcmp(word, "detect blessedness for") && is_obj_bknown(otmp))
                 || (!strcmp(word, "refill") && !is_refillable_with_oil(otmp))
                 || (!strcmp(word, "enchant") && otmp->oclass == TOOL_CLASS && !is_obj_enchantable(otmp))
                 || (!strcmp(word, "protect") && otmp->oclass == TOOL_CLASS && !is_obj_enchantable(otmp))
@@ -3451,7 +3427,7 @@ struct obj* otmp_only;
                 || (!strcmp(word, "open") && otyp != TIN)
                 || (!strcmp(word, "call") && !objtyp_is_callable(otyp))
                 || (is_dip_into && !otyp_allows_object_to_be_dipped_into_it(otyp))
-                || (!strcmp(word, "adjust") && otmp->oclass == COIN_CLASS && !usegold)
+                || (!strcmp(word, "adjust inventory letter") && otmp->oclass == COIN_CLASS && !usegold)
                 || (!strcmp(word, "attach candles to") && (!is_obj_candelabrum(otmp) || otmp->special_quality >= objects[otmp->otyp].oc_special_quality))
                 || (!strcmp(word, "name the type for") && objects[otmp->otyp].oc_name_known)
                 )
@@ -3471,7 +3447,7 @@ struct obj* otmp_only;
                     && ((*let == ARMOR_CLASS) ^ (otmp->oclass == ARMOR_CLASS)))
                 /* or unsuitable items rubbed on known touchstone */
                 || (!strncmp(word, "rub on the stone", 16)
-                    && *let == GEM_CLASS && otmp->dknown
+                    && *let == GEM_CLASS && is_obj_dknown(otmp)
                     && objects[otyp].oc_name_known)
                 /* suppress corpses on astral, amulets elsewhere */
                 || (!strcmp(word, "sacrifice")
@@ -3488,7 +3464,7 @@ struct obj* otmp_only;
                 || (!strcmp(word, "write on")
                     && (((!(otyp == SCR_BLANK_PAPER || otyp == SPE_BLANK_PAPER) || !objects[otyp].oc_name_known)
                           && !((otyp == SPE_NOVEL || otyp == SPE_MANUAL) && otmp->special_quality == -1)
-                        ) || !otmp->dknown
+                        ) || !is_obj_dknown(otmp)
                        )
                    )
                 ) {
@@ -3539,15 +3515,12 @@ struct obj* otmp_only;
 }
 
 boolean
-acceptable_getobj_obj(otmp, let, word)
-struct obj* otmp;
-register const char* let;
-register const char* word;
+acceptable_getobj_obj(struct obj *otmp, const char *let, const char *word)
 {
     if (!otmp || !let || !word)
         return FALSE;
 
-    register char ilet = otmp->invlet;
+    char ilet = otmp->invlet;
     char buf[BUFSZ] = "";
     char lets[BUFSZ], altlets[BUFSZ];
     int foo = 0;
@@ -3566,9 +3539,7 @@ register const char* word;
 
 
 void
-silly_thing(word, otmp)
-const char *word;
-struct obj *otmp;
+silly_thing(const char *word, struct obj *otmp)
 {
 #if 1 /* 'P','R' vs 'W','T' handling is obsolete */
     nhUse(otmp);
@@ -3601,31 +3572,28 @@ struct obj *otmp;
         pline(silly_thing_to, word);
 }
 
-STATIC_PTR int
-ckvalidcat(otmp)
-struct obj *otmp;
+static int
+ckvalidcat(struct obj *otmp)
 {
     /* use allow_category() from pickup.c */
     return (int) allow_category(otmp);
 }
 
-STATIC_PTR int
-ckunpaid(otmp)
-struct obj *otmp;
+static int
+ckunpaid(struct obj *otmp)
 {
-    return (otmp->unpaid || (Has_contents(otmp) && count_unpaid(otmp->cobj, 0, FALSE)));
+    return (is_obj_unpaid(otmp) || (Has_contents(otmp) && count_unpaid(otmp->cobj, 0, FALSE)));
 }
 
 boolean
-wearing_armor()
+wearing_armor(void)
 {
     return (boolean) (uarm || uarmc || uarmf || uarmg
                       || uarmh || uarms || uarmu || uarmo || uarmb);
 }
 
 boolean
-is_worn(otmp)
-struct obj *otmp;
+is_worn(struct obj *otmp)
 {
     return (otmp->owornmask & (W_ARMOR | W_ACCESSORY | W_SADDLE | W_WEAPON))
             ? TRUE
@@ -3633,8 +3601,7 @@ struct obj *otmp;
 }
 
 boolean
-is_worn_correctly(otmp)
-struct obj* otmp;
+is_worn_correctly(struct obj *otmp)
 {
     if (otmp->owornmask == 0)
         return FALSE;
@@ -3672,53 +3639,49 @@ struct obj* otmp;
 }
 
 boolean
-is_wearable(otmp)
-struct obj* otmp;
+is_wearable(struct obj *otmp)
 {
     return (otmp->oclass == ARMOR_CLASS || otmp->oclass == AMULET_CLASS || otmp->oclass == RING_CLASS || otmp->oclass == MISCELLANEOUS_CLASS);
 }
 
 /* extra xprname() input that askchain() can't pass through safe_qbuf() */
-STATIC_VAR struct xprnctx {
+static struct xprnctx {
     char let;
     boolean dot;
 } safeq_xprn_ctx;
 
 /* safe_qbuf() -> short_oname() callback */
-STATIC_PTR char *
-safeq_xprname(obj)
-struct obj *obj;
+static char *
+safeq_xprname(struct obj *obj)
 {
     return xprname(obj, (char *) 0, safeq_xprn_ctx.let, safeq_xprn_ctx.dot,
                    0L, 0L);
 }
 
 /* alternate safe_qbuf() -> short_oname() callback */
-STATIC_PTR char *
-safeq_shortxprname(obj)
-struct obj *obj;
+static char *
+safeq_shortxprname(struct obj *obj)
 {
     return xprname(obj, ansimpleoname(obj), safeq_xprn_ctx.let,
                    safeq_xprn_ctx.dot, 0L, 0L);
 }
 
-STATIC_VAR NEARDATA const char removeables[] = { ARMOR_CLASS, WEAPON_CLASS,
+static NEARDATA const char removeables[] = { ARMOR_CLASS, WEAPON_CLASS,
                                              RING_CLASS,  AMULET_CLASS,
                                              TOOL_CLASS,  0 };
 
+/*
+ * Parameters:
+ *   combo, show_quick: combination menu flag
+ */
 /* Interactive version of getobj - used for Drop, Identify, and Takeoff (A).
    Return the number of times fn was called successfully.
    If combo is TRUE, we just use this to get a category list. */
 int
-ggetobj(word, fn, mx, combo, resultflags, show_weights, show_quick)
-const char *word;
-int FDECL((*fn), (OBJ_P)), mx;
-boolean combo, show_quick; /* combination menu flag */
-unsigned *resultflags;
-int show_weights;
+ggetobj(const char *word, int (*fn)(struct obj*), int mx, boolean combo, unsigned *resultflags, int show_weights, boolean show_quick)
 {
-    int FDECL((*ckfn), (OBJ_P)) = (int FDECL((*), (OBJ_P))) 0;
-    boolean FDECL((*ofilter), (OBJ_P)) = (boolean FDECL((*), (OBJ_P))) 0;
+    int (*ckfn)(struct obj *) = (int (*)(struct obj *)) 0;
+    boolean (*ofilter)(struct obj *) = (boolean (*)(struct obj *)) 0;
     boolean takeoff, ident, allflag, m_seen;
     int itemcount;
     int oletct, iletct, unpaid, oc_of_sym;
@@ -3892,6 +3855,11 @@ int show_weights;
 }
 
 /*
+ * Parameters:
+ *   objchn: *objchn might change
+ *   olets, word: olets is an Obj Class char array
+ */
+/*
  * Walk through the chain starting at objchn and ask for all objects
  * with olet in olets (if nonNULL) and satisfying ckfn (if nonnull)
  * whether the action in question (i.e., fn) has to be performed.
@@ -3899,14 +3867,10 @@ int show_weights;
  * of objects to be treated.  Return the number of objects treated.
  */
 int
-askchain(objchn, olets, allflag, fn, ckfn, mx, word)
-struct obj **objchn; /* *objchn might change */
-int allflag, mx;
-const char *olets, *word; /* olets is an Obj Class char array */
-int FDECL((*fn), (OBJ_P)), FDECL((*ckfn), (OBJ_P));
+askchain(struct obj **objchn, const char *olets, int allflag, int (*fn)(struct obj*), int (*ckfn)(struct obj*), int mx, const char *word)
 {
     struct obj *otmp, *otmpo;
-    register char sym, ilet;
+    char sym, ilet;
     int cnt = 0, dud = 0, tmp;
     boolean takeoff, nodot, ident, take_out, put_in, first, ininv, bycat;
     char qbuf[QBUFSZ], qpfx[QBUFSZ];
@@ -3926,7 +3890,7 @@ int FDECL((*fn), (OBJ_P)), FDECL((*ckfn), (OBJ_P));
     /* someday maybe we'll sort by 'olets' too (temporarily replace
        flags.packorder and pass SORTLOOT_PACK), but not yet... */
     sortedchn = sortloot(objchn, SORTLOOT_INVLET, FALSE,
-                         (boolean FDECL((*), (OBJ_P))) 0);
+                         (boolean (*)(struct obj *)) 0);
 
     first = TRUE;
     /*
@@ -4063,34 +4027,39 @@ int FDECL((*fn), (OBJ_P)), FDECL((*ckfn), (OBJ_P));
 
 /* make an object actually be identified; no display updating */
 void
-fully_identify_obj(otmp)
-struct obj *otmp;
+fully_identify_obj(struct obj *otmp)
 {
     makeknown(otmp->otyp);
     if (otmp->oartifact)
     {
         discover_artifact(otmp->oartifact);
-        otmp->aknown = 1;
+        set_obj_aknown(otmp, 1);
     }
-    otmp->known = otmp->dknown = otmp->bknown = otmp->rknown = otmp->mknown = 1;
+    set_obj_known(otmp, 1);
+    set_obj_dknown(otmp, 1);
+    set_obj_bknown(otmp, 1);
+    set_obj_rknown(otmp, 1);
+    set_obj_mknown(otmp, 1);
     
     if (has_oname(otmp))
-        otmp->nknown = 1;
+        set_obj_nknown(otmp, 1);
 
-    if (Is_container(otmp) || otmp->otyp == STATUE)
-        otmp->cknown = otmp->lknown = otmp->tknown = 1;
+    if (Is_container(otmp) || otmp->otyp == STATUE) {
+        set_obj_cknown(otmp, 1);
+        set_obj_lknown(otmp, 1);
+        set_obj_tknown(otmp, 1);
+    }
     if (otmp->otyp == EGG && otmp->corpsenm > NON_PM)
         learn_egg_type(otmp->corpsenm);
     if (is_obj_rotting_corpse(otmp) && otmp->corpsenm > NON_PM)
         learn_corpse_type(otmp->corpsenm);
     if (is_obj_rotting_corpse(otmp))
-        otmp->rotknown = 1;
+        set_obj_rotknown(otmp, 1);
 }
 
 /* ggetobj callback routine; identify an object and give immediate feedback */
 int
-identify(otmp)
-struct obj *otmp;
+identify(struct obj *otmp)
 {
     fully_identify_obj(otmp);
     prinv((char *) 0, otmp, 0L);
@@ -4104,9 +4073,8 @@ struct obj *otmp;
 }
 
 /* menu of unidentified objects; select and identify up to id_limit of them */
-STATIC_OVL int
-menu_identify(id_limit)
-int id_limit;
+static int
+menu_identify(int id_limit)
 {
     int original_id_limit = id_limit;
     menu_item *pick_list;
@@ -4160,10 +4128,7 @@ int id_limit;
 
 /* count the unidentified items */
 int
-count_unidentified(objchn, filterfunc, bynexthere)
-struct obj *objchn;
-boolean FDECL((*filterfunc), (OBJ_P));
-boolean bynexthere;
+count_unidentified(struct obj *objchn, boolean (*filterfunc)(struct obj*), boolean bynexthere)
 {
     int unid_cnt = 0;
     struct obj *obj;
@@ -4181,11 +4146,7 @@ boolean bynexthere;
 
 /* count the items in an object class */
 int
-count_objects_in_class(objchn, oclass, filterfunc, bynexthere)
-struct obj* objchn;
-char oclass;
-boolean FDECL((*filterfunc), (OBJ_P));
-boolean bynexthere;
+count_objects_in_class(struct obj *objchn, char oclass, boolean (*filterfunc)(struct obj*), boolean bynexthere)
 {
     int cnt = 0;
     struct obj* obj;
@@ -4205,10 +4166,7 @@ boolean bynexthere;
 
 /* count the items whose name is not known */
 int
-count_unknown(objchn, filterfunc, bynexthere)
-struct obj* objchn;
-boolean FDECL((*filterfunc), (OBJ_P));
-boolean bynexthere;
+count_unknown(struct obj *objchn, boolean (*filterfunc)(struct obj*), boolean bynexthere)
 {
     int unid_cnt = 0;
     struct obj* obj;
@@ -4225,12 +4183,15 @@ boolean bynexthere;
 }
 
 
+/*
+ * Parameters:
+ *   id_limit: 0 = all, >0 max no of items identified
+ *   learning_id: true if we just read unknown identify scroll
+ */
 /* dialog with user to identify a given number of items; 0 means all */
 /* returns the number of items identified */
 int
-identify_pack(id_limit, learning_id)
-int id_limit; /* 0 = all, >0 max no of items identified */
-boolean learning_id; /* true if we just read unknown identify scroll */
+identify_pack(int id_limit, boolean learning_id)
 {
     struct obj *obj;
     int n, unid_cnt = count_unidentified(invent, 0, FALSE);
@@ -4265,18 +4226,14 @@ boolean learning_id; /* true if we just read unknown identify scroll */
             do
             {
                 n = ggetobj("identify", identify, id_limit, FALSE, (unsigned*)0, 0, TRUE);
-                if (n < 0)
-                    break; /* quit or no eligible items */
-                else
-                {
-                    play_sfx_sound(SFX_IDENTIFY_SUCCESS);
-                    res += n;
-                }
-
+                if (n <= 0)
+                    break; /* declined, quit, no eligible items, or 'm' for a menu */
+                play_sfx_sound(SFX_IDENTIFY_SUCCESS);
+                res += n;
             } while ((id_limit -= n) > 0);
         }
 
-        if (n == 0 || n < -1)
+        if (flags.menu_style != MENU_TRADITIONAL || n < -1)
         {
             int idres = menu_identify(id_limit);
             if (idres == -1)
@@ -4292,7 +4249,7 @@ boolean learning_id; /* true if we just read unknown identify scroll */
 /* called when regaining sight; mark inventory objects which were picked
    up while blind as now having been seen */
 void
-learn_unseen_invent()
+learn_unseen_invent(void)
 {
     struct obj *otmp;
 
@@ -4300,7 +4257,7 @@ learn_unseen_invent()
         return; /* sanity check */
 
     for (otmp = invent; otmp; otmp = otmp->nobj) {
-        if (otmp->dknown)
+        if (is_obj_dknown(otmp))
             continue; /* already seen */
         /* set dknown, perhaps bknown (for priest[ess]) */
         (void) xname(otmp);
@@ -4313,9 +4270,8 @@ learn_unseen_invent()
 }
 
 /* should of course only be called for things in invent */
-STATIC_OVL char
-obj_to_let(obj)
-struct obj *obj;
+static char
+obj_to_let(struct obj *obj)
 {
     if (!flags.invlet_constant) {
         obj->invlet = NOINVSYM;
@@ -4329,10 +4285,7 @@ struct obj *obj;
  * the current quantity.
  */
 void
-prinv(prefix, obj, quan)
-const char *prefix;
-struct obj *obj;
-int64_t quan;
+prinv(const char *prefix, struct obj *obj, int64_t quan)
 {
     //if (!prefix)
     //    prefix = "";
@@ -4342,21 +4295,13 @@ int64_t quan;
 }
 
 void
-prinvc(prefix, obj, quan)
-const char* prefix;
-struct obj* obj;
-int64_t quan;
+prinvc(const char *prefix, struct obj *obj, int64_t quan)
 {
     prinv_ex(prefix, obj, quan, ATR_NONE, CLR_MSG_HINT, ATR_NONE, NO_COLOR, TRUE, FALSE);
 }
 
 void
-prinv_ex(prefix, obj, quan, prefix_attr, prefix_color, attr, color, apply_menucolor, apply_to_separator)
-const char* prefix;
-struct obj* obj;
-int64_t quan;
-int prefix_attr, prefix_color, attr, color;
-boolean apply_menucolor, apply_to_separator;
+prinv_ex(const char *prefix, struct obj *obj, int64_t quan, int prefix_attr, int prefix_color, int attr, int color, boolean apply_menucolor, boolean apply_to_separator)
 {
     if (!prefix)
         prefix = "";
@@ -4419,14 +4364,16 @@ boolean apply_menucolor, apply_to_separator;
 }
 
 
+/*
+ * Parameters:
+ *   txt: text to print instead of obj
+ *   let: inventory letter
+ *   dot: append period; (dot && cost => Iu)
+ *   cost: cost (for inventory of unpaid or expended items)
+ *   quan: if non-0, print this quantity, not obj->quan
+ */
 char *
-xprname(obj, txt, let, dot, cost, quan)
-struct obj *obj;
-const char *txt; /* text to print instead of obj */
-char let;        /* inventory letter */
-boolean dot;     /* append period; (dot && cost => Iu) */
-int64_t cost;       /* cost (for inventory of unpaid or expended items) */
-int64_t quan;       /* if non-0, print this quantity, not obj->quan */
+xprname(struct obj *obj, const char *txt, char let, boolean dot, int64_t cost, int64_t quan)
 {
 #ifdef LINT /* handle static char li[BUFSZ]; */
     char li[BUFSZ];
@@ -4473,7 +4420,7 @@ extern struct ext_func_tab extcmdlist[];
 
 /* the 'i' command */
 int
-ddoinv()
+ddoinv(void)
 {
     //(void) display_inventory((char *) 0, FALSE, 1);
 
@@ -4519,13 +4466,13 @@ ddoinv()
         }
     } while (return_to_inv);
     issue_gui_command(GUI_CMD_TOGGLE_MENU_POSITION_SAVING, GHMENU_STYLE_INVENTORY, 0, (char*)0);
-    issue_gui_command(GUI_CMD_COLLECT_GARBAGE, 1, 0, (char*)0);
+    //issue_gui_command(GUI_CMD_COLLECT_GARBAGE, 1, 0, (char*)0);
     return 0;
 }
 
 /* the ']' command */
 int
-doseeworn()
+doseeworn(void)
 {
     char invlet;
     int64_t pickcnt;
@@ -4562,16 +4509,13 @@ doseeworn()
                 }
         }
     } while (return_to_inv);
-    issue_gui_command(GUI_CMD_COLLECT_GARBAGE, 1, 0, (char*)0);
+    //issue_gui_command(GUI_CMD_COLLECT_GARBAGE, 1, 0, (char*)0);
     return 0;
 }
 
 
 int
-display_item_command_menu_by_invlet(invlet, pickcnt, return_to_inv_ptr)
-char invlet;
-int64_t pickcnt;
-boolean* return_to_inv_ptr;
+display_item_command_menu_by_invlet(char invlet, int64_t pickcnt, boolean *return_to_inv_ptr)
 {
     struct obj* otmp = 0;
     struct obj* otmp2;
@@ -4585,9 +4529,12 @@ boolean* return_to_inv_ptr;
         return display_item_command_menu(otmp, pickcnt, return_to_inv_ptr);
 }
 
-STATIC_OVL boolean
-is_special_show_condition_satisfied(i)
-int i; /* extcmdlist index */
+/*
+ * Parameters:
+ *   i: extcmdlist index
+ */
+static boolean
+is_special_show_condition_satisfied(int i)
 {
     if (extcmdlist[i].ef_funct == dosetquickengraveitem)
         return context.quick_engrave_obj_oid != 0;
@@ -4600,10 +4547,7 @@ int i; /* extcmdlist index */
 #define NUM_CMD_SECTIONS 3
 
 int
-display_item_command_menu(otmp, pickcnt, return_to_inv_ptr)
-struct obj* otmp;
-int64_t pickcnt;
-boolean* return_to_inv_ptr; 
+display_item_command_menu(struct obj *otmp, int64_t pickcnt, boolean *return_to_inv_ptr)
 {
     if (!otmp)
         return 0;
@@ -4624,15 +4568,15 @@ boolean* return_to_inv_ptr;
 
         any = zeroany;
         win = create_nhwindow_ex(NHW_MENU, GHWINDOW_STYLE_OBJECT_COMMAND_MENU, gui_glyph, extended_create_window_info_from_obj(otmp));
-        start_menu_ex(win, GHMENU_STYLE_ITEM_COMMAND);
+        start_menu_style(win, GHMENU_STYLE_ITEM_COMMAND);
 
-        const char* headings[NUM_CMD_SECTIONS] = { "Information", "General Commands", "Item-Specific Commands" };
-        uint64_t section_flags[NUM_CMD_SECTIONS] = { SINGLE_OBJ_CMD_INFO, SINGLE_OBJ_CMD_GENERAL, SINGLE_OBJ_CMD_SPECIFIC };
+        const char* headings[NUM_CMD_SECTIONS] = { "Information", "Item-Specific Commands", "General Commands" };
+        uint64_t section_flags[NUM_CMD_SECTIONS] = { SINGLE_OBJ_CMD_INFO, SINGLE_OBJ_CMD_SPECIFIC, SINGLE_OBJ_CMD_GENERAL };
         char buf[BUFSZ * 2] = "";
         char cmdbuf[BUFSZ] = "";
         char shortcutbuf[BUFSZ] = "";
         char headerbuf[BUFSZ] = "";
-        register const struct ext_func_tab* efp;
+        const struct ext_func_tab* efp;
         int actioncount = 0;
         char class_list[BUFSZ] = "";
         int longest_len = 0;
@@ -4860,10 +4804,10 @@ boolean* return_to_inv_ptr;
                 {
                     debugprint("display_item_command_menu");
                     obj_extract_self(otmpsplit); /* free from inv */
-                    otmpsplit->nomerge = 1;
+                    set_obj_nomerge(otmpsplit, 1);
                     otmpsplit = hold_another_object(otmpsplit, "Oops!  %s out of your grasp!", The(aobjnam(otmpsplit, "slip")), (const char*)0, FALSE);
                     if (otmpsplit)
-                        otmpsplit->nomerge = 0;
+                        set_obj_nomerge(otmpsplit, 0);
                     else
                         return 1;
                 }
@@ -4908,7 +4852,7 @@ boolean* return_to_inv_ptr;
 
 
 int
-dolastpickeditem()
+dolastpickeditem(void)
 {
     struct obj* selobj = 0;
     if (context.last_picked_obj_oid > 0)
@@ -4927,8 +4871,8 @@ dolastpickeditem()
     {
         int ret = display_item_command_menu(selobj, -1, (boolean*)0);
         context.last_picked_obj_show_duration_left++;
-        if(!ret) /* Nothing happened, so presumably the window is closing without further action, so good time to collect garbage */
-            issue_gui_command(GUI_CMD_COLLECT_GARBAGE, 1, 0, (char*)0);
+        //if(!ret) /* Nothing happened, so presumably the window is closing without further action, so good time to collect garbage */
+        //    issue_gui_command(GUI_CMD_COLLECT_GARBAGE, 1, 0, (char*)0);
         return ret;
     }
     else
@@ -4947,14 +4891,13 @@ dolastpickeditem()
  * next unpaid object is returned.  This routine recursively follows
  * containers.
  */
-STATIC_OVL struct obj *
-find_unpaid(list, last_found)
-struct obj *list, **last_found;
+static struct obj *
+find_unpaid(struct obj *list, struct obj **last_found)
 {
     struct obj *obj;
 
     while (list) {
-        if (list->unpaid) {
+        if (is_obj_unpaid(list)) {
             if (*last_found) {
                 /* still looking for previous unpaid object */
                 if (list == *last_found)
@@ -4977,7 +4920,7 @@ struct obj *list, **last_found;
 static winid cached_pickinv_win = WIN_ERR;
 
 void
-free_pickinv_cache()
+free_pickinv_cache(void)
 {
     if (cached_pickinv_win != WIN_ERR) {
         destroy_nhwindow(cached_pickinv_win);
@@ -4985,14 +4928,8 @@ free_pickinv_cache()
     }
 }
 
-STATIC_OVL void
-add_inventory_menu_item(win, otmp, ilet, wizid, loadstonecorrectly, show_weights, show_quick, want_reply, comparison_stats, wtcount_ptr)
-winid win;
-struct obj* otmp;
-char ilet;
-boolean wizid, loadstonecorrectly, want_reply, comparison_stats, show_quick;
-int show_weights;
-int* wtcount_ptr;
+static void
+add_inventory_menu_item(winid win, struct obj *otmp, char ilet, boolean wizid, boolean loadstonecorrectly, int show_weights, boolean show_quick, boolean want_reply, boolean comparison_stats, int *wtcount_ptr)
 {
     anything any = zeroany;
     if (wizid)
@@ -5019,7 +4956,7 @@ int* wtcount_ptr;
     Strcpy(objbuf,
         show_weights > SHOWWEIGHTS_NONE ? (flags.inventory_weights_last ? doname_with_weight_last(otmp, loadstonecorrectly, iflags.perm_invent && !want_reply, show_quick ? DONAME_SHOW_QUICK_ITEMS : 0)
             : doname_with_weight_first(otmp, loadstonecorrectly, iflags.perm_invent && !want_reply, show_quick ? DONAME_SHOW_QUICK_ITEMS : 0))
-        : doname_with_flags(otmp, (show_quick ? DONAME_SHOW_QUICK_ITEMS : 0) | (iflags.perm_invent && !want_reply ? DONAME_HIDE_REMAINING_LIT_TURNS : 0), (char**)0, (char**)0));
+        : doname_with_flags(otmp, (show_quick ? DONAME_SHOW_QUICK_ITEMS : 0) | (iflags.perm_invent && !want_reply ? DONAME_HIDE_REMAINING_LIT_TURNS : 0), (char **)0, (char **)0));
     struct extended_menu_info eminfo = obj_to_extended_menu_info(otmp);
     if (comparison_stats)
     {
@@ -5036,21 +4973,16 @@ int* wtcount_ptr;
 }
 
 /*
+ * Parameters:
+ *   xtra_choice: "fingers", pick hands rather than an object
+ */
+/*
  * Internal function used by display_inventory and getobj that can display
  * inventory and return a count as well as a letter. If out_cnt is not null,
  * any count returned from the menu selection is placed here.
  */
-STATIC_OVL char
-display_pickinv(lets, xtra_choice, query, want_reply, out_cnt, show_weights, show_quick, headertext, addinventoryheader, wornonly)
-const char *lets;
-char *xtra_choice; /* "fingers", pick hands rather than an object */
-char *query;
-boolean want_reply, show_quick;
-int64_t *out_cnt;
-int show_weights;
-const char* headertext;
-uchar addinventoryheader;
-boolean wornonly;
+static char
+display_pickinv(const char *lets, char *xtra_choice, char *query, boolean want_reply, int64_t *out_cnt, int show_weights, boolean show_quick, const char *headertext, uchar addinventoryheader, boolean wornonly)
 {
     static const char not_carrying_anything[] = "Not carrying anything";
     struct obj *otmp, wizid_fakeobj;
@@ -5151,9 +5083,9 @@ boolean wornonly;
     if (flags.sortpack)
         sortflags |= SORTLOOT_PACK;
     sortedinvent = sortloot(&invent, sortflags, FALSE,
-                            (boolean FDECL((*), (OBJ_P))) 0);
+                            (boolean (*)(struct obj *)) 0);
 
-    start_menu_ex(win, addinventoryheader == 2 ? GHMENU_STYLE_INVENTORY_EQUIPMENT : addinventoryheader ? GHMENU_STYLE_INVENTORY : GHMENU_STYLE_PICK_ITEM_LIST);
+    start_menu_style(win, addinventoryheader == 2 ? GHMENU_STYLE_INVENTORY_EQUIPMENT : addinventoryheader ? GHMENU_STYLE_INVENTORY : GHMENU_STYLE_PICK_ITEM_LIST);
     any = zeroany;
     if (wizard && iflags.override_ID) 
     {
@@ -5397,10 +5329,7 @@ const char* burdentype[] = { "unencumbered", "burdened",
                                      "overtaxed",    "overloaded" };
 
 void
-add_weight_summary(win, total_ounce_weight, show_weights)
-winid win;
-int total_ounce_weight;
-int show_weights;
+add_weight_summary(winid win, int total_ounce_weight, int show_weights)
 {
     if (show_weights > SHOWWEIGHTS_NONE)
     {
@@ -5499,8 +5428,7 @@ int show_weights;
 }
 
 int
-enclevelminimumweight(enclevel)
-enum encumbrance_types enclevel;
+enclevelminimumweight(enum encumbrance_types enclevel)
 {
     int weight;
     int wt = weight_cap();
@@ -5513,8 +5441,7 @@ enum encumbrance_types enclevel;
 }
 
 int
-enclevelmaximumweight(enclevel)
-enum encumbrance_types enclevel;
+enclevelmaximumweight(enum encumbrance_types enclevel)
 {
     int weight;
     int wt = weight_cap();
@@ -5528,10 +5455,7 @@ enum encumbrance_types enclevel;
 }
 
 void
-add_weight_summary_putstr(win, total_ounce_weight, show_weights)
-winid win;
-int total_ounce_weight;
-int show_weights;
+add_weight_summary_putstr(winid win, int total_ounce_weight, int show_weights)
 {
     if (show_weights > SHOWWEIGHTS_NONE)
     {
@@ -5627,21 +5551,14 @@ int show_weights;
  * was selected.
  */
 char
-display_inventory(lets, want_reply, show_weights, show_quick)
-const char *lets;
-boolean want_reply, show_quick;
-int show_weights;
+display_inventory(const char *lets, boolean want_reply, int show_weights, boolean show_quick)
 {
     return display_pickinv(lets, (char *) 0, (char *) 0,
                            want_reply, (int64_t *) 0, show_weights, show_quick, "", FALSE, FALSE);
 }
 
 char
-display_inventory_with_header(lets, want_reply, out_cnt, show_weights, show_quick, isequipment, wornonly)
-const char* lets;
-boolean want_reply, show_quick, isequipment, wornonly;
-int64_t* out_cnt;
-int show_weights;
+display_inventory_with_header(const char *lets, boolean want_reply, int64_t *out_cnt, int show_weights, boolean show_quick, boolean isequipment, boolean wornonly)
 {
     return display_pickinv(lets, (char*)0, (char*)0,
         want_reply, out_cnt, show_weights, show_quick, "", isequipment ? 2 : TRUE, isequipment ? 0 : wornonly);
@@ -5651,9 +5568,8 @@ int show_weights;
  * Show what is current using inventory letters.
  *
  */
-STATIC_OVL char
-display_used_invlets(avoidlet)
-char avoidlet;
+static char
+display_used_invlets(char avoidlet, boolean show_unused)
 {
     struct obj *otmp;
     char ilet, ret = 0;
@@ -5663,15 +5579,60 @@ char avoidlet;
     anything any;
     menu_item *selected;
 
-    if (invent) {
+    if (invent || show_unused) {
         win = create_nhwindow(NHW_MENU);
-        start_menu_ex(win, GHMENU_STYLE_PICK_ITEM_LIST);
+        start_menu_style(win, GHMENU_STYLE_PICK_ITEM_LIST);
+        /* If requested, show empty slots first */
+        if (show_unused)
+        {
+            int round;
+            char ulet;
+            boolean found, added_heading = FALSE;
+            char lbuf[BUFSZ];
+
+            for (round = 0; round <= 1; round++)
+                for (ulet = 'a' - round * 32; ulet <= 'z' - round * 32; ulet++)
+                {
+                    if (ulet == avoidlet)
+                        continue;
+                    found = FALSE;
+                    for (otmp = invent; otmp; otmp = otmp->nobj)
+                    {
+                        if (otmp->invlet == ulet)
+                        {
+                            found = TRUE;
+                            break;
+                        }
+                    }
+                    if (!found)
+                    {
+                        if (!added_heading)
+                        {
+                            any = zeroany;
+                            add_extended_menu(win, NO_GLYPH, &any, 0, 0,
+                                     iflags.menu_headings | ATR_HEADING,
+                                     NO_COLOR, "Unused Letters",
+                                     MENU_UNSELECTED, menu_heading_info());
+                            added_heading = TRUE;
+                        }
+                        any = zeroany;
+                        any.a_char = ulet;
+                        Sprintf(lbuf, "Letter %c", ulet);
+                        add_extended_menu(win, NO_GLYPH,
+                                 &any, ulet, 0, ATR_DIM, NO_COLOR,
+                                 lbuf, MENU_UNSELECTED,
+                                 zeroextendedmenuinfo);
+                    }
+                }
+        }
         while (!invdone) {
             any = zeroany; /* set all bits to zero */
             classcount = 0;
             for (otmp = invent; otmp; otmp = otmp->nobj) {
                 ilet = otmp->invlet;
                 if (ilet == avoidlet)
+                    continue;
+                if (otmp->oclass == COIN_CLASS) /* Coin letter cannot be adjusted, so do not show it */
                     continue;
                 if (!flags.sortpack || otmp->oclass == *classlet) {
                     if (flags.sortpack && !classcount) {
@@ -5713,10 +5674,7 @@ char avoidlet;
  * contained objects.
  */
 int
-count_unpaid(list, filterfunc, bynexthere)
-struct obj *list;
-boolean FDECL((*filterfunc), (OBJ_P));
-boolean bynexthere;
+count_unpaid(struct obj *list, boolean (*filterfunc)(struct obj*), boolean bynexthere)
 {
     int count = 0;
     struct obj* otmp;
@@ -5725,7 +5683,7 @@ boolean bynexthere;
         if (filterfunc && !(*filterfunc)(otmp))
             continue;
 
-        if (otmp->unpaid)
+        if (is_obj_unpaid(otmp))
             count++;
 
         if (Has_contents(otmp))
@@ -5735,10 +5693,7 @@ boolean bynexthere;
 }
 
 int
-count_objects(list, filterfunc, bynexthere)
-struct obj* list;
-boolean FDECL((*filterfunc), (OBJ_P));
-boolean bynexthere;
+count_objects(struct obj *list, boolean (*filterfunc)(struct obj*), boolean bynexthere)
 {
     int count = 0;
     for (; list; list = (bynexthere ? list->nexthere : list->nobj)) {
@@ -5757,18 +5712,14 @@ boolean bynexthere;
  * at some point:  bknown is forced for priest[ess], like in xname().
  */
 int
-count_buc(list, type, filterfunc, bynexthere)
-struct obj *list;
-int type;
-boolean FDECL((*filterfunc), (OBJ_P));
-boolean bynexthere;
+count_buc(struct obj *list, int type, boolean (*filterfunc)(struct obj*), boolean bynexthere)
 {
     int count = 0;
 
     for (; list; list = (bynexthere ? list->nexthere : list->nobj)) {
         /* priests always know bless/curse state */
-        if (Role_if(PM_PRIEST))
-            list->bknown = (list->oclass != COIN_CLASS);
+        if (Role_if(PM_PRIEST) || See_blessedness)
+            set_obj_bknown(list, (list->oclass != COIN_CLASS));
         /* some actions exclude some or most items */
         if (filterfunc && !(*filterfunc)(list))
             continue;
@@ -5780,10 +5731,10 @@ boolean bynexthere;
             continue;
         }
         /* check whether this object matches the requested type */
-        if (!list->bknown
+        if (!is_obj_bknown(list)
                 ? (type == BUC_UNKNOWN)
-                : list->blessed ? (type == BUC_BLESSED)
-                                : list->cursed ? (type == BUC_CURSED)
+                : is_obj_blessed(list) ? (type == BUC_BLESSED)
+                                : is_obj_cursed(list) ? (type == BUC_CURSED)
                                                : (type == BUC_UNCURSED))
             ++count;
     }
@@ -5793,10 +5744,7 @@ boolean bynexthere;
 /* similar to count_buc(), but tallies all states at once
    rather than looking for a specific type */
 void
-tally_BUCX(list, by_nexthere, bcp, ucp, ccp, xcp, ocp, tcp)
-struct obj *list;
-boolean by_nexthere;
-int *bcp, *ucp, *ccp, *xcp, *ocp, *tcp;
+tally_BUCX(struct obj *list, boolean by_nexthere, int *bcp, int *ucp, int *ccp, int *xcp, int *ocp, int *tcp)
 {
     /* Future extensions:
      *  Skip current_container when list is invent, uchain when
@@ -5809,8 +5757,8 @@ int *bcp, *ucp, *ccp, *xcp, *ocp, *tcp;
         ++(*tcp);
 
         /* priests always know bless/curse state */
-        if (Role_if(PM_PRIEST))
-            list->bknown = (list->oclass != COIN_CLASS);
+        if (Role_if(PM_PRIEST) || See_blessedness)
+            set_obj_bknown(list, (list->oclass != COIN_CLASS));
         /* coins are either uncursed or unknown based upon option setting */
         if (list->oclass == COIN_CLASS) {
             if (iflags.goldX)
@@ -5821,24 +5769,26 @@ int *bcp, *ucp, *ccp, *xcp, *ocp, *tcp;
         }
 
         /* ordinary items */
-        if (!list->bknown)
+        if (!is_obj_bknown(list))
             ++(*xcp);
-        else if (list->blessed)
+        else if (is_obj_blessed(list))
             ++(*bcp);
-        else if (list->cursed)
+        else if (is_obj_cursed(list))
             ++(*ccp);
         else /* neither blessed nor cursed => uncursed */
             ++(*ucp);
     }
 }
 
+/*
+ * Parameters:
+ *   nested: include contents of any nested containers
+ *   quantity: count all vs count separate stacks
+ *   everything: all objects vs only unpaid objects
+ */
 /* count everything inside a container, or just shop-owned items inside */
 int64_t
-count_contents(container, nested, quantity, everything)
-struct obj *container;
-boolean nested, /* include contents of any nested containers */
-    quantity,   /* count all vs count separate stacks */
-    everything; /* all objects vs only unpaid objects */
+count_contents(struct obj *container, boolean nested, boolean quantity, boolean everything)
 {
     struct obj *otmp, *topc;
     boolean shoppy = FALSE;
@@ -5858,19 +5808,21 @@ boolean nested, /* include contents of any nested containers */
     for (otmp = container->cobj; otmp; otmp = otmp->nobj) {
         if (nested && Has_contents(otmp))
             count += count_contents(otmp, nested, quantity, everything);
-        if (everything || otmp->unpaid || (shoppy && !otmp->no_charge))
+        if (everything || is_obj_unpaid(otmp) || (shoppy && !is_obj_no_charge(otmp)))
             count += quantity ? otmp->quan : 1L;
     }
     return count;
 }
 
+/*
+ * Parameters:
+ *   nested: include contents of any nested containers
+ *   quantity: count all vs count separate stacks
+ *   everything: all objects vs only unpaid objects
+ */
 /* count everything inside a container, or just shop-owned items inside */
 int64_t
-count_contained_contents(container, nested, quantity, everything)
-struct obj* container;
-boolean nested, /* include contents of any nested containers */
-quantity,   /* count all vs count separate stacks */
-everything; /* all objects vs only unpaid objects */
+count_contained_contents(struct obj *container, boolean nested, boolean quantity, boolean everything)
 {
     struct obj* otmp, * topc;
     boolean shoppy = FALSE;
@@ -5890,18 +5842,18 @@ everything; /* all objects vs only unpaid objects */
     for (otmp = contained_object_chain(container); otmp; otmp = otmp->nobj) {
         if (nested && Has_contained_contents(otmp))
             count += count_contained_contents(otmp, nested, quantity, everything);
-        if (everything || otmp->unpaid || (shoppy && !otmp->no_charge))
+        if (everything || is_obj_unpaid(otmp) || (shoppy && !is_obj_no_charge(otmp)))
             count += quantity ? otmp->quan : 1L;
     }
     return count;
 }
 
-STATIC_OVL void
-dounpaid()
+static void
+dounpaid(void)
 {
     winid win;
     struct obj *otmp, *marker, *contnr;
-    register char ilet;
+    char ilet;
     char *classlet = flags.inv_order;
     int classcount, count, num_so_far;
     int64_t cost, totcost;
@@ -5934,7 +5886,7 @@ dounpaid()
         classcount = 0;
         for (otmp = invent; otmp; otmp = otmp->nobj) {
             ilet = otmp->invlet;
-            if (otmp->unpaid) {
+            if (is_obj_unpaid(otmp)) {
                 if (!flags.sortpack || otmp->oclass == *classlet) {
                     if (flags.sortpack && !classcount) {
                         putstr(win, 0, let_to_name(*classlet, TRUE, FALSE));
@@ -5969,7 +5921,7 @@ dounpaid()
                 while (find_unpaid(otmp->cobj, &marker)) {
                     totcost += cost = unpaid_cost(marker, FALSE);
                     contcost += cost;
-                    if (otmp->cknown) {
+                    if (is_obj_cknown(otmp)) {
                         iflags.suppress_price++; /* suppress "(unpaid)" sfx */
                         putstr(win, 0,
                                xprname(marker, distant_name(marker, doname),
@@ -5977,7 +5929,7 @@ dounpaid()
                         iflags.suppress_price--;
                     }
                 }
-                if (!otmp->cknown) {
+                if (!is_obj_cknown(otmp)) {
                     char contbuf[BUFSZ];
 
                     /* Shopkeeper knows what to charge for contents */
@@ -5997,12 +5949,12 @@ dounpaid()
     destroy_nhwindow(win);
 }
 
-STATIC_OVL void
-dounidentified()
+static void
+dounidentified(void)
 {
     winid win;
     struct obj* otmp;
-    register char ilet;
+    char ilet;
     char* classlet = flags.inv_order;
     int classcount, count;
 
@@ -6042,12 +5994,12 @@ dounidentified()
     destroy_nhwindow(win);
 }
 
-STATIC_OVL void
-dounknown()
+static void
+dounknown(void)
 {
     winid win;
     struct obj* otmp;
-    register char ilet;
+    char ilet;
     char* classlet = flags.inv_order;
     int classcount, count;
 
@@ -6090,9 +6042,8 @@ dounknown()
 /* query objlist callback: return TRUE if obj type matches "this_type" */
 static int this_type;
 
-STATIC_OVL boolean
-this_type_only(obj)
-struct obj *obj;
+static boolean
+this_type_only(struct obj *obj)
 {
     boolean res = (obj->oclass == this_type);
 
@@ -6104,16 +6055,16 @@ struct obj *obj;
     } else {
         switch (this_type) {
         case 'B':
-            res = (obj->bknown && obj->blessed);
+            res = (is_obj_bknown(obj) && is_obj_blessed(obj));
             break;
         case 'U':
-            res = (obj->bknown && !(obj->blessed || obj->cursed));
+            res = (is_obj_bknown(obj) && !(is_obj_blessed(obj) || is_obj_cursed(obj)));
             break;
         case 'C':
-            res = (obj->bknown && obj->cursed);
+            res = (is_obj_bknown(obj) && is_obj_cursed(obj));
             break;
         case 'X':
-            res = !obj->bknown;
+            res = !is_obj_bknown(obj);
             break;
         default:
             break; /* use 'res' as-is */
@@ -6124,7 +6075,7 @@ struct obj *obj;
 
 /* the 'I' command */
 int
-dotypeinv()
+dotypeinv(void)
 {
     char c = '\0';
     int n, i = 0;
@@ -6178,7 +6129,7 @@ dotypeinv()
          */
         types[0] = 0;
         class_count = collect_obj_classes(types, invent, FALSE,
-                                          (boolean FDECL((*), (OBJ_P))) 0,
+                                          (boolean (*)(struct obj *)) 0,
                                           &itemcount);
         if (unpaid_count || billx || unidentified_count || unknown_count || (bcnt + ccnt + ucnt + xcnt) != 0)
             types[class_count++] = ' ';
@@ -6326,8 +6277,7 @@ dotypeinv()
 /* return a string describing the dungeon feature at <x,y> if there
    is one worth mentioning at that location; otherwise null */
 const char *
-dfeature_at(x, y)
-int x, y;
+dfeature_at(int x, int y)
 {
     struct rm *lev = &levl[x][y];
     int ltyp = lev->typ, lsubtyp = lev->subtyp, cmap = -1, altcmap = -1;
@@ -6446,7 +6396,7 @@ int x, y;
     {
         cmap = S_brazier; /* "brazier" */
         /*
-        Sprintf(altbuf, "%s%s", lev->lamplit ? "lit " : "unlit ",
+        Sprintf(altbuf, "%s%s", is_levl_lamplit(lev) ? "lit " : "unlit ",
             defsyms[S_brazier].explanation);
 
         dfeature = altbuf;
@@ -6478,8 +6428,7 @@ int x, y;
 }
 
 const char*
-get_floor_doodad_explanation_at(x, y)
-int x, y;
+get_floor_doodad_explanation_at(int x, int y)
 {
     const char* explanation = 0;
     if (levl[x][y].floor_doodad)
@@ -6509,12 +6458,14 @@ int x, y;
     return explanation;
 }
 
+/*
+ * Parameters:
+ *   obj_cnt: obj_cnt > 0 implies that autopickup is in progress
+ */
 /* look at what is here; if there are many objects (pile_limit or more),
    don't show them unless obj_cnt is 0 */
 int
-look_here(obj_cnt, picked_some, explicit_cmd)
-int obj_cnt; /* obj_cnt > 0 implies that autopickup is in progress */
-boolean picked_some, explicit_cmd;
+look_here(int obj_cnt, boolean picked_some, boolean explicit_cmd)
 {
     struct obj *otmp;
     struct trap *trap;
@@ -6531,8 +6482,7 @@ boolean picked_some, explicit_cmd;
     if (u.uswallow && u.ustuck) {
         struct monst *mtmp = u.ustuck;
 
-        Sprintf(fbuf, "Contents of %s %s", s_suffix(mon_nam(mtmp)),
-                mbodypart(mtmp, STOMACH));
+        Sprintf(fbuf, "Contents of %s", mon_nam_possessive(mtmp, mbodypart(mtmp, STOMACH)));
         /* Skip "Contents of " by using fbuf index 12 */
         You("%s to %s what is lying in %s.", Blind ? "try" : "look around",
             verb, &fbuf[12]);
@@ -6602,7 +6552,7 @@ boolean picked_some, explicit_cmd;
     char dfbuf[BUFSZ] = "";
     if (IS_BRAZIER(lev->typ))
     {
-        if(lev->lamplit)
+        if(is_levl_lamplit(lev))
             Strcpy(dfbuf, "lit ");
         else
             Strcpy(dfbuf, "unlit ");
@@ -6814,7 +6764,7 @@ boolean picked_some, explicit_cmd;
 }
 
 void
-print_things_here_to_window(VOID_ARGS)
+print_things_here_to_window(void)
 {
     winid tmpwin = WIN_HERE;
     if (tmpwin == WIN_ERR)
@@ -6837,7 +6787,7 @@ print_things_here_to_window(VOID_ARGS)
 
     if (IS_BRAZIER(lev->typ))
     {
-        if (lev->lamplit)
+        if (is_levl_lamplit(lev))
             Strcpy(dfbuf, "lit ");
         else
             Strcpy(dfbuf, "unlit ");
@@ -6863,8 +6813,8 @@ print_things_here_to_window(VOID_ARGS)
             struct layer_info layers = nul_layerinfo;
             char sym = 0;
             nhsym ch = 0;
-            int color;
-            uint64_t special;
+            int color = NO_COLOR;
+            uint64_t special = 0;
             int glyph = back_to_glyph(u.ux, u.uy);
             layers.glyph = glyph;
             (void)mapglyph(layers, &ch, &color, &special, u.ux, u.uy);
@@ -6939,8 +6889,8 @@ print_things_here_to_window(VOID_ARGS)
             struct layer_info layers = nul_layerinfo;
             char sym = 0;
             nhsym ch = 0;
-            int color;
-            uint64_t special;
+            int color = NO_COLOR;
+            uint64_t special = 0;
             int glyph = otmp->glyph;
             layers.glyph = glyph;
             (void)mapglyph(layers, &ch, &color, &special, u.ux, u.uy);
@@ -6989,7 +6939,7 @@ print_things_here_to_window(VOID_ARGS)
 }
 
 void
-update_here_window(VOID_ARGS)
+update_here_window(void)
 {
     if (WIN_HERE == WIN_ERR)
         return;
@@ -7002,7 +6952,7 @@ update_here_window(VOID_ARGS)
 
 /* the ':' command - explicitly look at what is here, including all objects */
 int
-dolook()
+dolook(void)
 {
     int res;
 
@@ -7017,9 +6967,7 @@ dolook()
 }
 
 boolean
-will_feel_cockatrice(otmp, force_touch)
-struct obj *otmp;
-boolean force_touch;
+will_feel_cockatrice(struct obj *otmp, boolean force_touch)
 {
     if ((Blind || force_touch) && !uarmg && !Stone_resistance
         && (otmp->otyp == CORPSE && otmp->corpsenm >= LOW_PM && touch_petrifies(&mons[otmp->corpsenm])))
@@ -7028,9 +6976,7 @@ boolean force_touch;
 }
 
 void
-feel_cockatrice(otmp, force_touch)
-struct obj *otmp;
-boolean force_touch;
+feel_cockatrice(struct obj *otmp, boolean force_touch)
 {
     char kbuf[BUFSZ];
 
@@ -7052,8 +6998,7 @@ boolean force_touch;
 }
 
 void
-stackobj(obj)
-struct obj *obj;
+stackobj(struct obj *obj)
 {
     struct obj *otmp;
 
@@ -7069,8 +7014,7 @@ struct obj *obj;
 
 /* returns TRUE if obj & otmp can be merged; used in invent.c and mkobj.c */
 boolean
-mergable(otmp, obj)
-register struct obj *otmp, *obj;
+mergable(struct obj *otmp, struct obj *obj)
 {
     size_t objnamelth = 0, otmpnamelth = 0;
 
@@ -7078,7 +7022,7 @@ register struct obj *otmp, *obj;
        explicitly marked to prevent merge, or if not mergable in general */
     if (obj == otmp || obj->otyp != otmp->otyp || !objects[obj->otyp].oc_merge
         || obj->item_flags != otmp->item_flags
-        || obj->nomerge || otmp->nomerge
+        || is_obj_nomerge(obj) || is_obj_nomerge(otmp)
         || (obj->speflags & (SPEFLAGS_MINES_PRIZE | SPEFLAGS_SOKO_PRIZE1 | SPEFLAGS_SOKO_PRIZE2)) != 0
         || (otmp->speflags & (SPEFLAGS_MINES_PRIZE | SPEFLAGS_SOKO_PRIZE1 | SPEFLAGS_SOKO_PRIZE2)) != 0)
         return FALSE;
@@ -7087,16 +7031,16 @@ register struct obj *otmp, *obj;
     if (obj->oclass == COIN_CLASS)
         return TRUE;
 
-    if (obj->unpaid != otmp->unpaid || obj->enchantment != otmp->enchantment || obj->elemental_enchantment != otmp->elemental_enchantment
+    if (is_obj_unpaid(obj) != is_obj_unpaid(otmp) || obj->enchantment != otmp->enchantment || obj->elemental_enchantment != otmp->elemental_enchantment
         || obj->material != otmp->material || obj->exceptionality != otmp->exceptionality || obj->mythic_prefix != otmp->mythic_prefix || obj->mythic_suffix != otmp->mythic_suffix
         || obj->charges != otmp->charges || obj->special_quality != otmp->special_quality || obj->speflags != otmp->speflags
-        || obj->cursed != otmp->cursed || obj->blessed != otmp->blessed
-        || obj->no_charge != otmp->no_charge || obj->obroken != otmp->obroken
-        || obj->otrapped != otmp->otrapped || obj->lamplit != otmp->lamplit
-        || obj->bypass != otmp->bypass)
+        || is_obj_cursed(obj) != is_obj_cursed(otmp) || is_obj_blessed(obj) != is_obj_blessed(otmp)
+        || is_obj_no_charge(obj) != is_obj_no_charge(otmp) || is_obj_obroken(obj) != is_obj_obroken(otmp)
+        || is_obj_otrapped(obj) != is_obj_otrapped(otmp) || is_obj_lamplit(obj) != is_obj_lamplit(otmp)
+        || is_obj_bypass(obj) != is_obj_bypass(otmp))
         return FALSE;
 
-    if (obj->globby)
+    if (is_obj_globby(obj))
         return TRUE;
     /* Checks beyond this point either aren't applicable to globs
      * or don't inhibit their merger.
@@ -7106,15 +7050,15 @@ register struct obj *otmp, *obj;
         && (obj->oeaten != otmp->oeaten || obj->orotten != otmp->orotten))
         return FALSE;
 
-    if (obj->dknown != otmp->dknown
-        || (obj->bknown != otmp->bknown && !Role_if(PM_PRIEST))
+    if (is_obj_dknown(obj) != is_obj_dknown(otmp)
+        || (is_obj_bknown(obj) != is_obj_bknown(otmp) && !Role_if(PM_PRIEST) && !See_blessedness)
         || obj->oeroded != otmp->oeroded || obj->oeroded2 != otmp->oeroded2
-        || obj->greased != otmp->greased)
+        || is_obj_greased(obj) != is_obj_greased(otmp))
         return FALSE;
 
     if ((obj->oclass == WEAPON_CLASS || obj->oclass == ARMOR_CLASS)
-        && (obj->oerodeproof != otmp->oerodeproof
-            || obj->rknown != otmp->rknown))
+        && (is_obj_oerodeproof(obj) != is_obj_oerodeproof(otmp)
+            || is_obj_rknown(obj) != is_obj_rknown(otmp)))
         return FALSE;
 
     if (obj->otyp == CORPSE || obj->otyp == EGG || obj->otyp == TIN) {
@@ -7122,7 +7066,7 @@ register struct obj *otmp, *obj;
             return FALSE;
     }
 
-    if (is_obj_rotting_corpse(obj) && obj->rotknown != otmp->rotknown) {
+    if (is_obj_rotting_corpse(obj) && is_obj_rotknown(obj) != is_obj_rotknown(otmp)) {
         return FALSE;
     }
 
@@ -7137,15 +7081,15 @@ register struct obj *otmp, *obj;
     if (is_candle(obj) && obj->age / 25 != otmp->age / 25)
         return FALSE;
 
-    if (is_torch(obj) && (obj->age / 25 != otmp->age / 25 || obj->lamplit)) /* Only unlit torches are mergeable */
+    if (is_torch(obj) && (obj->age / 25 != otmp->age / 25 || is_obj_lamplit(obj))) /* Only unlit torches are mergeable */
         return FALSE;
 
     /* burning potions of oil never merge */
-    if (obj->otyp == POT_OIL && obj->lamplit)
+    if (obj->otyp == POT_OIL && is_obj_lamplit(obj))
         return FALSE;
 
     /* don't merge surcharged item with base-cost item */
-    if (obj->unpaid && !same_price(obj, otmp))
+    if (is_obj_unpaid(obj) && !same_price(obj, otmp))
         return FALSE;
 
     /* if they have true names, make sure they're the same */
@@ -7170,7 +7114,7 @@ register struct obj *otmp, *obj;
     if (obj->oartifact != otmp->oartifact)
         return FALSE;
 
-    if (obj->known == otmp->known || !objects[otmp->otyp].oc_uses_known) {
+    if (is_obj_known(obj) == is_obj_known(otmp) || !objects[otmp->otyp].oc_uses_known) {
         return (boolean) objects[obj->otyp].oc_merge;
     } else
         return FALSE;
@@ -7178,7 +7122,7 @@ register struct obj *otmp, *obj;
 
 /* the '$' command */
 int
-doprgold()
+doprgold(void)
 {
     /* the messages used to refer to "carrying gold", but that didn't
        take containers into account */
@@ -7194,7 +7138,7 @@ doprgold()
 
 /* the ')' command */
 int
-doprwep()
+doprwep(void)
 {
     if ((!u.twoweap && !uwep) || (u.twoweap && !uwep && !uarms))
     {
@@ -7211,9 +7155,8 @@ doprwep()
 }
 
 /* caller is responsible for checking !wearing_armor() */
-STATIC_OVL void
-noarmor(report_uskin)
-boolean report_uskin;
+static void
+noarmor(boolean report_uskin)
 {
     if (!uskin || !report_uskin) {
         You1("are not wearing any armor.");
@@ -7236,10 +7179,10 @@ boolean report_uskin;
 
 /* the '[' command */
 int
-doprarm()
+doprarm(void)
 {
     char lets[12];
-    register int ct = 0;
+    int ct = 0;
     /*
      * Note:  players sometimes get here by pressing a function key which
      * transmits ''ESC [ <something>'' rather than by pressing '[';
@@ -7275,13 +7218,13 @@ doprarm()
 
 /* the '=' command */
 int
-doprring()
+doprring(void)
 {
     if (!uleft && !uright)
         You1("are not wearing any rings.");
     else {
         char lets[3];
-        register int ct = 0;
+        int ct = 0;
 
         if (uleft)
             lets[ct++] = obj_to_let(uleft);
@@ -7295,7 +7238,7 @@ doprring()
 
 /* the '"' command */
 int
-dopramulet()
+dopramulet(void)
 {
     if (!uamul)
         You1("are not wearing an amulet.");
@@ -7304,21 +7247,20 @@ dopramulet()
     return 0;
 }
 
-STATIC_OVL boolean
-tool_in_use(obj)
-struct obj *obj;
+static boolean
+tool_in_use(struct obj *obj)
 {
     if ((obj->owornmask & (W_BLINDFOLD | W_SADDLE)) != 0L)
         return TRUE;
     if (obj->oclass != TOOL_CLASS)
         return FALSE;
-    return (boolean) (obj == uwep || obj->lamplit
+    return (boolean) (obj == uwep || is_obj_lamplit(obj)
                       || (obj->otyp == LEASH && obj->leashmon));
 }
 
 /* the '(' command */
 int
-doprtool()
+doprtool(void)
 {
     struct obj *otmp;
     int ct = 0;
@@ -7338,7 +7280,7 @@ doprtool()
 /* '*' command; combines the ')' + '[' + '=' + '"' + '(' commands;
    show inventory of all currently wielded, worn, or used objects */
 int
-doprinuse()
+doprinuse(void)
 {
     struct obj *otmp;
     int ct = 0;
@@ -7395,20 +7337,15 @@ doprinuse()
  * uses up an object that's on the floor, charging for it as necessary
  */
 void
-useupf(obj, numused)
-register struct obj* obj;
-int64_t numused;
+useupf(struct obj *obj, int64_t numused)
 {
     useupf_with_flags(obj, numused, 0UL);
 }
 
 void
-useupf_with_flags(obj, numused, newsym_flags)
-register struct obj *obj;
-int64_t numused;
-uint64_t newsym_flags;
+useupf_with_flags(struct obj *obj, int64_t numused, uint64_t newsym_flags)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     boolean at_u = (obj->ox == u.ux && obj->oy == u.uy);
 
     /* burn_floor_objects() keeps an object pointer that it tries to
@@ -7444,22 +7381,23 @@ uint64_t newsym_flags;
  * Conversion from a class to a string for printing.
  * This must match the object class order.
  */
-STATIC_VAR NEARDATA const char *names[MAX_OBJECT_CLASSES] = {
+static NEARDATA const char *names[MAX_OBJECT_CLASSES] = {
     "Random objects", "Illegal objects", "Weapons", "Armor", "Rings", "Amulets", "Tools",
     "Comestibles", "Potions", "Scrolls", "Books", "Wands", "Coins",
     "Gems/Stones", "Boulders/Statues", "Iron balls", "Chains", "Venoms", "Reagents",  "Miscellaneous",  "Art objects"
 };
-STATIC_VAR NEARDATA const char oth_symbols[] = { CONTAINED_SYM, '\0' };
-STATIC_VAR NEARDATA const char *oth_names[] = { "Bagged/Boxed items" };
+static NEARDATA const char oth_symbols[] = { CONTAINED_SYM, '\0' };
+static NEARDATA const char *oth_names[] = { "Bagged/Boxed items" };
 
-STATIC_VAR NEARDATA char *invbuf = (char *) 0;
-STATIC_VAR NEARDATA size_t invbufsiz = 0;
+static NEARDATA char *invbuf = (char *) 0;
+static NEARDATA size_t invbufsiz = 0;
 
+/*
+ * Parameters:
+ *   prefix_style: 1 = unpaid, 2 = unidentified
+ */
 char *
-let_to_name(let, prefix_style, showsym)
-char let;
-uchar prefix_style; //1 = unpaid, 2 = unidentified
-boolean showsym;
+let_to_name(char let, uchar prefix_style, boolean showsym)
 {
     const char *ocsymfmt = " '%c'";
     const size_t invbuf_sympadding = 0; /* arbitrary */
@@ -7511,8 +7449,7 @@ boolean showsym;
 }
 
 const char*
-get_class_name(oclass)
-char oclass;
+get_class_name(char oclass)
 {
     return names[(int)oclass];
 }
@@ -7520,7 +7457,7 @@ char oclass;
 
 /* release the static buffer used by let_to_name() */
 void
-free_invbuf()
+free_invbuf(void)
 {
     if (invbuf)
         free((genericptr_t) invbuf), invbuf = (char *) 0;
@@ -7530,7 +7467,7 @@ free_invbuf()
 /* give consecutive letters to every item in inventory (for !fixinv mode);
    gold is always forced to '$' slot at head of list */
 void
-reassign()
+reassign(void)
 {
     int i;
     struct obj *obj, *prevobj, *goldobj;
@@ -7603,7 +7540,7 @@ reassign()
  *      is unnamed and source is named.
  */
 int
-doorganize() /* inventory organizer by Del Lamb */
+doorganize(void) /* inventory organizer by Del Lamb */
 {
     struct obj *obj, *otmp, *splitting, *bumped;
     int ix, cur, trycnt, goldstacks;
@@ -7694,21 +7631,25 @@ doorganize() /* inventory organizer by Del Lamb */
     /* get 'to' slot to use as destination */
     for (trycnt = 1; ; ++trycnt) {
 #ifdef GNH_MOBILE
-        let = '?';
+        let = display_used_invlets(splitting ? obj->invlet : 0, TRUE);
+        if (!let)
+            continue;
+        if (let == '\033')
+            goto noadjust;
 #else
         char qbuf[QBUFSZ];
         Sprintf(qbuf, "Adjust letter to what [%s]%s?", lets,
             invent ? " (? see used letters)" : "");
         //let = yn_function(qbuf, (char *)0, '\0', (char *)0);
         let = yn_function_core(YN_STYLE_GENERAL, ATR_NONE, NO_COLOR, NO_GLYPH, (const char*)0, qbuf, (const char*)0, '\0', (const char*)0, (const char*)0, 1UL);
-#endif
         if (let == '?' || let == '*') {
-            let = display_used_invlets(splitting ? obj->invlet : 0);
+            let = display_used_invlets(splitting ? obj->invlet : 0, FALSE);
             if (!let)
                 continue;
             if (let == '\033')
                 goto noadjust;
         }
+#endif
         if (index(quitchars, let)
             /* adjusting to same slot is meaningful since all
                compatible stacks get collected along the way,
@@ -7843,9 +7784,8 @@ doorganize() /* inventory organizer by Del Lamb */
 }
 
 /* common to display_minventory and display_cinventory */
-STATIC_OVL void
-invdisp_nothing(hdr, txt)
-const char *hdr, *txt;
+static void
+invdisp_nothing(const char *hdr, const char *txt)
 {
     winid win;
     anything any;
@@ -7853,7 +7793,7 @@ const char *hdr, *txt;
 
     any = zeroany;
     win = create_nhwindow(NHW_MENU);
-    start_menu_ex(win, GHMENU_STYLE_PICK_ITEM_LIST);
+    start_menu_style(win, GHMENU_STYLE_PICK_ITEM_LIST);
     add_menu(win, NO_GLYPH, &any, 0, 0, ATR_NONE, NO_COLOR, txt, MENU_UNSELECTED);
     end_menu(win, hdr);
     if (select_menu(win, PICK_NONE, &selected) > 0)
@@ -7863,9 +7803,8 @@ const char *hdr, *txt;
 }
 
 /* query_objlist callback: return things that are worn or wielded */
-STATIC_OVL boolean
-worn_wield_only(obj)
-struct obj *obj;
+static boolean
+worn_wield_only(struct obj *obj)
 {
 #if 1
     /* check for things that *are* worn or wielded (only used for monsters,
@@ -7897,10 +7836,7 @@ struct obj *obj;
  *      MINV_ALL            - display all inventory
  */
 struct obj *
-display_minventory(mon, dflags, title)
-register struct monst *mon;
-int dflags;
-char *title;
+display_minventory(struct monst *mon, int dflags, char *title)
 {
     struct obj *ret;
     char tmp[QBUFSZ];
@@ -7911,8 +7847,7 @@ char *title;
         have_inv = (mon->minvent != 0), have_any = (have_inv || incl_hero),
         pickings = (dflags & MINV_PICKMASK);
 
-    Sprintf(tmp, "%s %s:", s_suffix(noit_Monnam(mon)),
-            do_all ? "possessions" : "armament");
+    Sprintf(tmp, "%s:", mon_possessive_ex(mon, do_all ? "possessions" : "armament", TRUE, "carried by", noit_mon_nam));
 
     if (do_all ? have_any : (mon->worn_item_flags || MON_WEP(mon))) {
         /* Fool the 'weapon in hand' routine into
@@ -7948,8 +7883,7 @@ char *title;
  * Currently, this is only used for statues, via wand of probing.
  */
 struct obj *
-display_cinventory(obj)
-register struct obj *obj;
+display_cinventory(struct obj *obj)
 {
     struct obj *ret;
     char qbuf[QBUFSZ];
@@ -7971,16 +7905,15 @@ register struct obj *obj;
         free((genericptr_t) selected);
     } else
         ret = (struct obj *) 0;
-    obj->cknown = 1;
+    set_obj_cknown(obj, 1);
     return ret;
 }
 
 /* query objlist callback: return TRUE if obj is at given location */
 static coord only;
 
-STATIC_OVL boolean
-only_here(obj)
-struct obj *obj;
+static boolean
+only_here(struct obj *obj)
 {
     return (obj->ox == only.x && obj->oy == only.y);
 }
@@ -7992,9 +7925,7 @@ struct obj *obj;
  * Currently, this is only used with a wand of probing zapped downwards.
  */
 int
-display_binventory(x, y, as_if_seen)
-int x, y;
-boolean as_if_seen;
+display_binventory(int x, int y, boolean as_if_seen)
 {
     struct obj *obj;
     menu_item *selected = 0;
@@ -8004,7 +7935,7 @@ boolean as_if_seen;
     for (n = 0, obj = level.buriedobjlist; obj; obj = obj->nobj)
         if (obj->ox == x && obj->oy == y) {
             if (as_if_seen)
-                obj->dknown = 1;
+                set_obj_dknown(obj, 1);
             n++;
         }
 
@@ -8021,8 +7952,7 @@ boolean as_if_seen;
 }
 
 const char*
-adjusted_dfeature_at(x, y)
-int x, y;
+adjusted_dfeature_at(int x, int y)
 {
     if (!isok(x, y))
         return 0;
@@ -8035,10 +7965,7 @@ int x, y;
 }
 
 int
-here_window_display_style(dfeature, engraving, first_obj_here)
-const char* dfeature;
-struct engr* engraving;
-struct obj* first_obj_here;
+here_window_display_style(const char *dfeature, struct engr *engraving, struct obj *first_obj_here)
 {
     int total_count = 0;
     struct obj* otmp_cnt;
@@ -8055,7 +7982,7 @@ struct obj* first_obj_here;
 }
 
 void
-reset_inventory(VOID_ARGS)
+reset_inventory(void)
 {
     lastinvnr = 51;
     this_type = 0;
@@ -8064,9 +7991,7 @@ reset_inventory(VOID_ARGS)
 }
 
 struct obj*
-contains_otyp(container, otyp)
-struct obj* container;
-int otyp;
+contains_otyp(struct obj *container, int otyp)
 {
     if (!container)
         return (struct obj*)0;

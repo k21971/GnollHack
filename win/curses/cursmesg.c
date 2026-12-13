@@ -107,9 +107,14 @@ curses_message_win_puts_ex(const char *message, const char* attrs, const char* c
 
     if (!recursed) 
     {
-        strcpy(toplines, message);
+        /* toplines, toplineattrs and toplinecolors hold at most TBUFSZ - 1 characters */
         size_t len = strlen(message);
-        if(attrs)
+
+        if (len > TBUFSZ - 1)
+            len = TBUFSZ - 1;
+        memcpy(toplines, message, len);
+        toplines[len] = '\0';
+        if (attrs)
             memcpy(toplineattrs, attrs, len);
         else
             memset(toplineattrs, attr, len);
@@ -299,7 +304,7 @@ curses_block(boolean noscroll) /* noscroll - blocking because of msgtype
 }
 
 int
-curses_more()
+curses_more(void)
 {
     return curses_block(FALSE);
 }
@@ -307,7 +312,7 @@ curses_more()
 
 /* Clear the message window if one line; otherwise unhighlight old messages */
 void
-curses_clear_unhighlight_message_window()
+curses_clear_unhighlight_message_window(void)
 {
     int mh, mw, count,
         brdroffset = curses_window_has_border(MESSAGE_WIN) ? 1 : 0;
@@ -349,7 +354,7 @@ curses_clear_unhighlight_message_window()
    recent messages. */
 
 void
-curses_last_messages()
+curses_last_messages(void)
 {
     boolean border = curses_window_has_border(MESSAGE_WIN);
     nhprev_mesg *mesg;
@@ -376,7 +381,7 @@ curses_last_messages()
 /* Initialize list for message history */
 
 void
-curses_init_mesg_history()
+curses_init_mesg_history(void)
 {
     max_messages = iflags.msg_history;
 
@@ -410,7 +415,7 @@ curses_teardown_messages(void)
 /* Display previous message window messages in reverse chron order */
 
 void
-curses_prev_mesg()
+curses_prev_mesg(void)
 {
     int count;
     winid wid;
@@ -646,7 +651,8 @@ curses_message_win_getline(int attr, int color, const char *prompt, char *answer
             free(linestarts);
             Strncpy(answer, p_answer, buffer);
             answer[buffer - 1] = '\0';
-            Strcpy(toplines, tmpbuf);
+            Strncpy(toplines, tmpbuf, TBUFSZ - 1);
+            toplines[TBUFSZ - 1] = '\0';
             mesg_add_line(tmpbuf);
             free(tmpbuf);
             curs_set(orig_cursor);
@@ -685,6 +691,9 @@ curses_message_win_getline(int attr, int color, const char *prompt, char *answer
             }
             break;
         default:
+            /* store plain bytes only: no control characters, and no KEY_ codes above 0xFF */
+            if (ch < ' ' || ch > 0xff)
+                break;
             p_answer[len++] = ch;
             if (len >= buffer)
                 len = buffer - 1;
@@ -864,9 +873,7 @@ get_msg_line(boolean reverse, int mindex)
    puts it into save file; if any new messages are added to the list while
    that is taking place, the results are likely to be scrambled */
 char*
-curses_getmsghistory_ex(attrs_ptr, colors_ptr, init)
-char** attrs_ptr, **colors_ptr;
-boolean init;
+curses_getmsghistory_ex(char **attrs_ptr, char **colors_ptr, boolean init)
 {
     static int nxtidx;
     nhprev_mesg *mesg;
@@ -927,10 +934,7 @@ boolean init;
  * into message history for ^P recall without having displayed it.
  */
 void
-curses_putmsghistory_ex(msg, attrs, colors, restoring_msghist)
-const char *msg;
-const char* attrs, *colors;
-boolean restoring_msghist;
+curses_putmsghistory_ex(const char *msg, const char *attrs, const char *colors, boolean restoring_msghist)
 {
     static boolean initd = FALSE;
     static int stash_count;

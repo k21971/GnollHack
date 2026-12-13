@@ -65,19 +65,23 @@ const char* critical_strike_special_percentage_names[MAX_CRITICAL_STRIKE_SPECIAL
 #define SCHAR_LIM 127
 #define NUMOBUF 24
 
-STATIC_DCL char *FDECL(strprepend, (char *, const char *));
-STATIC_DCL short FDECL(rnd_otyp_by_wpnskill, (SCHAR_P));
-STATIC_DCL short FDECL(rnd_otyp_by_namedesc, (const char *, CHAR_P, int));
-STATIC_DCL boolean FDECL(wishymatch, (const char *, const char *, BOOLEAN_P));
-STATIC_DCL void FDECL(releaseobuf, (char *));
-STATIC_DCL char *FDECL(minimal_xname, (struct obj *));
-STATIC_DCL char *FDECL(just_an, (char *str, const char *));
-STATIC_DCL boolean FDECL(singplur_lookup, (char *, char *, BOOLEAN_P,
-                                           const char *const *));
-STATIC_DCL char *FDECL(singplur_compound, (char *));
-STATIC_DCL char *FDECL(xname_flags, (struct obj *, unsigned));
-STATIC_DCL boolean FDECL(badman, (const char *, BOOLEAN_P));
-STATIC_DCL boolean FDECL(material_wish_success, (int, int));
+static char *strprepend(char *, const char *);
+static short rnd_otyp_by_wpnskill(schar);
+static short rnd_otyp_by_namedesc(const char *, char, int);
+static boolean wishymatch(const char *, const char *, boolean);
+static void releaseobuf(char *);
+static char *minimal_xname(struct obj *);
+static char *just_an(char *str, const char *);
+static boolean singplur_lookup(char *, char *, boolean,
+                                           const char *const *);
+static char *singplur_compound(char *);
+static char *xname_flags(struct obj *, unsigned);
+static void ai_snapshot_food_conducts(struct obj *, boolean, boolean *,
+                                      boolean *);
+static void append_ai_snapshot_tag(struct obj *, char *);
+static boolean badman(const char *, boolean);
+static boolean material_wish_success(int, int);
+static int wishable_material_word_length(const char*, int*);
 
 struct Jitem {
     int item;
@@ -89,7 +93,7 @@ struct Jitem {
     ((ptr) < base || strncmpi((ptr), str, num))
 #define Strcasecpy(dst, src) (void) strcasecpy(dst, src)
 
-STATIC_OVL struct Jitem Japanese_items[] = { { SHORT_SWORD, "wakizashi" },
+static struct Jitem Japanese_items[] = { { SHORT_SWORD, "wakizashi" },
                                              { BROADSWORD, "ninja-to" },
                                              { FLAIL, "nunchaku" },
                                              { GLAIVE, "naginata" },
@@ -102,12 +106,10 @@ STATIC_OVL struct Jitem Japanese_items[] = { { SHORT_SWORD, "wakizashi" },
                                              { FOOD_RATION, "gunyoki" },
                                              { 0, "" } };
 
-STATIC_OVL char *
-strprepend(s, pref)
-register char *s;
-register const char *pref;
+static char *
+strprepend(char *s, const char *pref)
 {
-    register int i = (int) strlen(pref);
+    int i = (int) strlen(pref);
 
     if (i > PREFIXBUFSZ) {
         impossible("PREFIXBUFSZ too short (for %d).", i);
@@ -119,18 +121,18 @@ register const char *pref;
 }
 
 /* manage a pool of BUFSZ buffers, so callers don't have to */
-STATIC_VAR char NEARDATA obufs[NUMOBUF][OBUFSZ];
-STATIC_VAR int obufidx = 0;
+static char NEARDATA obufs[NUMOBUF][OBUFSZ];
+static int obufidx = 0;
 
 char *
-nextobuf()
+nextobuf(void)
 {
     obufidx = (obufidx + 1) % NUMOBUF;
     return obufs[obufidx];
 }
 
 char*
-next_offset_init_obuf()
+next_offset_init_obuf(void)
 {
     char* buf = nextobuf() + PREFIXBUFSZ;
     buf[0] = '\0';
@@ -140,9 +142,8 @@ next_offset_init_obuf()
 }
 
 /* put the most recently allocated buffer back if possible */
-STATIC_OVL void
-releaseobuf(bufp)
-char *bufp;
+static void
+releaseobuf(char *bufp)
 {
     /* caller may not know whether bufp is the most recently allocated
        buffer; if it isn't, do nothing; note that because of the somewhat
@@ -155,8 +156,7 @@ char *bufp;
 }
 
 char *
-obj_typename(otyp)
-register int otyp;
+obj_typename(int otyp)
 {
     char *buf = next_offset_init_obuf();
     struct objclass *ocl = &objects[otyp];
@@ -238,8 +238,7 @@ register int otyp;
 /* less verbose result than obj_typename(); either the actual name
    or the description (but not both); user-assigned name is ignored */
 char *
-simple_typename(otyp)
-int otyp;
+simple_typename(int otyp)
 {
     char *bufp, *pp, *save_uname = objects[otyp].oc_uname;
 
@@ -252,13 +251,12 @@ int otyp;
 }
 
 boolean
-obj_is_pname(obj)
-struct obj *obj;
+obj_is_pname(struct obj *obj)
 {
     if (!obj->oartifact || !has_oname(obj))
         return FALSE;
     if (!program_state.gameover && !iflags.override_ID) {
-        if (!obj->nknown || !obj->aknown) //not_fully_identified(obj))
+        if (!is_obj_nknown(obj) || !is_obj_aknown(obj)) //not_fully_identified(obj))
             return FALSE;
     }
     return TRUE;
@@ -267,15 +265,13 @@ struct obj *obj;
 /* used by distant_name() to pass extra information to xname_flags();
    it would be much cleaner if this were a parameter, but that would
    require all of the xname() and doname() calls to be modified */
-STATIC_VAR int distantname = 0;
+static int distantname = 0;
 
 /* Give the name of an object seen at a distance.  Unlike xname/doname,
  * we don't want to set dknown if it's not set already.
  */
 char *
-distant_name(obj, func)
-struct obj *obj;
-char *FDECL((*func), (OBJ_P));
+distant_name(struct obj *obj, char *(*func)(struct obj*))
 {
     char *str;
 
@@ -293,11 +289,14 @@ char *FDECL((*func), (OBJ_P));
     return str;
 }
 
+/*
+ * Parameters:
+ *   juice: whether or not to append " juice" to the name
+ */
 /* convert player specified fruit name into corresponding fruit juice name
    ("slice of pizza" -> "pizza juice" rather than "slice of pizza juice") */
 char *
-fruitname(juice)
-boolean juice; /* whether or not to append " juice" to the name */
+fruitname(boolean juice)
 {
     char *buf = next_offset_init_obuf();
     const char *fruit_nam = strstri(pl_fruit, " of ");
@@ -313,8 +312,7 @@ boolean juice; /* whether or not to append " juice" to the name */
 
 /* look up a named fruit by index (1..127) */
 struct fruit *
-fruit_from_indx(indx)
-int indx;
+fruit_from_indx(int indx)
 {
     struct fruit *f;
 
@@ -324,12 +322,14 @@ int indx;
     return f;
 }
 
+/*
+ * Parameters:
+ *   exact: False => prefix or exact match, True = exact match only
+ *   highest_fid: optional output; only valid if 'fname' isn't found
+ */
 /* look up a named fruit by name */
 struct fruit *
-fruit_from_name(fname, exact, highest_fid)
-const char *fname;
-boolean exact; /* False => prefix or exact match, True = exact match only */
-int *highest_fid; /* optional output; only valid if 'fname' isn't found */
+fruit_from_name(const char *fname, boolean exact, int *highest_fid)
 {
     struct fruit *f, *tentativef;
     char *altfname;
@@ -406,8 +406,7 @@ int *highest_fid; /* optional output; only valid if 'fname' isn't found */
 
 /* sort the named-fruit linked list by fruit index number */
 void
-reorder_fruit(forward)
-boolean forward;
+reorder_fruit(boolean forward)
 {
     struct fruit *f, *allfr[1 + 127];
     int i, j, k = SIZE(allfr);
@@ -440,8 +439,7 @@ boolean forward;
     }
 }
 char*
-str_upper_start(str)
-const char* str;
+str_upper_start(const char *str)
 {
     char* buf = 0;
     if (!str)
@@ -460,25 +458,26 @@ const char* str;
 }
 
 char *
-xname(obj)
-struct obj *obj;
+xname(struct obj *obj)
 {
     return xname_flags(obj, CXN_NORMAL);
 }
 
 char*
-xname_bare(obj)
-struct obj* obj;
+xname_bare(struct obj *obj)
 {
     return xname_flags(obj, CXN_BARE);
 }
 
+/*
+ * Parameters:
+ *   cxn_flags: bitmask of CXN_xxx values
+ */
 char *
-xname_flags(obj, cxn_flags)
-register struct obj *obj;
-unsigned cxn_flags; /* bitmask of CXN_xxx values */
+xname_flags(struct obj *obj, unsigned cxn_flags)
 {
-    register char* buf;
+    char* buf;
+    boolean statueusesname = FALSE;
 
     if (!obj)
     {
@@ -489,8 +488,8 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
 
     boolean artifact_description_exists = obj->oartifact && artilist[obj->oartifact].desc && strcmp(artilist[obj->oartifact].desc, "");
     /* Note: maskotyp is relevant here when artifact description does not exist */
-    register int typ = ((obj->oartifact && artilist[obj->oartifact].maskotyp != STRANGE_OBJECT) ? artilist[obj->oartifact].maskotyp : obj->otyp);
-    register struct objclass *ocl = &objects[typ];
+    int typ = ((obj->oartifact && artilist[obj->oartifact].maskotyp != STRANGE_OBJECT) ? artilist[obj->oartifact].maskotyp : obj->otyp);
+    struct objclass *ocl = &objects[typ];
     /* Note: when its description exists, an artifact always uses the unknown name format instead of oc_name_known;
      * if the artifact is known, then it jumps to "the Artifact" format */
     /* Note: artifact uses nknown and aknown to determine if it is in the format of "the Artifact"; this is in obj_is_pname function */
@@ -507,6 +506,7 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
     boolean makeThelower = FALSE;
     boolean hasnamed = FALSE;
     boolean bare = (cxn_flags & CXN_BARE) != 0;
+    boolean hide_blessedness = (cxn_flags & CXN_HIDE_BLESSEDNESS) != 0;
 
     buf = next_offset_init_obuf(); /* leave room for "17 -3 " */
 
@@ -595,23 +595,25 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
      * and printing the wrong article gives away information.
      */
     if (!nn && ocl->oc_uses_known && is_otyp_unique(typ))
-        obj->known = 0;
+        set_obj_known(obj, 0);
     if (!Blind && !distantname)
-        obj->dknown = TRUE;
-    if (Role_if(PM_PRIEST))
-        obj->bknown = TRUE;
+        set_obj_dknown(obj, TRUE);
+    if (!hide_blessedness && (Role_if(PM_PRIEST) || See_blessedness))
+        set_obj_bknown(obj, TRUE);
+    if (obj->oartifact && !is_obj_nknown(obj) && True_seeing)
+        set_obj_nknown(obj, TRUE);
 
     if (iflags.override_ID) {
         known = dknown = bknown = nknown = aknown = mknown = tknown = TRUE;
         nn = 1;
     } else {
-        known = obj->known;
-        dknown = obj->dknown;
-        bknown = obj->bknown;
-        nknown = obj->nknown;
-        aknown = obj->aknown;
-        mknown = obj->mknown;
-        tknown = obj->tknown;
+        known = is_obj_known(obj);
+        dknown = is_obj_dknown(obj);
+        bknown = is_obj_bknown(obj);
+        nknown = is_obj_nknown(obj);
+        aknown = is_obj_aknown(obj);
+        mknown = is_obj_mknown(obj);
+        tknown = is_obj_tknown(obj);
     }
 
     /* Artifacts get just their name */
@@ -619,7 +621,7 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
         goto nameit;
 
     /* General prefixes */
-    if (is_poisonable(obj) && obj->opoisoned && dknown)
+    if (is_poisonable(obj) && is_obj_opoisoned(obj) && dknown)
         Strcpy(buf, "poisoned ");
 
     if (dknown)
@@ -740,8 +742,6 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
     Strcat(actualn_fullbuf, actualn);
     Strcat(dn_fullbuf, dn);
 
-    boolean statueusesname = FALSE;
-
     switch (obj->oclass) {
     case AMULET_CLASS:
         if (!dknown)
@@ -860,7 +860,7 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
             }
             break;
         }
-        if (obj->globby) {
+        if (is_obj_globby(obj)) {
             Sprintf(buf, "%s%s",
                     (obj->owt <= GLOB_SMALL_MAXIMUM_WEIGHT)
                        ? "small "
@@ -957,7 +957,7 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
                        ? "historic "
                        : "",
                     actualn_fullbuf,
-                    is_mname_proper_name(&mons[omndx]) || (mtmp && has_mname(mtmp) && mtmp->u_know_mname)
+                    is_mname_proper_name(&mons[omndx]) || (mtmp && has_mname(mtmp) && is_mon_u_know_mname(mtmp))
                        ? ""
                        : the_unique_pm(&mons[omndx])
                           ? "the "
@@ -980,8 +980,8 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
             if (nn) {
                 Strcat(buf, " of ");
                 if (typ == POT_WATER && bknown
-                    && (obj->blessed || obj->cursed)) {
-                    Strcat(buf, obj->blessed ? "holy " : "unholy ");
+                    && (is_obj_blessed(obj) || is_obj_cursed(obj))) {
+                    Strcat(buf, is_obj_blessed(obj) ? "holy " : "unholy ");
                 }
                 Strcat(buf, actualn_fullbuf);
             } else {
@@ -1100,12 +1100,12 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
     /* Corpse names from OMONST */
     if (obj->oextra && OMONST(obj) && !statueusesname)
     {
-        if (OMONST(obj)->isshk && has_eshk(OMONST(obj)))
+        if (is_mon_isshk(OMONST(obj)) && has_eshk(OMONST(obj)))
         {
             Strcat(buf, " named ");
             Strcat(buf, shkname(OMONST(obj)));
         }
-        else if(has_mname(OMONST(obj)) && OMONST(obj)->u_know_mname)
+        else if(has_mname(OMONST(obj)) && is_mon_u_know_mname(OMONST(obj)))
         {
             Strcat(buf, " named ");
             Strcat(buf, MNAME(OMONST(obj)));
@@ -1120,15 +1120,253 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
     return buf;
 }
 
+/* longest doname an AI snapshot tag may produce; container content lines
+   are formatted into BUFSZ behind a short lead (end.c) */
+#define AI_TAG_LINE_LIMIT (BUFSZ - 16)
+
+/* Which still-intact food conducts eating 'obj' would break, judged only
+   from what its printed name already tells.  The tests mirror the conduct
+   counting in eat.c (eatcorpse, eating_conducts, doeat); keep them in step.
+   Reads only: no prompt, no random number. */
+static void
+ai_snapshot_food_conducts(struct obj *obj, boolean unidentified,
+                          boolean *breaks_vegan, boolean *breaks_vegetarian)
+{
+    int mnum = NON_PM;
+
+    *breaks_vegan = *breaks_vegetarian = FALSE;
+    if (obj->oclass != FOOD_CLASS || unidentified)
+        return;
+
+    if (is_obj_rotting_corpse(obj))
+    {
+        mnum = obj->corpsenm;
+    }
+    else if (obj->otyp == TIN)
+    {
+        /* xname prints a tin's contents only when it is known */
+        if (is_obj_known(obj)
+            && obj->special_quality != SPEQUAL_TIN_CONTAINS_SPINACH)
+            mnum = obj->corpsenm;
+    }
+    else
+    {
+        switch (obj->material)
+        {
+        case MAT_ORGANIC:
+        case MAT_FLESH:
+            *breaks_vegan = TRUE;
+            *breaks_vegetarian = (obj->otyp != EGG);
+            break;
+        default:
+            if (obj->otyp == PANCAKE || obj->otyp == FORTUNE_COOKIE
+                || obj->otyp == CREAM_PIE || obj->otyp == CANDY_BAR
+                || obj->otyp == LUMP_OF_ROYAL_JELLY)
+                *breaks_vegan = TRUE;
+            break;
+        }
+    }
+
+    if (mnum >= LOW_PM && mnum < NUM_MONSTERS)
+    {
+        *breaks_vegan = !vegan(&mons[mnum]);
+        *breaks_vegetarian = !vegetarian(&mons[mnum]);
+    }
+
+    if (u.uconduct.unvegan)
+        *breaks_vegan = FALSE;
+    if (u.uconduct.unvegetarian)
+        *breaks_vegetarian = FALSE;
+}
+
+/* For the AI snapshot: the age of a corpse whose death the hero
+   witnessed, as the effective age the rot and sacrifice checks use.
+   Leaves 'outbuf' empty for anything else.  Reads only. */
+void
+ai_corpse_age_text(struct obj *obj, char *outbuf)
+{
+    int64_t age;
+
+    *outbuf = '\0';
+    if (!obj || obj->otyp != CORPSE
+        || !(obj->item_flags & ITEM_FLAGS_DEATH_TIMING_KNOWN))
+        return;
+
+    age = monstermoves - peek_at_iced_corpse_age(obj);
+    if (age < 0)
+        age = 0;
+    if (obj->speflags & SPEFLAGS_CORPSE_ON_ICE)
+        Sprintf(outbuf,
+                "death witnessed; kept on ice, so it has aged as if it"
+                " died about %lld turn%s ago",
+                (long long) age, plur(age));
+    else
+        Sprintf(outbuf, "death witnessed, about %lld turn%s ago",
+                (long long) age, plur(age));
+}
+
+/* Append the AI snapshot's bracketed knowledge tag to doname text 'bp'.
+   The identity test mirrors the opening of xname_flags(); keep the two in
+   step.  Reads knowledge bits only. */
+static void
+append_ai_snapshot_tag(struct obj *obj, char *bp)
+{
+    char tagbuf[BUFSZ * 2], spellfull[BUFSZ * 2], spellshort[BUFSZ * 2];
+    char invokestate[BUFSZ], ageinfo[BUFSZ];
+    boolean artifact_description_exists;
+    boolean unidentified = FALSE, typenamed = FALSE, labelled = FALSE,
+            bucunknown, unseencontents;
+    boolean notvegan, notvegetarian, knowledge, conduct, spell, invoke,
+            corpseage;
+    boolean withnames;
+    const char *invokename = 0;
+    int typ, pass, detail, invprop;
+
+    if (iflags.override_ID)
+        return;
+
+    artifact_description_exists = obj->oartifact
+        && artilist[obj->oartifact].desc
+        && strcmp(artilist[obj->oartifact].desc, "");
+    typ = (obj->oartifact
+           && artilist[obj->oartifact].maskotyp != STRANGE_OBJECT)
+        ? artilist[obj->oartifact].maskotyp : obj->otyp;
+
+    if (!obj_is_pname(obj))
+    {
+        if (typ == AMULET_OF_YENDOR || typ == FAKE_AMULET_OF_YENDOR)
+            unidentified = !is_obj_known(obj);
+        else if (artifact_description_exists)
+            unidentified = TRUE;
+        else if (!objects[typ].oc_name_known && OBJ_DESCR(objects[typ]))
+            unidentified = TRUE;
+
+        /* these print their actual name whether or not they were seen */
+        if (!unidentified && !is_obj_dknown(obj)
+            && obj->oclass != COIN_CLASS && obj->oclass != CHAIN_CLASS
+            && obj->oclass != ROCK_CLASS && obj->oclass != BALL_CLASS
+            && obj->oclass != ART_CLASS && !is_dragon_scales(obj)
+            && typ != SLIME_MOLD && !is_obj_globby(obj))
+            unidentified = TRUE;
+    }
+    typenamed = unidentified && is_obj_dknown(obj)
+        && objects[typ].oc_uname != 0;
+    labelled = has_uoname(obj) ? TRUE : FALSE;
+    bucunknown = obj->oclass != COIN_CLASS && !is_obj_bknown(obj);
+    unseencontents = Is_container(obj) && !is_obj_cknown(obj);
+
+    ai_snapshot_food_conducts(obj, unidentified, &notvegan, &notvegetarian);
+
+    spellfull[0] = spellshort[0] = '\0';
+    if (!unidentified)
+    {
+        ai_spellbook_tag_text(obj, FALSE, spellfull);
+        ai_spellbook_tag_text(obj, TRUE, spellshort);
+    }
+    spell = (*spellfull != '\0');
+
+    /* same knowledge test as the artifact powers in the item description */
+    if (obj->oartifact && !unidentified && object_stats_known(obj))
+    {
+        invprop = artilist[obj->oartifact].inv_prop;
+        if (invprop > LAST_PROP)
+            invokename = get_artifact_invoke_name(invprop);
+        else if (invprop > 0)
+            invokename = get_property_name_ex(invprop).prop_noun;
+    }
+    invoke = (invokename && *invokename);
+    invokestate[0] = '\0';
+    if (invoke)
+        ai_invoke_state_text(obj, invokestate);
+
+    ai_corpse_age_text(obj, ageinfo);
+    corpseage = (*ageinfo != '\0');
+
+    knowledge = unidentified || labelled || bucunknown || unseencontents;
+    conduct = notvegan || notvegetarian;
+    if (!knowledge && !conduct && !spell && !invoke && !corpseage)
+        return;
+
+    /* first with the player's names quoted, then without them; within
+       each, first with the conduct components, the full spell text, the
+       invoke power and a corpse's age, then with the short spell text,
+       the invoke power and the age, then with none of them */
+    for (pass = 0; pass < 2; pass++)
+    {
+        withnames = (pass == 0);
+        for (detail = 2; detail >= 0; detail--)
+        {
+            /* skip an attempt that repeats the other or has nothing in it */
+            if (detail == 2 ? !(conduct || spell || invoke || corpseage)
+                : detail == 1 ? !(spell || invoke || corpseage)
+                : !knowledge)
+                continue;
+
+            Strcpy(tagbuf, " [");
+            if (unidentified)
+                Strcat(tagbuf, "unidentified; ");
+            if (typenamed)
+            {
+                if (withnames)
+                    Sprintf(eos(tagbuf),
+                            "\"%.32s\" = the player's own guess or note, not"
+                            " an identification; ",
+                            objects[typ].oc_uname);
+                else
+                    Strcat(tagbuf, "player-named; ");
+            }
+            if (labelled)
+            {
+                if (withnames)
+                    Sprintf(eos(tagbuf),
+                            "\"%.32s\" = a label the player wrote on it, not"
+                            " an identification; ",
+                            UONAME(obj));
+                else
+                    Strcat(tagbuf, "player-labelled; ");
+            }
+            if (bucunknown)
+                Strcat(tagbuf, "BUC unknown; ");
+            if (unseencontents)
+                Strcat(tagbuf, "contents not yet seen; ");
+            if (detail && notvegan)
+                Strcat(tagbuf, "not vegan; ");
+            if (detail && notvegetarian)
+                Strcat(tagbuf, "not vegetarian; ");
+            if (detail && spell)
+                Sprintf(eos(tagbuf), "%s; ",
+                        detail == 2 ? spellfull : spellshort);
+            if (detail && invoke)
+                Sprintf(eos(tagbuf), "invoke: %.60s (%s); ", invokename,
+                        invokestate);
+            if (detail && corpseage)
+                Sprintf(eos(tagbuf), "%s; ", ageinfo);
+
+            /* a tag with no component has no separator to replace */
+            if (strlen(tagbuf) <= 2)
+                continue;
+            /* replace the last separator */
+            Strcpy(eos(tagbuf) - 2, "]");
+
+            if (strlen(bp) + strlen(tagbuf) <= AI_TAG_LINE_LIMIT)
+            {
+                Strcat(bp, tagbuf);
+                return;
+            }
+        }
+        if (!typenamed && !labelled)
+            return;
+    }
+}
+
 /* similar to simple_typename but minimal_xname operates on a particular
    object rather than its general type; it formats the most basic info:
      potion                     -- if description not known
      brown potion               -- if oc_name_known not set
      potion of object detection -- if discovered
  */
-STATIC_OVL char *
-minimal_xname(obj)
-struct obj *obj;
+static char *
+minimal_xname(struct obj *obj)
 {
     char *bufp;
     struct obj bareobj;
@@ -1140,7 +1378,7 @@ struct obj *obj;
     objects[otyp].oc_uname = 0;
     /* suppress actual name if object's description is unknown */
     saveobcls.oc_name_known = objects[otyp].oc_name_known;
-    if (!obj->dknown)
+    if (!is_obj_dknown(obj))
         objects[otyp].oc_name_known = 0;
 
     /* caveat: this makes a lot of assumptions about which fields
@@ -1150,10 +1388,10 @@ struct obj *obj;
     bareobj.material = obj->material;
     bareobj.oartifact = obj->oartifact;
     bareobj.oclass = obj->oclass;
-    bareobj.dknown = obj->dknown;
+    set_obj_dknown(&(bareobj), is_obj_dknown(obj));
     /* suppress known except for amulets (needed for fakes and real A-of-Y) */
-    bareobj.known = (obj->oclass == AMULET_CLASS)
-                        ? obj->known
+    set_obj_known(&(bareobj), (obj->oclass == AMULET_CLASS))
+                        ? is_obj_known(obj)
                         /* default is "on" for types which don't use it */
                         : !objects[otyp].oc_uses_known;
     bareobj.quan = 1L;         /* don't want plural */
@@ -1174,8 +1412,7 @@ struct obj *obj;
 
 /* xname() output augmented for multishot missile feedback */
 char *
-mshot_xname(obj)
-struct obj *obj;
+mshot_xname(struct obj *obj)
 {
     char tmpbuf[PREFIXBUFSZ];
     char *onm = xname(obj);
@@ -1191,12 +1428,11 @@ struct obj *obj;
 
 /* used for naming "the unique_item" instead of "a unique_item" */
 boolean
-the_unique_obj(obj)
-struct obj *obj;
+the_unique_obj(struct obj *obj)
 {
-    boolean known = (obj->known || iflags.override_ID);
+    boolean known = (is_obj_known(obj) || iflags.override_ID);
 
-    if (!obj->dknown && !iflags.override_ID)
+    if (!is_obj_dknown(obj) && !iflags.override_ID)
         return FALSE;
     else if (obj->otyp == FAKE_AMULET_OF_YENDOR && !known)
         return TRUE; /* lie */
@@ -1207,8 +1443,7 @@ struct obj *obj;
 
 /* should monster type be prefixed with "the"? (mostly used for corpses) */
 boolean
-the_unique_pm(ptr)
-struct permonst *ptr;
+the_unique_pm(struct permonst *ptr)
 {
     boolean uniq;
 
@@ -1230,14 +1465,12 @@ struct permonst *ptr;
 }
 
 void
-add_erosion_words(obj, prefix)
-struct obj *obj;
-char *prefix;
+add_erosion_words(struct obj *obj, char *prefix)
 {
     boolean iscrys = (obj->otyp == CRYSKNIFE);
     boolean rknown;
 
-    rknown = (iflags.override_ID == 0) ? obj->rknown : TRUE;
+    rknown = (iflags.override_ID == 0) ? is_obj_rknown(obj) : TRUE;
         
     /* The only cases where any of these bits do double duty are for
      * rotted food and diluted potions, which are all not is_damageable().
@@ -1274,7 +1507,7 @@ char *prefix;
     }
 
     /* Erodeproof status; now shown also for nondamageable objects, if they happen to be erodeproof */
-    if (rknown && obj->oerodeproof)
+    if (rknown && is_obj_oerodeproof(obj))
         Strcat(prefix, iscrys
                           ? "fixed "
                           : is_rustprone(obj)
@@ -1290,8 +1523,7 @@ char *prefix;
 
 /* used to prevent rust on items where rust makes no difference */
 boolean
-erosion_matters(obj)
-struct obj *obj;
+erosion_matters(struct obj *obj)
 {
     switch (obj->oclass) {
     case TOOL_CLASS:
@@ -1314,10 +1546,7 @@ struct obj *obj;
 }
 
 char *
-doname_with_flags(obj, doname_flags, attrs_ptr, colors_ptr)
-struct obj *obj;
-unsigned doname_flags;
-char** attrs_ptr, ** colors_ptr;
+doname_with_flags(struct obj *obj, unsigned doname_flags, char **attrs_ptr, char **colors_ptr)
 {
     if (!obj)
         return xname(obj); /* Returns an empty string */
@@ -1334,14 +1563,15 @@ char** attrs_ptr, ** colors_ptr;
             hide_worn = (doname_flags & DONAME_HIDE_WORN) != 0,
             comparison_stats = (doname_flags & DONAME_COMPARISON) != 0 && iflags.show_comparison_stats && !iflags.in_dumplog && !program_state.gameover,
             do_library = (doname_flags & DONAME_NO_LIBRARY) == 0 && !iflags.in_dumplog,
-            show_quick = (doname_flags & DONAME_SHOW_QUICK_ITEMS) != 0 && !iflags.in_dumplog;
+            show_quick = (doname_flags & DONAME_SHOW_QUICK_ITEMS) != 0 && !iflags.in_dumplog,
+            hide_blessedness = (doname_flags & DONAME_HIDE_BLESSEDNESS) != 0 && !iflags.in_dumplog;
     boolean known, dknown, cknown, bknown, lknown, tknown;
     int omndx = obj->corpsenm, isenchanted = 0;
     char prefix[PREFIXBUFSZ] = "";
     char tmpbuf[PREFIXBUFSZ + 1] = ""; /* for when we have to add something at
                                 the start of prefix instead of the
                                 end (Strcat is used on the end) */
-    char *bp = xname(obj);
+    char *bp = xname_flags(obj, hide_blessedness ? CXN_HIDE_BLESSEDNESS : CXN_NORMAL);
 
     if (iflags.override_ID)
     {
@@ -1349,12 +1579,12 @@ char** attrs_ptr, ** colors_ptr;
     }
     else
     {
-        known = obj->known;
-        dknown = obj->dknown;
-        cknown = obj->cknown;
-        bknown = obj->bknown;
-        lknown = obj->lknown;
-        tknown = obj->tknown;
+        known = is_obj_known(obj);
+        dknown = is_obj_dknown(obj);
+        cknown = is_obj_cknown(obj);
+        bknown = is_obj_bknown(obj);
+        lknown = is_obj_lknown(obj);
+        tknown = is_obj_tknown(obj);
     }
 
     /* When using xname, we want "poisoned arrow", and when using
@@ -1363,10 +1593,18 @@ char** attrs_ptr, ** colors_ptr;
      * combining both into one function taking a parameter.
      */
     /* must check opoisoned--someone can have a weirdly-named fruit */
-    if (!strncmp(bp, "poisoned ", 9) && obj->opoisoned)
+    if (is_obj_opoisoned(obj))
     {
-        bp += 9;
-        ispoisoned = TRUE;
+        if (!strncmp(bp, "poisoned ", 9))
+        {
+            bp += 9;
+            ispoisoned = TRUE;
+        }
+        else if (obj_is_pname(obj))
+        {
+            /* obj_is_pname is missing poisoned word */
+            ispoisoned = TRUE;
+        }
     }
 
     if (!strncmp(bp, "freezing ", 9) && obj->elemental_enchantment == COLD_ENCHANTMENT) 
@@ -1387,6 +1625,11 @@ char** attrs_ptr, ** colors_ptr;
     else if (!strncmp(bp, "death-magical ", 14) && obj->elemental_enchantment == DEATH_ENCHANTMENT) 
     {
         bp += 14;
+        isenchanted = obj->elemental_enchantment;
+    }
+    else if (obj_is_pname(obj))
+    {
+        /* obj_is_pname is missing elemental words */
         isenchanted = obj->elemental_enchantment;
     }
 
@@ -1432,16 +1675,16 @@ char** attrs_ptr, ** colors_ptr;
                 && !Has_contained_contents(obj)))))
         Strcat(prefix, "empty ");
 
-    if (bknown && obj->oclass != COIN_CLASS
+    if (bknown && !hide_blessedness && obj->oclass != COIN_CLASS
         && (obj->otyp != POT_WATER || !objects[POT_WATER].oc_name_known
-            || (!obj->cursed && !obj->blessed))) 
+            || (!is_obj_cursed(obj) && !is_obj_blessed(obj)))) 
     {
         /* allow 'blessed clear potion' if we don't know it's holy water;
          * always allow "uncursed potion of water"
          */
-        if (obj->cursed)
+        if (is_obj_cursed(obj))
             Strcat(prefix, "cursed ");
-        else if (obj->blessed)
+        else if (is_obj_blessed(obj))
             Strcat(prefix, "blessed ");
         else if (!iflags.implicit_uncursed
             /* For most items with charges or +/-, if you know how many
@@ -1469,17 +1712,17 @@ char** attrs_ptr, ** colors_ptr;
             Strcat(prefix, "uncursed ");
     }
 
-    if (tknown && obj->otrapped && Is_box(obj))
+    if (tknown && is_obj_otrapped(obj) && Is_box(obj))
         Strcat(prefix, "trapped ");
 
     if (lknown && Is_box(obj)) 
     {
-        if (obj->obroken)
+        if (is_obj_obroken(obj))
             /* 3.6.0 used "unlockable" here but that could be misunderstood
                to mean "capable of being unlocked" rather than the intended
                "not capable of being locked" */
             Strcat(prefix, "broken ");
-        else if (obj->olocked)
+        else if (is_obj_olocked(obj))
         {
             Strcat(prefix, "locked ");
         }
@@ -1497,7 +1740,7 @@ char** attrs_ptr, ** colors_ptr;
         print_lock_with_buf(eos(bp), obj->keyotyp, obj->special_quality, FALSE);
     }
 
-    if (obj->greased)
+    if (is_obj_greased(obj))
         Strcat(prefix, "greased ");
 
     /* contents for unknown jars and cans */
@@ -1743,7 +1986,7 @@ weapon_here:
 
             if (lit_in_front)
             {
-                if(obj->lamplit)
+                if(is_obj_seen_lamplit(obj))
                     Strcat(prefix, "lit ");
 
                 if (burnleftset)
@@ -1756,7 +1999,7 @@ weapon_here:
                 if (burnleftset)
                     Sprintf(burnbuf, ", %lld turn%s left", (long long)burnleft, plur(burnleft));
                 Sprintf(eos(bp), " (%s candle%s%s%s)", tmpbuf, plur(obj->special_quality),
-                    !obj->lamplit ? " attached" : ", lit", burnbuf);
+                    !is_obj_seen_lamplit(obj) ? " attached" : ", lit", burnbuf);
             }
             break;
         } 
@@ -1769,7 +2012,7 @@ weapon_here:
                 )
                 Strcat(prefix, "partly used ");
 
-            if (obj->lamplit)
+            if (is_obj_seen_lamplit(obj))
             {
                 if (lit_in_front)
                 {
@@ -1802,7 +2045,7 @@ weapon_here:
     case POTION_CLASS:
         if (obj->otyp == POT_OIL)
         {
-            if (obj->lamplit)
+            if (is_obj_seen_lamplit(obj))
             {
                 if (lit_in_front)
                 {
@@ -1848,7 +2091,7 @@ weapon_here:
         if (obj->oeaten)
             Strcat(prefix, "partly eaten ");
         
-        if (is_obj_rotting_corpse(obj) && obj->rotknown)
+        if (is_obj_rotting_corpse(obj) && is_obj_rotknown(obj))
         {
             int64_t rotted = get_rotted_status(obj);
             if (obj->orotten || rotted > 3L)
@@ -2037,12 +2280,12 @@ weapon_here:
     {
         ; /* don't attempt to obtain any stop pricing, even if 'with_price' */
     }
-    else if (is_unpaid(obj) && !hide_unpaid) 
+    else if (!is_memory_object(obj) && is_unpaid(obj) && !hide_unpaid)
     { /* in inventory or in container in invent */
         int64_t quotedprice = unpaid_cost(obj, TRUE);
 
         Sprintf(eos(bp), " (%s, %lld %s)",
-                obj->unpaid ? "unpaid" : "contents",
+                is_obj_unpaid(obj) ? "unpaid" : "contents",
                 (long long)quotedprice, currency(quotedprice));
     }
     else if (with_price) 
@@ -2127,7 +2370,7 @@ weapon_here:
     }
 
     /* Mark if glowing when detected something */
-    if (is_obj_special_praying_item(obj) && obj->where == OBJ_INVENT && obj->blessed && can_pray(FALSE))
+    if (is_obj_special_praying_item(obj) && obj->where == OBJ_INVENT && is_obj_blessed(obj) && can_pray(FALSE))
     {
         if (!Blind)
             Sprintf(eos(bp), " (%s)", "shimmering");
@@ -2162,6 +2405,11 @@ weapon_here:
         Strcpy(bp, buf);
     }
 
+    if (iflags.dumping_ai_snapshot
+        && (obj->where == OBJ_INVENT || obj->where == OBJ_CONTAINED
+            || obj->where == OBJ_MAGIC))
+        append_ai_snapshot_tag(obj, bp);
+
     if (comparison_stats)
     {
         char* attrs = nextobuf();
@@ -2184,81 +2432,71 @@ weapon_here:
 }
 
 char *
-doname(obj)
-struct obj *obj;
+doname(struct obj *obj)
 {
-    return doname_with_flags(obj, 0U, (char**)0, (char**)0);
+    return doname_with_flags(obj, 0U, (char **)0, (char **)0);
 }
 
 char*
-doname_payobj(obj)
-struct obj* obj;
+doname_hide_blessedness(struct obj* obj)
 {
-    return doname_with_flags(obj, DONAME_HIDE_UNPAID | DONAME_USE_SPECIAL_QUAN, (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_HIDE_BLESSEDNESS, (char**)0, (char**)0);
 }
 
 char*
-doname_in_text(obj)
-struct obj* obj;
+doname_payobj(struct obj *obj)
 {
-    return doname_with_flags(obj, DONAME_LIT_IN_FRONT, (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_HIDE_UNPAID | DONAME_USE_SPECIAL_QUAN, (char **)0, (char **)0);
+}
+
+char*
+doname_in_text(struct obj *obj)
+{
+    return doname_with_flags(obj, DONAME_LIT_IN_FRONT, (char **)0, (char **)0);
 }
 
 /* Name of object including price. */
 char *
-doname_with_price(obj)
-struct obj *obj;
+doname_with_price(struct obj *obj)
 {
-    return doname_with_flags(obj, DONAME_WITH_PRICE, (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_WITH_PRICE, (char **)0, (char **)0);
 }
 
 char*
-doname_with_price_quick(obj)
-struct obj* obj;
+doname_with_price_quick(struct obj *obj)
 {
-    return doname_with_flags(obj, DONAME_WITH_PRICE | DONAME_SHOW_QUICK_ITEMS, (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_WITH_PRICE | DONAME_SHOW_QUICK_ITEMS, (char **)0, (char **)0);
 }
 
 char*
-doname_with_price_and_comparison(obj, comparison_stats, attrs_ptr, colors_ptr)
-struct obj* obj;
-boolean comparison_stats;
-char** attrs_ptr, ** colors_ptr;
+doname_with_price_and_comparison(struct obj *obj, boolean comparison_stats, char **attrs_ptr, char **colors_ptr)
 {
     return doname_with_flags(obj, DONAME_WITH_PRICE | (comparison_stats ? DONAME_COMPARISON : 0), attrs_ptr, colors_ptr);
 }
 
 /* Name of object including price. */
 char*
-doname_with_price_and_weight_last(obj,  loadstonecorrectly, show_quick)
-struct obj* obj;
-boolean loadstonecorrectly, show_quick;
+doname_with_price_and_weight_last(struct obj *obj, boolean loadstonecorrectly, boolean show_quick)
 {
-    return doname_with_flags(obj, DONAME_WITH_PRICE | DONAME_WITH_WEIGHT_LAST | (show_quick ? DONAME_SHOW_QUICK_ITEMS : 0) | (loadstonecorrectly ? DONAME_LOADSTONE_CORRECTLY : 0), (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_WITH_PRICE | DONAME_WITH_WEIGHT_LAST | (show_quick ? DONAME_SHOW_QUICK_ITEMS : 0) | (loadstonecorrectly ? DONAME_LOADSTONE_CORRECTLY : 0), (char **)0, (char **)0);
 }
 
 char*
-doname_with_price_and_weight_last_and_comparison(obj, loadstonecorrectly, comparison_stats, attrs_ptr, colors_ptr)
-struct obj* obj;
-boolean loadstonecorrectly, comparison_stats;
-char** attrs_ptr, ** colors_ptr;
+doname_with_price_and_weight_last_and_comparison(struct obj *obj, boolean loadstonecorrectly, boolean comparison_stats, char **attrs_ptr, char **colors_ptr)
 {
     return doname_with_flags(obj, DONAME_WITH_PRICE | DONAME_WITH_WEIGHT_LAST | (loadstonecorrectly ? DONAME_LOADSTONE_CORRECTLY : 0) | (comparison_stats ? DONAME_COMPARISON : 0), attrs_ptr, colors_ptr);
 }
 
 /* Name of object including price. */
 char*
-doname_in_text_with_price_and_weight_last(obj)
-struct obj* obj;
+doname_in_text_with_price_and_weight_last(struct obj *obj)
 {
-    return doname_with_flags(obj, DONAME_LIT_IN_FRONT | DONAME_WITH_PRICE | DONAME_WITH_WEIGHT_LAST | (objects[LOADSTONE].oc_name_known ? DONAME_LOADSTONE_CORRECTLY : 0), (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_LIT_IN_FRONT | DONAME_WITH_PRICE | DONAME_WITH_WEIGHT_LAST | (objects[LOADSTONE].oc_name_known ? DONAME_LOADSTONE_CORRECTLY : 0), (char **)0, (char **)0);
 }
 
 /* Name of object including price. */
 char*
-doname_in_text_with_price_and_weight_last_and_comparison(obj, attrs_ptr, colors_ptr)
-struct obj* obj;
-char** attrs_ptr, ** colors_ptr;
+doname_in_text_with_price_and_weight_last_and_comparison(struct obj *obj, char **attrs_ptr, char **colors_ptr)
 {
     return doname_with_flags(obj, DONAME_LIT_IN_FRONT | DONAME_WITH_PRICE | DONAME_WITH_WEIGHT_LAST | DONAME_COMPARISON | (objects[LOADSTONE].oc_name_known ? DONAME_LOADSTONE_CORRECTLY : 0), attrs_ptr, colors_ptr);
 }
@@ -2266,26 +2504,20 @@ char** attrs_ptr, ** colors_ptr;
 
 /* Name of object including price. */
 char*
-doname_with_price_and_weight_first(obj, loadstonecorrectly, show_quick)
-struct obj* obj;
-boolean loadstonecorrectly, show_quick;
+doname_with_price_and_weight_first(struct obj *obj, boolean loadstonecorrectly, boolean show_quick)
 {
-    return doname_with_flags(obj, DONAME_WITH_PRICE | DONAME_WITH_WEIGHT_FIRST | (show_quick ? DONAME_SHOW_QUICK_ITEMS : 0) | (loadstonecorrectly ? DONAME_LOADSTONE_CORRECTLY : 0), (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_WITH_PRICE | DONAME_WITH_WEIGHT_FIRST | (show_quick ? DONAME_SHOW_QUICK_ITEMS : 0) | (loadstonecorrectly ? DONAME_LOADSTONE_CORRECTLY : 0), (char **)0, (char **)0);
 }
 
 char*
-doname_with_price_and_weight_first_and_comparison(obj, loadstonecorrectly, comparison_stats, attrs_ptr, colors_ptr)
-struct obj* obj;
-boolean loadstonecorrectly, comparison_stats;
-char** attrs_ptr, ** colors_ptr;
+doname_with_price_and_weight_first_and_comparison(struct obj *obj, boolean loadstonecorrectly, boolean comparison_stats, char **attrs_ptr, char **colors_ptr)
 {
     return doname_with_flags(obj, DONAME_WITH_PRICE | DONAME_WITH_WEIGHT_FIRST | (loadstonecorrectly ? DONAME_LOADSTONE_CORRECTLY : 0) | (comparison_stats ? DONAME_COMPARISON : 0), attrs_ptr, colors_ptr);
 }
 
-/* "some" instead of precise quantity if obj->dknown not set */
+/* "some" instead of precise quantity if is_obj_dknown(obj) not set */
 char *
-doname_vague_quan(obj)
-struct obj *obj;
+doname_vague_quan(struct obj *obj)
 {
     /* Used by farlook.
      * If it hasn't been seen up close and quantity is more than one,
@@ -2294,52 +2526,43 @@ struct obj *obj;
      * because lookhere and pickup report the precise amount.
      * Picking the item up while blind also shows the precise amount
      * for inventory display, then dropping it while still blind leaves
-     * obj->dknown unset so the count reverts to "some" for farlook.
+     * is_obj_dknown(obj) unset so the count reverts to "some" for farlook.
      *
      * TODO: add obj->qknown flag for 'quantity known' on stackable
-     * items; it could overlay obj->cknown since no containers stack.
+     * items; it could overlay is_obj_cknown(obj) since no containers stack.
      */
-    return doname_with_flags(obj, DONAME_VAGUE_QUAN, (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_VAGUE_QUAN, (char **)0, (char **)0);
 }
 
 char*
-doname_with_weight_first(obj, loadstonecorrectly, is_perm_inv, addflags)
-struct obj* obj;
-boolean loadstonecorrectly, is_perm_inv;
-unsigned addflags;
+doname_with_weight_first(struct obj *obj, boolean loadstonecorrectly, boolean is_perm_inv, unsigned addflags)
 {
-    return doname_with_flags(obj, DONAME_WITH_WEIGHT_FIRST | addflags | (loadstonecorrectly ? DONAME_LOADSTONE_CORRECTLY : 0) | (is_perm_inv ? DONAME_HIDE_REMAINING_LIT_TURNS : 0), (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_WITH_WEIGHT_FIRST | addflags | (loadstonecorrectly ? DONAME_LOADSTONE_CORRECTLY : 0) | (is_perm_inv ? DONAME_HIDE_REMAINING_LIT_TURNS : 0), (char **)0, (char **)0);
 }
 
 char*
-doname_with_weight_first_true(obj)
-struct obj* obj;
+doname_with_weight_first_true(struct obj *obj)
 {
-    return doname_with_flags(obj, DONAME_WITH_WEIGHT_FIRST | DONAME_LOADSTONE_CORRECTLY, (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_WITH_WEIGHT_FIRST | DONAME_LOADSTONE_CORRECTLY, (char **)0, (char **)0);
 }
 
 char*
-doname_with_weight_last_true(obj)
-struct obj* obj;
+doname_with_weight_last_true(struct obj *obj)
 {
-    return doname_with_flags(obj, DONAME_WITH_WEIGHT_LAST | DONAME_LOADSTONE_CORRECTLY, (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_WITH_WEIGHT_LAST | DONAME_LOADSTONE_CORRECTLY, (char **)0, (char **)0);
 }
 
 
 
 char*
-doname_with_weight_last(obj, loadstonecorrectly, is_perm_inv, addflags)
-struct obj* obj;
-boolean loadstonecorrectly, is_perm_inv;
-unsigned addflags;
+doname_with_weight_last(struct obj *obj, boolean loadstonecorrectly, boolean is_perm_inv, unsigned addflags)
 {
-    return doname_with_flags(obj, DONAME_WITH_WEIGHT_LAST | addflags | (loadstonecorrectly ? DONAME_LOADSTONE_CORRECTLY : 0) | (is_perm_inv ? DONAME_HIDE_REMAINING_LIT_TURNS : 0), (char**)0, (char**)0);
+    return doname_with_flags(obj, DONAME_WITH_WEIGHT_LAST | addflags | (loadstonecorrectly ? DONAME_LOADSTONE_CORRECTLY : 0) | (is_perm_inv ? DONAME_HIDE_REMAINING_LIT_TURNS : 0), (char **)0, (char **)0);
 }
 
 /* used from invent.c */
 boolean
-not_fully_identified(otmp)
-struct obj *otmp;
+not_fully_identified(struct obj *otmp)
 {
     /* gold doesn't have any interesting attributes [yet?] */
     if (otmp->oclass == COIN_CLASS)
@@ -2356,56 +2579,56 @@ struct obj *otmp;
         return FALSE;
 
     /* check fundamental ID hallmarks first */
-    if (!otmp->known || !otmp->dknown
-        || (!otmp->bknown && otmp->otyp != SCR_MAIL)
+    if (!is_obj_known(otmp) || !is_obj_dknown(otmp)
+        || (!is_obj_bknown(otmp) && otmp->otyp != SCR_MAIL)
         || !objects[otmp->otyp].oc_name_known)
         return TRUE;
-    if ((!otmp->cknown && (Is_container(otmp) || otmp->otyp == STATUE))
-        || (!otmp->lknown && Is_box(otmp)) || (!otmp->tknown && Is_box(otmp)))
+    if ((!is_obj_cknown(otmp) && (Is_container(otmp) || otmp->otyp == STATUE))
+        || (!is_obj_lknown(otmp) && Is_box(otmp)) || (!is_obj_tknown(otmp) && Is_box(otmp)))
         return TRUE;
     if (otmp->oartifact && undiscovered_artifact(otmp->oartifact))
         return TRUE;
-    if (otmp->oartifact && !otmp->aknown)
+    if (otmp->oartifact && !is_obj_aknown(otmp))
         return TRUE;
-    if (!otmp->nknown && has_oname(otmp))
+    if (!is_obj_nknown(otmp) && has_oname(otmp))
         return TRUE;
-    if ((otmp->mythic_prefix || otmp->mythic_suffix) && !otmp->mknown)
+    if ((otmp->mythic_prefix || otmp->mythic_suffix) && !is_obj_mknown(otmp))
         return TRUE;
-    if (is_obj_rotting_corpse(otmp) && !otmp->rotknown)
+    if (is_obj_rotting_corpse(otmp) && !is_obj_rotknown(otmp))
         return TRUE;
-    /* otmp->rknown is the only item of interest if we reach here */
+    /* is_obj_rknown(otmp) is the only item of interest if we reach here */
     /*
      *  Note:  if a revision ever allows scrolls to become fireproof or
      *  rings to become shockproof, this checking will need to be revised.
      *  `rknown' ID only matters if xname() will provide the info about it.
      */
-    if (otmp->rknown || is_obj_identified_when_damageable(otmp))
+    if (is_obj_rknown(otmp) || is_obj_identified_when_damageable(otmp))
         return FALSE;
     else /* lack of `rknown' only matters for vulnerable objects */
         return (boolean)is_damageable(otmp); // (is_rustprone(otmp) || is_corrodeable(otmp) || is_flammable(otmp));
 }
 
 boolean
-is_obj_unknown(otmp)
-struct obj* otmp;
+is_obj_unknown(struct obj *otmp)
 {
     if (!otmp)
         return FALSE;
-    return !objects[otmp->otyp].oc_name_known || (otmp->oartifact && otmp->nknown && !otmp->aknown);
+    return !objects[otmp->otyp].oc_name_known || (otmp->oartifact && is_obj_nknown(otmp) && !is_obj_aknown(otmp));
 }
 
+/*
+ * Parameters:
+ *   cxn_flags: bitmask of CXN_xxx values
+ */
 /* format a corpse name (xname() omits monster type; doname() calls us);
    eatcorpse() also uses us for death reason when eating tainted glob */
 char *
-corpse_xname(otmp, adjective, cxn_flags)
-struct obj *otmp;
-const char *adjective;
-unsigned cxn_flags; /* bitmask of CXN_xxx values */
+corpse_xname(struct obj *otmp, const char *adjective, unsigned cxn_flags)
 {
     char *nambuf = next_offset_init_obuf();
     int omndx = otmp->corpsenm;
     struct monst* mtmp = get_mtraits(otmp, FALSE);
-    boolean isfemale = (mtmp && mtmp->female) || (omndx > NON_PM && is_female(&mons[omndx]));
+    boolean isfemale = (mtmp && is_mon_female(mtmp)) || (omndx > NON_PM && is_female(&mons[omndx]));
 
     boolean ignore_quan = (cxn_flags & CXN_SINGULAR) != 0,
             /* suppress "the" from "the unique monster corpse" */
@@ -2417,7 +2640,7 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
             /* leave off suffix (do_name() appends "corpse" itself) */
         omit_corpse = (cxn_flags & CXN_NOCORPSE) != 0,
         possessive = FALSE,
-        glob = (otmp->otyp != CORPSE && otmp->globby);
+        glob = (otmp->otyp != CORPSE && is_obj_globby(otmp));
     const char *mname;
 
     if (glob)
@@ -2511,8 +2734,7 @@ unsigned cxn_flags; /* bitmask of CXN_xxx values */
 
 /* xname doesn't include monster type for "corpse"; cxname does */
 char *
-cxname(obj)
-struct obj *obj;
+cxname(struct obj *obj)
 {
     if (obj->otyp == CORPSE)
         return corpse_xname(obj, (const char *) 0, CXN_NORMAL);
@@ -2520,18 +2742,19 @@ struct obj *obj;
 }
 
 char*
-acxname(obj)
-struct obj* obj;
+acxname(struct obj *obj)
 {
     if (obj->otyp == CORPSE)
         return corpse_xname(obj, (const char*)0, CXN_ARTICLE);
-    return obj->oartifact && obj->aknown ? the(xname(obj)) : obj->quan != 1 ? xname(obj) : an(xname(obj));
+    return obj->oartifact && is_obj_aknown(obj) ? the(xname(obj)) : obj->quan != 1 ? xname(obj) : an(xname(obj));
 }
 
+/*
+ * Parameters:
+ *   name: Should be already in plural
+ */
 char*
-prepend_quan(quan, name)
-int64_t quan;
-const char* name; /* Should be already in plural */
+prepend_quan(int64_t quan, const char *name)
 {
     //char namebuf[OBUFSZ] = ""; /* Just in case name and buf happen to be randomly the same obuf */
     //if (name)
@@ -2542,17 +2765,15 @@ const char* name; /* Should be already in plural */
 }
 
 char*
-aqcxname(obj)
-struct obj* obj;
+aqcxname(struct obj *obj)
 {
     if (obj->otyp == CORPSE)
         return obj->quan == 1 ? corpse_xname(obj, (const char*)0, CXN_ARTICLE) : prepend_quan(obj->quan, corpse_xname(obj, (const char*)0, CXN_NORMAL));
-    return obj->oartifact && obj->aknown ? the(xname(obj)) : obj->quan != 1 ? prepend_quan(obj->quan, xname(obj)) : an(xname(obj));
+    return obj->oartifact && is_obj_aknown(obj) ? the(xname(obj)) : obj->quan != 1 ? prepend_quan(obj->quan, xname(obj)) : an(xname(obj));
 }
 
 char*
-thecxname(obj)
-struct obj* obj;
+thecxname(struct obj *obj)
 {
     if (obj->otyp == CORPSE)
         return corpse_xname(obj, (const char*)0, CXN_PFX_THE);
@@ -2561,8 +2782,7 @@ struct obj* obj;
 
 /* like cxname, but ignores quantity */
 char *
-cxname_singular(obj)
-struct obj *obj;
+cxname_singular(struct obj *obj)
 {
     if (obj->otyp == CORPSE)
         return corpse_xname(obj, (const char *) 0, CXN_SINGULAR);
@@ -2571,16 +2791,13 @@ struct obj *obj;
 
 /* treat an object as fully ID'd when it might be used as reason for death */
 char*
-killer_xname(obj)
-struct obj* obj;
+killer_xname(struct obj *obj)
 {
     return killer_xname_flags(obj, 0);
 }
 
 char *
-killer_xname_flags(obj, kxnflags)
-struct obj *obj;
-unsigned kxnflags;
+killer_xname_flags(struct obj *obj, unsigned kxnflags)
 {
     struct obj save_obj;
     unsigned save_ocknown;
@@ -2606,17 +2823,22 @@ unsigned kxnflags;
 
     /* killer name should be more specific than general xname; however, exact
        info like blessed/cursed and rustproof makes things be too verbose */
-    obj->known = obj->dknown = 1;
-    obj->bknown = obj->rknown = obj->greased = 0;
+    set_obj_known(obj, 1);
+    set_obj_dknown(obj, 1);
+    set_obj_bknown(obj, 0);
+    set_obj_rknown(obj, 0);
+    set_obj_greased(obj, 0);
     /* if character is a priest[ess], bknown will get toggled back on */
-    if (obj->otyp != POT_WATER)
-        obj->blessed = obj->cursed = 0;
+    if (obj->otyp != POT_WATER) {
+        set_obj_blessed(obj, 0);
+        set_obj_cursed(obj, 0);
+    }
     else
-        obj->bknown = 1; /* describe holy/unholy water as such */
+        set_obj_bknown(obj, 1); /* describe holy/unholy water as such */
     /* "killed by poisoned <obj>" would be misleading when poison is
        not the cause of death and "poisoned by poisoned <obj>" would
        be redundant when it is, so suppress "poisoned" prefix */
-    obj->opoisoned = 0;
+    set_obj_opoisoned(obj, 0);
     /* strip user-supplied name; artifacts keep theirs */
     if (save_uoname)
         UONAME(obj) = (char *) 0;
@@ -2660,13 +2882,14 @@ unsigned kxnflags;
     return buf;
 }
 
+/*
+ * Parameters:
+ *   obj, func: main formatting routine
+ *   obj, altfunc: alternate for shortest result
+ */
 /* xname,doname,&c with long results reformatted to omit some stuff */
 char *
-short_oname(obj, func, altfunc, lenlimit)
-struct obj *obj;
-char *FDECL((*func), (OBJ_P)),    /* main formatting routine */
-     *FDECL((*altfunc), (OBJ_P)); /* alternate for shortest result */
-size_t lenlimit;
+short_oname(struct obj *obj, char *(*func)(struct obj*), char *(*altfunc)(struct obj*), size_t lenlimit)
 {
     struct obj save_obj;
     char unamebuf[12], onamebuf[12], *save_oname, *save_uname, *outbuf;
@@ -2719,7 +2942,9 @@ size_t lenlimit;
     /* still long; strip several name-lengthening attributes;
        called and named strings are still in truncated form */
     save_obj = *obj;
-    obj->bknown = obj->rknown = obj->greased = 0;
+    set_obj_bknown(obj, 0);
+    set_obj_rknown(obj, 0);
+    set_obj_greased(obj, 0);
     obj->oeroded = obj->oeroded2 = 0;
     releaseobuf(outbuf);
     outbuf = (*func)(obj);
@@ -2744,9 +2969,7 @@ size_t lenlimit;
  * Used if only one of a collection of objects is named (e.g. in eat.c).
  */
 const char *
-singular(otmp, func)
-register struct obj *otmp;
-char *FDECL((*func), (OBJ_P));
+singular(struct obj *otmp, char *(*func)(struct obj*))
 {
     int64_t savequan;
     char *nam;
@@ -2763,10 +2986,8 @@ char *FDECL((*func), (OBJ_P));
 }
 
 /* pick "", "a ", or "an " as article for 'str'; used by an() and doname() */
-STATIC_OVL char *
-just_an(outbuf, str)
-char *outbuf;
-const char *str;
+static char *
+just_an(char *outbuf, const char *str)
 {
     char c0;
 
@@ -2791,8 +3012,7 @@ const char *str;
 }
 
 char *
-an(str)
-const char *str;
+an(const char *str)
 {
     if (!str || !*str) 
     {
@@ -2808,8 +3028,7 @@ const char *str;
 }
 
 char *
-An(str)
-const char *str;
+An(const char *str)
 {
     char *tmp = an(str);
 
@@ -2818,12 +3037,11 @@ const char *str;
 }
 
 char*
-an_prefix(str)
-const char* str;
+an_prefix(const char *str)
 {
-    if (!str || !*str) 
+    if (!str || !*str)
     {
-        impossible("Empty input string: 'an(%s)'.", str ? "\"\"" : "<null>");
+        impossible("Empty input string: 'an_prefix(%s)'.", str ? "\"\"" : "<null>");
         char* tbuf = next_offset_init_obuf();
         return strcpy(tbuf, "an []");
     }
@@ -2834,8 +3052,7 @@ const char* str;
 }
 
 char*
-An_prefix(str)
-const char* str;
+An_prefix(const char *str)
 {
     char* tmp = an_prefix(str);
 
@@ -2848,8 +3065,7 @@ const char* str;
  * Use is_mname_proper_name() for monster names, not the().  the() is idempotent.
  */
 char *
-the(str)
-const char *str;
+the(const char *str)
 {
     if (!str || !*str) 
     {
@@ -2875,7 +3091,7 @@ const char *str;
         insert_the = TRUE;
     } else {
         /* Probably a proper name, might not need an article */
-        register char *tmp, *named, *called, *entitled, *labeled;
+        char *tmp, *named, *called, *entitled, *labeled;
         size_t l;
 
         /* some objects have capitalized adjectives in their names */
@@ -2915,8 +3131,7 @@ const char *str;
 }
 
 char *
-The(str)
-const char *str;
+The(const char *str)
 {
     char *tmp = the(str);
 
@@ -2926,9 +3141,7 @@ const char *str;
 
 /* returns "count cxname(otmp)" or just cxname(otmp) if count == 1 */
 char *
-aobjnam(otmp, verb)
-struct obj *otmp;
-const char *verb;
+aobjnam(struct obj *otmp, const char *verb)
 {
     char prefix[PREFIXBUFSZ];
     char *bp = cxname(otmp);
@@ -2946,9 +3159,7 @@ const char *verb;
 
 /* combine yname and aobjnam eg "your count cxname(otmp)" */
 char *
-yobjnam(obj, verb)
-struct obj *obj;
-const char *verb;
+yobjnam(struct obj *obj, const char *verb)
 {
     char *s = aobjnam(obj, verb);
 
@@ -2969,11 +3180,9 @@ const char *verb;
 
 /* combine Yname2 and aobjnam eg "Your count cxname(otmp)" */
 char *
-Yobjnam2(obj, verb)
-struct obj *obj;
-const char *verb;
+Yobjnam2(struct obj *obj, const char *verb)
 {
-    register char *s = yobjnam(obj, verb);
+    char *s = yobjnam(obj, verb);
 
     *s = highc(*s);
     return s;
@@ -2981,9 +3190,7 @@ const char *verb;
 
 /* like aobjnam, but prepend "The", not count, and use xname */
 char *
-Tobjnam(otmp, verb)
-struct obj *otmp;
-const char *verb;
+Tobjnam(struct obj *otmp, const char *verb)
 {
     char *bp = The(xname(otmp));
 
@@ -2996,8 +3203,7 @@ const char *verb;
 
 /* capitalized variant of doname() */
 char *
-Doname2(obj)
-struct obj *obj;
+Doname2(struct obj *obj)
 {
     char *s = doname(obj);
 
@@ -3006,8 +3212,7 @@ struct obj *obj;
 }
 
 char*
-Doname_payobj2(obj)
-struct obj* obj;
+Doname_payobj2(struct obj *obj)
 {
     char* s = doname_payobj(obj);
 
@@ -3017,8 +3222,7 @@ struct obj* obj;
 
 /* returns "[your ]xname(obj)" or "Foobar's xname(obj)" or "the xname(obj)" */
 char *
-yname(obj)
-struct obj *obj;
+yname(struct obj *obj)
 {
     char *s = cxname(obj);
 
@@ -3049,8 +3253,7 @@ struct obj *obj;
 
 /* capitalized variant of yname() */
 char *
-Yname2(obj)
-struct obj *obj;
+Yname2(struct obj *obj)
 {
     char *s = yname(obj);
 
@@ -3063,8 +3266,7 @@ struct obj *obj;
  * or "the minimal_xname(obj)"
  */
 char *
-ysimple_name(obj)
-struct obj *obj;
+ysimple_name(struct obj *obj)
 {
     char* outbuf = next_offset_init_obuf();
     char *s = shk_your(outbuf, obj); /* assert( s == outbuf ); */
@@ -3079,8 +3281,7 @@ struct obj *obj;
 
 /* capitalized variant of ysimple_name() */
 char *
-Ysimple_name2(obj)
-struct obj *obj;
+Ysimple_name2(struct obj *obj)
 {
     char *s = ysimple_name(obj);
 
@@ -3090,8 +3291,7 @@ struct obj *obj;
 
 /* "scroll" or "scrolls" */
 char *
-simpleonames(obj)
-struct obj *obj;
+simpleonames(struct obj *obj)
 {
     char *simpleoname = minimal_xname(obj);
 
@@ -3101,8 +3301,7 @@ struct obj *obj;
 }
 
 char*
-simpleonames_payobj(obj)
-struct obj* obj;
+simpleonames_payobj(struct obj *obj)
 {
     char* simpleoname = minimal_xname(obj);
 
@@ -3112,8 +3311,7 @@ struct obj* obj;
 }
 /* "a scroll" or "scrolls"; "a silver bell" or "the Bell of Opening" */
 char *
-ansimpleoname(obj)
-struct obj *obj;
+ansimpleoname(struct obj *obj)
 {
     char *simpleoname = simpleonames(obj);
     int otyp = obj->otyp;
@@ -3134,8 +3332,7 @@ struct obj *obj;
 }
 
 char*
-ansimpleoname_payobj(obj)
-struct obj* obj;
+ansimpleoname_payobj(struct obj *obj)
 {
     char* simpleoname = simpleonames_payobj(obj);
     int otyp = obj->otyp;
@@ -3157,8 +3354,7 @@ struct obj* obj;
 
 /* "the scroll" or "the scrolls" */
 char *
-thesimpleoname(obj)
-struct obj *obj;
+thesimpleoname(struct obj *obj)
 {
     char *simpleoname = simpleonames(obj);
 
@@ -3166,8 +3362,7 @@ struct obj *obj;
 }
 
 char*
-thesimpleoname_payobj(obj)
-struct obj* obj;
+thesimpleoname_payobj(struct obj *obj)
 {
     char* simpleoname = simpleonames_payobj(obj);
 
@@ -3175,8 +3370,7 @@ struct obj* obj;
 }
 
 char*
-actualoname(obj)
-struct obj* obj;
+actualoname(struct obj *obj)
 {
     char* res;
 
@@ -3188,8 +3382,7 @@ struct obj* obj;
 
 /* artifact's name without any object type or known/dknown/&c feedback */
 char *
-bare_artifactname(obj)
-struct obj *obj;
+bare_artifactname(struct obj *obj)
 {
     char *outbuf;
 
@@ -3204,13 +3397,13 @@ struct obj *obj;
     return outbuf;
 }
 
-STATIC_VAR const char *wrp[] = {
+static const char *wrp[] = {
     "wand",   "ring",      "potion",     "scroll", "gem",
     "amulet", "spellbook", "spell book",
     /* for non-specific wishes */
     "weapon", "armor",     "tool",  "reagent",  "miscellaneous item",   "miscellaneous",     "food",   "comestible",
 };
-STATIC_VAR const char wrpsym[] = { WAND_CLASS,   RING_CLASS,   POTION_CLASS,
+static const char wrpsym[] = { WAND_CLASS,   RING_CLASS,   POTION_CLASS,
                                SCROLL_CLASS, GEM_CLASS,    AMULET_CLASS,
                                SPBOOK_CLASS, SPBOOK_CLASS, WEAPON_CLASS,
                                ARMOR_CLASS,  TOOL_CLASS, REAGENT_CLASS, MISCELLANEOUS_CLASS, MISCELLANEOUS_CLASS,
@@ -3218,9 +3411,7 @@ STATIC_VAR const char wrpsym[] = { WAND_CLASS,   RING_CLASS,   POTION_CLASS,
 
 /* return form of the verb (input plural) if xname(otmp) were the subject */
 char *
-otense(otmp, verb)
-struct obj *otmp;
-const char *verb;
+otense(struct obj *otmp, const char *verb)
 {
     char *buf;
 
@@ -3242,7 +3433,7 @@ const char *verb;
 
 /* various singular words that vtense would otherwise categorize as plural;
    also used by makesingular() to catch some special cases */
-STATIC_VAR const char *const special_subjs[] = {
+static const char *const special_subjs[] = {
     "erinys",  "manes", /* this one is ambiguous */
     "Cyclops", "Hippocrates",     "Pelias",    "aklys",
     "amnesia", "detect monsters", "paralysis", "shape changers",
@@ -3255,9 +3446,7 @@ STATIC_VAR const char *const special_subjs[] = {
 
 /* return form of the verb (input plural) for present tense 3rd person subj */
 char *
-vtense(subj, verb)
-register const char *subj;
-register const char *verb;
+vtense(const char *subj, const char *verb)
 {
     //char verbbuf[OBUFSZ] = ""; /* Just in case str and buf happen to be randomly the same obuf */
     //if (verb)
@@ -3359,7 +3548,7 @@ struct sing_plur {
 /* word pairs that don't fit into formula-based transformations;
    also some suffices which have very few--often one--matches or
    which aren't systematically reversible (knives, staves) */
-STATIC_VAR const struct sing_plur one_off[] = {
+static const struct sing_plur one_off[] = {
     { "child",
       "children" },      /* (for wise guys who give their food funny names) */
     { "cubus", "cubi" }, /* in-/suc-cubus */
@@ -3385,7 +3574,7 @@ STATIC_VAR const struct sing_plur one_off[] = {
     { 0, 0 }
 };
 
-STATIC_VAR const char *const as_is[] = {
+static const char *const as_is[] = {
     /* makesingular() leaves these plural due to how they're used */
     "boots",   "shoes",     "slippers",  "sandals", "gloves", "lenses", "goggles", "glasses", "eye glasses", "eyeglasses", "scales",
     "eyes",    "gauntlets", "iron bars", "bracers", "wings", "earrings",
@@ -3402,12 +3591,15 @@ STATIC_VAR const char *const as_is[] = {
        variant instead of attempting to support both. */
 };
 
+/*
+ * Parameters:
+ *   basestr, endstring: base string, pointer to eos(string)
+ *   to_plural: true => makeplural, false => makesingular
+ *   alt_as_is: another set like as_is[]
+ */
 /* singularize/pluralize decisions common to both makesingular & makeplural */
-STATIC_OVL boolean
-singplur_lookup(basestr, endstring, to_plural, alt_as_is)
-char *basestr, *endstring;    /* base string, pointer to eos(string) */
-boolean to_plural;            /* true => makeplural, false => makesingular */
-const char *const *alt_as_is; /* another set like as_is[] */
+static boolean
+singplur_lookup(char *basestr, char *endstring, boolean to_plural, const char *const *alt_as_is)
 {
     const struct sing_plur *sp;
     const char *same, *other, *const *as;
@@ -3474,9 +3666,8 @@ const char *const *alt_as_is; /* another set like as_is[] */
 }
 
 /* searches for common compounds, ex. lump of royal jelly */
-STATIC_OVL char *
-singplur_compound(str)
-char *str;
+static char *
+singplur_compound(char *str)
 {
     /* if new entries are added, be sure to keep compound_start[] in sync */
     static const char *const compounds[] =
@@ -3528,14 +3719,13 @@ char *str;
  * 3.6.0: made case-insensitive.
  */
 char *
-makeplural(oldstr)
-const char *oldstr;
+makeplural(const char *oldstr)
 {
     //char oldbuf[OBUFSZ] = ""; /* Just in case oldstr and buf happen to be randomly the same obuf */
     //if (oldstr)
     //    Strcpy(oldbuf, oldstr);
     //char* oldbufptr = oldbuf;
-    register char *spot;
+    char *spot;
     char lo_c, *str = next_offset_init_obuf();
     const char *excess = (char *) 0;
     size_t len;
@@ -3697,14 +3887,13 @@ const char *oldstr;
  * 3.6.0: made case-insensitive.
  */
 char *
-makesingular(oldstr)
-const char *oldstr;
+makesingular(const char *oldstr)
 {
     //char oldbuf[OBUFSZ] = ""; /* Just in case oldstr and buf happen to be randomly the same obuf */
     //if (oldstr)
     //    Strcpy(oldbuf, oldstr);
     //char* oldbufptr = oldbuf;
-    register char *p, *bp;
+    char *p, *bp;
     const char *excess = 0;
     char *str = next_offset_init_obuf();
 
@@ -3815,10 +4004,12 @@ const char *oldstr;
     return bp;
 }
 
+/*
+ * Parameters:
+ *   to_plural: true => makeplural, false => makesingular
+ */
 boolean
-badman(basestr, to_plural)
-const char *basestr;
-boolean to_plural;            /* true => makeplural, false => makesingular */
+badman(const char *basestr, boolean to_plural)
 {
     /* these are all the prefixes for *man that don't have a *men plural */
     static const char *no_men[] = {
@@ -3864,14 +4055,17 @@ boolean to_plural;            /* true => makeplural, false => makesingular */
     return FALSE;
 }
 
+/*
+ * Parameters:
+ *   u_str: from user, so might be variant spelling
+ *   o_str: from objects[], so is in canonical form
+ *   retry_inverted: optional extra "of" handling
+ */
 /* compare user string against object name string using fuzzy matching */
-STATIC_OVL boolean
-wishymatch(u_str, o_str, retry_inverted)
-const char *u_str;      /* from user, so might be variant spelling */
-const char *o_str;      /* from objects[], so is in canonical form */
-boolean retry_inverted; /* optional extra "of" handling */
+static boolean
+wishymatch(const char *u_str, const char *o_str, boolean retry_inverted)
 {
-    STATIC_VAR NEARDATA const char detect_SP[] = "detect ",
+    static NEARDATA const char detect_SP[] = "detect ",
                                SP_detection[] = " detection";
     char *p, buf[OBUFSZ] = "";
 
@@ -3964,7 +4158,7 @@ struct o_range {
 };
 
 /* wishable subranges of objects */
-STATIC_OVL NEARDATA const struct o_range o_ranges[] = {
+static NEARDATA const struct o_range o_ranges[] = {
     { "bag", TOOL_CLASS, LEATHER_BAG, ORIENTAL_SILK_SACK },
     { "lamp", TOOL_CLASS, OIL_LAMP, MAGIC_LAMP },
     { "candle", TOOL_CLASS, TALLOW_CANDLE, MAGIC_CANDLE },
@@ -4014,7 +4208,7 @@ STATIC_OVL NEARDATA const struct o_range o_ranges[] = {
    absence of spaces and/or hyphens (such as "pickaxe" vs "pick axe"
    vs "pick-axe") then there is no need for inclusion in this list;
    likewise for ``"of" inversions'' ("boots of speed" vs "speed boots") */
-STATIC_VAR const struct alt_spellings {
+static const struct alt_spellings {
     const char *sp;
     int ob;
 } spellings[] = {
@@ -4035,6 +4229,28 @@ STATIC_VAR const struct alt_spellings {
     { "spellbook of call demogorgon", SPE_CALL_DEMOGORGON },
     { "spellbook of summon demogorgon", SPE_CALL_DEMOGORGON },
     { "spellbook of summon Demogorgon", SPE_CALL_DEMOGORGON },
+    { "spellbook of create minor mummy", SPE_RAISE_MINOR_MUMMY },
+    { "create minor mummy", SPE_RAISE_MINOR_MUMMY },
+    { "spellbook of create giant mummy", SPE_RAISE_GIANT_MUMMY },
+    { "create giant mummy", SPE_RAISE_GIANT_MUMMY },
+    { "spellbook of create dracolich", SPE_RAISE_DRACOLICH },
+    { "create dracolich", SPE_RAISE_DRACOLICH },
+    { "spellbook of create elder dracolich", SPE_RAISE_ELDER_DRACOLICH },
+    { "create elder dracolich", SPE_RAISE_ELDER_DRACOLICH },
+    { "spellbook of mass create mummy", SPE_MASS_RAISE_MUMMY },
+    { "mass create mummy", SPE_MASS_RAISE_MUMMY },
+    { "spellbook of mass create dracolich", SPE_MASS_RAISE_DRACOLICH },
+    { "mass create dracolich", SPE_MASS_RAISE_DRACOLICH },
+    { "spellbook of raise skeleton", SPE_CREATE_SKELETON },
+    { "raise skeleton", SPE_CREATE_SKELETON },
+    { "spellbook of raise giant skeleton", SPE_CREATE_GIANT_SKELETON },
+    { "raise giant skeleton", SPE_CREATE_GIANT_SKELETON },
+    { "spellbook of raise skeleton warrior", SPE_CREATE_SKELETON_WARRIOR },
+    { "raise skeleton warrior", SPE_CREATE_SKELETON_WARRIOR },
+    { "spellbook of raise skeleton lord", SPE_CREATE_SKELETON_LORD },
+    { "raise skeleton lord", SPE_CREATE_SKELETON_LORD },
+    { "spellbook of raise skeleton king", SPE_CREATE_SKELETON_KING },
+    { "raise skeleton king", SPE_CREATE_SKELETON_KING },
     { "spellbook of yendorian great summoning", SPE_GREAT_YENDORIAN_SUMMONING },
     { "potion of super heroism", POT_SUPER_HEROISM },
     { "potion of superheroism", POT_SUPER_HEROISM },
@@ -4149,9 +4365,8 @@ STATIC_VAR const struct alt_spellings {
     { (const char *) 0, 0 },
 };
 
-STATIC_OVL short
-rnd_otyp_by_wpnskill(skill)
-schar skill;
+static short
+rnd_otyp_by_wpnskill(schar skill)
 {
     int i, n = 0;
     short otyp = STRANGE_OBJECT;
@@ -4173,15 +4388,16 @@ schar skill;
     return otyp;
 }
 
-STATIC_OVL short
-rnd_otyp_by_namedesc(name, oclass, xtra_prob)
-const char *name;
-char oclass;
-int xtra_prob; /* to force 0% random generation items to also be considered */
+/*
+ * Parameters:
+ *   xtra_prob: to force 0% random generation items to also be considered
+ */
+static short
+rnd_otyp_by_namedesc(const char *name, char oclass, int xtra_prob)
 {
     int i, n = 0;
     short validobjs[NUM_OBJECTS];
-    register const char *zn;
+    const char *zn;
     int prob, maxprob = 0;
 
     if (!name || !*name)
@@ -4226,8 +4442,7 @@ int xtra_prob; /* to force 0% random generation items to also be considered */
 }
 
 int
-shiny_obj(oclass)
-char oclass;
+shiny_obj(char oclass)
 {
     return (int) rnd_otyp_by_namedesc("shiny", oclass, 0);
 }
@@ -4236,19 +4451,15 @@ char oclass;
  * Return something wished for.  Specifying a null pointer for
  * the user request string results in a random object.  Otherwise,
  * if asking explicitly for "nothing" (or "nil") return no_wish;
- * if not an object return &zeroobj; if an error (no matching object),
+ * if not an object return &naughtobj; if an error (no matching object),
  * return null.
  */
 struct obj *
-readobjnam(bp, no_wish, is_wiz_wish, removed_from_game_ptr)
-register char *bp;
-struct obj *no_wish;
-boolean is_wiz_wish;
-boolean* removed_from_game_ptr;
+readobjnam(char *bp, struct obj *no_wish, boolean is_wiz_wish, boolean *removed_from_game_ptr)
 {
-    register char *p;
-    register int i;
-    register struct obj *otmp;
+    char *p;
+    int i;
+    struct obj *otmp;
     int cnt, enchantment, spesgn, typ, very, rechrg;
     int charges, chargesfound;
     int blessed, uncursed, iscursed, ispoisoned, isgreased;
@@ -4314,12 +4525,21 @@ boolean* removed_from_game_ptr;
 
 
     int foundkey = FALSE;
-    for (;;) 
+    /* A material word followed by prefixes ("adamantium legendary spiked
+       shield") is skipped, and put back in front of the object name after
+       the prefixes have been parsed */
+    char* matwordp = 0;
+    int matwordlen = 0;
+    for (;;)
     {
-        register int l;
+        int l;
 
         if (!bp || !*bp)
+        {
+            if (matwordp)
+                break;
             goto any;
+        }
         if (!strncmpi(bp, "an ", l = 3) || !strncmpi(bp, "a ", l = 2)) {
             cnt = 1;
         } else if (!strncmpi(bp, "the ", l = 4)) {
@@ -4505,6 +4725,14 @@ boolean* removed_from_game_ptr;
                 }
             }
 
+            if (!anythingfound && !matwordp
+                && (matwordlen = wishable_material_word_length(bp, (int*)0)) > 0)
+            {
+                matwordp = bp;
+                l = matwordlen + 1;
+                anythingfound = TRUE;
+            }
+
             if (!anythingfound)
             {
                 foundkey = find_key_otyp_by_description(bp, &key_otyp, &key_special_quality);
@@ -4512,6 +4740,14 @@ boolean* removed_from_game_ptr;
             }
         }
         bp += l;
+    }
+    if (matwordp)
+    {
+        if (*bp)
+            memmove(matwordp + matwordlen + 1, bp, strlen(bp) + 1);
+        else
+            matwordp[matwordlen] = '\0';
+        bp = matwordp;
     }
     if (!cnt)
         cnt = 1; /* will be changed to 2 if makesingular() changes string */
@@ -4667,7 +4903,7 @@ boolean* removed_from_game_ptr;
             && strlen(p) == strlen(mythic_suffix_qualities[mythic_idx].mythic_affix))
         {
             char ringbuf[BUFSZ], robebuf[BUFSZ], bootsbuf[BUFSZ], glovesbuf[BUFSZ], gauntletsbuf[BUFSZ], bracersbuf[BUFSZ], amuletbuf[BUFSZ], cloakbuf[BUFSZ], shirtbuf[BUFSZ];
-            char potionbuf[BUFSZ], wandbuf[BUFSZ], scrollbuf[BUFSZ], spellbookbuf[BUFSZ];
+            char potionbuf[BUFSZ], wandbuf[BUFSZ], scrollbuf[BUFSZ], spellbookbuf[BUFSZ], iounstonebuf[BUFSZ];
             Sprintf(ringbuf, "ring%s", mythic_suffix_qualities[mythic_idx].mythic_affix);
             Sprintf(robebuf, "robe%s", mythic_suffix_qualities[mythic_idx].mythic_affix);
             Sprintf(bootsbuf, "boots%s", mythic_suffix_qualities[mythic_idx].mythic_affix);
@@ -4682,6 +4918,7 @@ boolean* removed_from_game_ptr;
             Sprintf(potionbuf, "potion%s", mythic_suffix_qualities[mythic_idx].mythic_affix);
             Sprintf(scrollbuf, "scroll%s", mythic_suffix_qualities[mythic_idx].mythic_affix);
             Sprintf(spellbookbuf, "spellbook%s", mythic_suffix_qualities[mythic_idx].mythic_affix);
+            Sprintf(iounstonebuf, "ioun stone%s", mythic_suffix_qualities[mythic_idx].mythic_affix);
 
             if (!(p == mythic_sng + 4 && !strcmp(p - 4, ringbuf)) /* No rings and other standard items etc. */
                 && !(p == mythic_sng + 4 && !strcmp(p - 4, robebuf))
@@ -4697,6 +4934,7 @@ boolean* removed_from_game_ptr;
                 && !(p == mythic_sng + 6 && !strcmp(p - 6, potionbuf))
                 && !(p == mythic_sng + 6 && !strcmp(p - 6, scrollbuf))
                 && !(p == mythic_sng + 9 && !strcmp(p - 9, spellbookbuf))
+                && !(p == mythic_sng + 10 && !strcmp(p - 10, iounstonebuf))
                 )
             {
                 p = strstri(bp, mythic_suffix_qualities[mythic_idx].mythic_affix);
@@ -4939,7 +5177,7 @@ boolean* removed_from_game_ptr;
         && strncmpi(bp, "meat ring", 9))
         for (i = 0; i < (int) (sizeof wrpsym); i++)
         {
-            register size_t j = strlen(wrp[i]);
+            size_t j = strlen(wrp[i]);
 
             if (!strncmpi(bp, wrp[i], j))
             {
@@ -5026,7 +5264,7 @@ retry:
     } else if (!strcmpi(bp, "looking glass")) {
         ; /* avoid false hit on "* glass" */
     } else if (!BSTRCMPI(bp, p - 6, " glass") || !strcmpi(bp, "glass")) {
-        register char *g = bp;
+        char *g = bp;
 
         /* treat "broken glass" as a non-existent item; since "broken" is
            also a chest/box prefix it might have been stripped off above */
@@ -5052,7 +5290,10 @@ retry:
 
             Strcpy(tbuf, "worthless piece of ");
             Strcat(tbuf, g); /* assume it starts with the color */
-            Strcpy(bp, tbuf);
+            /* kept apart from bp, whose tail holds the name, un and dn text */
+            Strcpy(globbuf, tbuf);
+            bp = globbuf;
+            p = eos(bp);
         }
     }
 
@@ -5063,7 +5304,7 @@ retry:
     /* check real names of gems first */
     if (!oclass && actualn) {
         for (i = bases[GEM_CLASS]; i <= LAST_GEM; i++) {
-            register const char *zn;
+            const char *zn;
 
             if ((zn = OBJ_NAME(objects[i])) != 0 && !strcmpi(actualn, zn)) {
                 typ = i;
@@ -5229,7 +5470,7 @@ retry:
                 newsym(x, y);
             } else
                 pline("Creation of %s failed.", an(tname));
-            return (struct obj *) &zeroobj;
+            return &naughtobj;
         }
 
         /* furniture and terrain */
@@ -5268,29 +5509,29 @@ retry:
             full_location_transform(x, y, FOUNTAIN, lsubtype, lvartype, lflags, lev->carpet_typ, lev->carpet_piece, lev->carpet_flags, 0, 0, 0, 0, 0, floortype, floorsubtype, floorvartype, FALSE, lhorizontal, 0, 0, FALSE);
 
             int ftyp = lev->subtyp; // (lev->fountainmask & FOUNTAIN_TYPE_MASK);
-            pline("A %s.", ftyp == FOUNTAIN_MAGIC && lev->blessedftn ? "enchanted fountain" : fountain_type_text(ftyp));
+            pline("A %s.", ftyp == FOUNTAIN_MAGIC && is_levl_blessedftn(lev) ? "enchanted fountain" : fountain_type_text(ftyp));
             newsym(x, y);
-            return (struct obj *) &zeroobj;
+            return &naughtobj;
         }
         if (!BSTRCMPI(bp, p - 6, "throne")) 
         {
             create_simple_location_with_carpet(x, y, THRONE, 0, 0, 0, levl[x][y].carpet_typ, levl[x][y].carpet_piece, levl[x][y].carpet_flags, 0, IS_FLOOR(levl[x][y].typ) ? levl[x][y].typ : levl[x][y].floortyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].subtyp : levl[x][y].floorsubtyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].subtyp : levl[x][y].floorsubtyp, FALSE);
             pline("A throne.");
             newsym(x, y);
-            return (struct obj *) &zeroobj;
+            return &naughtobj;
         }
         if (!BSTRCMPI(bp, p - 5, "anvil"))
         {
             create_simple_location_with_carpet(x, y, ANVIL, 0, 0, 0, levl[x][y].carpet_typ, levl[x][y].carpet_piece, levl[x][y].carpet_flags, 0, IS_FLOOR(levl[x][y].typ) ? levl[x][y].typ : levl[x][y].floortyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].subtyp : levl[x][y].floorsubtyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].subtyp : levl[x][y].floorsubtyp, FALSE);
             pline("An anvil.");
             newsym(x, y);
-            return (struct obj*)&zeroobj;
+            return &naughtobj;
         }
         if (!BSTRCMPI(bp, p - 4, "sink")) {
             create_simple_location_with_carpet(x, y, SINK, 0, 0, 0, levl[x][y].carpet_typ, levl[x][y].carpet_piece, levl[x][y].carpet_flags, 0, IS_FLOOR(levl[x][y].typ) ? levl[x][y].typ : levl[x][y].floortyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].subtyp : levl[x][y].floorsubtyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].subtyp : levl[x][y].floorsubtyp, FALSE);
             pline("A sink.");
             newsym(x, y);
-            return (struct obj *) &zeroobj;
+            return &naughtobj;
         }
         /* ("water" matches "potion of water" rather than terrain) */
         if (!BSTRCMPI(bp, p - 4, "pool") || !BSTRCMPI(bp, p - 4, "moat")) {
@@ -5300,7 +5541,7 @@ retry:
             /* Must manually make kelp! */
             water_damage_chain(level.objects[x][y], TRUE);
             newsym(x, y);
-            return (struct obj *) &zeroobj;
+            return &naughtobj;
         }
         if (!BSTRCMPI(bp, p - 4, "lava")) { /* also matches "molten lava" */
             create_simple_location(x, y, LAVAPOOL, 0, 0, 0, 0, IS_FLOOR(levl[x][y].typ) ? levl[x][y].typ : levl[x][y].floortyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].subtyp : levl[x][y].floorsubtyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].subtyp : levl[x][y].floorsubtyp, FALSE);
@@ -5309,7 +5550,7 @@ retry:
             if (!Moves_above_ground)
                 (void) lava_effects();
             newsym(x, y);
-            return (struct obj *) &zeroobj;
+            return &naughtobj;
         }
 
         if (!BSTRCMPI(bp, p - 5, "altar")) {
@@ -5329,7 +5570,7 @@ retry:
             create_simple_location_with_carpet(x, y, ALTAR, 0, 0, Align2amask(al), levl[x][y].carpet_typ, levl[x][y].carpet_piece, levl[x][y].carpet_flags, 0, IS_FLOOR(levl[x][y].typ) ? levl[x][y].typ : levl[x][y].floortyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].subtyp : levl[x][y].floorsubtyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].subtyp : levl[x][y].floorsubtyp, FALSE);
             pline("%s altar.", An(align_str(al)));
             newsym(x, y);
-            return (struct obj *) &zeroobj;
+            return &naughtobj;
         }
 
         if (!BSTRCMPI(bp, p - 5, "grave")
@@ -5338,7 +5579,7 @@ retry:
             pline("%s.", IS_GRAVE(lev->typ) ? "A grave"
                                             : "Can't place a grave here");
             newsym(x, y);
-            return (struct obj *) &zeroobj;
+            return &naughtobj;
         }
 
         if (!BSTRCMPI(bp, p - 7, "brazier")) {
@@ -5346,7 +5587,7 @@ retry:
             pline("%s.", IS_BRAZIER(lev->typ) ? "A brazier"
                 : "Can't place a brazier here");
             newsym(x, y);
-            return (struct obj*)&zeroobj;
+            return &naughtobj;
         }
 
         if (!BSTRCMPI(bp, p - 8, "signpost")) {
@@ -5354,7 +5595,7 @@ retry:
             pline("%s.", IS_SIGNPOST(lev->typ) ? "A signpost"
                 : "Can't place a signpost here");
             newsym(x, y);
-            return (struct obj*)&zeroobj;
+            return &naughtobj;
         }
 
         for (i = 1; i < MAX_TREE_SUBTYPES; i++)
@@ -5374,7 +5615,7 @@ retry:
                 pline("%s.", An(tree_subtype_definitions[i].description));
                 newsym(x, y);
                 block_vision_and_hearing_at_point(x, y);
-                return (struct obj*)&zeroobj;
+                return &naughtobj;
             }
 
         }
@@ -5386,14 +5627,14 @@ retry:
             pline("A tree.");
             newsym(x, y);
             block_vision_and_hearing_at_point(x, y);
-            return (struct obj*)&zeroobj;
+            return &naughtobj;
         }
 
         if (!BSTRCMPI(bp, p - 4, "bars")) {
             create_simple_location(x, y, IRONBARS, 0, 0, 0, 0, IS_FLOOR(levl[x][y].typ) ? levl[x][y].typ : levl[x][y].floortyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].subtyp : levl[x][y].floorsubtyp, IS_FLOOR(levl[x][y].typ) ? levl[x][y].vartyp : levl[x][y].floorvartyp, FALSE);
             pline("Iron bars.");
             newsym(x, y);
-            return (struct obj *) &zeroobj;
+            return &naughtobj;
         }
     }
 
@@ -5409,63 +5650,33 @@ retry:
 
     if (!material)
     {
-        int m;
-        /* Check for materials */
-        for (m = MAT_NONE + 1; m < MAX_MATERIAL_TYPES; m++)
+        /* Check up to 4 words for a material word */
+        char originalbuf[OBUFSZ];
+        char* mbp = originalbuf;
+        int mlen, w;
+
+        Strcpy(originalbuf, bp);
+        for (w = 0; w < 4 && mbp; w++)
         {
-            if (material_definitions[m].wishable)
+            if ((mlen = wishable_material_word_length(mbp, &material)) > 0)
             {
-                size_t mlen = strlen(material_definitions[m].object_prefix);
-                size_t mlena = material_definitions[m].adjective ? strlen(material_definitions[m].adjective) : 0;
-
-                char startbuf[OBUFSZ] = "";
-                char originalbuf[OBUFSZ] = "";
-                Strcpy(originalbuf, bp);
-                size_t bplen = strlen(originalbuf);
-                char* mbp = originalbuf;
-                char* spacep = 0;
-                /* Check up to 4 words for a material word */
-                int w;
-                for (w = 0; w < 4; w++)
-                {
-                    if (!mbp || !*mbp)
-                        break;
-
-                    if ((!strncmpi(mbp, material_definitions[m].object_prefix, mlen) && bplen >= mlen + 1 && *(mbp + mlen) == ' ')
-                        || (material_definitions[m].adjective && !strncmpi(mbp, material_definitions[m].adjective, mlena) && bplen >= mlena + 1 && *(mbp + mlena) == ' '))
-                    {
-                        mbp += mlen + 1;
-                        Sprintf(bp, "%s%s", startbuf, mbp);
-                        material = m;
-                        goto retry;
-                    }
-                    spacep = index(mbp, ' ');
-                    if (spacep)
-                    {
-                        spacep++;
-                        int len = (int)(spacep - originalbuf);
-                        if (len > 0 && (int)bplen > len)
-                        {
-                            Strncpy(startbuf, mbp, (size_t)len);
-                            startbuf[len + 1] = '\0';
-                            mbp += len;
-                        }
-                        else
-                            break;
-                    }
-                    else
-                        break;
-                }
+                /* originalbuf now holds the words before the material word */
+                *mbp = '\0';
+                Sprintf(bp, "%s%s", originalbuf, mbp + mlen + 1);
+                goto retry;
             }
+            mbp = index(mbp, ' ');
+            if (mbp)
+                mbp++;
         }
     }
 
     if (!oclass)
-        return ((struct obj *) 0);
- any:
+        return ((struct obj*)0);
+any:
     if (!oclass)
-        oclass = wrpsym[rn2((int) sizeof wrpsym)];
- typfnd:
+        oclass = wrpsym[rn2((int)sizeof wrpsym)];
+typfnd:
     if (typ)
         oclass = objects[typ].oc_class;
 
@@ -5515,7 +5726,20 @@ retry:
             break;
         }
     }
-    
+
+    if (typ > 0 && !wiz_wishing && (objects[typ].oc_flags6 & O6_SPECIAL_WISHING_CHANCE) != 0)
+    {
+        if ((objects[typ].oc_flags6 & O6_BELT_OF_GIANT_STRENGTH) != 0)
+        {
+            int belt_diff = typ - BELT_OF_HILL_GIANT_STRENGTH;
+            if (belt_diff > 0 && belt_diff <= BELT_OF_STORM_GIANT_STRENGTH - BELT_OF_HILL_GIANT_STRENGTH)
+            {
+                if (rn2(6) >= 6 - belt_diff) /* If fails, give belt of hill giant strength instead */
+                    typ = BELT_OF_HILL_GIANT_STRENGTH;
+            }
+        }
+    }
+
     /*
      * Create the object, then fine-tune it.
      */
@@ -5532,7 +5756,7 @@ retry:
         otmp = oname(otmp, (const char*)0);
     }
 
-    if (islit && !otmp->lamplit && (is_lamp(otmp) || is_candle(otmp) || is_torch(otmp) || is_obj_candelabrum(otmp) || typ == POT_OIL))
+    if (islit && !is_obj_lamplit(otmp) && (is_lamp(otmp) || is_candle(otmp) || is_torch(otmp) || is_obj_candelabrum(otmp) || typ == POT_OIL))
     {
         place_object(otmp, u.ux, u.uy); /* make it viable light source */
         begin_burn(otmp, FALSE);
@@ -5741,7 +5965,7 @@ retry:
          * so don't prevent player from wishing for such a combination.
          */
         if (erodeproof && (is_damageable(otmp) || otmp->otyp == CRYSKNIFE))
-            otmp->oerodeproof = (Luck >= 0 || wiz_wishing);
+            set_obj_oerodeproof(otmp, (Luck >= 0 || wiz_wishing));
     }
 
     /* set otmp->recharged */
@@ -5755,7 +5979,7 @@ retry:
     /* set poisoned */
     if (ispoisoned) {
         if (is_poisonable(otmp))
-            otmp->opoisoned = (Luck >= 0);
+            set_obj_opoisoned(otmp, (Luck >= 0));
         else if (oclass == FOOD_CLASS)
             /* try to taint by making it as old as possible */
             otmp->age = 1L;
@@ -5763,7 +5987,7 @@ retry:
     /* and [un]trapped */
     if (trapped) {
         if (Is_box(otmp) || typ == TIN)
-            otmp->otrapped = (trapped == 1);
+            set_obj_otrapped(otmp, (trapped == 1));
     }
 
     /* Set elemental enchantment */
@@ -5871,12 +6095,12 @@ retry:
         curse(otmp);
     }
     else if (uncursed) {
-        otmp->blessed = 0;
-        otmp->cursed = (Luck < 0 && !wiz_wishing && !is_obj_uncurseable(otmp));
+        set_obj_blessed(otmp, 0);
+        set_obj_cursed(otmp, (Luck < 0 && !wiz_wishing && !is_obj_uncurseable(otmp)));
     }
     else if (blessed) {
-        otmp->blessed = (Luck >= 0 || wiz_wishing);
-        otmp->cursed = (Luck < 0 && !wiz_wishing && !is_obj_uncurseable(otmp));
+        set_obj_blessed(otmp, (Luck >= 0 || wiz_wishing));
+        set_obj_cursed(otmp, (Luck < 0 && !wiz_wishing && !is_obj_uncurseable(otmp)));
     }
     else if (spesgn < 0) {
         curse(otmp);
@@ -5897,16 +6121,19 @@ retry:
     /* set locked/unlocked/broken */
     if (Is_box(otmp)) {
         if (locked) {
-            otmp->olocked = 1, otmp->obroken = 0;
+            set_obj_olocked(otmp, 1);
+            set_obj_obroken(otmp, 0);
         } else if (unlocked) {
-            otmp->olocked = 0, otmp->obroken = 0;
+            set_obj_olocked(otmp, 0);
+            set_obj_obroken(otmp, 0);
         } else if (broken) {
-            otmp->olocked = 0, otmp->obroken = 1;
+            set_obj_olocked(otmp, 0);
+            set_obj_obroken(otmp, 1);
         }
     }
 
     if (isgreased)
-        otmp->greased = 1;
+        set_obj_greased(otmp, 1);
 
     if (isdiluted && otmp->oclass == POTION_CLASS && otmp->otyp != POT_WATER)
         otmp->odiluted = 1;
@@ -5966,7 +6193,7 @@ retry:
         artifact_exists(otmp, safe_oname(otmp), FALSE);
         debugprint("readobjnam2: %d", otmp->otyp);
         obfree(otmp, (struct obj *) 0);
-        otmp = (struct obj *) &zeroobj;
+        otmp = &naughtobj;
         pline("For a moment, you feel %s in your %s, but it disappears!",
               something, makeplural(body_part(HAND)));
         return otmp;
@@ -5983,7 +6210,7 @@ retry:
     otmp->owt = weight(otmp);
     if (very && otmp->otyp == HEAVY_IRON_BALL)
         otmp->owt += IRON_BALL_W_INCR;
-    else if (gsize > 1 && otmp->globby)
+    else if (gsize > 1 && is_obj_globby(otmp))
         /* 0: unspecified => small; 1: small => keep default owt of 20;
            2: medium => 120; 3: large => 320; 4: very large => 520 */
         otmp->owt += 100 + (gsize - 2) * 200;
@@ -5992,8 +6219,7 @@ retry:
 }
 
 int
-rnd_class(first, last)
-int first, last;
+rnd_class(int first, int last)
 {
     int i, x, sum = 0;
 
@@ -6011,8 +6237,7 @@ int first, last;
 }
 
 const char *
-Japanese_item_name(i)
-int i;
+Japanese_item_name(int i)
 {
     struct Jitem *j = Japanese_items;
 
@@ -6025,8 +6250,7 @@ int i;
 }
 
 const char *
-suit_simple_name(suit)
-struct obj *suit;
+suit_simple_name(struct obj *suit)
 {
     const char *suitnm, *esuitp;
 
@@ -6047,13 +6271,12 @@ struct obj *suit;
 }
 
 const char *
-cloak_simple_name(cloak)
-struct obj *cloak;
+cloak_simple_name(struct obj *cloak)
 {
     if (cloak) {
         switch (cloak->otyp) {
         case ALCHEMY_SMOCK:
-            return (objects[cloak->otyp].oc_name_known && cloak->dknown)
+            return (objects[cloak->otyp].oc_name_known && is_obj_dknown(cloak))
                        ? "smock"
                        : "apron";
         default:
@@ -6064,8 +6287,7 @@ struct obj *cloak;
 }
 
 const char*
-robe_simple_name(robe)
-struct obj* robe;
+robe_simple_name(struct obj *robe)
 {
     if (robe) {
         switch (robe->otyp) {
@@ -6081,8 +6303,7 @@ struct obj* robe;
 }
 
 const char*
-miscitem_simple_name(miscitem)
-struct obj* miscitem;
+miscitem_simple_name(struct obj *miscitem)
 {
     if (!miscitem)
         return "invalid miscellaneous item";
@@ -6092,8 +6313,7 @@ struct obj* miscitem;
 
 
 const char*
-armor_class_simple_name(item)
-struct obj* item;
+armor_class_simple_name(struct obj *item)
 {
     if (!item)
         return "armor";
@@ -6111,8 +6331,7 @@ struct obj* item;
 }
 
 const char*
-otyp_armor_class_simple_name(otyp)
-int otyp;
+otyp_armor_class_simple_name(int otyp)
 {
     if (objects[otyp].oc_subtyp >= 0 && objects[otyp].oc_subtyp < MAX_ARMOR_TYPES)
         return armor_type_names[objects[otyp].oc_subtyp];
@@ -6122,8 +6341,7 @@ int otyp;
 
 /* helm vs hat for messages */
 const char *
-helm_simple_name(helmet)
-struct obj *helmet;
+helm_simple_name(struct obj *helmet)
 {
     /*
      *  There is some wiggle room here; the result has been chosen
@@ -6141,8 +6359,7 @@ struct obj *helmet;
 }
 
 const char *
-mimic_obj_name(mtmp)
-struct monst *mtmp;
+mimic_obj_name(struct monst *mtmp)
 {
     if (M_AP_TYPE(mtmp) == M_AP_OBJECT) {
         if (mtmp->mappearance == GOLD_PIECE)
@@ -6154,18 +6371,17 @@ struct monst *mtmp;
 }
 
 /*
+ * Parameters:
+ *   qbuf: output buffer
+ */
+/*
  * Construct a query prompt string, based around an object name, which is
  * guaranteed to fit within [QBUFSZ].  Takes an optional prefix, three
  * choices for filling in the middle (two object formatting functions and a
  * last resort literal which should be very short), and an optional suffix.
  */
 char *
-safe_qbuf(qbuf, qprefix, qsuffix, obj, func, altfunc, lastR)
-char *qbuf; /* output buffer */
-const char *qprefix, *qsuffix;
-struct obj *obj;
-char *FDECL((*func), (OBJ_P)), *FDECL((*altfunc), (OBJ_P));
-const char *lastR;
+safe_qbuf(char *qbuf, const char *qprefix, const char *qsuffix, struct obj *obj, char *(*func)(struct obj*), char *(*altfunc)(struct obj*), const char *lastR)
 {
     if (!qbuf)
         return qbuf;
@@ -6249,8 +6465,7 @@ const char *lastR;
 
 
 const char*
-get_key_special_quality_description(obj)
-struct obj* obj;
+get_key_special_quality_description(struct obj *obj)
 {
     if (!obj || !is_key(obj) || obj->special_quality == 0)
         return "";
@@ -6294,9 +6509,7 @@ struct key_special_description key_special_descriptions[] =
 };
 
 boolean
-find_key_otyp_by_description(inbuf, otyp_ptr, sq_ptr)
-char * inbuf;
-int *otyp_ptr, *sq_ptr;
+find_key_otyp_by_description(char *inbuf, int *otyp_ptr, int *sq_ptr)
 {
     if (strstr(inbuf, " key") == 0)
         return FALSE;
@@ -6320,8 +6533,7 @@ int *otyp_ptr, *sq_ptr;
 }
 
 const char*
-get_key_special_quality_description_by_otyp(otyp, sq)
-int otyp, sq;
+get_key_special_quality_description_by_otyp(int otyp, int sq)
 {
     int i;
     for (i = 0; key_special_descriptions[i].otyp > STRANGE_OBJECT; i++)
@@ -6332,9 +6544,7 @@ int otyp, sq;
 }
 
 const char*
-get_lock_description_by_otyp(otyp, sq, normally_without_lock)
-int otyp, sq;
-boolean normally_without_lock;
+get_lock_description_by_otyp(int otyp, int sq, boolean normally_without_lock)
 {
     if (Blind)
         return "";
@@ -6367,10 +6577,7 @@ boolean normally_without_lock;
 }
 
 void
-print_lock_with_buf(lbuf, key_otyp, special_quality, normally_without_lock)
-char* lbuf;
-int key_otyp, special_quality;
-boolean normally_without_lock;
+print_lock_with_buf(char *lbuf, int key_otyp, int special_quality, boolean normally_without_lock)
 {
     if (!lbuf)
         return;
@@ -6385,9 +6592,8 @@ boolean normally_without_lock;
     }
 }
 
-STATIC_OVL
-boolean material_wish_success(otyp, material)
-int otyp, material;
+static
+boolean material_wish_success(int otyp, int material)
 {
     if (otyp <= STRANGE_OBJECT || otyp >= NUM_OBJECTS)
         return FALSE;
@@ -6410,14 +6616,46 @@ int otyp, material;
     return FALSE;
 }
 
+/* Length of the wishable material word (object prefix or adjective) that
+   starts str and is followed by a space, or 0 if there is none; the
+   material goes to *material_ptr if it is not null */
+static int
+wishable_material_word_length(const char* str, int* material_ptr)
+{
+    int m;
+    for (m = MAT_NONE + 1; m < MAX_MATERIAL_TYPES; m++)
+    {
+        const char* prefix = material_definitions[m].object_prefix;
+        const char* adjective = material_definitions[m].adjective;
+        int plen = (int)strlen(prefix);
+        int alen = adjective ? (int)strlen(adjective) : 0;
+        int len = 0;
+
+        if (!material_definitions[m].wishable)
+            continue;
+
+        if (!strncmpi(str, prefix, plen) && str[plen] == ' ')
+            len = plen;
+        else if (adjective && !strncmpi(str, adjective, alen) && str[alen] == ' ')
+            len = alen;
+
+        if (len > 0)
+        {
+            if (material_ptr)
+                *material_ptr = m;
+            return len;
+        }
+    }
+    return 0;
+}
+
+/*
+ * Parameters:
+ *   attr, color: for putstr only
+ *   add_parentheses: 1 = add parentheses, 2 = add ", " instead to start and close with ")"
+ */
 void
-print_comparison_stats(obj, buf, datawin, attr, color, add_parentheses, use_symbols, objbuf, attrs, colors)
-struct obj* obj;
-char *buf, *objbuf, *attrs, *colors;
-winid datawin;
-int attr, color; /* for putstr only */
-uchar add_parentheses; /* 1 = add parentheses, 2 = add ", " instead to start and close with ")" */
-boolean use_symbols;
+print_comparison_stats(struct obj *obj, char *buf, winid datawin, int attr, int color, uchar add_parentheses, boolean use_symbols, char *objbuf, char *attrs, char *colors)
 {
     if (!obj || obj->owornmask)
         return;
@@ -6719,8 +6957,7 @@ boolean use_symbols;
 }
 
 boolean
-is_obj_semi_transparent(otmp)
-struct obj* otmp;
+is_obj_semi_transparent(struct obj *otmp)
 {
     if (otmp && otmp->otyp == CORPSE)
     {

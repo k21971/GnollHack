@@ -34,9 +34,11 @@ struct attack {
     uchar action_tile; /* Action tile used for the attack */
 };
 
-#define ATTKFLAG_MUST_SEE_TARGET    0x00000001UL
+#define ATTKFLAGS_MUST_SEE_TARGET   0x00000001UL
 #define ATTKFLAGS_SAME_HEAD         0x00000002UL /* Does not count towards bite_butt_count */
 #define ATTKFLAGS_NO_OBJ_DMG        0x00000004UL /* Does not cause passive damage to objects */
+#define ATTKFLAGS_OFFHAND           0x00000008UL /* Is an offhand attack that uses uarms */
+#define ATTKFLAGS_REQUIRE_TWOWEAPON 0x00000010UL /* Requires twoweapon to be on to use the attack in polymorphed form */
 
 struct action_info
 {
@@ -68,8 +70,8 @@ struct permonst {
     const char* mfemalename;    /* female name, e.g. dwarf queen vs. dwarf king */
     const char* mcommonname;    /* common name for males and females, e.g. dwarf royal */
     char mlet;                  /* symbol */
-    schar mlevel,               /* base monster level */
-        mmove,                  /* move speed */
+    uchar mlevel;               /* base monster level */
+    schar mmove,                /* move speed */
         ac,                     /* (base) armor class */
         mc,                     /* (base) magic cancellation (against magical and supernatural touch attacks) */
         mr;                     /* (base) magic resistance (against all other magic) */
@@ -98,8 +100,8 @@ struct permonst {
 #ifdef TEXTCOLOR
     uchar mcolor; /* color to use */
 #endif
-    enum monster_soundset_types soundset;
-    enum monster_soundset_types female_soundset;
+    int32_t /* enum monster_soundset_types */ soundset;
+    int32_t /* enum monster_soundset_types */ female_soundset;
     uchar soundset_subtype;
 
     struct action_info animation;

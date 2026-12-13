@@ -20,7 +20,8 @@ struct window_procs lib_procs = {
 #endif
     WC2_SELECTSAVED | WC2_STATUSLINES | WC2_HEREWINDOW | WC2_SCREEN_TEXT |
     WC2_ANIMATIONS | WC2_LIBRARY | WC2_SPECIAL_SYMBOLS | WC2_MENU_SUFFIXES |
-    WC2_FADING_ANIMATIONS | WC2_MENU_SHOWS_OK_CANCEL | WC2_MENU_IS_FULL_SCREEN | WC2_MENU_PROPER_SUBTITLE,
+    WC2_FADING_ANIMATIONS | WC2_MENU_SHOWS_OK_CANCEL | WC2_MENU_IS_FULL_SCREEN | WC2_MENU_PROPER_SUBTITLE |
+    WC2_SPELL_HOTBAR | WC2_SUPPRESS_HIST,
     lib_init_nhwindows, lib_player_selection, lib_askname,
     lib_get_nh_event, lib_exit_nhwindows, lib_suspend_nhwindows,
     lib_resume_nhwindows, lib_create_nhwindow_ex, lib_clear_nhwindow,
@@ -88,20 +89,20 @@ void monst_to_info(struct monst*, struct monst_info*);
 int get_condition_color(int cond_mask);
 
 /* Moved these outside of function so that they do not take stack space */
-STATIC_VAR char _buf[UTF8BUFSZ] = "";
-STATIC_VAR char _buf2[UTF8BUFSZ] = "";
-STATIC_VAR char _qbuf[UTF8QBUFSZ] = "";
-STATIC_VAR char _qtbuf[UTF8QBUFSZ] = "";
-STATIC_VAR char _ibuf[UTF8IBUFSZ] = "";
-STATIC_VAR char _bigbuf[UTF8BUFSZ * 4] = "";
-STATIC_VAR char _utf8buf[UTF8BUFSZ] = "";
-STATIC_VAR char _superutf8buf[UTF8BUFSZ] = "";
-STATIC_VAR char _subutf8buf[UTF8BUFSZ] = "";
-STATIC_VAR char _titleutf8buf[UTF8BUFSZ] = "";
+static char _buf[UTF8BUFSZ] = "";
+static char _buf2[UTF8BUFSZ] = "";
+static char _qbuf[UTF8QBUFSZ] = "";
+static char _qtbuf[UTF8QBUFSZ] = "";
+static char _ibuf[UTF8IBUFSZ] = "";
+static char _bigbuf[UTF8BUFSZ * 4] = "";
+static char _utf8buf[UTF8BUFSZ] = "";
+static char _superutf8buf[UTF8BUFSZ] = "";
+static char _subutf8buf[UTF8BUFSZ] = "";
+static char _titleutf8buf[UTF8BUFSZ] = "";
 
 
 /* Function definitions */
-void lib_init_nhwindows(int* argc, char** argv)
+void lib_init_nhwindows(int* argc, char **argv)
 {
     lib_callbacks.callback_init_nhwindows();
     iflags.window_inited = 1;
@@ -126,6 +127,92 @@ void lib_player_selection(void)
     else if (res == 2)
     {
         lib_bail((char*)0);
+    }
+}
+
+/* Checks plname against the existing saves before a new character takes it; allow_load offers
+   to load the existing character, and include_running refuses the name of a crashed game of this
+   mode. Returns 0 when the name is free or its saves were deleted on Yes, 'l' to load the existing
+   character, 'n' to ask for another name, and 'q' to quit. */
+static char
+lib_check_existing_character(boolean allow_load, boolean include_running)
+{
+    char qbuf[BUFSZ + PL_NSIZ] = "";
+    char ans;
+    boolean load_error = FALSE, load_imported = FALSE;
+    int matches;
+
+    plname_from_error_savefile = FALSE;
+    plname_from_imported_savefile = FALSE;
+
+    if (game_in_progress_elsewhere(plname))
+    {
+        show_game_already_running("This character is being played in another "
+                                  "GnollHack window. Choose another name, or "
+                                  "save or exit the game there first.");
+        return 'n';
+    }
+
+    matches = check_same_name_saves(include_running, &load_error, &load_imported);
+
+    if (matches & SAME_NAME_SAVE_OTHER_MODE)
+    {
+        if (TournamentMode && (matches & SAME_NAME_SAVE_OTHER_MODE_IMPORTED))
+            Sprintf(qbuf, "There is already an imported character named \'%s\'. Imported games cannot be played in tournament mode, so choose another name.", plname);
+        else
+            Sprintf(qbuf, "There is already a %s character named \'%s\'. Tournament and regular characters cannot share a name, so choose another name.",
+                TournamentMode ? "regular" : "tournament", plname);
+        show_save_name_message("Name Already in Use", qbuf);
+        return 'n';
+    }
+    if (matches & SAME_NAME_SAVE_RUNNING)
+    {
+        Sprintf(qbuf, "A game for a character named \'%s\' did not end properly and can still be recovered. Choose another name, or recover that game from the saved games list.", plname);
+        show_save_name_message("Name Already in Use", qbuf);
+        return 'n';
+    }
+    if (!(matches & (SAME_NAME_SAVE_REGULAR | SAME_NAME_SAVE_IMPORTED)))
+        return 0;
+
+    if (!(matches & SAME_NAME_SAVE_IMPORTED))
+        Sprintf(qbuf, "There is already a saved game for a character named \'%s\'. Do you want to overwrite the save file and delete the existing character?", plname);
+    else if (!(matches & SAME_NAME_SAVE_REGULAR))
+        Sprintf(qbuf, "There is already an imported saved game for a character named \'%s\'. Do you want to overwrite the save file and delete the existing character?", plname);
+    else
+    {
+        Sprintf(qbuf, "There are already saved games for characters named \'%s\', one of them imported. Do you want to overwrite the save files and delete the existing characters?", plname);
+        if (allow_load)
+            Strcat(qbuf, " Load continues the one that was not imported.");
+    }
+
+    if (allow_load)
+        ans = lib_yn_function_ex(YN_STYLE_GENERAL, ATR_NONE, CLR_RED, NO_GLYPH, "Overwrite Existing Character?",
+            qbuf, "ynql", 'n', "Yes\nNo\nQuit\nLoad", (const char*)0, 0UL);
+    else
+        ans = lib_yn_function_ex(YN_STYLE_GENERAL, ATR_NONE, CLR_RED, NO_GLYPH, "Overwrite Existing Character?",
+            qbuf, "ynq", 'n', "Yes\nNo\nQuit", (const char*)0, 0UL);
+
+    switch (ans)
+    {
+    case 'y':
+        delete_same_name_savefiles();
+        return 0;
+    case 'l':
+        plname_from_error_savefile = load_error;
+        plname_from_imported_savefile = load_imported;
+        set_savefile_name(TRUE);
+        if (load_imported && !confirm_imported_load())
+        {
+            plname_from_error_savefile = FALSE;
+            plname_from_imported_savefile = FALSE;
+            set_savefile_name(TRUE);
+            return 'n';
+        }
+        return 'l';
+    case 'q':
+        return 'q';
+    default:
+        return 'n';
     }
 }
 
@@ -178,35 +265,23 @@ void lib_askname(void)
 
                         Strncpy(plname, ansbuf, PL_NSIZ - 1);
                         plname[PL_NSIZ - 1] = '\0';
-                        if (check_saved_game_exists())
+                        char ans = lib_check_existing_character(TRUE, TRUE);
+                        if (ans == 'l')
                         {
-                            char qbuf[BUFSZ] = "";
-                            Sprintf(qbuf, "There is already a saved game for a character named \'%s\'. Do you want to overwrite the save file and delete the existing character?", plname);
-                            char ans = lib_yn_function_ex(YN_STYLE_GENERAL, ATR_NONE, CLR_RED, NO_GLYPH, "Overwrite Existing Character?",
-                                qbuf, "ynql", 'n', "Yes\nNo\nQuit\nLoad", (const char*)0, 0UL);
-                            if (ans == 'l')
-                            {
-                                return;
-                            }
-                            else if (ans == 'y')
-                            {
-                                set_savefile_name(TRUE);
-                                delete_savefile();
-                                return;
-                            }
-                            else
-                            {
-                                *utf8buf = 0;
-                                *plname = 0;
-                                if (ans == 'n')
-                                    repeataskname = TRUE;
-                            }
+                            return;
                         }
-                        else
+                        else if (ans == 0)
                         {
                             if(!wizard)
                                 iflags.renameallowed = TRUE;
                             return;
+                        }
+                        else
+                        {
+                            *utf8buf = 0;
+                            *plname = 0;
+                            if (ans == 'n')
+                                repeataskname = TRUE;
                         }
                     }
                     else
@@ -224,23 +299,38 @@ void lib_askname(void)
     }
 #endif /* SELECTSAVED */
 
-    *utf8buf = 0;
-    res = lib_callbacks.callback_askname(modenamebuf, modedescbuf, utf8buf);
-    if (!res)
-        lib_bail((char*)0); /* quit */
-    else
+    boolean askagain;
+    do
     {
-        char ansbuf[PL_NSIZ + BUFSZ] = "";
-        copyUTF8toCP437(ansbuf, sizeof(ansbuf), utf8buf, sizeof(utf8buf));
-        ansbuf[sizeof(ansbuf) - 1] = 0;
-        int i, len = (int)strlen(ansbuf);
-        for (i = 0; i < len; i++)
-            if (ansbuf[i] > 127 || ansbuf[i] < 0)
-                ansbuf[i] = '_';
+        askagain = FALSE;
+        *utf8buf = 0;
+        res = lib_callbacks.callback_askname(modenamebuf, modedescbuf, utf8buf);
+        if (!res)
+            lib_bail((char*)0); /* quit */
+        else
+        {
+            char ansbuf[PL_NSIZ + BUFSZ] = "";
+            copyUTF8toCP437(ansbuf, sizeof(ansbuf), utf8buf, sizeof(utf8buf));
+            ansbuf[sizeof(ansbuf) - 1] = 0;
+            int i, len = (int)strlen(ansbuf);
+            for (i = 0; i < len; i++)
+                if (ansbuf[i] > 127 || ansbuf[i] < 0)
+                    ansbuf[i] = '_';
 
-        Strncpy(plname, ansbuf, PL_NSIZ - 1);
-        plname[PL_NSIZ - 1] = '\0';
-    }
+            Strncpy(plname, ansbuf, PL_NSIZ - 1);
+            plname[PL_NSIZ - 1] = '\0';
+
+            /* A rename during role selection can neither load nor recover the existing character */
+            char ans = lib_check_existing_character(!iflags.renameinprogress, iflags.renameinprogress);
+            if (ans == 'q')
+                lib_bail((char*)0); /* quit */
+            else if (ans == 'n')
+            {
+                *plname = 0;
+                askagain = TRUE;
+            }
+        }
+    } while (askagain);
     if (!wizard)
         iflags.renameallowed = TRUE;
 }
@@ -280,7 +370,7 @@ void lib_clear_nhwindow(winid wid)
     lib_callbacks.callback_clear_nhwindow(wid);
 }
 
-void lib_display_nhwindow(winid wid, BOOLEAN_P block)
+void lib_display_nhwindow(winid wid, boolean block)
 {
     lib_callbacks.callback_display_nhwindow(wid, (uchar)block);
 }
@@ -314,7 +404,7 @@ void lib_putstr_ex2(winid wid, const char* text, const char* attrs, const char* 
     lib_callbacks.callback_putstr_ex2(wid, text ? _buf : 0, attrs, colors, attr, color, append);
 }
 
-void lib_display_file(const char* filename, BOOLEAN_P must_exist)
+void lib_display_file(const char* filename, boolean must_exist)
 {
     dlb* f;
     //lib_callbacks.callback_display_file(filename, must_exist);
@@ -356,15 +446,13 @@ void lib_display_file(const char* filename, BOOLEAN_P must_exist)
 }
 
 static int last_menu_style = 0;
-void lib_start_menu_ex(winid wid, int style)
+void lib_start_menu_ex(winid wid, int style, int glyph, uint64_t mflags)
 {
     last_menu_style = style;
-    lib_callbacks.callback_start_menu_ex(wid, style);
+    lib_callbacks.callback_start_menu_ex(wid, style, glyph, mflags);
 }
 
-void lib_add_menu(winid wid, int glyph, const ANY_P* identifier,
-    CHAR_P accelerator, CHAR_P group_accel, int attr, int color,
-    const char* str, BOOLEAN_P presel)
+void lib_add_menu(winid wid, int glyph, const ANY_P* identifier, char accelerator, char group_accel, int attr, int color, const char* str, boolean presel)
 {
     if (!str)
         return;
@@ -379,9 +467,7 @@ void lib_add_menu(winid wid, int glyph, const ANY_P* identifier,
     lib_callbacks.callback_add_menu(wid, glyph, identifier->a_int64, (cschar)accelerator, (cschar)group_accel, attr, color, str ? _buf : 0, (uchar)presel);
 }
 
-void lib_add_extended_menu(winid wid, int glyph, const ANY_P* identifier,
-    CHAR_P accelerator, CHAR_P group_accel, int attr, int color,
-    const char* str, BOOLEAN_P presel, struct extended_menu_info info)
+void lib_add_extended_menu(winid wid, int glyph, const ANY_P* identifier, char accelerator, char group_accel, int attr, int color, const char* str, boolean presel, struct extended_menu_info info)
 {
     if (!str)
         return;
@@ -404,8 +490,8 @@ void lib_add_extended_menu(winid wid, int glyph, const ANY_P* identifier,
         (uint64_t)(info.monster ? info.monster->m_id : 0),
         (cschar)info.heading_for_group_accelerator, (cschar)info.special_mark,
         (uint64_t)info.menu_flags,
-        (uchar)((info.object ? MENU_DATAFLAGS_HAS_OBJECT_DATA : 0) | (info.monster ? MENU_DATAFLAGS_HAS_MONSTER_DATA : 0) | (Hallucination ? MENU_DATAFLAGS_HALLUCINATED : 0) | (info.monster && info.monster->female ? MENU_DATAFLAGS_FEMALE : 0)),
-        info.style, info.object, &ocdata, info.attrs, info.colors);
+        (uchar)((info.object ? MENU_DATAFLAGS_HAS_OBJECT_DATA : 0) | (info.monster ? MENU_DATAFLAGS_HAS_MONSTER_DATA : 0) | (Hallucination ? MENU_DATAFLAGS_HALLUCINATED : 0) | (info.monster && is_mon_female(info.monster) ? MENU_DATAFLAGS_FEMALE : 0)),
+        (info.menu_flags & MENU_FLAGS_CONTENTS_KNOWN) ? info.num_items : info.style, info.object, &ocdata, info.attrs, info.colors);
 }
 
 void lib_end_menu_ex(winid wid, const char* prompt, const char* subtitle)
@@ -427,7 +513,11 @@ int lib_select_menu(winid wid, int how, MENU_ITEM_P** selected)
     int i;
 
     if (!selected)
+    {
+        if (picklist)
+            lib_callbacks.callback_free_memory(picklist);
         return 0;
+    }
 
     *selected = 0;
 
@@ -436,15 +526,29 @@ int lib_select_menu(winid wid, int how, MENU_ITEM_P** selected)
         if (!picklist)
             return -1;
 
+        /* Three values per selected row: identifier, count and MENU_ITEMFLAGS_* */
+        if (picklistsize < cnt * 3)
+        {
+            lib_callbacks.callback_free_memory(picklist);
+            return -1;
+        }
+
         *selected = (MENU_ITEM_P*)malloc(sizeof(MENU_ITEM_P) * cnt);
+        if (!*selected)
+        {
+            lib_callbacks.callback_free_memory(picklist);
+            return -1;
+        }
         for (i = 0; i < cnt; i++)
         {
-            (*selected)[i].item.a_int64 = *picklist++;
-            (*selected)[i].count = (int64_t)*picklist++;
+            (*selected)[i].item.a_int64 = picklist[3 * i];
+            (*selected)[i].count = picklist[3 * i + 1];
+            (*selected)[i].itemflags = (uint64_t)picklist[3 * i + 2];
         }
     }
 
-    lib_callbacks.callback_free_memory(picklist);
+    if (picklist)
+        lib_callbacks.callback_free_memory(picklist);
 
     return cnt;
 }
@@ -464,22 +568,22 @@ void lib_wait_synch(void)
     libdef_wait_synch();
 }
 
-void lib_cliparound(int x, int y, BOOLEAN_P force)
+void lib_cliparound(int x, int y, boolean force)
 {
     lib_callbacks.callback_cliparound(x, y, (uchar)force);
 }
 
 extern const nhsym cp437toUnicode[256];
 
-void lib_print_glyph(winid wid, XCHAR_P x, XCHAR_P y, struct layer_info layers)
+void lib_print_glyph(winid wid, xchar x, xchar y, struct layer_info layers)
 {
-    int64_t symbol;
+    int32_t symbol;
     nhsym sym = 0;
     int ocolor = 0;
     uint64_t special = 0UL;
 
     (void)mapglyph(layers, &sym, &ocolor, &special, x, y);
-    symbol = SYMHANDLING(H_IBM) && sym >= 0 && sym < 256 ? (int64_t)cp437toUnicode[sym] : (int64_t)sym;
+    symbol = SYMHANDLING(H_IBM) && sym >= 0 && sym < 256 ? (int32_t)cp437toUnicode[sym] : (int32_t)sym;
 
     if (((special & MG_PET) && iflags.hilite_pet)
         || ((special & MG_OBJPILE) && iflags.hilite_pile)
@@ -495,7 +599,7 @@ void lib_print_glyph(winid wid, XCHAR_P x, XCHAR_P y, struct layer_info layers)
         special |= MG_UNDERLINE;
     }
 
-    lib_callbacks.callback_print_glyph(wid, x, y, layers.glyph, layers.bkglyph, (int32_t)symbol, ocolor, (uint32_t)special, &layers);
+    lib_callbacks.callback_print_glyph(wid, x, y, layers.glyph, layers.bkglyph, symbol, ocolor, special, &layers);
 
     if (program_state.in_bones || program_state.in_tricked)
         return;
@@ -524,7 +628,7 @@ void lib_print_glyph(winid wid, XCHAR_P x, XCHAR_P y, struct layer_info layers)
             struct monst* mtmp = m_at(x, y);
             if (mtmp && (M_AP_TYPE(mtmp) == M_AP_OBJECT))
             {
-                int sensed = (Protection_from_shape_changers || sensemon(mtmp));
+                int sensed = (Can_detect_mimic(mtmp));
                 if (!sensed)
                 {
                     has_obj_mimic = TRUE;
@@ -532,13 +636,16 @@ void lib_print_glyph(winid wid, XCHAR_P x, XCHAR_P y, struct layer_info layers)
                         mimic_obj = *MOBJ(mtmp);
                     else
                     {
-                        mimic_obj.otyp = mtmp->mappearance;
+                        mimic_obj.otyp = (short)mtmp->mappearance;
                         mimic_obj.oclass = objects[mimic_obj.otyp].oc_class;
                         mimic_obj.corpsenm = has_mcorpsenm(mtmp) ? MCORPSENM(mtmp) : PM_TENGU;
                         mimic_obj.quan = 1L;
+                        mimic_obj.material = objects[mimic_obj.otyp].oc_material;
                     }
                     mimic_obj.ox = x;
                     mimic_obj.oy = y;
+                    if (M_AP_FLAG(mtmp) & M_AP_F_DKNOWN)
+                        set_obj_dknown(&mimic_obj, 1);
                     mimic_obj.glyph = obj_to_glyph(&mimic_obj, newsym_rn2);
                     mimic_obj.gui_glyph = maybe_get_replaced_glyph(mimic_obj.glyph, x, y, data_to_replacement_info(mimic_obj.glyph,
                         is_obj_drawn_in_front(&mimic_obj) ? LAYER_COVER_OBJECT : LAYER_OBJECT, &mimic_obj, (struct monst*)0, 0UL, 0UL, 0UL, MAT_NONE, 0));
@@ -737,22 +844,26 @@ int lib_doprev_message(void)
     return 0;
 }
 
-STATIC_VAR char _defs[16] = { 0 };
+static char _defs[16] = { 0 };
 
-char lib_yn_function_ex(int style, int attr, int color, int glyph, const char* title, const char* question, const char* choices, CHAR_P def, const char* resp_desc, const char* introline, uint64_t ynflags)
+char lib_yn_function_ex(int style, int attr, int color, int glyph, const char* title, const char* question, const char* choices, char def, const char* resp_desc, const char* introline, uint64_t ynflags)
 {
     reset_found_this_turn(); /* Otherwise, after user input, the animation might play again upon flush_screen */
 
-    *_qbuf = *_qtbuf = *_ibuf = 0;
+    *_qbuf = *_qtbuf = *_buf = *_buf2 = *_ibuf = 0;
     if(question)
         write_text2buf_utf8(_qbuf, UTF8QBUFSZ, question);
     if (title)
         write_text2buf_utf8(_qtbuf, UTF8QBUFSZ, title);
     if (introline)
         write_text2buf_utf8(_ibuf, UTF8IBUFSZ, introline);
+    if (choices)
+        write_text2buf_utf8(_buf, UTF8BUFSZ, choices);
+    if (resp_desc)
+        write_text2buf_utf8(_buf2, UTF8BUFSZ, resp_desc);
     _defs[0] = (char)def;
     _defs[1] = (char)0;
-    int res = lib_callbacks.callback_yn_function_ex(style, attr, color, glyph, title ? _qtbuf : 0, question ? _qbuf : 0, choices, _defs, resp_desc, introline ? _ibuf : 0, ynflags);
+    int res = lib_callbacks.callback_yn_function_ex(style, attr, color, glyph, title ? _qtbuf : 0, question ? _qbuf : 0, choices ? _buf : 0, _defs, resp_desc ? _buf2 : 0, introline ? _ibuf : 0, ynflags);
     return convert_gnhch(res);
 }
 
@@ -769,6 +880,8 @@ void lib_getlin_ex(int style, int attr, int color, const char* question, char* i
         write_text2buf_utf8(_buf2, UTF8BUFSZ, linesuffix);
     if (introline)
         write_text2buf_utf8(_ibuf, UTF8IBUFSZ, introline);
+    if ((style == GETLINE_GENERAL_PREFILLED || style == GETLINE_GENERAL_PREFILLED_SELECTED) && input && *input)
+        write_text2buf_utf8(_utf8buf, UTF8BUFSZ, input);
 
     int res = lib_callbacks.callback_getlin_ex(style, attr, color, _qbuf, placeholder ? _buf : 0, linesuffix ? _buf2 : 0, introline ? _ibuf : 0, _utf8buf);
     if (res && input)
@@ -835,18 +948,15 @@ void lib_change_color(int param1, int64_t param2, int param3)
 
 #ifdef MAC
 /*ARGUSED*/
-STATIC_OVL void
-lib_change_background(arg)
-int arg UNUSED;
+static void
+lib_change_background(int arg UNUSED)
 {
     return;
 }
 
 /*ARGSUSED*/
-STATIC_OVL short
-lib_set_font_name(window, fontname)
-winid window;
-char* fontname;
+static short
+lib_set_font_name(winid window, char *fontname)
 {
     return 0;
 }
@@ -891,7 +1001,7 @@ void lib_preference_update(const char* pref)
     }
 }
 
-char* lib_getmsghistory_ex(char** attrs_ptr, char** colors_ptr, BOOLEAN_P init)
+char* lib_getmsghistory_ex(char **attrs_ptr, char **colors_ptr, boolean init)
 {
     static char buf[BUFSZ * 4] = "";
     static char attrs[BUFSZ * 4] = "";
@@ -915,11 +1025,17 @@ char* lib_getmsghistory_ex(char** attrs_ptr, char** colors_ptr, BOOLEAN_P init)
     return res ? buf : 0;
 }
 
-void lib_putmsghistory_ex(const char* msg, const char* attrs, const char* colors, BOOLEAN_P is_restoring)
+void lib_putmsghistory_ex(const char* msg, const char* attrs, const char* colors, boolean is_restoring)
 {
     *_bigbuf = 0;
     if (msg)
         write_text2buf_utf8(_bigbuf, sizeof(_bigbuf), msg);
+
+#if defined (DUMPLOG) || defined (DUMPHTML)
+    /* saved_plines[] is not saved, so it is refilled from the history */
+    if (msg)
+        dumplogmsg(msg, attrs, colors, ATR_NONE, NO_COLOR);
+#endif
 
     lib_callbacks.callback_putmsghistory(msg ? _bigbuf : 0, attrs, colors, (uchar)is_restoring);
 }
@@ -953,7 +1069,7 @@ void lib_status_finish(void)
     genl_status_finish();
 }
 
-void lib_status_enablefield(int fieldidx, const char* nm, const char* fmt, BOOLEAN_P enable)
+void lib_status_enablefield(int fieldidx, const char* nm, const char* fmt, boolean enable)
 {
     lib_callbacks.callback_status_enablefield(fieldidx, nm, fmt, (uchar)enable);
     genl_status_enablefield(fieldidx, nm, fmt, enable);
@@ -1098,7 +1214,7 @@ void monst_to_info(struct monst* mtmp, struct monst_info* mi_ptr)
         umnbuf[16] = '\0'; /* Limit the length of the name */
         Strcat(tempbuf, umnbuf);
     }
-    else if (has_mname(mtmp) && mtmp->u_know_mname)
+    else if (has_mname(mtmp) && is_mon_u_know_mname(mtmp))
     {
         char mnbuf[BUFSZ * 2];
         Strcpy(mnbuf, MNAME(mtmp));
@@ -1120,7 +1236,7 @@ void monst_to_info(struct monst* mtmp, struct monst_info* mi_ptr)
     mi_ptr->mhp = mtmp->mhp;
     mi_ptr->mhpmax = mtmp->mhpmax;
 
-    mi_ptr->status_bits = get_m_status_bits(mtmp, FALSE, is_peaceful(mtmp) && !is_tame(mtmp), is_tame(mtmp), FALSE);
+    mi_ptr->status_bits = get_m_status_bits(mtmp, FALSE, appears_peaceful(mtmp) && !is_tame(mtmp), is_tame(mtmp), FALSE);
     mi_ptr->condition_bits = get_m_condition_bits(mtmp);
     get_m_buff_bits(mtmp, mi_ptr->buff_bits, FALSE);
 
@@ -1132,7 +1248,7 @@ void lib_set_health_color(int nhcolor)
     //Callback set health color    
 }
 
-void lib_bot_updated()
+void lib_bot_updated(void)
 {
     //Callback redraw status??    
 }
@@ -1160,7 +1276,7 @@ int get_condition_attr(int cond_mask)
     return attr;
 }
 
-void lib_print_conditions(const char** names)
+void lib_print_conditions(const char **names)
 {
     int i;
     for (i = 0; i < NUM_BL_CONDITIONS; i++) 
@@ -1269,7 +1385,7 @@ void print_status_field(int idx, boolean first_field)
 void lib_status_flush(void)
 {
     enum statusfields idx;
-    register int i, j;
+    int i, j;
 
     const enum statusfields** fieldorder = iflags.wc2_statuslines < 3 ? fieldorders_2statuslines : flags.fullstatuslineorder ? fieldorders_alt : fieldorders;
 
@@ -1362,7 +1478,7 @@ void lib_play_immediate_ghsound(struct ghsound_immediate_info info)
     int eventBank = ghsound2event[info.ghsound].bank_id;
     double eventVolume = (double)ghsound2event[info.ghsound].volume;
     double soundVolume = (double)info.volume;
-    const char** parameter_names = info.parameter_names;
+    const char **parameter_names = info.parameter_names;
     float* parameter_values = info.parameter_values;
     int parameterarraysize = MAX_SOUND_PARAMETERS;
     int sound_type = info.sound_type;
@@ -1456,7 +1572,7 @@ void lib_play_ghsound_environment_ambient(struct ghsound_environment_ambient_inf
     }
 }
 
-void lib_adjust_ghsound_general_volumes(VOID_ARGS)
+void lib_adjust_ghsound_general_volumes(void)
 {
     return;
 }
@@ -1507,7 +1623,7 @@ void lib_exit_hack(int status)
 
 
 void
-lib_clear_context_menu(VOID_ARGS)
+lib_clear_context_menu(void)
 {
     lib_callbacks.callback_clear_context_menu();
 }
@@ -1575,13 +1691,13 @@ lib_display_gui_effect(int style, int subtype, int x, int y, int x2, int y2, uin
 }
 
 void
-lib_update_cursor(int style, int force_paint, int show_on_u)
+lib_update_cursor(int style, int cursor_flags, int show_on_u)
 {
-    lib_callbacks.callback_update_cursor(style, force_paint, show_on_u);
+    lib_callbacks.callback_update_cursor(style, cursor_flags, show_on_u);
 }
 
 int
-lib_ui_has_input(VOID_ARGS)
+lib_ui_has_input(void)
 {
     return lib_callbacks.callback_ui_has_input();
 }
@@ -1593,7 +1709,7 @@ void lib_bail(const char* mesg)
     nh_bail(EXIT_SUCCESS, mesg, TRUE);
 }
 
-void lib_init_platform(VOID_ARGS)
+void lib_init_platform(void)
 {
     thread_lock_init();
     /* Tiles */
@@ -1606,6 +1722,48 @@ void lib_init_platform(VOID_ARGS)
 void lib_exit_platform(int status)
 {
     thread_lock_destroy();
+}
+
+/* Calls one callback of each delegate type that the start of a game can leave uncalled, so that its first call
+   during play does not compile its native-to-managed stub. The arguments do nothing, or the callback returns at
+   once between the start and end commands */
+void lib_warm_up_callbacks(void)
+{
+    struct obj warmup_obj = zeroobj;
+    struct objclassdata warmup_ocdata = { 0 };
+    struct monst_info warmup_mi = { 0 };
+    uint64_t warmup_sound_id = 0UL;
+
+    if (!lib_callbacks.callback_issue_gui_command)
+        return;
+
+    lib_callbacks.callback_issue_gui_command(GUI_CMD_CALLBACK_WARM_UP_START, 0, 0, (const char*)0);
+
+    lib_callbacks.callback_add_extended_menu(-1, NO_GLYPH, 0, 0, 0, ATR_NONE, NO_COLOR, (const char*)0, 0, 0,
+        0UL, 0UL, 0, 0, 0UL, 0, 0, &warmup_obj, &warmup_ocdata, (const char*)0, (const char*)0);
+    (void)lib_callbacks.callback_open_special_view(SPECIAL_VIEW_HELP_DIR, (const char*)0, (const char*)0, ATR_NONE, NO_COLOR, 0);
+    lib_callbacks.callback_send_monster_data(1, 0, 0, &warmup_mi, 0UL);
+    lib_callbacks.callback_send_engraving_data(1, 0, 0, (const char*)0, 0, 0UL, 0UL);
+    (void)lib_callbacks.callback_add_ambient_ghsound(0, (const char*)0, 0, 0.0, 0.0, &warmup_sound_id);
+    (void)lib_callbacks.callback_set_ambient_ghsound_volume(0UL, 0.0);
+    (void)lib_callbacks.callback_delete_ambient_ghsound(0UL);
+    (void)lib_callbacks.callback_stop_all_sounds(STOP_SOUNDS_FLAGS_ONLY_DIALOGUE_MID, 0);
+    (void)lib_callbacks.callback_play_ghsound_occupation_ambient(0, (const char*)0, 0, 0.0, 0.0);
+    (void)lib_callbacks.callback_play_ghsound_effect_ambient(0, (const char*)0, 0, 0.0, 0.0);
+    (void)lib_callbacks.callback_set_effect_ambient_volume(0.0);
+    lib_callbacks.callback_toggle_animation_timer(ANIMATION_TIMER_GENERAL, 0, 0, 0, 0, 0, 0UL);
+    (void)lib_callbacks.callback_play_immediate_ghsound(0, (const char*)0, 0, 0.0, 0.0, (const char**)0, (float*)0, 0, 0, 0, 0U, 0U);
+    lib_callbacks.callback_display_screen_text((const char*)0, (const char*)0, (const char*)0, 0, 0, 0, 0UL);
+    lib_callbacks.callback_display_floating_text(0, 0, (const char*)0, 0, 0, 0, 0UL);
+    lib_callbacks.callback_display_gui_effect(0, 0, 0, 0, 0, 0, 0UL);
+    lib_callbacks.callback_update_cursor(0, 0, 0);
+    lib_callbacks.callback_add_context_menu(0, 0, 0, 0, (const char*)0, (const char*)0, 0, 0);
+    (void)lib_callbacks.callback_yn_function_ex(0, 0, 0, 0, (const char*)0, (const char*)0, (const char*)0, (const char*)0,
+        (const char*)0, (const char*)0, 0UL);
+    (void)lib_callbacks.callback_getlin_ex(0, 0, 0, (const char*)0, (const char*)0, (const char*)0, (const char*)0, (char*)0);
+    lib_callbacks.callback_display_popup_text((const char*)0, (const char*)0, 0, 0, 0, 0, 0UL);
+
+    lib_callbacks.callback_issue_gui_command(GUI_CMD_CALLBACK_WARM_UP_END, 0, 0, (const char*)0);
 }
 
 
@@ -1636,7 +1794,7 @@ libdef_raw_print_bold(const char* s)
 }
 
 void
-libdef_wait_synch(VOID_ARGS)
+libdef_wait_synch(void)
 {
     /* Config file error handling routines
      * call wait_sync() without checking to
@@ -1652,8 +1810,7 @@ libdef_wait_synch(VOID_ARGS)
 
 
 void
-set_wincaps(wincap1, wincap2)
-uint64_t wincap1, wincap2;
+set_wincaps(uint64_t wincap1, uint64_t wincap2)
 {
     if(wincap1 > 0)
         lib_procs.wincap = wincap1;
@@ -1709,6 +1866,9 @@ char convert_gnhch(int ch)
     return key;
 }
 
+#if 0
+/* Unused: nothing calls this and it has no prototype. fatal_error(),
+   nonfatal_error() and silent_nonfatal_error() cover these cases. */
 void debuglog(const char* fmt, ...)
 {
     char buf[256];
@@ -1730,5 +1890,5 @@ void debuglog(const char* fmt, ...)
     else if (lib_callbacks.callback_raw_print)
         lib_raw_print(buf);
 }
-
+#endif
 

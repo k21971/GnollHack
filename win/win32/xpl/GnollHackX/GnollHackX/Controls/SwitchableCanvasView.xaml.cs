@@ -1,4 +1,4 @@
-﻿using SkiaSharp;
+using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -12,10 +12,6 @@ using GnollHackX;
 using SkiaSharp.Views.Maui;
 using SkiaSharp.Views.Maui.Controls;
 
-#if WINDOWS
-using Microsoft.UI.Input;
-#endif
-
 namespace GnollHackM
 #else
 using Xamarin.Forms;
@@ -28,12 +24,40 @@ using System.Threading;
 namespace GnollHackX.Controls
 #endif
 {
-    [XamlCompilation(XamlCompilationOptions.Compile)]
+    /* SwitchableCanvasView's inner views and OverlayCanvasView's base. On Windows they get WindowsSKCanvasViewHandler and
+       WindowsSKGLViewHandler: no WheelChanged touch events, hover moves limited to 120 Hz. */
+    public class SKTouchCanvasView : SKCanvasView
+    {
+    }
+
+    public class SKTouchGLView : SKGLView
+    {
+    }
+
+#if GNH_MAUI && ANDROID
+    /* Marker type: AndroidSKGLViewSurfaceHandler is registered for it */
+    public class MapSurfaceGLView : SKTouchGLView
+    {
+    }
+
+#endif
+#if GNH_MAUI && IOS
+    /* Marker type: iOSSKGLViewMetalHandler is registered for it */
+    public class MetalGLView : SKTouchGLView
+    {
+    }
+
+#endif
     public partial class SwitchableCanvasView : ContentView, IThreadSafeView
     {
         //private object _glLock = new object();
         private int _useGL = 0;
         private readonly SKGLView _internalGLView = null;
+#if WINDOWS
+        /* Weak, for RenderSurfaceDiagnostics.MarkShutDown in ShutDown */
+        private WeakReference<SkiaSharp.Views.Windows.SKSwapChainPanel> _glPlatformView = null;
+        private WeakReference<SkiaSharp.Views.Windows.SKXamlCanvas> _canvasPlatformView = null;
+#endif
 
         public bool UseGL 
         {   get
@@ -55,17 +79,39 @@ namespace GnollHackX.Controls
 
         public bool HasGL {  get { return _internalGLView != null; } }
 
+        public bool IsSurfaceView
+        {
+            get
+            {
+#if GNH_MAUI && ANDROID
+                return _internalGLView is MapSurfaceGLView;
+#else
+                return false;
+#endif
+            }
+        }
+
+        public bool IsMetal
+        {
+            get
+            {
+#if GNH_MAUI && IOS
+                return _internalGLView is MetalGLView;
+#else
+                return false;
+#endif
+            }
+        }
+
         public SwitchableCanvasView()
         {
             bool gpuAvailable = GHApp.IsGPUAvailable;
             if (gpuAvailable)
             {
-                _internalGLView = new SKGLView()
-                {
-                    IsVisible = false,
-                    HorizontalOptions = LayoutOptions.Fill,
-                    VerticalOptions = LayoutOptions.Fill,
-                };
+                _internalGLView = CreateGLView();
+                _internalGLView.IsVisible = false;
+                _internalGLView.HorizontalOptions = LayoutOptions.Fill;
+                _internalGLView.VerticalOptions = LayoutOptions.Fill;
                 _internalGLView.PaintSurface += internalGLView_PaintSurface;
                 _internalGLView.Touch += internalGLView_Touch;
                 //_internalGLView.PropertyChanged += internalGLView_PropertyChanged;
@@ -76,10 +122,7 @@ namespace GnollHackX.Controls
                     if (glView != null)
                     {
                         glView.PointerWheelChanged += View_PointerWheelChanged;
-                        glView.PointerEntered += View_PointerEntered;
-                        glView.PointerExited += View_PointerExited;
-                        glView.PointerMoved += View_PointerMoved;
-                        glView.PointerCanceled += View_PointerCanceled;
+                        _glPlatformView = new WeakReference<SkiaSharp.Views.Windows.SKSwapChainPanel>(glView);
                     }
                 };
                 _internalGLView.HandlerChanging += (s, e) =>
@@ -90,10 +133,6 @@ namespace GnollHackX.Controls
                         if (glView != null)
                         {
                             glView.PointerWheelChanged -= View_PointerWheelChanged;
-                            glView.PointerEntered -= View_PointerEntered;
-                            glView.PointerExited -= View_PointerExited;
-                            glView.PointerMoved -= View_PointerMoved;
-                            glView.PointerCanceled -= View_PointerCanceled;
                         }
                     }
                 };
@@ -124,6 +163,16 @@ namespace GnollHackX.Controls
 #endif
         }
 
+        /* Called from the constructor; overrides must not use their own fields */
+        protected virtual SKGLView CreateGLView()
+        {
+#if GNH_MAUI && IOS
+            if (GHApp.UseMetal)
+                return new MetalGLView();
+#endif
+            return new SKTouchGLView();
+        }
+
 #if GNH_MAUI
         private void SwitchableCanvasView_HandlerChanged(object sender, EventArgs e)
         {
@@ -149,6 +198,14 @@ namespace GnollHackX.Controls
                 // Handle the GRContext on the main thread
                 MainThread.BeginInvokeOnMainThread(() => 
                 {
+#if GNH_MAUI && WINDOWS
+                    SkiaSharp.Views.Windows.SKSwapChainPanel shutDownPanel;
+                    if (_glPlatformView != null && _glPlatformView.TryGetTarget(out shutDownPanel))
+                        RenderSurfaceDiagnostics.MarkShutDown(shutDownPanel);
+                    SkiaSharp.Views.Windows.SKXamlCanvas shutDownCanvas;
+                    if (_canvasPlatformView != null && _canvasPlatformView.TryGetTarget(out shutDownCanvas))
+                        RenderSurfaceDiagnostics.MarkShutDown(shutDownCanvas);
+#endif
                     SizeChanged -= SwitchableCanvasView_SizeChanged;
                     PropertyChanged -= SwitchableCanvasView_PropertyChanged;
 #if GNH_MAUI
@@ -268,7 +325,15 @@ namespace GnollHackX.Controls
 #endif
                         try
                         {
+#if GNH_MAUI && GNH_AVALONIA
+                            GHAvaloniaGLControl control = GetAvaloniaGLControl();
+                            if (control != null && !control.HasRenderLoop)
+                                control.RequestRender(ClaimsTimelineFrame);
+                            else
+                                _internalGLView.InvalidateSurface();
+#else
                             _internalGLView.InvalidateSurface();
+#endif
                         }
                         catch (Exception ex) 
                         {
@@ -291,6 +356,40 @@ namespace GnollHackX.Controls
                 }
             }
         }
+
+#if GNH_MAUI && GNH_AVALONIA
+        /* True for a canvas whose GL paints the frame timeline tracks */
+        protected virtual bool ClaimsTimelineFrame { get { return false; } }
+
+        /* The platform controls, read through IElementHandler: MAUI's ViewHandler getters throw when null */
+        private GHAvaloniaGLControl GetAvaloniaGLControl()
+        {
+            Microsoft.Maui.IElementHandler handler = _internalGLView?.Handler;
+            return handler?.PlatformView as GHAvaloniaGLControl;
+        }
+
+        private GHAvaloniaCanvasControl GetAvaloniaCanvasControl()
+        {
+            Microsoft.Maui.IElementHandler handler = internalCanvasView?.Handler;
+            return handler?.PlatformView as GHAvaloniaCanvasControl;
+        }
+
+        /* Shows the last painted frame again without painting; UI thread. True when a frame was asked for */
+        public bool PresentSurface()
+        {
+            if (IsShutDown || !ThreadSafeIsVisible)
+                return false;
+
+            if (UseGL && HasGL)
+            {
+                GHAvaloniaGLControl glControl = GetAvaloniaGLControl();
+                return glControl != null && glControl.RequestPresent();
+            }
+
+            GHAvaloniaCanvasControl canvasControl = GetAvaloniaCanvasControl();
+            return canvasControl != null && canvasControl.RequestPresent();
+        }
+#endif
 
         //protected override SizeRequest OnMeasure(double widthConstraint, double heightConstraint)
         //{
@@ -328,13 +427,40 @@ namespace GnollHackX.Controls
             }
             if (IsShutDown)
                 return;
-            MainThread.BeginInvokeOnMainThread(() =>
+            if (isCanvasOnMainThread)
             {
                 Touch?.Invoke(sender, e);
-            });
+#if GNH_MAUI && (WINDOWS || GNH_AVALONIA)
+                RaiseMousePointer(sender, e);
+#endif
+#if GNH_MAUI && GNH_AVALONIA
+                /* ACM delivers the mouse wheel as a touch action, in WinUI's MouseWheelDelta units */
+                if (e.ActionType == SKTouchAction.WheelChanged && e.WheelDelta != 0)
+                    MouseWheel?.Invoke(sender, new GHMouseWheelEventArgs(e.WheelDelta));
+#endif
+            }
+            else
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    Touch?.Invoke(sender, e);
+#if GNH_MAUI && (WINDOWS || GNH_AVALONIA)
+                    RaiseMousePointer(sender, e);
+#endif
+#if GNH_MAUI && GNH_AVALONIA
+                    if (e.ActionType == SKTouchAction.WheelChanged && e.WheelDelta != 0)
+                        MouseWheel?.Invoke(sender, new GHMouseWheelEventArgs(e.WheelDelta));
+#endif
+                });
+            }
         }
 
         private bool _firstDraw = true;
+#if !GNH_AVALONIA
+        private GRContext _cacheLimitContext = null;
+#endif
+        /* Managed id of the thread the GL paint last ran on; 0 before the first paint */
+        private int _glPaintThreadId = 0;
 
         private void internalGLView_PaintSurface(object sender, SKPaintGLSurfaceEventArgs e)
         {
@@ -343,6 +469,8 @@ namespace GnollHackX.Controls
 
             if (IsShutDown)
                 return;
+
+            Interlocked.Exchange(ref _glPaintThreadId, Environment.CurrentManagedThreadId);
 
             var grContext = _internalGLView?.GRContext;
             if (_firstDraw)
@@ -358,111 +486,83 @@ namespace GnollHackX.Controls
                 if (e.BackendRenderTarget != null)
                 {
                     if(CanvasType == CanvasTypes.MainCanvas)
+                    {
+#if GNH_AVALONIA
+                        /* The Avalonia GL control's render target always describes an OpenGL framebuffer; the context names the backend */
+                        GHApp.GPUBackend = (grContext != null ? grContext.Backend : e.BackendRenderTarget.Backend).ToString();
+#else
                         GHApp.GPUBackend = e.BackendRenderTarget.Backend.ToString();
-                    
+#endif
+                    }
+
                     Debug.WriteLine("Using is Skia GPU Rendering: GRContext Backend is " + e.BackendRenderTarget.Backend.ToString());
                 }
                 else
                     Debug.WriteLine("Using Skia GPU Rendering: BackendRenderTarget is null");
+            }
 
-                if (grContext != null)
+            /* Under Avalonia every GL view shares Avalonia's own GRContext, whose cache it manages */
+#if !GNH_AVALONIA
+            /* Each new GRContext starts with Skia's default cache limit */
+            if (grContext != null && !ReferenceEquals(grContext, _cacheLimitContext))
+            {
+                _cacheLimitContext = grContext;
+                ApplyResourceCacheLimit(grContext, e?.Surface?.Canvas);
+            }
+
+            if (grContext != null)
+            {
+                if(Interlocked.CompareExchange(ref _requestResourcePurge, 0, 1) != 0)
                 {
-                    /* Set to requested PrimaryCache limits */
-                    long defaultSize = GHApp.DefaultGPUCacheSize;
-                    if (CanvasType == CanvasTypes.MainCanvas)
-                    {
-#if GNH_MAUI
-                        Debug.WriteLine("GRContext MaxTextureSize is " + (canvas?.Context?.MaxTextureSize.ToString() ?? "N/A"));
-                        Debug.WriteLine("GRContext MaxRenderTargetSize is " + (canvas?.Context?.MaxRenderTargetSize.ToString() ?? "N/A"));
-#endif
-                        long limit = GHApp.PrimaryGPUCacheLimit;
-                        Debug.WriteLine("PrimaryGPUCacheLimit is " + limit);
-                        try
-                        {
-                            if (limit > 0)
-                                grContext.SetResourceCacheLimit(limit);
-                            else if (limit == -2 && GHApp.RecommendedPrimaryGPUCacheSize > 0)
-                                grContext.SetResourceCacheLimit(GHApp.RecommendedPrimaryGPUCacheSize);
-                            else if (limit == -3 && defaultSize > 0)
-                                grContext.SetResourceCacheLimit(defaultSize);
+                    grContext.PurgeUnlockedResources(false);
+                }
 
-                            long newLimit = grContext.GetResourceCacheLimit();
-                            Debug.WriteLine("ResourceCacheSize is now " + newLimit);
-                            GHApp.CurrentGPUCacheSize = newLimit;
-                            GHApp.CurrentGPUCacheUsage = ResourceCacheUsage;
-                        }
-                        catch (Exception ex)
-                        {
-                            Debug.WriteLine(ex.Message);
-                        }
-                    }
-                    else
+                /* Cache limits requested off the paint thread */
+                long delayedResourceCacheLimit = Interlocked.Exchange(ref _delayedResourceCacheLimit, -1L);
+                if (delayedResourceCacheLimit != -1 && grContext != null)
+                {
+                    Debug.WriteLine("CanvasType is " + CanvasType.ToString());
+                    Debug.WriteLine("ResourceCacheSize is " + ResourceCacheLimit);
+                    try
                     {
-                        long limit = GHApp.SecondaryGPUCacheLimit;
-                        Debug.WriteLine("SecondaryGPUCacheLimit is " + limit);
-                        try
+                        if (delayedResourceCacheLimit > 0)
                         {
-                            if (limit > 0)
-                                grContext.SetResourceCacheLimit(limit);
-                            else if (limit == -2 && GHApp.RecommendedSecondaryGPUCacheSize > 0)
-                                grContext.SetResourceCacheLimit(GHApp.RecommendedSecondaryGPUCacheSize);
-                            else if (limit == -3 && defaultSize > 0)
-                                grContext.SetResourceCacheLimit(defaultSize);
+                            Debug.WriteLine("_delayedResourceCacheLimit is " + delayedResourceCacheLimit);
+                            SetContextResourceCacheLimit(grContext, delayedResourceCacheLimit);
                             Debug.WriteLine("ResourceCacheSize is now " + grContext.GetResourceCacheLimit());
                         }
-                        catch (Exception ex)
+                        else if (delayedResourceCacheLimit == -2) /* Recommended */
                         {
-                            Debug.WriteLine(ex.Message);
+                            long defaultSize = CanvasType == CanvasTypes.MainCanvas ? GHApp.RecommendedPrimaryGPUCacheSize : GHApp.RecommendedSecondaryGPUCacheSize;
+                            Debug.WriteLine("_delayedResourceCacheLimit is " + delayedResourceCacheLimit);
+                            Debug.WriteLine("RecommendedGPUCacheSize is " + defaultSize);
+                            if (defaultSize > 0)
+                            {
+                                SetContextResourceCacheLimit(grContext, defaultSize);
+                            }
+                            Debug.WriteLine("ResourceCacheSize is now " + grContext.GetResourceCacheLimit());
+                        }
+                        else if (delayedResourceCacheLimit == -3) /* Skia Default */
+                        {
+                            long defaultSize = GHApp.DefaultGPUCacheSize;
+                            Debug.WriteLine("_delayedResourceCacheLimit is " + delayedResourceCacheLimit);
+                            Debug.WriteLine("DefaultGPUCacheSize is " + defaultSize);
+                            if (defaultSize > 0)
+                            {
+                                SetContextResourceCacheLimit(grContext, defaultSize);
+                            }
+                            Debug.WriteLine("ResourceCacheSize is now " + grContext.GetResourceCacheLimit());
                         }
                     }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine(ex.Message);
+                    }
+                    if (CanvasType == CanvasTypes.MainCanvas)
+                        GHApp.CurrentGPUCacheSize = ResourceCacheLimit;
                 }
             }
-
-            /* Note: this case most likely will never happen, but is here still as a backup */
-            long delayedResourceCacheLimit = DelayedResourceCacheLimit;
-            if (delayedResourceCacheLimit != -1 && grContext != null)
-            {
-                Debug.WriteLine("CanvasType is " + CanvasType.ToString());
-                Debug.WriteLine("ResourceCacheSize is " + ResourceCacheLimit);
-                try
-                {
-                    if (delayedResourceCacheLimit > 0)
-                    {
-                        Debug.WriteLine("_delayedResourceCacheLimit is " + delayedResourceCacheLimit);
-                        grContext.SetResourceCacheLimit(delayedResourceCacheLimit);
-                        Debug.WriteLine("ResourceCacheSize is now " + grContext.GetResourceCacheLimit());
-                    }
-                    else if (delayedResourceCacheLimit == -2) /* Recommended */
-                    {
-                        long defaultSize = CanvasType == CanvasTypes.MainCanvas ? GHApp.RecommendedPrimaryGPUCacheSize : GHApp.RecommendedSecondaryGPUCacheSize;
-                        Debug.WriteLine("_delayedResourceCacheLimit is " + delayedResourceCacheLimit);
-                        Debug.WriteLine("RecommendedGPUCacheSize is " + defaultSize);
-                        if (defaultSize > 0)
-                        {
-                            grContext.SetResourceCacheLimit(defaultSize);
-                        }
-                        Debug.WriteLine("ResourceCacheSize is now " + grContext.GetResourceCacheLimit());
-                    }
-                    else if (delayedResourceCacheLimit == -3) /* Skia Default */
-                    {
-                        long defaultSize = GHApp.DefaultGPUCacheSize;
-                        Debug.WriteLine("_delayedResourceCacheLimit is " + delayedResourceCacheLimit);
-                        Debug.WriteLine("DefaultGPUCacheSize is " + defaultSize);
-                        if (defaultSize > 0)
-                        {
-                            grContext.SetResourceCacheLimit(defaultSize);
-                        }
-                        Debug.WriteLine("ResourceCacheSize is now " + grContext.GetResourceCacheLimit());
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine(ex.Message);
-                }
-                DelayedResourceCacheLimit = -1;
-                if (CanvasType == CanvasTypes.MainCanvas)
-                    GHApp.CurrentGPUCacheSize = ResourceCacheLimit;
-            }
+#endif
 
 #if GNH_MAUI
             SKPaintSurfaceEventArgs convargs = new SKPaintSurfaceEventArgs(e.Surface, e.Info);
@@ -474,6 +574,70 @@ namespace GnollHackX.Controls
             SKPaintSurfaceEventArgs convargs = new SKPaintSurfaceEventArgs(e.Surface, info);
 #endif
             PaintSurface?.Invoke(sender, convargs);
+        }
+
+        // WORKAROUND(WA-SKIASHARP-0005): Skia uploads whole tile sheets under half the Metal cache limit
+        /* A Metal context never exceeds GHConstants.MaxMetalGPUCacheSize, whatever level or backend setting asked for more */
+        private void SetContextResourceCacheLimit(GRContext grContext, long limit)
+        {
+            if (IsMetal && limit > GHConstants.MaxMetalGPUCacheSize)
+                limit = GHConstants.MaxMetalGPUCacheSize;
+            grContext.SetResourceCacheLimit(limit);
+        }
+
+        private void ApplyResourceCacheLimit(GRContext grContext, SKCanvas canvas)
+        {
+#if GNH_MAUI
+            GHApp.RecordGPUMaxTextureSize(canvas?.Context?.MaxTextureSize ?? 0, IsMetal);
+#endif
+            /* Set to requested PrimaryCache limits */
+            long defaultSize = GHApp.DefaultGPUCacheSize;
+            if (CanvasType == CanvasTypes.MainCanvas)
+            {
+#if GNH_MAUI
+                Debug.WriteLine("GRContext MaxTextureSize is " + (canvas?.Context?.MaxTextureSize.ToString() ?? "N/A"));
+                Debug.WriteLine("GRContext MaxRenderTargetSize is " + (canvas?.Context?.MaxRenderTargetSize.ToString() ?? "N/A"));
+#endif
+                long limit = GHApp.PrimaryGPUCacheLimit;
+                Debug.WriteLine("PrimaryGPUCacheLimit is " + limit);
+                try
+                {
+                    if (limit > 0)
+                        SetContextResourceCacheLimit(grContext, limit);
+                    else if (limit == -2 && GHApp.RecommendedPrimaryGPUCacheSize > 0)
+                        SetContextResourceCacheLimit(grContext, GHApp.RecommendedPrimaryGPUCacheSize);
+                    else if (limit == -3 && defaultSize > 0)
+                        SetContextResourceCacheLimit(grContext, defaultSize);
+
+                    long newLimit = grContext.GetResourceCacheLimit();
+                    Debug.WriteLine("ResourceCacheSize is now " + newLimit);
+                    GHApp.CurrentGPUCacheSize = newLimit;
+                    GHApp.CurrentGPUCacheUsage = ResourceCacheUsage;
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex.Message);
+                }
+            }
+            else
+            {
+                long limit = GHApp.SecondaryGPUCacheLimit;
+                Debug.WriteLine("SecondaryGPUCacheLimit is " + limit);
+                try
+                {
+                    if (limit > 0)
+                        SetContextResourceCacheLimit(grContext, limit);
+                    else if (limit == -2 && GHApp.RecommendedSecondaryGPUCacheSize > 0)
+                        SetContextResourceCacheLimit(grContext, GHApp.RecommendedSecondaryGPUCacheSize);
+                    else if (limit == -3 && defaultSize > 0)
+                        SetContextResourceCacheLimit(grContext, defaultSize);
+                    Debug.WriteLine("ResourceCacheSize is now " + grContext.GetResourceCacheLimit());
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex.Message);
+                }
+            }
         }
 
         private bool _glTouchThreadChecked = false;
@@ -488,19 +652,41 @@ namespace GnollHackX.Controls
             }
             if (IsShutDown)
                 return;
-            MainThread.BeginInvokeOnMainThread(() =>
+            if (isCanvasOnMainThread)
             {
                 Touch?.Invoke(sender, e);
-            });
+#if GNH_MAUI && (WINDOWS || GNH_AVALONIA)
+                RaiseMousePointer(sender, e);
+#endif
+#if GNH_MAUI && GNH_AVALONIA
+                /* ACM delivers the mouse wheel as a touch action, in WinUI's MouseWheelDelta units */
+                if (e.ActionType == SKTouchAction.WheelChanged && e.WheelDelta != 0)
+                    MouseWheel?.Invoke(sender, new GHMouseWheelEventArgs(e.WheelDelta));
+#endif
+            }
+            else
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    Touch?.Invoke(sender, e);
+#if GNH_MAUI && (WINDOWS || GNH_AVALONIA)
+                    RaiseMousePointer(sender, e);
+#endif
+#if GNH_MAUI && GNH_AVALONIA
+                    if (e.ActionType == SKTouchAction.WheelChanged && e.WheelDelta != 0)
+                        MouseWheel?.Invoke(sender, new GHMouseWheelEventArgs(e.WheelDelta));
+#endif
+                });
+            }
         }
 
         public GamePage _gamePage;
         public Grid _parentGrid;
 
-        private GHWindow _gHWindow;
+        private GHPublishedWindow _gHWindow;
         private int _menuStyle;
         private ObservableCollection<GHMenuItem> _menuItems = null;
-        private List<GHPutStrItem> _putStrItems = null;
+        private List<GHPublishedWindowRow> _putStrItems = null;
         private int _selectionHow;
         private int _selectionIndex = -1;
         private long _delayedResourceCacheLimit = -1L;
@@ -513,16 +699,17 @@ namespace GnollHackX.Controls
         private int _allowLongTap = 1;
         private int _specialClickOnLongTap;
         private int _allowHighlight;
+        private int _requestResourcePurge;
 
 #if GNH_MAUI
-        public CanvasTypes CanvasType { get; init; }
+        public CanvasTypes CanvasType { get; set; }
 #else
         public CanvasTypes CanvasType { get; set; }
 #endif
-        public GHWindow GHWindow { get { return Interlocked.CompareExchange(ref _gHWindow, null, null); } set { Interlocked.Exchange(ref _gHWindow, value); } }
+        public GHPublishedWindow PublishedWindow { get { return Interlocked.CompareExchange(ref _gHWindow, null, null); } set { Interlocked.Exchange(ref _gHWindow, value); } }
         public ghmenu_styles MenuStyle { get { return (ghmenu_styles)Interlocked.CompareExchange(ref _menuStyle, 0, 0); } set { Interlocked.Exchange(ref _menuStyle, (int)value); } }
         public ObservableCollection<GHMenuItem> MenuItems { get { return Interlocked.CompareExchange(ref _menuItems, null, null); } set { Interlocked.Exchange(ref _menuItems, value); } }
-        public List<GHPutStrItem> PutStrItems { get { return Interlocked.CompareExchange(ref _putStrItems, null, null); } set { Interlocked.Exchange(ref _putStrItems, value); } } //{ get { return _GHPutStrItems; } set { _GHPutStrItems = value; } }
+        public List<GHPublishedWindowRow> PutStrItems { get { return Interlocked.CompareExchange(ref _putStrItems, null, null); } set { Interlocked.Exchange(ref _putStrItems, value); } } //{ get { return _GHPutStrItems; } set { _GHPutStrItems = value; } }
 
         public SelectionMode SelectionHow { get { return (SelectionMode)Interlocked.CompareExchange(ref _selectionHow, 0, 0); } set { Interlocked.Exchange(ref _selectionHow, (int)value); } }
         public int SelectionIndex { get { return Interlocked.CompareExchange(ref _selectionIndex, 0, 0); } set { Interlocked.Exchange(ref _selectionIndex, value); } }
@@ -537,13 +724,20 @@ namespace GnollHackX.Controls
         public bool SpecialClickOnLongTap { get { return Interlocked.CompareExchange(ref _specialClickOnLongTap, 0, 0) != 0; } set { Interlocked.Exchange(ref _specialClickOnLongTap, value ? 1 : 0); } }
         public bool AllowHighlight { get { return Interlocked.CompareExchange(ref _allowHighlight, 0, 0) != 0; } set { Interlocked.Exchange(ref _allowHighlight, value ? 1 : 0); } }
 
+        public void RequestResourcePurge()
+        {
+            if (HasGL && UseGL)
+                Interlocked.Exchange(ref _requestResourcePurge, 1);
+        }
+
         public long ResourceCacheLimit
         {
             get 
             {
                 try
                 {
-                    return _internalGLView?.GRContext != null ? _internalGLView.GRContext.GetResourceCacheLimit() : -1;
+                    var grContext = _internalGLView?.GRContext;
+                    return grContext != null ? grContext.GetResourceCacheLimit() : -1;
                 }
                 catch (Exception ex)
                 {
@@ -553,7 +747,12 @@ namespace GnollHackX.Controls
             }
             set
             {
-                if(_internalGLView?.GRContext != null)
+#if !GNH_AVALONIA
+                /* Setting a lower limit purges GPU resources at once, so it may run only on the
+                   thread that paints with the context; other callers leave it to the next paint */
+                var grContext = _internalGLView?.GRContext;
+                int paintThreadId = Interlocked.CompareExchange(ref _glPaintThreadId, 0, 0);
+                if (grContext != null && paintThreadId != 0 && paintThreadId == Environment.CurrentManagedThreadId)
                 {
                     try
                     {
@@ -563,21 +762,23 @@ namespace GnollHackX.Controls
                                 {
                                     long defaultSize = GHApp.DefaultGPUCacheSize;
                                     if (defaultSize > 0)
-                                        _internalGLView.GRContext.SetResourceCacheLimit(defaultSize);
+                                        SetContextResourceCacheLimit(grContext, defaultSize);
                                     break;
                                 }
                             case -2:
                                 {
                                     long defaultSize = CanvasType == CanvasTypes.MainCanvas ? GHApp.RecommendedPrimaryGPUCacheSize : GHApp.RecommendedSecondaryGPUCacheSize;
                                     if (defaultSize > 0)
-                                        _internalGLView.GRContext.SetResourceCacheLimit(defaultSize);
+                                        SetContextResourceCacheLimit(grContext, defaultSize);
                                     break;
                                 }
                             default:
                                 if (value > 0)
-                                    _internalGLView.GRContext.SetResourceCacheLimit(value);
+                                    SetContextResourceCacheLimit(grContext, value);
                                 break;
                         }
+                        if (CanvasType == CanvasTypes.MainCanvas)
+                            GHApp.CurrentGPUCacheSize = grContext.GetResourceCacheLimit();
                     }
                     catch (Exception ex)
                     {
@@ -588,6 +789,7 @@ namespace GnollHackX.Controls
                 {
                     DelayedResourceCacheLimit = value;
                 }
+#endif
             }
         }
 
@@ -596,11 +798,12 @@ namespace GnollHackX.Controls
             get
             {
                 CacheUsageInfo res = new CacheUsageInfo(-1, -1);
-                if (_internalGLView?.GRContext != null)
+                var grContext = _internalGLView?.GRContext;
+                if (grContext != null)
                 {
                     try
                     {
-                        _internalGLView.GRContext.GetResourceCacheUsage(out res.MaxResources, out res.MaxResourceBytes);
+                        grContext.GetResourceCacheUsage(out res.MaxResources, out res.MaxResourceBytes);
                     }
                     catch (Exception ex)
                     {
@@ -645,10 +848,7 @@ namespace GnollHackX.Controls
             if(view != null)
             {
                 view.PointerWheelChanged += View_PointerWheelChanged;
-                view.PointerEntered += View_PointerEntered;
-                view.PointerExited += View_PointerExited;
-                view.PointerMoved += View_PointerMoved;
-                view.PointerCanceled += View_PointerCanceled;
+                _canvasPlatformView = new WeakReference<SkiaSharp.Views.Windows.SKXamlCanvas>(view);
             }
 #endif
         }
@@ -663,10 +863,6 @@ namespace GnollHackX.Controls
                 if (view != null)
                 {
                     view.PointerWheelChanged -= View_PointerWheelChanged;
-                    view.PointerEntered -= View_PointerEntered;
-                    view.PointerExited -= View_PointerExited;
-                    view.PointerMoved -= View_PointerMoved;
-                    view.PointerCanceled -= View_PointerCanceled;
                 }
             }
 #endif
@@ -681,57 +877,55 @@ namespace GnollHackX.Controls
                 var delta = e.GetCurrentPoint((Microsoft.UI.Xaml.UIElement)sender).Properties.MouseWheelDelta;
                 if (delta != 0)
                 {
-                    MainThread.BeginInvokeOnMainThread(() =>
-                    {
-                        MouseWheel?.Invoke(sender, new GHMouseWheelEventArgs(delta));
-                    });
+                    /* WinUI raises pointer events on the UI thread */
+                    MouseWheel?.Invoke(sender, new GHMouseWheelEventArgs(delta));
                 }
             }
         }
+#endif
 
-        private void View_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+#if WINDOWS || GNH_AVALONIA
+        /* Hover state for MousePointer comes from the same pointer events as Touch */
+        private void RaiseMousePointer(object sender, SKTouchEventArgs e)
         {
-            PointerEvent(sender, e, SKTouchAction.Exited);
-        }
-
-        private void View_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
-        {
-            PointerEvent(sender, e, SKTouchAction.Entered);
-        }
-
-        private void View_PointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
-        {
-            PointerEvent(sender, e, SKTouchAction.Moved);
-        }
-
-        private void View_PointerCanceled(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
-        {
-            PointerEvent(sender, e, SKTouchAction.Cancelled);
-        }
-
-        private void PointerEvent(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e, SKTouchAction action)
-        {
-            Microsoft.UI.Xaml.UIElement element = sender as Microsoft.UI.Xaml.UIElement;
-            if (element != null)
+            switch (e.ActionType)
             {
-                PointerPoint point = e.GetCurrentPoint(element);
-                float canvasWidth = CanvasSize.Width;
-                float scale = canvasWidth / Math.Max(1.0f, (float)ThreadSafeWidth);
-                SKPoint pointerPosition = point == null ? new SKPoint() : new SKPoint((float)point.Position.X * scale, (float)point.Position.Y * scale);
-                SKTouchEventArgs args = new SKTouchEventArgs(-1, action, pointerPosition, false);
-                if(MousePointer != null)
+            case SKTouchAction.Entered:
+            case SKTouchAction.Exited:
+            case SKTouchAction.Moved:
+            case SKTouchAction.Cancelled:
+                EventHandler<SKTouchEventArgs> mousePointer = MousePointer;
+                if (mousePointer != null)
                 {
                     e.Handled = true;
-                    MainThread.BeginInvokeOnMainThread(() =>
-                    {
-                        MousePointer?.Invoke(sender, args);
-                    });
+                    mousePointer.Invoke(sender, new SKTouchEventArgs(-1, e.ActionType, SKMouseButton.Unknown, e.DeviceType, e.Location, e.InContact));
                 }
+                break;
+            default:
+                break;
             }
         }
 #endif
 #endif
 
+    }
+
+    /* The game map's canvas */
+    public class SwitchableMapCanvasView : SwitchableCanvasView
+    {
+#if GNH_MAUI && GNH_AVALONIA
+        /* The map's paints are the ones the frame timeline tracks */
+        protected override bool ClaimsTimelineFrame { get { return true; } }
+
+#endif
+#if GNH_MAUI && ANDROID
+        protected override SKGLView CreateGLView()
+        {
+            if (GHApp.UseSurfaceView)
+                return new MapSurfaceGLView();
+            return base.CreateGLView();
+        }
+#endif
     }
 
 }

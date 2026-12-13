@@ -14,24 +14,24 @@
 
 extern boolean known; /* from read.c */
 
-STATIC_DCL boolean NDECL(unconstrain_map);
-STATIC_DCL void NDECL(reconstrain_map);
-STATIC_DCL void FDECL(browse_map, (int, const char *));
-STATIC_DCL void FDECL(map_monst, (struct monst *, BOOLEAN_P));
-STATIC_DCL void FDECL(do_dknown_of, (struct obj *));
-STATIC_DCL boolean FDECL(check_map_spot, (int, int, CHAR_P, unsigned));
-STATIC_DCL boolean FDECL(clear_stale_map, (CHAR_P, unsigned));
-STATIC_DCL void FDECL(sense_trap, (struct trap *, XCHAR_P, XCHAR_P, int));
-STATIC_DCL int FDECL(detect_obj_traps, (struct obj *, BOOLEAN_P, int));
-STATIC_DCL void FDECL(show_map_spot, (int, int));
-STATIC_PTR void FDECL(findone, (int, int, genericptr_t));
-STATIC_PTR void FDECL(openone, (int, int, genericptr_t));
-STATIC_DCL int FDECL(mfind0, (struct monst *, BOOLEAN_P));
+static boolean unconstrain_map(void);
+static void reconstrain_map(void);
+static void browse_map(int, const char *);
+static void map_monst(struct monst *, boolean);
+static void do_dknown_of(struct obj *);
+static boolean check_map_spot(int, int, char, unsigned);
+static boolean clear_stale_map(char, unsigned);
+static void sense_trap(struct trap *, xchar, xchar, int);
+static int detect_obj_traps(struct obj *, boolean, int);
+static void show_map_spot(int, int);
+static void findone(int, int, genericptr_t);
+static void openone(int, int, genericptr_t);
+static int mfind0(struct monst *, boolean);
 
 /* bring hero out from underwater or underground or being engulfed;
    return True iff any change occurred */
-STATIC_OVL boolean
-unconstrain_map()
+static boolean
+unconstrain_map(void)
 {
     boolean res = u.uinwater || u.uburied || u.uswallow;
 
@@ -44,8 +44,8 @@ unconstrain_map()
 }
 
 /* put hero back underwater or underground or engulfed */
-STATIC_OVL void
-reconstrain_map()
+static void
+reconstrain_map(void)
 {
     u.uinwater = iflags.save_uinwater, iflags.save_uinwater = 0;
     u.uburied  = iflags.save_uburied,  iflags.save_uburied  = 0;
@@ -53,10 +53,8 @@ reconstrain_map()
 }
 
 /* use getpos()'s 'autodescribe' to view whatever is currently shown on map */
-STATIC_DCL void
-browse_map(ter_typ, ter_explain)
-int ter_typ;
-const char *ter_explain;
+static void
+browse_map(int ter_typ, const char *ter_explain)
 {
     coord dummy_pos; /* don't care whether player actually picks a spot */
     boolean save_autodescribe;
@@ -71,23 +69,19 @@ const char *ter_explain;
 }
 
 /* extracted from monster_detection() so can be shared by do_vicinity_map() */
-STATIC_DCL void
-map_monst(mtmp, showtail)
-struct monst *mtmp;
-boolean showtail;
+static void
+map_monst(struct monst *mtmp, boolean showtail)
 {
     show_monster_glyph_with_extra_info(mtmp->mx, mtmp->my, any_mon_to_glyph(mtmp, newsym_rn2), mtmp, 0UL, 0UL, 0, 0);
     check_special_level_naming_by_mon(mtmp);
-    if (showtail && is_long_worm_with_tail(mtmp->data))
+    if (showtail && is_tailed_long_worm(mtmp->data))
         detect_wsegs(mtmp, 0);
 }
 
 /* this is checking whether a trap symbol represents a trapped chest,
    not whether a trapped chest is actually present */
 boolean
-trapped_chest_at(ttyp, x, y)
-int ttyp;
-int x, y;
+trapped_chest_at(int ttyp, int x, int y)
 {
     struct monst *mtmp;
     struct obj *otmp;
@@ -113,17 +107,17 @@ int x, y;
     /* in inventory, we need to find one which is actually trapped */
     if (x == u.ux && y == u.uy) {
         for (otmp = invent; otmp; otmp = otmp->nobj)
-            if (Is_box(otmp) && otmp->otrapped)
+            if (Is_box(otmp) && is_obj_otrapped(otmp))
                 return TRUE;
         if (u.usteed) { /* steed isn't on map so won't be found by m_at() */
             for (otmp = u.usteed->minvent; otmp; otmp = otmp->nobj)
-                if (Is_box(otmp) && otmp->otrapped)
+                if (Is_box(otmp) && is_obj_otrapped(otmp))
                     return TRUE;
         }
     }
     if ((mtmp = m_at(x, y)) != 0)
         for (otmp = mtmp->minvent; otmp; otmp = otmp->nobj)
-            if (Is_box(otmp) && otmp->otrapped)
+            if (Is_box(otmp) && is_obj_otrapped(otmp))
                 return TRUE;
     return FALSE;
 }
@@ -131,9 +125,7 @@ int x, y;
 /* this is checking whether a trap symbol represents a trapped door,
    not whether the door here is actually trapped */
 boolean
-trapped_door_at(ttyp, x, y)
-int ttyp;
-int x, y;
+trapped_door_at(int ttyp, int x, int y)
 {
     struct rm *lev;
 
@@ -152,11 +144,9 @@ int x, y;
 
 /* recursively search obj for an object in class oclass, return 1st found */
 struct obj *
-o_in(obj, oclass)
-struct obj *obj;
-char oclass;
+o_in(struct obj *obj, char oclass)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     struct obj *temp;
 
     if (obj->oclass == oclass)
@@ -182,11 +172,9 @@ char oclass;
  * Return first found.
  */
 struct obj *
-o_material(obj, material)
-struct obj *obj;
-unsigned material;
+o_material(struct obj *obj, unsigned material)
 {
-    register struct obj *otmp;
+    struct obj *otmp;
     struct obj *temp;
 
     if (obj->material == material)
@@ -203,13 +191,12 @@ unsigned material;
     return (struct obj *) 0;
 }
 
-STATIC_OVL void
-do_dknown_of(obj)
-struct obj *obj;
+static void
+do_dknown_of(struct obj *obj)
 {
     struct obj *otmp;
 
-    obj->dknown = 1;
+    set_obj_dknown(obj, 1);
     if (Has_contents(obj)) {
         for (otmp = obj->cobj; otmp; otmp = otmp->nobj)
             do_dknown_of(otmp);
@@ -217,15 +204,12 @@ struct obj *obj;
 }
 
 /* Check whether the location has an outdated object displayed on it. */
-STATIC_OVL boolean
-check_map_spot(x, y, oclass, material)
-int x, y;
-char oclass;
-unsigned material;
+static boolean
+check_map_spot(int x, int y, char oclass, unsigned material)
 {
     int glyph;
-    register struct obj *otmp;
-    register struct monst *mtmp;
+    struct obj *otmp;
+    struct monst *mtmp;
 
     glyph = glyph_at(x, y);
     if (glyph_is_object(glyph)) {
@@ -274,12 +258,10 @@ unsigned material;
  * reappear after the detection has completed.  Return true if noticeable
  * change occurs.
  */
-STATIC_OVL boolean
-clear_stale_map(oclass, material)
-char oclass;
-unsigned material;
+static boolean
+clear_stale_map(char oclass, unsigned material)
 {
-    register int zx, zy;
+    int zx, zy;
     boolean change_made = FALSE;
 
     for (zx = 1; zx < COLNO; zx++)
@@ -295,17 +277,16 @@ unsigned material;
 
 /* look for gold, on the floor or in monsters' possession */
 int
-gold_detect(sobj)
-register struct obj *sobj;
+gold_detect(struct obj *sobj)
 {
-    register struct obj *obj;
-    register struct monst *mtmp;
+    struct obj *obj;
+    struct monst *mtmp;
     struct obj gold, *temp = 0;
     boolean stale, ugold = FALSE, steedgold = FALSE;
     int ter_typ = TER_DETECT | TER_OBJ;
 
     known = stale = clear_stale_map(COIN_CLASS,
-                                    (unsigned) (sobj->blessed ? MAT_GOLD : 0));
+                                    (unsigned) (is_obj_blessed(sobj) ? MAT_GOLD : 0));
 
     /* look for gold carried by monsters (might be in a container) */
     for (mtmp = fmon; mtmp; mtmp = mtmp->nmon)
@@ -328,7 +309,7 @@ register struct obj *sobj;
         else 
         {
             for (obj = mtmp->minvent; obj; obj = obj->nobj)
-                if ((sobj->blessed && o_material(obj, MAT_GOLD))
+                if ((is_obj_blessed(sobj) && o_material(obj, MAT_GOLD))
                     || o_in(obj, COIN_CLASS)) 
                 {
                     if (mtmp == u.usteed)
@@ -347,7 +328,7 @@ register struct obj *sobj;
     /* look for gold objects */
     for (obj = fobj; obj; obj = obj->nobj)
     {
-        if (sobj->blessed && o_material(obj, MAT_GOLD)) 
+        if (is_obj_blessed(sobj) && o_material(obj, MAT_GOLD)) 
         {
             known = TRUE;
             if (obj->ox != u.ux || obj->oy != u.uy)
@@ -375,9 +356,9 @@ register struct obj *sobj;
                 Strcpy(buf,
                    "You feel worried about your future financial situation.");
             else if (steedgold)
-                Sprintf(buf, "You feel interested in %s financial situation.",
-                        s_suffix(x_monnam(u.usteed, is_tame(u.usteed) ? ARTICLE_YOUR : ARTICLE_THE,
-                                          (char *) 0, SUPPRESS_SADDLE, FALSE)));
+                Sprintf(buf, "You feel interested in %s.",
+                        name_possessive(x_monnam(u.usteed, is_tame(u.usteed) ? ARTICLE_YOUR : ARTICLE_THE,
+                                          (char *) 0, SUPPRESS_SADDLE, FALSE), "financial situation"));
             else
                 Strcpy(buf, "You feel materially poor.");
 
@@ -402,7 +383,7 @@ outgoldmap:
     /* Discover gold locations. */
     for (obj = fobj; obj; obj = obj->nobj) 
     {
-        if (sobj->blessed && (temp = o_material(obj, MAT_GOLD)) != 0)
+        if (is_obj_blessed(sobj) && (temp = o_material(obj, MAT_GOLD)) != 0)
         {
             if (temp != obj)
             {
@@ -444,7 +425,7 @@ outgoldmap:
         else
         {
             for (obj = mtmp->minvent; obj; obj = obj->nobj)
-                if (sobj->blessed && (temp = o_material(obj, MAT_GOLD)) != 0) 
+                if (is_obj_blessed(sobj) && (temp = o_material(obj, MAT_GOLD)) != 0) 
                 {
                     temp->ox = mtmp->mx;
                     temp->oy = mtmp->my;
@@ -492,13 +473,12 @@ outgoldmap:
 
 /* returns 1 if nothing was detected, 0 if something was detected */
 int
-food_detect(sobj)
-register struct obj *sobj;
+food_detect(struct obj *sobj)
 {
-    register struct obj *obj;
-    register struct monst *mtmp;
-    register int ct = 0, ctu = 0;
-    boolean confused = (Confusion || (sobj && sobj->cursed)), stale;
+    struct obj *obj;
+    struct monst *mtmp;
+    int ct = 0, ctu = 0;
+    boolean confused = (Confusion || (sobj && is_obj_cursed(sobj))), stale;
     char oclass = confused ? POTION_CLASS : FOOD_CLASS;
     const char *what = confused ? something : "food";
 
@@ -531,7 +511,7 @@ register struct obj *sobj;
             debugprint_pos();
             docrt();
             You("sense a lack of %s nearby.", what);
-            if (sobj && sobj->blessed) {
+            if (sobj && is_obj_blessed(sobj)) {
                 if (!u.uedibility)
                     Your_ex(ATR_NONE, CLR_MSG_ATTENTION, "%s starts to tingle.", body_part(NOSE));
                 else if (!Corpse_property_appraisal)
@@ -543,14 +523,14 @@ register struct obj *sobj;
             char buf[BUFSZ];
 
             Sprintf(buf, "Your %s twitches%s.", body_part(NOSE),
-                    (sobj->blessed && !u.uedibility)
+                    (is_obj_blessed(sobj) && !u.uedibility)
                         ? " then starts to tingle"
-                    : (sobj->blessed && !Corpse_property_appraisal)
+                    : (is_obj_blessed(sobj) && !Corpse_property_appraisal)
                         ? " then starts to prickle"
                         : "");
-            if (sobj->blessed)
+            if (is_obj_blessed(sobj))
                 HCorpse_property_appraisal |= FROM_ACQUIRED;
-            if (sobj->blessed && !u.uedibility) {
+            if (is_obj_blessed(sobj) && !u.uedibility) {
                 boolean savebeginner = flags.beginner;
 
                 flags.beginner = FALSE; /* prevent non-delivery of message */
@@ -565,7 +545,7 @@ register struct obj *sobj;
     } else if (!ct) {
         known = TRUE;
         You("%s %s nearby.", sobj ? "smell" : "sense", what);
-        if (sobj && sobj->blessed) {
+        if (sobj && is_obj_blessed(sobj)) {
             if (!u.uedibility)
                 pline_ex(ATR_NONE, CLR_MSG_ATTENTION, "Your %s starts to tingle.", body_part(NOSE));
             else if (!Corpse_property_appraisal)
@@ -608,7 +588,7 @@ register struct obj *sobj;
         show_memory_and_detection_everywhere();
 
         if (sobj) {
-            if (sobj->blessed) {
+            if (is_obj_blessed(sobj)) {
                 Your("%s %s to tingle and you smell %s.", body_part(NOSE),
                      u.uedibility ? "continues" : "starts", what);
                 u.uedibility = 1;
@@ -637,26 +617,29 @@ register struct obj *sobj;
 }
 
 /*
+ * Parameters:
+ *   detector: object doing the detecting
+ *   class: an object class, 0 for all
+ */
+/*
  * Used for scrolls, potions, spells, and crystal balls.  Returns:
  *
  *      1 - nothing was detected
  *      0 - something was detected
  */
 int
-object_detect(detector, class)
-struct obj *detector; /* object doing the detecting */
-int class;            /* an object class, 0 for all */
+object_detect(struct obj *detector, int class)
 {
-    register int x, y;
+    int x, y;
     char stuff[BUFSZ];
-    int is_cursed = (detector && detector->cursed);
+    int is_cursed = (detector && is_obj_cursed(detector));
     int do_dknown = (detector && (detector->oclass == POTION_CLASS
                                   || detector->oclass == SPBOOK_CLASS)
-                     && detector->blessed);
+                     && is_obj_blessed(detector));
     int do_ore_dknown = detector && detector->otyp == WAN_ORE_DETECTION;
     int ct = 0, ctu = 0;
-    register struct obj *obj, *otmp = (struct obj *) 0;
-    register struct monst *mtmp;
+    struct obj *obj, *otmp = (struct obj *) 0;
+    struct monst *mtmp;
     nhsym sym;
     char boulder = 0;
     int ter_typ = TER_DETECT | TER_OBJ;
@@ -826,7 +809,7 @@ int class;            /* an object class, 0 for all */
             else
             {
                 temp = zeroobj;
-                temp.otyp = mtmp->mappearance; /* needed for obj_to_glyph() */
+                temp.otyp = (short)mtmp->mappearance; /* needed for obj_to_glyph() */
                 temp.oclass = objects[mtmp->mappearance].oc_class;
                 temp.corpsenm = PM_TENGU; /* if mimicing a corpse */
                 temp.quan = 1L;
@@ -878,17 +861,20 @@ int class;            /* an object class, 0 for all */
 }
 
 /*
+ * Parameters:
+ *   otmp: detecting object (if any)
+ *   mclass: monster class, 0 for all
+ */
+/*
  * Used by: crystal balls, potions, fountains
  *
  * Returns 1 if nothing was detected.
  * Returns 0 if something was detected.
  */
 int
-monster_detect(otmp, mclass)
-register struct obj *otmp; /* detecting object (if any) */
-int mclass;                /* monster class, 0 for all */
+monster_detect(struct obj *otmp, int mclass)
 {
-    register struct monst *mtmp;
+    struct monst *mtmp;
     int mcnt = 0;
 
     /* Note: This used to just check fmon for a non-zero value
@@ -925,17 +911,17 @@ int mclass;                /* monster class, 0 for all */
             if (DEADMONSTER(mtmp))
                 continue;
             if (!mclass || mtmp->data->mlet == mclass
-                || (is_long_worm_with_tail(mtmp->data)
+                || (is_tailed_long_worm(mtmp->data)
                     && mclass == S_WORM_TAIL))
                 map_monst(mtmp, TRUE);
 
-            if (otmp && otmp->cursed
+            if (otmp && is_obj_cursed(otmp)
                 && !mon_can_move(mtmp))
             {
-                mtmp->msleeping = 0;
+                set_mon_msleeping(mtmp, 0);
                 mtmp->mfrozen = mtmp->mstaying = 0;
-                mtmp->mcanmove = 1;
-                mtmp->mwantstomove = 1;
+                set_mon_mcanmove(mtmp, 1);
+                set_mon_mwantstomove(mtmp, 1);
                 mtmp->mprops[SLEEPING] = 0;
                 mtmp->mprops[PARALYZED] = 0;
                 woken = TRUE;
@@ -952,7 +938,7 @@ int mclass;                /* monster class, 0 for all */
         if (otmp)
             play_simple_object_sound(otmp, OBJECT_SOUND_TYPE_GENERAL_EFFECT);
 
-        if ((otmp && otmp->blessed) && !unconstrained) {
+        if ((otmp && is_obj_blessed(otmp)) && !unconstrained) {
             /* persistent detection--just show updated map */
             create_context_menu(CREATE_CONTEXT_MENU_BLOCKING_WINDOW);
             display_nhwindow(WIN_MAP, TRUE);
@@ -978,11 +964,8 @@ int mclass;                /* monster class, 0 for all */
     return 0;
 }
 
-STATIC_OVL void
-sense_trap(trap, x, y, src_cursed)
-struct trap *trap;
-xchar x, y;
-int src_cursed;
+static void
+sense_trap(struct trap *trap, xchar x, xchar y, int src_cursed)
 {
     if (Hallucination || src_cursed) {
         struct obj obj; /* fake object */
@@ -1019,14 +1002,15 @@ int src_cursed;
 #define OTRAP_HERE 1  /* found at hero's location */
 #define OTRAP_THERE 2 /* found at any other location */
 
+/*
+ * Parameters:
+ *   how: 1 for misleading map feedback
+ */
 /* check a list of objects for chest traps; return 1 if found at <ux,uy>,
    2 if found at some other spot, 3 if both, 0 otherwise; optionally
    update the map to show where such traps were found */
-STATIC_OVL int
-detect_obj_traps(objlist, show_them, how)
-struct obj *objlist;
-boolean show_them;
-int how; /* 1 for misleading map feedback */
+static int
+detect_obj_traps(struct obj *objlist, boolean show_them, int how)
 {
     struct obj *otmp;
     xchar x, y;
@@ -1038,7 +1022,7 @@ int how; /* 1 for misleading map feedback */
      */
 
     for (otmp = objlist; otmp; otmp = otmp->nobj) {
-        if (Is_box(otmp) && otmp->otrapped
+        if (Is_box(otmp) && is_obj_otrapped(otmp)
             && get_obj_location(otmp, &x, &y, BURIED_TOO | CONTAINED_TOO)) {
             result |= (x == u.ux && y == u.uy) ? OTRAP_HERE : OTRAP_THERE;
             if (show_them)
@@ -1050,19 +1034,22 @@ int how; /* 1 for misleading map feedback */
     return result;
 }
 
+/*
+ * Parameters:
+ *   sobj: detecting object
+ */
 /* the detections are pulled out so they can
  * also be used in the crystal ball routine
  * returns 1 if nothing was detected
  * returns 0 if something was detected
  */
 int
-trap_detect(sobj)
-struct obj *sobj; /* detecting object */
+trap_detect(struct obj *sobj)
 {
-    register struct trap *ttmp;
+    struct trap *ttmp;
     struct monst *mon;
     int door, glyph, tr, ter_typ = TER_DETECT | TER_TRP | TER_OBJ;
-    int cursed_src = sobj && sobj->oclass == SCROLL_CLASS && sobj->cursed; /* Other items are not affected by curse, since it would be too obvious */
+    int cursed_src = sobj && sobj->oclass == SCROLL_CLASS && is_obj_cursed(sobj); /* Other items are not affected by curse, since it would be too obvious */
     boolean found = FALSE;
     coord cc;
 
@@ -1176,23 +1163,22 @@ outtrapmap:
 }
 
 const char *
-level_distance(where)
-d_level *where;
+level_distance(d_level *where)
 {
-    register schar ll = depth(&u.uz) - depth(where);
-    register boolean indun = (u.uz.dnum == where->dnum);
+    schar ll = depth(&u.uz) - depth(where);
+    boolean indun = (u.uz.dnum == where->dnum);
 
-    STATIC_VAR const char far_away[] = "far away";
-    STATIC_VAR const char far_below[] = "far below";
-    STATIC_VAR const char away_below_you[] = "away below you";
-    STATIC_VAR const char below_you[] = "below you";
-    STATIC_VAR const char in_the_distance[] = "in the distance";
-    STATIC_VAR const char just_below[] = "just below";
-    STATIC_VAR const char far_above[] = "far above";
-    STATIC_VAR const char away_above_you[] = "away above you";
-    STATIC_VAR const char above_you[] = "above you";
-    STATIC_VAR const char just_above[] = "just above";
-    STATIC_VAR const char near_you[] = "near you";
+    static const char far_away[] = "far away";
+    static const char far_below[] = "far below";
+    static const char away_below_you[] = "away below you";
+    static const char below_you[] = "below you";
+    static const char in_the_distance[] = "in the distance";
+    static const char just_below[] = "just below";
+    static const char far_above[] = "far above";
+    static const char away_above_you[] = "away above you";
+    static const char above_you[] = "above you";
+    static const char just_above[] = "just above";
+    static const char near_you[] = "near you";
 
     if (ll < 0) {
         if (ll < (-8 - rn2(3)))
@@ -1230,7 +1216,7 @@ d_level *where;
         return near_you;
 }
 
-STATIC_VAR const struct {
+static const struct {
     const char *what;
     d_level *where;
 } level_detects[] = {
@@ -1241,8 +1227,7 @@ STATIC_VAR const struct {
 };
 
 void
-use_crystal_ball(optr)
-struct obj **optr;
+use_crystal_ball(struct obj **optr)
 {
     if (!optr)
         return;
@@ -1263,7 +1248,7 @@ struct obj **optr;
 
     obj->cooldownleft = objects[obj->otyp].oc_item_cooldown;
 
-    oops = (rnd(20) > ACURR(A_INT) || obj->cursed);
+    oops = (rnd(20) > ACURR(A_INT) || is_obj_cursed(obj));
     if (oops && (obj->charges > 0)) 
     {
         switch (rnd(4)) //obj->oartifact ? 4 : 5))
@@ -1375,7 +1360,7 @@ struct obj **optr;
         int n, choice;
 
         tmpwin = create_nhwindow(NHW_MENU);
-        start_menu_ex(tmpwin, GHMENU_STYLE_CHOOSE_SIMPLE);
+        start_menu_style(tmpwin, GHMENU_STYLE_CHOOSE_SIMPLE);
         any = zeroany; /* zero out all bits */
 
         int k;
@@ -1517,9 +1502,8 @@ struct obj **optr;
     return;
 }
 
-STATIC_OVL void
-show_map_spot(x, y)
-register int x, y;
+static void
+show_map_spot(int x, int y)
 {
     struct rm *lev;
     struct trap *t;
@@ -1548,7 +1532,7 @@ register int x, y;
     oldglyph = glyph_at(x, y);
     //uint64_t oldlayerflags = lev->hero_memory_layers.layer_flags;
 
-    if (level.flags.hero_memory)
+    if (is_levflag_hero_memory(&level.flags))
     {
         magic_map_background(x, y, 0);
         newsym(x, y); /* show it, if not blocked */
@@ -1571,7 +1555,7 @@ register int x, y;
                 show_glyph_on_layer(x, y, oldglyph, LAYER_TRAP);
             /* Objects are not drawn on layers; they are in memory_objchn */
 
-            if (level.flags.hero_memory)
+            if (is_levflag_hero_memory(&level.flags))
             {
                 lev->hero_memory_layers.glyph = oldglyph;
                 if (glyph_is_trap(oldglyph))
@@ -1585,12 +1569,12 @@ register int x, y;
 }
 
 void
-do_mapping()
+do_mapping(void)
 {
-    register int zx, zy;
+    int zx, zy;
     boolean unconstrained;
 
-    if(!level.flags.mapping_does_not_reveal_special)
+    if(!is_levflag_mapping_does_not_reveal_special(&level.flags))
         set_special_level_seen(&u.uz, FALSE);
 
     unconstrained = unconstrain_map();
@@ -1601,7 +1585,7 @@ do_mapping()
         for (zy = ROWNO - 1; zy >= 0; zy--)
             show_map_spot(zx, zy);
     }
-    if (!level.flags.hero_memory || unconstrained) {
+    if (!is_levflag_hero_memory(&level.flags) || unconstrained) {
         flush_screen(1);                 /* flush temp screen */
         /* browse_map() instead of display_nhwindow(WIN_MAP, TRUE) */
         browse_map(TER_DETECT | TER_MAP | TER_TRP | TER_OBJ,
@@ -1613,12 +1597,15 @@ do_mapping()
     exercise(A_WIS, TRUE);
 }
 
+/*
+ * Parameters:
+ *   sobj: scroll--actually fake spellbook--object
+ */
 /* clairvoyance */
 void
-do_vicinity_map(sobj)
-struct obj *sobj; /* scroll--actually fake spellbook--object */
+do_vicinity_map(struct obj *sobj)
 {
-    register int zx, zy;
+    int zx, zy;
     struct monst *mtmp;
     struct obj *otmp;
     int64_t save_EDetect_mons;
@@ -1628,12 +1615,13 @@ struct obj *sobj; /* scroll--actually fake spellbook--object */
             /* fake spellbook 'sobj' implies hero has cast the spell;
                when book is blessed, casting is skilled or expert level;
                if already clairvoyant, non-skilled spell acts like skilled */
-            extended = (sobj && (sobj->blessed || Clairvoyant));
+            extended = (sobj && (is_obj_blessed(sobj) || Clairvoyant));
     int newglyph, oldglyph,
-        lo_y = ((u.uy - 5 < 0) ? 0 : u.uy - 5),
-        hi_y = ((u.uy + 6 >= ROWNO) ? ROWNO - 1 : u.uy + 6),
-        lo_x = ((u.ux - 9 < 1) ? 1 : u.ux - 9), /* avoid column 0 */
-        hi_x = ((u.ux + 10 >= COLNO) ? COLNO - 1 : u.ux + 10),
+        lo_y = ((u.uy - (CLAIRVOYANCE_HEIGHT - 1) / 2 < 0) ? 0 : u.uy - (CLAIRVOYANCE_HEIGHT - 1) / 2),
+        hi_y = ((u.uy + (CLAIRVOYANCE_HEIGHT - 1) / 2 >= ROWNO) ? ROWNO - 1 : u.uy + (CLAIRVOYANCE_HEIGHT - 1) / 2),
+        lo_x = ((u.ux - (CLAIRVOYANCE_WIDTH - 1) / 2 < 1) ? 1 /* avoid column 0 */
+                : u.ux - (CLAIRVOYANCE_WIDTH - 1) / 2),
+        hi_x = ((u.ux + (CLAIRVOYANCE_WIDTH - 1) / 2 >= COLNO) ? COLNO - 1 : u.ux + (CLAIRVOYANCE_WIDTH - 1) / 2),
         ter_typ = TER_DETECT | TER_MAP | TER_TRP | TER_OBJ;
 
     /*
@@ -1677,7 +1665,7 @@ struct obj *sobj; /* scroll--actually fake spellbook--object */
                    unlike object detection, we don't notice buried items */
                 otmp = level.objects[zx][zy];
                 if (extended)
-                    otmp->dknown = 1;
+                    set_obj_dknown(otmp, 1);
                 map_object(otmp, TRUE);
                 newglyph = glyph_at(zx, zy);
                 /* if otmp is underwater, we'll need to redisplay the water */
@@ -1692,7 +1680,7 @@ struct obj *sobj; /* scroll--actually fake spellbook--object */
                    the map and we're not doing extended/blessed clairvoyance
                    (hence must be swallowed or underwater), show "unseen
                    creature" unless map already displayed a monster here */
-                if ((unconstrained || !level.flags.hero_memory)
+                if ((unconstrained || !is_levflag_hero_memory(&level.flags))
                     && !extended && (zx != u.ux || zy != u.uy)
                     && !glyph_is_monster(oldglyph))
                     map_invisible(zx, zy);
@@ -1705,7 +1693,7 @@ struct obj *sobj; /* scroll--actually fake spellbook--object */
             }
         }
 
-    if (sobj && (!level.flags.hero_memory || unconstrained || mdetected || odetected))
+    if (sobj && (!is_levflag_hero_memory(&level.flags) || unconstrained || mdetected || odetected))
     {
         flush_screen(1);                 /* flush temp screen */
         /* the getpos() prompt from browse_map() is only shown when
@@ -1740,8 +1728,7 @@ struct obj *sobj; /* scroll--actually fake spellbook--object */
 }
 
 void
-cvt_scorr_to_corr_with_animation(x, y)
-int x, y;
+cvt_scorr_to_corr_with_animation(int x, int y)
 {
     if (!isok(x, y))
         return;
@@ -1760,15 +1747,14 @@ int x, y;
 }
 
 void
-cvt_sdoor_to_door_with_animation(x, y)
-int x, y;
+cvt_sdoor_to_door_with_animation(int x, int y)
 {
     if (!isok(x, y))
         return;
 
     if (windowprocs.wincap2 & WC2_FADING_ANIMATIONS)
     {
-        play_special_effect_with_details_at(0, x, y, levl[x][y].horizontal ? cmap_to_glyph(S_hcdoor) : cmap_to_glyph(S_vcdoor), LAYER_BACKGROUND_EFFECT, -1, 20, 0, 0, FALSE);
+        play_special_effect_with_details_at(0, x, y, is_levl_horizontal(&levl[x][y]) ? cmap_to_glyph(S_hcdoor) : cmap_to_glyph(S_vcdoor), LAYER_BACKGROUND_EFFECT, -1, 20, 0, 0, FALSE);
         special_effect_wait_until_action(0);
         special_effect_wait_until_end(0);
     }
@@ -1778,8 +1764,7 @@ int x, y;
 
 /* convert a secret door into a normal door */
 void
-cvt_sdoor_to_door(x, y)
-int x, y;
+cvt_sdoor_to_door(int x, int y)
 {
     struct rm* lev = &levl[x][y];
     int newmask = lev->doormask & ~WM_MASK;
@@ -1801,13 +1786,11 @@ int x, y;
     transform_location_type_and_flags(x, y, DOOR, subtype, newmask);
 }
 
-STATIC_PTR void
-findone(zx, zy, num)
-int zx, zy;
-genericptr_t num;
+static void
+findone(int zx, int zy, genericptr_t num)
 {
-    register struct trap *ttmp;
-    register struct monst *mtmp;
+    struct trap *ttmp;
+    struct monst *mtmp;
 
     if (levl[zx][zy].typ == SDOOR) 
     {
@@ -1843,10 +1826,10 @@ genericptr_t num;
             (*(int *) num)++;
         }
 
-        if (mtmp->mundetected
+        if (is_mon_mundetected(mtmp)
             && (is_hider(mtmp->data) || mtmp->data->mlet == S_EEL))
         {
-            mtmp->mundetected = 0;
+            set_mon_mundetected(mtmp, 0);
             newsym(zx, zy);
             (*(int *) num)++;
         }
@@ -1860,22 +1843,20 @@ genericptr_t num;
     }
 }
 
-STATIC_PTR void
-openone(zx, zy, num)
-int zx, zy;
-genericptr_t num;
+static void
+openone(int zx, int zy, genericptr_t num)
 {
-    register struct trap *ttmp;
-    register struct obj *otmp;
+    struct trap *ttmp;
+    struct obj *otmp;
     int *num_p = (int *) num;
 
     if (OBJ_AT(zx, zy)) 
     {
         for (otmp = level.objects[zx][zy]; otmp; otmp = otmp->nexthere) 
         {
-            if (Is_box(otmp) && otmp->olocked) 
+            if (Is_box(otmp) && is_obj_olocked(otmp)) 
             {
-                otmp->olocked = 0;
+                set_obj_olocked(otmp, 0);
                 (*num_p)++;
             }
         }
@@ -1951,7 +1932,7 @@ genericptr_t num;
 
 /* returns number of things found */
 int
-findit()
+findit(void)
 {
     int num = 0;
 
@@ -1963,7 +1944,7 @@ findit()
 
 /* returns number of things found and opened */
 int
-openit()
+openit(void)
 {
     int num = 0;
 
@@ -1984,15 +1965,13 @@ openit()
 
 /* callback hack for overriding vision in do_clear_area() */
 boolean
-detecting(func)
-void FDECL((*func), (int, int, genericptr_t));
+detecting(void (*func)(int, int, genericptr_t))
 {
     return (func == findone || func == openone);
 }
 
 void
-find_trap(trap)
-struct trap *trap;
+find_trap(struct trap *trap)
 {
     //int tt = what_trap(trap->ttyp, rn2);
     boolean cleared = FALSE;
@@ -2027,10 +2006,8 @@ struct trap *trap;
     }
 }
 
-STATIC_OVL int
-mfind0(mtmp, via_warning)
-struct monst *mtmp;
-boolean via_warning;
+static int
+mfind0(struct monst *mtmp, boolean via_warning)
 {
     int x = mtmp->mx, y = mtmp->my;
     boolean found_something = FALSE;
@@ -2045,7 +2022,7 @@ boolean via_warning;
     } 
     else if (!canspotmon(mtmp))
     {
-        if (mtmp->mundetected
+        if (is_mon_mundetected(mtmp)
             && (is_hider(mtmp->data) || mtmp->data->mlet == S_EEL))
         {
             if (via_warning)
@@ -2054,7 +2031,7 @@ boolean via_warning;
                      Blind ? "to check nearby" : "look close by");
                 display_nhwindow(WIN_MESSAGE, FALSE); /* flush messages */
             }
-            mtmp->mundetected = 0;
+            set_mon_mundetected(mtmp, 0);
         }
         newsym(x, y);
         found_something = TRUE;
@@ -2082,9 +2059,12 @@ boolean via_warning;
     return 0;
 }
 
+/*
+ * Parameters:
+ *   aflag: intrinsic autosearch vs explicit searching
+ */
 int
-dosearch0(aflag)
-register int aflag; /* intrinsic autosearch vs explicit searching */
+dosearch0(int aflag)
 {
 #ifdef GCC_BUG
     /* Some old versions of gcc seriously muck up nested loops.  If you get
@@ -2094,10 +2074,10 @@ register int aflag; /* intrinsic autosearch vs explicit searching */
      */
     volatile xchar x, y;
 #else
-    register xchar x, y;
+    xchar x, y;
 #endif
-    register struct trap *trap;
-    register struct monst *mtmp;
+    struct trap *trap;
+    struct monst *mtmp;
 
     if (u.uswallow) 
     {
@@ -2218,13 +2198,13 @@ register int aflag; /* intrinsic autosearch vs explicit searching */
 
 /* the 's' command -- explicit searching */
 int
-dosearch()
+dosearch(void)
 {
     return dosearch0(0);
 }
 
 void
-warnreveal()
+warnreveal(void)
 {
     int x, y;
     struct monst *mtmp;
@@ -2234,24 +2214,24 @@ warnreveal()
             if (!isok(x, y) || (x == u.ux && y == u.uy))
                 continue;
             if ((mtmp = m_at(x, y)) != 0
-                && warning_of(mtmp) && mtmp->mundetected)
+                && warning_of(mtmp) && is_mon_mundetected(mtmp))
                 (void) mfind0(mtmp, 1); /* via_warning */
         }
 }
 
 /* Pre-map the sokoban levels */
 void
-sokoban_detect()
+sokoban_detect(void)
 {
-    register int x, y;
-    register struct trap *ttmp;
-    register struct obj *obj;
+    int x, y;
+    struct trap *ttmp;
+    struct obj *obj;
 
     /* Map the background and boulders */
     for (x = 1; x < COLNO; x++)
         for (y = 0; y < ROWNO; y++) {
             levl[x][y].seenv = SVALL;
-            levl[x][y].waslit = TRUE;
+            set_levl_waslit(&levl[x][y], TRUE);
             map_background(x, y, 1);
             if ((obj = sobj_at(BOULDER, x, y)) != 0)
                 map_object(obj, 1);
@@ -2263,15 +2243,12 @@ sokoban_detect()
         map_trap(ttmp, 1);
         /* set sokoban_rules when there is at least one pit or hole */
         if (ttmp->ttyp == PIT || ttmp->ttyp == HOLE)
-            Sokoban = 1;
+            set_levflag_sokoban_rules(&level.flags, 1);
     }
 }
 
 int
-reveal_terrain_getglyph(x, y, full, swallowed, default_glyph, which_subset)
-int x, y, full;
-boolean swallowed;
-int default_glyph, which_subset;
+reveal_terrain_getglyph(int x, int y, int full, boolean swallowed, int default_glyph, int which_subset)
 {
     int glyph, levl_glyph;
     uchar seenv;
@@ -2284,7 +2261,7 @@ int default_glyph, which_subset;
     /* for 'full', show the actual terrain for the entire level,
        otherwise what the hero remembers for seen locations with
        monsters, objects, and/or traps removed as caller dictates */
-    seenv = (full || level.flags.hero_memory)
+    seenv = (full || is_levflag_hero_memory(&level.flags))
               ? levl[x][y].seenv : cansee(x, y) ? SVALL : 0;
     if (full)
     {
@@ -2294,7 +2271,7 @@ int default_glyph, which_subset;
     }
     else
     {
-        levl_glyph = level.flags.hero_memory
+        levl_glyph = is_levflag_hero_memory(&level.flags)
               ? levl[x][y].hero_memory_layers.glyph
               : seenv ? back_to_glyph(x, y): default_glyph;
 
@@ -2364,11 +2341,11 @@ int default_glyph, which_subset;
 
 #if defined(DUMPLOG) || defined(DUMPHTML)
 void
-dump_map()
+dump_map(void)
 {
     int x, y, glyph, skippedrows, lastnonblank;
     int subset = TER_MAP | TER_TRP | TER_OBJ | TER_MON;
-    int default_glyph = base_cmap_to_glyph(level.flags.arboreal ? S_tree : S_unexplored);
+    int default_glyph = base_cmap_to_glyph(is_levflag_arboreal(&level.flags) ? S_tree : S_unexplored);
     char buf[BUFSZ * 2] = "";
     char* bp;
     boolean blankrow, toprow;
@@ -2402,14 +2379,14 @@ dump_map()
             sym = mapglyph(layers, &ch, &color, &special, x, y);
             if (SYMHANDLING(H_IBM) || SYMHANDLING(H_UNICODE))
             {
-                write_nhsym_utf8(&bp, ch, !!SYMHANDLING(H_IBM)); //buf[x - 1] = ch;
+                write_nhsym_utf8(&bp, ch, !!SYMHANDLING(H_IBM), TRUE); //buf[x - 1] = ch;
             }
             else
             {
                 /* Revert to basic symbols; no better looking processing available */
                 if(sym >= 0 && sym < MAX_CMAPPED_CHARS)
                     ch = (nhsym)defsyms[sym].sym;
-                write_nhsym_utf8(&bp, ch, FALSE);
+                write_nhsym_utf8(&bp, ch, FALSE, TRUE);
             }
 
 #if defined (DUMPHTML)
@@ -2453,12 +2430,148 @@ dump_map()
 }
 #endif /* DUMPLOG */
 
+#if defined(DUMPLOG) || defined(DUMPHTML)
+/* Return the character dump_map_ai() prints for 'glyph' at <x,y>, and report
+   the symbol index, color and mapglyph flags to the caller.  The AI snapshot
+   always falls back to the basic ASCII symbols, the way dump_map() does when
+   the symset is neither IBM nor Unicode, so that the snapshot reads
+   identically whatever symset the player has chosen and plain ASCII keeps
+   CP437 and box drawing glyphs out of it entirely.
+
+   dump_map_legend_ai() (pager.c) calls this too, so that the legend can never
+   quote a different character than the map actually printed.
+
+   Parameters:
+     osym, ocolor, ospecial: optional outputs, may be (int *)0 / (uint64_t *)0
+ */
+nhsym
+map_ai_glyph_char(int glyph, int x, int y, int *osym, int *ocolor,
+                  uint64_t *ospecial)
+{
+    struct layer_info layers = nul_layerinfo;
+    nhsym ch = 0;
+    int color = NO_COLOR;
+    int sym = 0;
+    uint64_t special = 0;
+
+    layers.glyph = glyph;
+    sym = mapglyph(layers, &ch, &color, &special, x, y);
+
+    if (sym >= 0 && sym < MAX_CMAPPED_CHARS)
+        ch = (nhsym) defsyms[sym].sym;
+
+    if (osym)
+        *osym = sym;
+    if (ocolor)
+        *ocolor = color;
+    if (ospecial)
+        *ospecial = special;
+
+    return ch;
+}
+
+/* Emit the two-line column ruler that precedes the AI snapshot map.  The
+   layout follows the rulers used in several .des files in dat/, e.g. Barb.des:
+
+     #         1         2         3         4         5         6         7
+     #12345678901234567890123456789012345678901234567890123456789012345678901
+
+   with the leading '#' replaced by the four column row label gutter that
+   dump_map_ai() writes in front of every map row.  The tens digit sits at its
+   own column, and the units line ends with the same right edge marker the map
+   rows carry, so that the trailing blank columns read as part of a fixed
+   width viewport rather than an unbounded margin. */
+static void
+dump_map_ai_ruler(void)
+{
+    char buf[COLNO + MAP_AI_GUTTER_WIDTH + 8];
+    char *bp;
+    int x;
+
+    /* tens line: a digit at every multiple of ten, spaces elsewhere */
+    bp = buf;
+    for (x = 0; x < MAP_AI_GUTTER_WIDTH; x++)
+        *bp++ = ' ';
+    for (x = 1; x < COLNO; x++)
+        *bp++ = (x % 10) == 0 ? (char) ('0' + x / 10) : ' ';
+    *bp = '\0';
+    dump_ai_write(buf);
+    dump_ai_write("\n");
+
+    /* units line: COLNO - 1 digits running 1234567890...  It ends in a digit
+       rather than a blank, so it is the one line of the map block that no
+       trailing-whitespace trimming anywhere downstream can shorten - which
+       makes it the authoritative column scale for the reader. */
+    bp = buf;
+    for (x = 0; x < MAP_AI_GUTTER_WIDTH; x++)
+        *bp++ = ' ';
+    for (x = 1; x < COLNO; x++)
+        *bp++ = (char) ('0' + x % 10);
+    *bp = '\0';
+    dump_ai_write(buf);
+    dump_ai_write("\n");
+}
+
+void
+dump_map_ai(void)
+{
+    int x, y, glyph;
+    int subset = TER_MAP | TER_TRP | TER_OBJ | TER_MON;
+    int default_glyph;
+    nhsym ch;
+    char buf[MAP_AI_GUTTER_WIDTH + COLNO * 4 + 1]; /* up to 4 bytes per cell */
+    char *bp;
+
+    default_glyph = base_cmap_to_glyph(is_levflag_arboreal(&level.flags) ? S_tree : S_unexplored);
+
+    /* Label the grid.  The legend sits between the "Map:" heading and this
+       point, so without a marker here the grid simply starts, several screens
+       of prose after the heading that announced it. */
+    dump_ai_write("Map grid:\n");
+    dump_map_ai_ruler();
+
+    for (y = 0; y < ROWNO; y++)
+    {
+        /* row label gutter, MAP_AI_GUTTER_WIDTH characters wide so that both
+           " 0: " and "20: " align; the number is y, zero based */
+        Sprintf(buf, "%2d: ", y);
+        bp = eos(buf);
+
+        for (x = 1; x < COLNO; x++)
+        {
+            glyph = reveal_terrain_getglyph(x, y, FALSE, u.uswallow, default_glyph, subset);
+            ch = map_ai_glyph_char(glyph, x, y, (int *) 0, (int *) 0,
+                                   (uint64_t *) 0);
+
+            /* Write the character itself; a monster or object symbol may lie
+               outside ASCII.
+
+               The row is plain text with no color in it.  Color is reported
+               per notable position by dump_map_legend_ai() instead, where it
+               names one specific creature or item rather than an anonymous
+               character. */
+            write_nhsym_utf8(&bp, ch, !!SYMHANDLING(H_IBM), TRUE);
+        }
+        *bp = '\0';
+
+        /* The row ends here, at the line break.  No right edge marker: every
+           printable ASCII character is already a map symbol, so a marker
+           would be ambiguous with map content. */
+        dump_ai_write(buf);
+        dump_ai_write("\n");
+    }
+}
+#endif /* DUMPLOG || DUMPHTML */
+
+/*
+ * Parameters:
+ *   full: wizard|explore modes allow player to request full map
+ *   which_subset: when not full, whether to suppress objs and/or traps
+ */
 /* idea from crawl; show known portion of map without any monsters,
    objects, or traps occluding the view of the underlying terrain */
 void
-reveal_terrain(full, which_subset)
-int full; /* wizard|explore modes allow player to request full map */
-int which_subset; /* when not full, whether to suppress objs and/or traps */
+reveal_terrain(int full, int which_subset)
 {
     if ((Hallucination || Stunned || Confusion) && !full) 
     {
@@ -2478,7 +2591,7 @@ int which_subset; /* when not full, whether to suppress objs and/or traps */
         debugprint_pos();
         if (unconstrain_map())
             docrt();
-        default_glyph = cmap_to_glyph(level.flags.arboreal ? S_tree : S_unexplored);
+        default_glyph = cmap_to_glyph(is_levflag_arboreal(&level.flags) ? S_tree : S_unexplored);
 
         for (x = 1; x < COLNO; x++)
             for (y = 0; y < ROWNO; y++) {

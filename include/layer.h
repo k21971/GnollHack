@@ -96,6 +96,15 @@ struct layer_info {
 #define LFLAGS_L_ILLEGAL                0x00000002UL
 #define LFLAGS_L_ENGRAVING              0x00000004UL /* Location has an engraving (a flag improving efficiency of locating engravings) */
 
+/* X-ray */
+#define LFLAGS_V_XRAY_VISION            0x00000010UL
+#define LFLAGS_V_TARGET_AREA            0x00000020UL /* Inside the area of effect being aimed in getpos() */
+#define LFLAGS_V_TARGET_AREA_CHARM      0x00000040UL /* The area being aimed charms instead of harming */
+
+/* Environment */
+#define LFLAGS_ENV_HALF_STRENGTH        0x00000100UL /* The gas cloud on the environment layer is at half strength */
+#define LFLAGS_ENV_QUARTER_STRENGTH     0x00000200UL /* The gas cloud on the environment layer is at quarter strength */
+
 /* Objects */
 /* Reserved */
 #define LFLAGS_O_CHAIN                  0x00002000UL
@@ -153,7 +162,7 @@ struct layer_info {
 #define LMFLAGS_CAN_SPOT_SELF               0x00080000UL
 #define LMFLAGS_LONG_WORM_WITH_TAIL         0x00100000UL
 #define LMFLAGS_LONG_WORM_TAIL              0x00200000UL
-#define LMFLAGS_BOSS_MONSTER_FIGHT          0x00400000UL
+#define LMFLAGS_SLIGHT_TRANSPARENCY         0x00400000UL
 #define LMFLAGS_FADES_UPON_DEATH            0x00800000UL
 #define LMFLAGS_FLYING                      0x01000000UL
 #define LMFLAGS_LEVITATING                  0x02000000UL
@@ -163,6 +172,11 @@ struct layer_info {
 #define LMFLAGS_HUMAN_BREATHE_ANIMATION     0x20000000UL
 #define LMFLAGS_ANIMAL_BREATHE_ANIMATION    0x40000000UL
 #define LMFLAGS_STONED                      0x80000000UL
+
+/* Bits 32-47: milliseconds between the displayed steps of a run or travel; set only on printed copies, 0 when not running */
+#define LMFLAGS_RUN_STEP_INTERVAL_SHIFT     32
+#define LMFLAGS_RUN_STEP_INTERVAL_MAX       0xFFFF
+#define LMFLAGS_RUN_STEP_INTERVAL_MASK      0x0000FFFF00000000ULL
 
 #define MISSILE_FLAGS_CORRODEABLE   0x00000001UL
 #define MISSILE_FLAGS_ROTTABLE      0x00000002UL
@@ -239,7 +253,7 @@ struct item_score_count_result
 /*
  * type nhsym: loadable symbols go into this type
  */
-typedef int64_t nhsym;
+typedef int32_t nhsym;
 
 
 #endif /* LAYER_H */

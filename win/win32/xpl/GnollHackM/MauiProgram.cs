@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using Microsoft.Maui.LifecycleEvents;
 using SkiaSharp.Views.Maui.Controls.Hosting;
 using System.Runtime.Intrinsics.Arm;
@@ -28,12 +28,6 @@ using UIKit;
 #if WINDOWS
 using GnollHackM.Platforms.Windows;
 using Microsoft.Maui.Platform;
-#endif
-
-#if SENTRY
-using Sentry.Maui;
-#if WINDOWS
-using Sentry.Profiling;
 using Microsoft.UI.Windowing;
 using System.Runtime.InteropServices;
 using System.Diagnostics;
@@ -42,53 +36,175 @@ using System.Text;
 using System.Reflection.Emit;
 using System.Reflection.Metadata;
 #endif
+
+#if SENTRY && !GNH_AVALONIA
+using Sentry.Maui;
+#endif
+
+#if GNH_AVALONIA
+using Avalonia.Controls.Maui.LifecycleEvents;
+using SkiaSharp.Views.Maui.Controls;
 #endif
 
 namespace GnollHackM;
 
 public static class MauiProgram
 {
+    // WORKAROUND(WA-AVALONIA-0013): ACM Essentials leaves most Essentials APIs unimplemented
     public static MauiApp CreateMauiApp()
 	{
+#if GNH_AVALONIA
+        /* GHApp's static initializers read DeviceDisplay, DeviceInfo and AppInfo */
+        GHAvaloniaEssentials.InstallEarly();
+#if LINUX
+        GHCefEngine.Decide();
+#endif
+        GHAvaloniaHandlerMappings.Register();
+        GHAvaloniaWebView.Register();
+        GHAvaloniaSteamKeyboard.Register();
+        GHAvaloniaGamepadScroll.Register();
+#endif
         GHApp.TryReadSecrets();
+#if !ANDROID && !IOS
+        GHApp.PreferencesLoadFailure = GHFilePreferences.LastLoadFailure;
+#endif
+#if WINDOWS
+        GHApp.PreferencesInstallFailure = GHWinUIEssentials.InstallFailure;
+#endif
+#if GNH_AVALONIA && (LINUX || MACOS || WINDOWS_AVALONIA) && SENTRY
+        GHAvaloniaSentry.Init();
+#endif
+#if SENTRY && WINDOWS
+        // WORKAROUND(WA-SENTRY-0007): Sentry.Maui invokes the UseSentry options callback twice
+        /* Once, here: Sentry.Maui invokes the UseSentry options callback twice */
+        WindowsSentryNative.Init();
+#endif
+        GHApp.Edge2Edge = Microsoft.Maui.Storage.Preferences.Get("Edge2Edge", false);
 
         var builder = MauiApp.CreateBuilder();
+#if WINDOWS
+        GHWinUIEssentials.Register(builder);
+#endif
 		builder
 			.UseMauiApp<App>()
             .UseSkiaSharp()
+#if GNH_AVALONIA
+            .UseAvaloniaApp()
+            .UseAvaloniaEssentials()
+            .UseAvaloniaSkiaSharp()
+#endif
             .ConfigureMauiHandlers((handlers) => {
                 handlers.AddHandler(typeof(CustomLabel), typeof(AutoSizeSKCanvasViewHandler));
+#if GNH_AVALONIA
+                handlers.AddHandler<SKTouchGLView, GHAvaloniaGLViewHandler>();
+                handlers.AddHandler<SKCanvasView, GHAvaloniaCanvasViewHandler>();
+#if LINUX
+                if (GHCefEngine.IsSelected)
+                    handlers.AddHandler<Microsoft.Maui.Controls.WebView>(services => GHCefEngine.CreateWebViewHandler());
+#endif
+#endif
 #if ANDROID
                 handlers.AddHandler(typeof(Button), typeof(NoFocusButtonHandler));
+                // WORKAROUND(WA-MAUI-0014): Fill-aligned ScrollView measures at the full constraint on Android
+                handlers.AddHandler(typeof(ConsistentScrollView), typeof(ConsistentScrollViewHandler));
+                handlers.AddHandler<MapSurfaceGLView, AndroidSKGLViewSurfaceHandler>();
 #endif
 #if IOS
                 handlers.AddHandler(typeof(Shell), typeof(CustomShellRenderer));
-                handlers.AddHandler<Border, NotAnimatedBorderHandler>();
+                // WORKAROUND(WA-MAUI-0002): Button title crossfades when its text changes on iOS
+                handlers.AddHandler<Button, NotAnimatedButtonHandler>();
+                handlers.AddHandler<MetalGLView, GnollHackM.Platforms.iOS.iOSSKGLViewMetalHandler>();
+                // WORKAROUND(WA-MAUI-0007): Focused input is not kept visible when the page shrinks above the keyboard
+                handlers.AddHandler<ScrollView, FocusKeepingScrollViewHandler>();
+#endif
+#if WINDOWS
+                handlers.AddHandler<SKTouchGLView, WindowsSKGLViewHandler>();
+                handlers.AddHandler<SKTouchCanvasView, WindowsSKCanvasViewHandler>();
 #endif
             })
 
-#if SENTRY && !WINDOWS
+#if SENTRY && !WINDOWS && !GNH_AVALONIA
             .UseSentry(options => {
-                  // The DSN is the only required setting.
-                  options.Dsn = GHApp.CurrentUserSecrets?.DefaultSentryDNS ?? "";
+                // The DSN is the only required setting.
+                options.Dsn = GHApp.CurrentUserSecrets?.DefaultSentryDNS ?? "";
+                /* Sentry .NET passes both on to sentry-java and sentry-cocoa, so native events match */
+                string release = GHSentryRelease.Get();
+                if (release != null)
+                    options.Release = release;
+                options.Environment = GHSentryRelease.GetEnvironment();
 
-                  // Use debug mode if you want to see what the SDK is doing.
-                  // Debug messages are written to stdout with Console.Writeline,
-                  // and are viewable in your IDE's debug console or with 'adb logcat', etc.
-                  // This option is not recommended when deploying your application.
-                  options.Debug = true;
+#if DEBUG
+                // Debug messages go to stdout through Console.WriteLine, so this stays
+                // out of shipped builds.
+                options.Debug = true;
 
-                  // Set TracesSampleRate to 1.0 to capture 100% of transactions for performance monitoring.
-                  // We recommend adjusting this value in production.
-                  options.TracesSampleRate = 1.0;
+                // Set TracesSampleRate to 1.0 to capture 100% of transactions for performance monitoring.
+                // We recommend adjusting this value in production.
+                options.TracesSampleRate = 1.0;
+#endif
 
-                  // Sample rate for profiling, applied on top of othe TracesSampleRate,
-                  // e.g. 0.2 means we want to profile 20 % of the captured transactions.
-                  // We recommend adjusting this value in production.
-                  options.ProfilesSampleRate = 1.0;
+                // Other Sentry options can be set here.
+                options.CaptureFailedRequests = false;
+#if ANDROID || IOS
+                /* Sentry's Android and iOS integrations sync the scope to their native SDKs themselves. The scope
+                    is the only channel by which the crash-context snapshot from UpdateSentryCrashContextScope
+                    reaches a native signal-handler crash. */
+#if ANDROID
+                /* On Android 12+, the next launch after a native crash sends the system tombstone,
+                    merged with the NDK event, adding all thread stacks and the system's crash record. */
+                options.Native.TombstoneEnabled = true;
+#endif
 
-                  // Other Sentry options can be set here.
-                  options.CaptureFailedRequests = false;
+                options.SetBeforeSend(@event =>
+                {
+                    if (@event == null)
+                        return null;
+
+                    var exception = @event.Exception;
+
+#if ANDROID
+                    // WORKAROUND(WA-MAUI-0016): Framework teardown raises ObjectDisposedException on Android
+                    ObjectDisposedException frameworkDisposal = FrameworkObjectDisposedFilter.FindFrameworkTeardownDisposal(exception);
+                    if (frameworkDisposal != null)
+                    {
+                        SentrySdk.CaptureMessage(FrameworkObjectDisposedFilter.Describe(frameworkDisposal),
+                            scope => scope.SetExtra("ObjectDisposedException", frameworkDisposal.ToString()), SentryLevel.Warning);
+                        return null;
+                    }
+#endif
+#if IOS
+                    // WORKAROUND(WA-MAUI-0019): Re-entrant window activation throws "already (de)activated"
+                    /* Capture MAUI's "already activated"/"already deactivated"
+                     * InvalidOperationException as a warning rather than an error.
+                     * If this fires, MAUI's window state machine threw and skipped
+                     * our ios.SceneOnActivated / ios.SceneOnResignActivation handler. */
+                    if (exception is InvalidOperationException invOp && invOp.Message != null &&
+                        (invOp.Message.Contains("already activated") ||
+                         invOp.Message.Contains("already deactivated")))
+                    {
+                        SentrySdk.CaptureMessage($"Handled InvalidOperationException: {invOp.Message}", SentryLevel.Warning);
+                        return null;
+                    }
+                    if (@event.SentryExceptions != null)
+                    {
+                        foreach (var ex in @event.SentryExceptions)
+                        {
+                            if (ex != null && ex.Type == nameof(InvalidOperationException) &&
+                                ex.Value != null &&
+                                (ex.Value.Contains("already activated") ||
+                                 ex.Value.Contains("already deactivated")))
+                            {
+                                SentrySdk.CaptureMessage($"Handled InvalidOperationException: {ex.Value}", SentryLevel.Warning);
+                                return null;
+                            }
+                        }
+                    }
+#endif
+
+                    GHSentryEventFallback.Apply(@event);
+                    return @event;
+                });
+#endif
             })
 #endif
 #if SENTRY && WINDOWS
@@ -96,60 +212,61 @@ public static class MauiProgram
             .UseSentry(options =>
             {
                 // The DSN is the only required setting.
-                options.Dsn = GHApp.CurrentUserSecrets?.DefaultSentryDNS ?? "";
+                options.Dsn = WindowsSentryNative.Dsn ?? "";
+                options.Release = WindowsSentryNative.Release;
+                options.Environment = WindowsSentryNative.Environment;
+                options.DefaultTags["ansi_code_page"] = GHWindowsCodePage.AnsiCodePage.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                options.DefaultTags["system_code_page"] = GHWindowsCodePage.SystemAnsiCodePage.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                // WORKAROUND(WA-SENTRY-0013): Sentry .NET 7 makes the native scope-sync and crashed-last-run options internal
+                if (WindowsSentryNative.NativeInitialized)
+                    GHSentryOptionsInternals.TrySetNativeHooks(options, new GHSentryNativeScopeObserver(), () => WindowsSentryNative.CrashedLastRun);
 
-                // Use debug mode if you want to see what the SDK is doing.
-                // Debug messages are written to stdout with Console.Writeline,
-                // and are viewable in your IDE's debug console or with 'adb logcat', etc.
-                // This option is not recommended when deploying your application.
+#if DEBUG
+                // Debug messages go to stdout through Console.WriteLine, so this stays
+                // out of shipped builds.
                 options.Debug = true;
 
                 // Set TracesSampleRate to 1.0 to capture 100% of transactions for performance monitoring.
                 // We recommend adjusting this value in production.
                 options.TracesSampleRate = 1.0;
-
-                // Sample rate for profiling, applied on top of othe TracesSampleRate,
-                // e.g. 0.2 means we want to profile 20 % of the captured transactions.
-                // We recommend adjusting this value in production.
-                options.ProfilesSampleRate = 1.0;
-
-                // Requires NuGet package: Sentry.Profiling
-                // Note: By default, the profiler is initialized asynchronously. This can
-                // be tuned by passing a desired initialization timeout to the constructor.
-                options.AddIntegration(new ProfilingIntegration(
-                    // During startup, wait up to 500ms to profile the app startup code.
-                    // This could make launching the app a bit slower so comment it out if you
-                    // prefer profiling to start asynchronously
-                    TimeSpan.FromMilliseconds(500)
-                ));
+#endif
 
                 // Other Sentry options can be set here.
                 options.CaptureFailedRequests = false;
 
                 options.SetBeforeSend(@event =>
                 {
+                    if (@event == null)
+                        return null;
+
                     var exception = @event.Exception;
 
+                    // WORKAROUND(WA-MAUI-0019): Re-entrant window activation throws "already (de)activated"
                     if (exception is InvalidOperationException ioe && ioe.Message != null &&
                         (ioe.Message.Contains("already deactivated") 
                         || ioe.Message.Contains("already activated")))
                     {
-                        // Drop event entirely
+                        CaptureHandledActivationException(ioe.Message);
                         return null;
                     }
                     if (@event.SentryExceptions != null)
                     {
                         foreach (var ex in @event.SentryExceptions)
                         {
-                            if (ex.Type == nameof(InvalidOperationException) &&
+                            if (ex != null && ex.Type == nameof(InvalidOperationException) &&
                                 ex.Value != null &&
                                 (ex.Value.Contains("already deactivated") ||
                                     ex.Value.Contains("already activated")))
                             {
+                                CaptureHandledActivationException(ex.Value);
                                 return null;
                             }
                         }
                     }
+
+                    GHSentryEventFallback.Apply(@event);
+                    ProcessMemoryWindows.AddToEvent(@event);
+                    NativeLibraryPreflightWindows.AddToEvent(@event);
 
                     return @event;
                 });
@@ -209,6 +326,12 @@ public static class MauiProgram
                         GHApp.WindowsXamlWindow = window;
                         window.Closed += (s, e) =>
                         {
+                            EnvironmentStateWindows.Stop();
+                            /* The low-level keyboard hook runs on this thread, so it is released
+                               before process exit stops the message loop */
+                            KeyboardHook.Stop();
+                            // WORKAROUND(WA-SENTRY-0014): Sentry .NET never ends a desktop session on exit
+                            GHApp.EndSentrySession();
                             if (GHApp.WindowsApp != null)
                             {
                                 GHApp.AddSentryBreadcrumb("Closed: WindowsApp.Exit, Windowed Mode: " + GHApp.WindowedMode, GHConstants.SentryGnollHackGeneralCategoryName);
@@ -223,6 +346,15 @@ public static class MauiProgram
                             }
                         };
                         var handle = WinRT.Interop.WindowNative.GetWindowHandle(window);
+                        EnvironmentStateWindows.Start(window);
+                        MainScreenPauseWindows.Start();
+#if ENABLE_RAW_RENDERING
+                        // WORKAROUND(WA-WINUI-0002): CompositionTarget.Rendering allocates event-args wrappers every frame
+                        GHApp.StartRawRenderingLivenessCheck();
+#endif
+#if SENTRY
+                        ProcessMemoryWindows.SetMainWindowHandle(handle);
+#endif
                         var id = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(handle);
                         //var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(id);
                         KeyboardHook.Start();
@@ -403,17 +535,30 @@ public static class MauiProgram
                             // Focused
                             GHApp.WindowFocused = true;
                             GHApp.UnfocusedMuteMode = false;
-                            GHApp.MaybeWriteLowLevelGHLog("OnActivated: Window is focused. WindowActivationState: " + args.WindowActivationState.ToString() + ", Windowed Mode: " + GHApp.WindowedMode, true, GHConstants.SentryGnollHackGeneralCategoryName);
+                            GHApp.MaybeWriteLowLevelGHLog("OnActivated: Window is focused. WindowActivationState: " + args.WindowActivationState.ToString() + ", Foreground: " + WindowFocusHelper.DescribeForeground(window) + ", Windowed Mode: " + GHApp.WindowedMode, true, GHConstants.SentryGnollHackGeneralCategoryName);
                         }
                         else
                         {
                             // Not focused
                             GHApp.WindowFocused = false;
                             GHApp.UnfocusedMuteMode = true;
-                            GHApp.MaybeWriteLowLevelGHLog("OnActivated: Window is not focused. WindowActivationState: " + args.WindowActivationState.ToString() + ", Windowed Mode: " + GHApp.WindowedMode, true, GHConstants.SentryGnollHackGeneralCategoryName);
+                            GHApp.MaybeWriteLowLevelGHLog("OnActivated: Window is not focused. WindowActivationState: " + args.WindowActivationState.ToString() + ", Foreground: " + WindowFocusHelper.DescribeForeground(window) + ", Windowed Mode: " + GHApp.WindowedMode, true, GHConstants.SentryGnollHackGeneralCategoryName);
                         }
                     });
+                    windowsLifecycleBuilder.OnVisibilityChanged((window, args) =>
+                    {
+                        if (args != null)
+                            EnvironmentStateWindows.OnVisibilityChanged(args.Visible);
+                    });
                 });
+            })
+#endif
+#if GNH_AVALONIA
+            .ConfigureLifecycleEvents(events =>
+            {
+                /* Raised before the window is shown and before it becomes MainWindow */
+                events.AddWindows(avaloniaLifecycleBuilder =>
+                    avaloniaLifecycleBuilder.OnWindowCreated(GHAvaloniaWindowHooks.OnWindowCreated));
             })
 #endif
             .ConfigureLifecycleEvents(static lifecycleBuilder =>
@@ -425,6 +570,7 @@ public static class MauiProgram
                     {
                         if (activity is AndroidX.Activity.ComponentActivity componentActivity)
                         {
+                            // WORKAROUND(WA-MAUI-0013): Modal pages on Android lose immersive mode and key handling
                             componentActivity.GetFragmentManager()?.RegisterFragmentLifecycleCallbacks(new MyFragmentLifecycleCallbacks((fragmentManager, fragment) =>
                             {
                                 // Modals in MAUI in NET9 use DialogFragment
@@ -453,9 +599,24 @@ public static class MauiProgram
                                                 window!.DecorView.SystemUiVisibility = (StatusBarVisibility)systemUiVisibility;
 #pragma warning restore CS0618 // Type or member is obsolete
                                             }
+
+                                            if (GHApp.Edge2Edge)
+                                            {
+                                                // WORKAROUND(WA-MAUI-0012): Insets padded despite SafeAreaEdges None
+                                                AndroidX.Core.View.ViewCompat.SetOnApplyWindowInsetsListener(window!.DecorView, new BypassInsetsListener());
+                                                window!.DecorView.RequestApplyInsets();
+                                            }
                                         }
-                                        if (dialogFragment.Dialog != null)
-                                            dialogFragment.Dialog.KeyPress += AndroidDialogKeyPress;
+                                        var dialog = dialogFragment.Dialog;
+                                        if (dialog != null)
+                                        {
+                                            /* Runs on every start and stop while the fragment is added; the removal keeps exactly one subscription */
+                                            dialog.KeyPress -= AndroidDialogKeyPress;
+                                            dialog.KeyPress += AndroidDialogKeyPress;
+                                            /* Gamepad keys, joystick motion and touches of the dialog's window */
+                                            if (dialog.Window != null)
+                                                GHAndroidWindowCallback.Install(dialog.Window);
+                                        }
                                     }
                                     else if (dialogFragment.IsRemoving)
                                     {
@@ -492,6 +653,8 @@ public static class MauiProgram
                                 {
                                     GHApp.MaybeWriteGHLog("androidLifecycleBuilder: Paused 2", true, GHConstants.SentryGnollHackGeneralCategoryName);
                                     var intent = new Intent(Android.App.Application.Context, typeof(SaveGameService));
+                                    /* Captured here because OnPause always precedes the onStop that raises OnSleep, while OnStartCommand may run after it */
+                                    intent.PutExtra(SaveGameService.ExtraSleepFmodSuspendBaseline, GHApp.SleepFmodSuspendCount);
                                     AndroidX.Core.Content.ContextCompat.StartForegroundService(Android.App.Application.Context, intent);
                                 }
                             }
@@ -506,12 +669,18 @@ public static class MauiProgram
 #if IOS
             lifecycleBuilder.AddiOS(ios =>
             {
-                ios.OnResignActivation((app) =>
+                ios.SceneOnResignActivation((scene) =>
                 {
                     GHApp.MaybeWriteGHLog("OnResignActivation: Start", true, GHConstants.SentryGnollHackGeneralCategoryName);
                     GHGame game = GHApp.CurrentGHGame;
                     if (game != null && !game.PlayingReplay && (game.ActiveGamePage?.IsGameOn ?? false))
                     {
+                        /* Capture the generation and clear CancelSaveGame on the main
+                         * thread, before Task.Run, so they cannot race with a later
+                         * didBecomeActive setting CancelSaveGame = true. */
+                        int resignGeneration = GHApp.AppActivationGeneration;
+                        GHApp.CancelSaveGame = false;
+
                         GHApp.MaybeWriteGHLog("OnResignActivation: Starting Background Task", true, GHConstants.SentryGnollHackGeneralCategoryName);
                         IntPtr localTaskId = UIApplication.BackgroundTaskInvalid;
                         localTaskId = UIApplication.SharedApplication.BeginBackgroundTask("SaveGameTask", () =>
@@ -525,7 +694,7 @@ public static class MauiProgram
                             try
                             {
                                 GHApp.MaybeWriteGHLog("OnResignActivation: Saving game", true, GHConstants.SentryGnollHackGeneralCategoryName);
-                                await GHApp.SaveGameOnSleepAsync();
+                                await GHApp.SaveGameOnSleepAsync(resignGeneration);
                             }
                             catch (Exception ex)
                             {
@@ -539,9 +708,10 @@ public static class MauiProgram
                         });
                     }
                 });
-                ios.OnActivated((app) =>
+                ios.SceneOnActivated((scene) =>
                 {
                     GHApp.MaybeWriteGHLog("OnActivated: Start", true, GHConstants.SentryGnollHackGeneralCategoryName);
+                    GHApp.EnsureGameThreadResumed();
                     GHApp.CheckResumeSavedGame();
                 });
             });
@@ -567,10 +737,57 @@ public static class MauiProgram
 #if DEBUG
 		builder.Logging.AddDebug();
 #endif
-        return builder.Build();
+#if GNH_AVALONIA
+        /* UseAvaloniaEssentials and UseAvaloniaApp replaced Preferences and AppInfo */
+        GHAvaloniaEssentials.InstallAfterBuilder();
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.Replace(builder.Services,
+            Microsoft.Extensions.DependencyInjection.ServiceDescriptor.Singleton<IFontRegistrar>(new GHAvaloniaFontRegistrar()));
+#endif
+#if WINDOWS
+        /* Before Build: mappers snapshot their chained keys on first use */
+        RenderSurfaceDiagnostics.Register();
+#endif
+#if IOS
+        // WORKAROUND(WA-MAUI-0005): Done accessory leaves an empty band above the keyboard on iOS 27
+        KeyboardDoneOverlay.Register();
+#endif
+        MauiApp app = builder.Build();
+        GHStartupTimeline.Current.Mark(GHStartupMilestone.MauiAppBuilt);
+#if SENTRY && WINDOWS
+        ProcessMemoryWindows.Start();
+        if (WindowsSentryNative.NativeInitialized)
+        {
+            WindowsSentryNative.SubscribeClose();
+            GHSentryNative.StartOutboxUpload(WindowsSentryNative.Dsn);
+            if (GHSentryOptionsInternals.Failure != null)
+                SentrySdk.CaptureMessage("Sentry options internals unavailable: " + GHSentryOptionsInternals.Failure, SentryLevel.Warning);
+        }
+#endif
+        return app;
 	}
 
+#if SENTRY && WINDOWS
+    private static void CaptureHandledActivationException(string message)
+    {
+        SentrySdk.CaptureMessage($"Handled InvalidOperationException: {message}", scope =>
+        {
+            try
+            {
+                scope.SetExtra("Window Focused", GHApp.WindowFocused);
+                scope.SetExtra("Platform App Active", GHApp.PlatformAppActive);
+                scope.SetExtra("MAUI Window IsActivated", Microsoft.Maui.Controls.Application.Current?.Windows?.Count > 0 ? Microsoft.Maui.Controls.Application.Current.Windows[0].IsActivated.ToString() : "no window");
+                scope.SetExtra("Foreground", WindowFocusHelper.DescribeForeground(GHApp.WindowsXamlWindow));
+            }
+            catch (Exception ex)
+            {
+                scope.SetExtra("Activation State Error", ex.Message);
+            }
+        }, SentryLevel.Warning);
+    }
+#endif
+
 #if ANDROID
+    // WORKAROUND(WA-MAUI-0013): Modal pages on Android lose the activity's immersive mode and key handling
     public static void AndroidDialogKeyPress(object sender, DialogKeyEventArgs e)
     {
         e.Handled = false;
@@ -581,6 +798,7 @@ public static class MauiProgram
 }
 
 #if ANDROID
+// WORKAROUND(WA-MAUI-0013): Modal pages on Android lose the activity's immersive mode and key handling
 public class MyFragmentLifecycleCallbacks(Action<AndroidX.Fragment.App.FragmentManager, AndroidX.Fragment.App.Fragment> fragmentCallback) : AndroidX.Fragment.App.FragmentManager.FragmentLifecycleCallbacks
 {
     public override void OnFragmentStarted(AndroidX.Fragment.App.FragmentManager fm, AndroidX.Fragment.App.Fragment f)
@@ -592,6 +810,16 @@ public class MyFragmentLifecycleCallbacks(Action<AndroidX.Fragment.App.FragmentM
     {
         fragmentCallback?.Invoke(fm, f);
         base.OnFragmentStopped(fm, f);
+    }
+}
+
+// WORKAROUND(WA-MAUI-0012): WindowInsets padding is applied despite SafeAreaEdges None on Android 15
+public class BypassInsetsListener : Java.Lang.Object, AndroidX.Core.View.IOnApplyWindowInsetsListener
+{
+    public AndroidX.Core.View.WindowInsetsCompat OnApplyWindowInsets(Android.Views.View v, AndroidX.Core.View.WindowInsetsCompat insets)
+    {
+        v.SetPadding(0, 0, 0, 0);
+        return AndroidX.Core.View.WindowInsetsCompat.Consumed ?? insets;
     }
 }
 #endif
@@ -613,12 +841,16 @@ public class KeyboardHook
 
     public static void Start()
     {
+        if (_hookID != IntPtr.Zero)
+            return;
         _hookID = SetHook(_proc);
     }
 
     public static void Stop()
     {
-        UnhookWindowsHookEx(_hookID);
+        IntPtr hookId = Interlocked.Exchange(ref _hookID, IntPtr.Zero);
+        if (hookId != IntPtr.Zero)
+            UnhookWindowsHookEx(hookId);
     }
 
     private static IntPtr SetHook(LowLevelKeyboardProc proc)
@@ -633,6 +865,27 @@ public class KeyboardHook
 
     private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
 
+    private static bool _foregroundMismatchLogged = false;
+
+    // WORKAROUND(WA-MAUI-0019): Re-entrant window activation throws "already activated" or "already deactivated"
+    /* WindowFocused follows MAUI lifecycle events, which a re-entrant activation can skip; the foreground check does not depend on them */
+    private static bool ShouldHandleKeys()
+    {
+        if (!GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled)
+            return false;
+        if (WindowFocusHelper.IsOwnProcessForeground())
+        {
+            _foregroundMismatchLogged = false;
+            return true;
+        }
+        if (!_foregroundMismatchLogged)
+        {
+            _foregroundMismatchLogged = true;
+            GHApp.MaybeWriteGHLog("KeyboardHook: WindowFocused is set but another process owns the foreground window; keys pass through", true, GHConstants.SentryGnollHackGeneralCategoryName);
+        }
+        return false;
+    }
+
     private static IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
         //if (!GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled)
@@ -645,6 +898,17 @@ public class KeyboardHook
         GHApp.MaybeWriteLowLevelGHLog("HookCallback: " + nCode + ", " + wParam + ", " + lParam);
         if (nCode >= 0)
         {
+            /* A key ends the controller's input, but not a modifier or a VK_GAMEPAD_* key; the hook must return quickly */
+            if (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN)
+            {
+                int noteVkCode = Marshal.ReadInt32(lParam);
+                bool isModifier = noteVkCode == 0x10 || noteVkCode == 0x11 || noteVkCode == 0x12 || (noteVkCode >= 0xA0 && noteVkCode <= 0xA5)
+                    || noteVkCode == 0x5B || noteVkCode == 0x5C;
+                bool isGamepadKey = noteVkCode >= 0xC3 && noteVkCode <= 0xDA;
+                if (!isModifier && !isGamepadKey && ShouldHandleKeys())
+                    GHWinUIGamepad.NoteKeyDown();
+            }
+
             if (wParam == (IntPtr)WM_KEYUP)
             {
                 GHApp.MaybeWriteLowLevelGHLog("HookCallback: WM_KEYUP");
@@ -668,7 +932,7 @@ public class KeyboardHook
                 {
                     GHApp.WindowsKeyDown = false;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Windows Key Up");
-                    if (!GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled)
+                    if (!ShouldHandleKeys())
                         return CallNextHookEx(_hookID, nCode, wParam, lParam);
                     if (GHApp.DisableWindowsKey)
                         return 1;
@@ -707,7 +971,7 @@ public class KeyboardHook
                 {
                     GHApp.WindowsKeyDown = true;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Windows Key Down");
-                    if (!GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled)
+                    if (!ShouldHandleKeys())
                         return CallNextHookEx(_hookID, nCode, wParam, lParam);
                     if (GHApp.DisableWindowsKey)
                         return 1;
@@ -716,9 +980,9 @@ public class KeyboardHook
                 }
                 else
                 {
-                    if (!GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled)
+                    if (!ShouldHandleKeys())
                     {
-                        GHApp.MaybeWriteLowLevelGHLog("HookCallback: !GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled");
+                        GHApp.MaybeWriteLowLevelGHLog("HookCallback: !ShouldHandleKeys()");
                         return CallNextHookEx(_hookID, nCode, wParam, lParam);
                     }
 
@@ -801,6 +1065,10 @@ public class KeyboardHook
                             if (GHApp.SendSpecialKeyPress(GHSpecialKey.F1, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
                                 return 1;
                             break;
+                        case 0x77:
+                            if (GHApp.SendSpecialKeyPress(GHSpecialKey.F8, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
+                                return 1;
+                            break;
                         case 0x79:
                             if (GHApp.SendSpecialKeyPress(GHSpecialKey.F10, GHApp.CtrlDown, GHApp.AltDown, GHApp.ShiftDown))
                                 return 1;
@@ -857,7 +1125,7 @@ public class KeyboardHook
                 {
                     GHApp.WindowsKeyDown = false;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Sys Windows Key Up");
-                    if (!GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled)
+                    if (!ShouldHandleKeys())
                         return CallNextHookEx(_hookID, nCode, wParam, lParam);
                     if (GHApp.DisableWindowsKey)
                         return 1;
@@ -868,7 +1136,7 @@ public class KeyboardHook
                 //{
                 //    GHApp.MaybeWriteLowLevelGHLog("HookCallback: F4 Syskey Up");
                 //}
-                else if (!GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled)
+                else if (!ShouldHandleKeys())
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
                 else if (vkCode == 0x09)
                 {
@@ -913,13 +1181,13 @@ public class KeyboardHook
                 {
                     GHApp.WindowsKeyDown = true;
                     GHApp.MaybeWriteLowLevelGHLog("HookCallback: Sys Windows Key Down");
-                    if (!GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled)
+                    if (!ShouldHandleKeys())
                         return CallNextHookEx(_hookID, nCode, wParam, lParam);
                     if (GHApp.DisableWindowsKey)
                         return 1;
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
                 }
-                else if (!GHApp.WindowFocused || !GHApp.IsKeyboardHookEnabled)
+                else if (!ShouldHandleKeys())
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
                 else if (vkCode == 0x09)
                 {
@@ -952,6 +1220,11 @@ public class KeyboardHook
                     }
                     return CallNextHookEx(_hookID, nCode, wParam, lParam);
                 }
+
+                /* Scan code 0x29 is the key left of 1 on every PC layout; unhandled, it continues as before */
+                int scanCode = Marshal.ReadInt32(lParam, 4);
+                if (scanCode == 0x29 && GHApp.SendSpecialKeyPress(GHSpecialKey.Backquote, false, true, isShiftDown))
+                    return 1;
 
                 GHSpecialKey spkey = GHSpecialKey.None;
                 if (vkCode >= 0x41 && vkCode <= 0x5A)
@@ -1060,9 +1333,12 @@ public class KeyboardHook
 #endif
 
 #if ANDROID
-[Service(ForegroundServiceType = ForegroundService.TypeDataSync)]
+/* The manifest entry for this service, including its type, is generated from this attribute */
+[Service(Exported = false, ForegroundServiceType = ForegroundService.TypeDataSync)]
 public class SaveGameService : Service
 {
+    public const string ExtraSleepFmodSuspendBaseline = "SleepFmodSuspendBaseline";
+
     public override IBinder OnBind(Intent intent)
     {
         return null;
@@ -1104,13 +1380,23 @@ public class SaveGameService : Service
 
             //IsSaving = true;
 
+            /* Capture the activation generation and clear CancelSaveGame here, on the main
+             * thread, before Task.Run: if the app is reactivated before the queued save
+             * body starts running, SaveGameOnSleepAsync skips the save instead of parking
+             * the game thread with nobody left to unpark it. */
+            int resignGeneration = GHApp.AppActivationGeneration;
+            GHApp.CancelSaveGame = false;
+            int sleepFmodSuspendBaseline = intent != null
+                ? intent.GetIntExtra(ExtraSleepFmodSuspendBaseline, GHApp.SleepFmodSuspendCount)
+                : GHApp.SleepFmodSuspendCount;
+
             // Do your save operation
             Task.Run(async () =>
             {
                 try
                 {
                     GHApp.MaybeWriteGHLog("SaveGameService: Saving game, StartId=" + startId, true, GHConstants.SentryGnollHackGeneralCategoryName);
-                    await GHApp.SaveGameOnSleepAsync();
+                    await GHApp.SaveGameOnSleepAsync(resignGeneration);
                 }
                 catch (Exception ex)
                 {
@@ -1118,6 +1404,16 @@ public class SaveGameService : Service
                 }
                 finally
                 {
+                    /* IsSaving stays set until the wait ends, so a re-pause cannot start a second service whose foreground state StopForeground below would remove */
+                    try
+                    {
+                        string fmodSuspendResult = await GHApp.WaitForSleepFmodSuspendAsync(sleepFmodSuspendBaseline, resignGeneration, GHConstants.SaveServiceFmodSuspendWaitTimeoutMs);
+                        GHApp.MaybeWriteGHLog("SaveGameService: " + fmodSuspendResult + ", StartId=" + startId, true, GHConstants.SentryGnollHackGeneralCategoryName);
+                    }
+                    catch (Exception ex)
+                    {
+                        GHApp.MaybeWriteGHLog("SaveGameService: FMOD suspend wait failed, StartId=" + startId + ", Exception: " + ex.Message, true, GHConstants.SentryGnollHackGeneralCategoryName);
+                    }
                     IsSaving = false;
                     StopForeground(StopForegroundFlags.Remove);
                     StopSelf(startId);

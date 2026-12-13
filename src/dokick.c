@@ -11,28 +11,26 @@
     ((martial_bonus()/* && (Magical_kicking || !(uarmf && is_metallic(uarmf))) */) || is_bigfoot(youmonst.data) \
      || Magical_kicking)
 
-STATIC_VAR NEARDATA struct rm* maploc;
-STATIC_VAR NEARDATA struct rm nowhere;
-STATIC_VAR NEARDATA const char *gate_str;
+static NEARDATA struct rm* maploc;
+static NEARDATA struct rm nowhere;
+static NEARDATA const char *gate_str;
 
 /* kickedobj (decl.c) tracks a kicked object until placed or destroyed */
 
 extern boolean notonhead; /* for long worms */
 
-STATIC_DCL void FDECL(kickdmg, (struct monst *, BOOLEAN_P));
-STATIC_DCL void FDECL(kick_monster, (struct monst *, XCHAR_P, XCHAR_P));
-STATIC_DCL int FDECL(really_kick_object, (XCHAR_P, XCHAR_P, BOOLEAN_P));
-STATIC_DCL char *FDECL(kickstr, (char *, const char *));
-STATIC_DCL void FDECL(otransit_msg, (struct obj *, BOOLEAN_P, int64_t));
-STATIC_DCL void FDECL(drop_to, (coord *, SCHAR_P));
+static void kickdmg(struct monst *, boolean);
+static void kick_monster(struct monst *, xchar, xchar);
+static int really_kick_object(xchar, xchar, boolean);
+static char *kickstr(char *, const char *);
+static void otransit_msg(struct obj *, boolean, int64_t);
+static void drop_to(coord *, schar);
 
-STATIC_VAR const char kick_passes_thru[] = "kick passes harmlessly through";
+static const char kick_passes_thru[] = "kick passes harmlessly through";
 
 /* kicking damage when not poly'd into a form with a kick attack */
-STATIC_OVL void
-kickdmg(mon, clumsy)
-struct monst *mon;
-boolean clumsy;
+static void
+kickdmg(struct monst *mon, boolean clumsy)
 {
     int mdx, mdy;
     int dmg = 0; // (ACURRSTR + ACURR(A_DEX) + ACURR(A_CON)) / 15;
@@ -97,7 +95,7 @@ boolean clumsy;
     if (uarmf)
         dmg += weapon_dmg_value(uarmf, mon, &youmonst, 0);
     
-    dmg += weapon_skill_dmg_bonus(uarmf, P_MARTIAL_ARTS, FALSE, FALSE, TRUE, 0, TRUE, FALSE);
+    dmg += weapon_skill_dmg_bonus(uarmf, P_MARTIAL_ARTS, FALSE, FALSE, TRUE, 0, TRUE, FALSE, FALSE, TRUE);
 
     /* excessive wt affects dex, so it affects dmg */
     if (clumsy)
@@ -108,14 +106,14 @@ boolean clumsy;
         dmg = 0;
 
     /* attacking a shade is normally useless */
-    if (is_shade(mon->data) && !shade_glare(uarmf))
+    if (is_shade(mon->data) && !shade_glare(uarmf, mon))
         dmg = 0;
 
     int64_t silverhit = 0;
     specialdmg = special_dmgval(&youmonst, mon, W_ARMF, &silverhit);
     dmg += specialdmg;
 
-    if (is_shade(mon->data) && !shade_glare(uarmf) && !specialdmg) {
+    if (is_shade(mon->data) && !shade_glare(uarmf, mon) && !specialdmg) {
         pline_The("%s.", kick_passes_thru);
         /* doesn't exercise skill or abuse alignment or frighten pet,
            and shades have no passive counterattack */
@@ -127,7 +125,7 @@ boolean clumsy;
 
     boolean kicksuccessful = FALSE;
 
-    if (!hugemonst(mon->data) && mon != u.ustuck && !mon->mtrapped)
+    if (!hugemonst(mon->data) && mon != u.ustuck && !is_mon_mtrapped(mon))
     {
         if (Magical_kicking)
         {
@@ -212,7 +210,7 @@ boolean clumsy;
         You("%s%skick %s for no damage.", effbuf, kickstylebuf, mon_nam(mon));
     }
     if (silverhit)
-        pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, "Your silver boots sear %s flesh!", s_suffix(mon_nam(mon)));
+        pline_ex(ATR_NONE, CLR_MSG_MYSTICAL, "Your silver boots sear %s!", mon_nam_possessive(mon, "flesh"));
 
     boolean was_alive = !DEADMONSTER(mon);
     if (was_alive)
@@ -224,7 +222,7 @@ boolean clumsy;
             if (is_tame(mon))
                 monflee(mon, (dmg ? rnd(dmg) : 1), FALSE, FALSE);
             else
-                mon->mflee = 0;
+                set_mon_mflee(mon, 0);
         }
 
         boolean hurtles = FALSE;
@@ -272,6 +270,11 @@ boolean clumsy;
                     remove_monster(mon->mx, mon->my);
                     newsym(mon->mx, mon->my);
                     place_monster(mon, mdx, mdy);
+                    if (mon->wormno)
+                        worm_move(mon);
+                    /* release grab if grabber is no longer adjacent */
+                    if (mon == u.ustuck && !u.uswallow && distu(mon->mx, mon->my) > 2)
+                        unstuck(mon);
                     newsym(mon->mx, mon->my);
                     set_apparxy(mon);
                     if (mintrap(mon) == 2)
@@ -288,9 +291,7 @@ boolean clumsy;
 }
 
 boolean
-maybe_kick_monster(mon, x, y)
-struct monst *mon;
-xchar x, y;
+maybe_kick_monster(struct monst *mon, xchar x, xchar y)
 {
     if (mon) {
         boolean save_forcefight = context.forcefight;
@@ -309,17 +310,15 @@ xchar x, y;
     return (boolean) (mon != 0);
 }
 
-STATIC_OVL void
-kick_monster(mon, x, y)
-struct monst *mon;
-xchar x, y;
+static void
+kick_monster(struct monst *mon, xchar x, xchar y)
 {
     boolean clumsy = FALSE;
 
     /* anger target even if wild miss will occur */
     setmangry(mon, TRUE);
 
-    if (Levitation && !rn2(3) && verysmall(mon->data)
+    if (Levitating && !rn2(3) && verysmall(mon->data)
         && !is_flying(mon)) {
         pline("Floating in the air, you miss wildly!");
         exercise(A_DEX, FALSE);
@@ -329,12 +328,12 @@ xchar x, y;
 
     /* reveal hidden target even if kick ends up missing (note: being
        hidden doesn't affect chance to hit so neither does this reveal) */
-    if (mon->mundetected
+    if (is_mon_mundetected(mon)
         || (M_AP_TYPE(mon) && M_AP_TYPE(mon) != M_AP_MONSTER)) 
     {
         if (M_AP_TYPE(mon))
             seemimic(mon);
-        mon->mundetected = 0;
+        set_mon_mundetected(mon, 0);
         if (!canspotmon(mon))
             map_invisible(x, y);
         else
@@ -374,7 +373,7 @@ xchar x, y;
 
             kickdieroll = rnd(20);
             specialdmg = special_dmgval(&youmonst, mon, W_ARMF, (int64_t *) 0);
-            if (is_shade(mon->data) && !shade_glare(uarmf) && !specialdmg) {
+            if (is_shade(mon->data) && !shade_glare(uarmf, mon) && !specialdmg) {
                 /* doesn't matter whether it would have hit or missed,
                    and shades have no passive counterattack */
                 Your("%s %s.", kick_passes_thru, mon_nam(mon));
@@ -439,7 +438,7 @@ xchar x, y;
         {
             /* check if mon catches your kick */
             if (!rn2(clumsy ? 3 : 4) && (clumsy || !bigmonst(mon->data))
-                && !is_blinded(mon) && !mon->mtrapped && !thick_skinned(mon->data)
+                && !is_blinded(mon) && !is_mon_mtrapped(mon) && !thick_skinned(mon->data)
                 && mon->data->mlet != S_EEL && haseyes(mon->data)
                 && !is_stunned(mon) && !is_confused(mon) && mon_can_move(mon)
                 && mon->data->mmove >= 12)
@@ -461,7 +460,7 @@ xchar x, y;
                         You("kick %s.", mon_nam(mon));
                         (void)unmap_invisible_with_animation(x, y, 0);
                         pline("%s %s, %s evading your %skick.", Monnam(mon),
-                            (!level.flags.noteleport && has_teleportation(mon))
+                            (!is_levflag_noteleport(&level.flags) && has_teleportation(mon))
                             ? "teleports"
                             : is_levitating(mon)
                             ? "floats"
@@ -498,15 +497,12 @@ xchar x, y;
  *  The gold object is *not* attached to the fobj chain!
  */
 boolean
-ghitm(mtmp, gold, hitres_ptr)
-register struct monst *mtmp;
-register struct obj *gold;
-uchar* hitres_ptr;
+ghitm(struct monst *mtmp, struct obj *gold, uchar *hitres_ptr)
 {
     boolean msg_given = FALSE;
 
-    if (!likes_gold(mtmp->data) && !mtmp->isshk && !mtmp->ispriest && !mtmp->issmith && !mtmp->isnpc
-        && !mtmp->isgd && !is_mercenary(mtmp->data)) 
+    if (!likes_gold(mtmp->data) && !is_mon_isshk(mtmp) && !is_mon_ispriest(mtmp) && !is_mon_issmith(mtmp) && !is_mon_isnpc(mtmp)
+        && !is_mon_isgd(mtmp) && !is_mercenary(mtmp->data)) 
     {
         wakeup(mtmp, TRUE);
     }
@@ -527,17 +523,17 @@ uchar* hitres_ptr;
 
         int64_t umoney, value = gold->quan * objects[gold->otyp].oc_cost;
 
-        mtmp->msleeping = 0;
+        set_mon_msleeping(mtmp, 0);
         finish_meating(mtmp);
         refresh_m_tile_gui_info(mtmp, TRUE);
-        if (!mtmp->isgd && !rn2(4)) /* not always pleasing */
+        if (!is_mon_isgd(mtmp) && !rn2(4)) /* not always pleasing */
             setmangry(mtmp, TRUE);
         /* greedy monsters catch gold */
         if (cansee(mtmp->mx, mtmp->my))
             pline("%s catches the gold.", Monnam(mtmp));
         (void) mpickobj(mtmp, gold);
         gold = (struct obj *) 0; /* obj has been freed */
-        if (mtmp->isshk)
+        if (is_mon_isshk(mtmp))
         {
             int64_t robbed = ESHK(mtmp)->robbed;
 
@@ -567,7 +563,7 @@ uchar* hitres_ptr;
                 }
             }
         } 
-        else if (mtmp->ispriest) 
+        else if (is_mon_ispriest(mtmp)) 
         {
             if (is_peaceful(mtmp))
             {
@@ -580,11 +576,11 @@ uchar* hitres_ptr;
                 verbalize_angry1("Thanks, scum!");
             }
         }
-        else if (mtmp->issmith || mtmp->isnpc) 
+        else if (is_mon_issmith(mtmp) || is_mon_isnpc(mtmp)) 
         {
             if (is_peaceful(mtmp))
             {
-                if (mtmp->issmith)
+                if (is_mon_issmith(mtmp))
                     play_monster_special_dialogue_line(mtmp, SMITH_LINE_THANK_YOU_FOR_YOUR_ASSISTANCE);
                 else
                     play_monster_special_dialogue_line(mtmp, NPC_LINE_THANK_YOU_FOR_YOUR_ASSISTANCE);
@@ -593,14 +589,14 @@ uchar* hitres_ptr;
             }
             else
             {
-                if(mtmp->issmith)
+                if(is_mon_issmith(mtmp))
                     play_monster_special_dialogue_line(mtmp, SMITH_LINE_THANKS_SCUM);
                 else
                     play_monster_special_dialogue_line(mtmp, NPC_LINE_THANKS_SCUM);
                 verbalize_angry1("Thanks, scum!");
             }
         } 
-        else if (mtmp->isgd) 
+        else if (is_mon_isgd(mtmp)) 
         {
             umoney = money_cnt(invent);
             /* Some of these are iffy, because a hostile guard
@@ -643,7 +639,7 @@ uchar* hitres_ptr;
                     umoney = money_cnt(invent);
                     if (value > goldreqd + (umoney + u.ulevel * rn2(5)) / ACURR(A_CHA))
                     {
-                        mtmp->mpeaceful = TRUE;
+                        set_mon_mpeaceful(mtmp, TRUE);
                         newsym(mtmp->mx, mtmp->my);
                     }
                 }
@@ -665,12 +661,14 @@ uchar* hitres_ptr;
     return FALSE;
 }
 
+/*
+ * Parameters:
+ *   x, y: coordinates where object was before the impact, not after
+ */
 /* container is kicked, dropped, thrown or otherwise impacted by player.
  * Assumes container is on floor.  Checks contents for possible damage. */
 void
-container_impact_dmg(obj, x, y)
-struct obj *obj;
-xchar x, y; /* coordinates where object was before the impact, not after */
+container_impact_dmg(struct obj *obj, xchar x, xchar y)
 {
     struct monst *shkp;
     struct obj *otmp, *otmp2;
@@ -712,8 +710,8 @@ xchar x, y; /* coordinates where object was before the impact, not after */
              * but it's always exactly 1 that breaks */
 
             if (costly) {
-                if (frominv && !otmp->unpaid)
-                    otmp->no_charge = 1;
+                if (frominv && !is_obj_unpaid(otmp))
+                    set_obj_no_charge(otmp, 1);
                 loss +=
                     stolen_value(otmp, x, y, is_peaceful(shkp), TRUE);
             }
@@ -726,7 +724,7 @@ xchar x, y; /* coordinates where object was before the impact, not after */
                 obfree(otmp, (struct obj *) 0);
             }
             /* contents of this container are no longer known */
-            obj->cknown = 0;
+            set_obj_cknown(obj, 0);
         }
     }
     if (costly && loss) {
@@ -743,10 +741,7 @@ xchar x, y; /* coordinates where object was before the impact, not after */
 /* jacket around really_kick_object */
 
 int
-kick_object(x, y, kickobjnam, is_golf_swing)
-xchar x, y;
-char *kickobjnam;
-boolean is_golf_swing;
+kick_object(xchar x, xchar y, char *kickobjnam, boolean is_golf_swing)
 {
     int res = 0;
 
@@ -763,10 +758,8 @@ boolean is_golf_swing;
 }
 
 /* guts of kick_object */
-STATIC_OVL int
-really_kick_object(x, y, is_golf_swing)
-xchar x, y;
-boolean is_golf_swing;
+static int
+really_kick_object(xchar x, xchar y, boolean is_golf_swing)
 {
     int range;
     struct monst *mon, *shkp = 0;
@@ -783,7 +776,7 @@ boolean is_golf_swing;
 
     if ((trap = t_at(x, y)) != 0) 
     {
-        if ((is_pit(trap->ttyp) && !Passes_walls) || trap->ttyp == WEB) 
+        if ((is_pit(trap->ttyp) && !Passwall) || trap->ttyp == WEB) 
         {
             if (!trap->tseen)
                 find_trap(trap);
@@ -874,7 +867,7 @@ boolean is_golf_swing;
     {
         if (is_ice(x, y))
             range += rnd(3), slide = TRUE;
-        if (kickedobj->greased)
+        if (is_obj_greased(kickedobj))
             range += rnd(3), slide = TRUE;
     }
 
@@ -889,7 +882,7 @@ boolean is_golf_swing;
         range = 1;
 
     debugprint_pos();
-    costly = (!(kickedobj->no_charge && !Has_contents(kickedobj))
+    costly = (!(is_obj_no_charge(kickedobj) && !Has_contents(kickedobj))
               && (shkp = shop_keeper(*in_rooms(x, y, SHOPBASE))) != 0
               && costly_spot(x, y));
 
@@ -936,14 +929,14 @@ boolean is_golf_swing;
             return 1;
         }
 
-        boolean otrp = kickedobj->otrapped;
+        boolean otrp = is_obj_otrapped(kickedobj);
 
         if (range < 2)
         {
             pline("THUD!");
         }
         container_impact_dmg(kickedobj, x, y);
-        if (kickedobj->olocked) 
+        if (is_obj_olocked(kickedobj)) 
         {
             if (!rn2(5) || (martial() && !rn2(2))) 
             {
@@ -969,7 +962,7 @@ boolean is_golf_swing;
             {
                 play_simple_container_sound(kickedobj, CONTAINER_SOUND_TYPE_LID_SLAM);
                 pline_The_ex(ATR_NONE, CLR_MSG_ATTENTION, "lid slams open, then falls shut.");
-                kickedobj->lknown = 1;
+                set_obj_lknown(kickedobj, 1);
                 if (otrp)
                     (void) chest_trap(kickedobj, LEG, FALSE);
                 return 1;
@@ -1016,7 +1009,7 @@ boolean is_golf_swing;
         {
             if (rn2(20)) 
             {
-                STATIC_VAR NEARDATA const char *const flyingcoinmsg[] = {
+                static NEARDATA const char *const flyingcoinmsg[] = {
                     "scatter the coins", "knock coins all over the place",
                     "send coins flying in all directions",
                 };
@@ -1042,22 +1035,28 @@ boolean is_golf_swing;
               otense(kickedobj, "slide"), surface(x, y));
 
     if (costly && !isgold)
+    {
+        /* addtobill() clears no_charge; a hero-owned container keeps it so that only its contents are billed */
+        boolean was_no_charge = is_obj_no_charge(kickedobj);
+
         addtobill(kickedobj, FALSE, FALSE, TRUE);
+        set_obj_no_charge(kickedobj, was_no_charge);
+    }
     debugprint("really_kick_object2: %d", kickedobj->otyp);
     obj_extract_self(kickedobj);
     (void) snuff_candle(kickedobj);
     newsym(x, y);
     mon = bhit(u.dx, u.dy, range, 0, is_golf_swing ? GOLF_SWING : KICKED_WEAPON,
-               (int FDECL((*), (MONST_P, OBJ_P, MONST_P))) 0,
-               (int FDECL((*), (OBJ_P, OBJ_P, MONST_P))) 0, 
-               (int FDECL((*), (TRAP_P, OBJ_P, MONST_P))) 0, 
+               (int (*)(struct monst *, struct obj *, struct monst *)) 0,
+               (int (*)(struct obj *, struct obj *, struct monst *)) 0, 
+               (int (*)(struct trap *, struct obj *, struct monst *)) 0, 
                &kickedobj, &youmonst, TRUE, FALSE);
     if (!kickedobj)
         return 1; /* object broken */
 
     uchar hitres = 0;
     if (mon) {
-        if (mon->isshk && kickedobj->where == OBJ_MINVENT
+        if (is_mon_isshk(mon) && kickedobj->where == OBJ_MINVENT
             && kickedobj->ocarry == mon)
             return 1; /* alert shk caught it */
         notonhead = (mon->mx != bhitpos.x || mon->my != bhitpos.y);
@@ -1083,8 +1082,13 @@ boolean is_golf_swing;
 
     if (flooreffects(kickedobj, bhitpos.x, bhitpos.y, "fall"))
         return 1;
-    if (kickedobj->unpaid)
+    if (is_unpaid(kickedobj))
+    {
+        /* billed contents are unpaid; everything else in the container is the hero's */
+        if (Has_contents(kickedobj))
+            dropped_container(kickedobj, shkp, FALSE);
         subfrombill(kickedobj, shkp);
+    }
     place_object(kickedobj, bhitpos.x, bhitpos.y);
     play_object_floor_sound(kickedobj, OBJECT_SOUND_TYPE_DROP_AFTER_THROW, Underwater);
     stackobj(kickedobj);
@@ -1093,10 +1097,8 @@ boolean is_golf_swing;
 }
 
 /* cause of death if kicking kills kicker */
-STATIC_OVL char *
-kickstr(buf, kickobjnam)
-char *buf;
-const char *kickobjnam;
+static char *
+kickstr(char *buf, const char *kickobjnam)
 {
     const char *what;
 
@@ -1139,7 +1141,7 @@ const char *kickobjnam;
 
 #ifdef ANDROID
 void
-autokick()
+autokick(void)
 {
     if (nolimbs(youmonst.data) || slithy(youmonst.data))
         return;
@@ -1162,20 +1164,20 @@ autokick()
 #endif
 
 int
-dokick() 
+dokick(void) 
 {
     return dokick_indir(FALSE);
 }
 
 int
-dokick_indir(has_dir)
-boolean has_dir;
+dokick_indir(boolean has_dir)
 {
     int x, y;
     int avrg_attrib;
     int dmg = 0, glyph, oldglyph = -1;
-    register struct monst *mtmp;
+    struct monst *mtmp;
     boolean no_kick = FALSE;
+    boolean impact_absorbed = FALSE;
     char buf[BUFSZ], kickobjnam[BUFSZ];
 
     kickobjnam[0] = '\0';
@@ -1242,7 +1244,7 @@ boolean has_dir;
         switch (u.utraptype)
         {
         case TT_PIT:
-            if (!Passes_walls)
+            if (!Passwall)
             {
                 play_sfx_sound(SFX_GENERAL_CURRENTLY_UNABLE_TO_DO);
                 pline_ex(ATR_NONE, CLR_MSG_FAIL, "There's not enough room to kick down here.");
@@ -1267,7 +1269,8 @@ boolean has_dir;
         return 0;
     }
 
-    if (!has_dir && !getdir((char *) 0))
+    debugprint_pos();
+    if (!has_dir && !getdir((char *) 0, "Kick", (const char *) 0))
         return 0;
     if (!u.dx && !u.dy)
         return 0;
@@ -1317,7 +1320,7 @@ boolean has_dir;
     } 
     else if (u.utrap && u.utraptype == TT_PIT) 
     {
-        /* must be Passes_walls */
+        /* must be Passwall */
         struct trap* t = t_at(u.ux, u.uy);
         update_u_action(ACTION_TILE_KICK);
         play_monster_simple_weapon_sound(&youmonst, BAREFOOTED_ATTACK_NUMBER, uarmf, OBJECT_SOUND_TYPE_SWING_MELEE);
@@ -1328,7 +1331,7 @@ boolean has_dir;
         update_u_action_revert(ACTION_TILE_NO_ACTION);
         return 1;
     }
-    if (Levitation) 
+    if (Levitating) 
     {
         int xx, yy;
 
@@ -1408,7 +1411,7 @@ boolean has_dir;
             map_invisible(x, y);
         }
         /* recoil if floating */
-        if ((Is_airlevel(&u.uz) || Levitation) && context.move) {
+        if ((Is_airlevel(&u.uz) || Levitating) && context.move) {
             int range;
 
             range =
@@ -1437,7 +1440,7 @@ boolean has_dir;
         return 1;
     }
 
-    if (OBJ_AT(x, y) && (!Levitation || Is_airlevel(&u.uz)
+    if (OBJ_AT(x, y) && (!Levitating || Is_airlevel(&u.uz)
                          || Is_waterlevel(&u.uz) || sobj_at(BOULDER, x, y))) 
     {
         play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_OBJECT, obj_to_any(level.objects[x][y]), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
@@ -1456,7 +1459,7 @@ boolean has_dir;
     {
         if (maploc->typ == SDOOR) 
         {
-            if (is_door_kickable_at_ptr(maploc) && !Levitation && rn2(30) < avrg_attrib)
+            if (is_door_kickable_at_ptr(maploc) && !Levitating && rn2(30) < avrg_attrib)
             {
                 issue_achievement(GUI_ACHIEVEMENT_FOUND_SECRET_DOOR_OR_PASSAGE);
                 play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
@@ -1502,7 +1505,7 @@ boolean has_dir;
         }
         if (maploc->typ == SCORR) 
         {
-            if (!Levitation && rn2(30) < avrg_attrib)
+            if (!Levitating && rn2(30) < avrg_attrib)
             {
                 issue_achievement(GUI_ACHIEVEMENT_FOUND_SECRET_DOOR_OR_PASSAGE);
                 play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
@@ -1522,8 +1525,8 @@ boolean has_dir;
         }
         if (IS_THRONE(maploc->typ)) 
         {
-            register int i;
-            if (Levitation)
+            int i;
+            if (Levitating)
                 goto dumb;
             if ((Luck < 0 || maploc->flags) && !rn2(3)) 
             {
@@ -1571,7 +1574,7 @@ boolean has_dir;
             goto ouch;
         }
         if (IS_ALTAR(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
             You("kick %s.", (Blind ? something : "the altar"));
@@ -1583,28 +1586,28 @@ boolean has_dir;
             return 1;
         }
         if (IS_ANVIL(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
             You("kick %s.", (Blind ? something : "the anvil"));
             goto ouch;
         }
         if (IS_BRAZIER(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
             You("kick %s.", (Blind ? something : "the brazier"));
             goto ouch;
         }
         if (IS_SIGNPOST(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
             You("kick %s.", (Blind ? something : "the signpost"));
             goto ouch;
         }
         if (IS_FOUNTAIN(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
             You("kick %s.", (Blind ? something : "the fountain"));
@@ -1621,7 +1624,7 @@ boolean has_dir;
             return 1;
         }
         if (IS_GRAVE(maploc->typ)) {
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
             if (rn2(4))
                 goto ouch;
@@ -1746,7 +1749,7 @@ boolean has_dir;
                 ? 0
                 : 1;
 
-            if (Levitation)
+            if (Levitating)
                 goto dumb;
 
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
@@ -1810,11 +1813,25 @@ boolean has_dir;
 
             play_monster_weapon_hit_sound(&youmonst, HIT_SURFACE_SOURCE_LOCATION, xy_to_any(x, y), NATTK, (struct obj*)0, 5.0, HMON_MELEE);
  ouch:
-
-            play_player_ouch_sound(MONSTER_OUCH_SOUND_OUCH);
-            pline_ex(ATR_NONE, CLR_MSG_WARNING, "Ouch!  That hurts!");
-            exercise(A_DEX, FALSE);
-            exercise(A_STR, FALSE);
+            impact_absorbed = (Magical_kicking && rn2(3));
+            if (impact_absorbed)
+            {
+                struct obj* kickitem = what_gives(MAGICAL_KICKING, FALSE);
+                if (kickitem)
+                {
+                    pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "%s the impact.", Yobjnam2(kickitem, "absorb"));
+                    makeknown(kickitem->otyp);
+                }
+                else
+                    pline_ex(ATR_NONE, CLR_MSG_SUCCESS, "A mysterious force absorbs the impact.");
+            }
+            else
+            {
+                play_player_ouch_sound(MONSTER_OUCH_SOUND_OUCH);
+                pline_ex(ATR_NONE, CLR_MSG_WARNING, "Ouch!  That hurts!");
+                exercise(A_DEX, FALSE);
+                exercise(A_STR, FALSE);
+            }
             if (isok(x, y)) {
                 if (Blind)
                     feel_location(x, y); /* we know we hit it */
@@ -1826,11 +1843,14 @@ boolean has_dir;
                     maploc = &levl[x][y];
                 }
             }
-            if (!rn2(3))
-                set_wounded_legs(RIGHT_SIDE, 5 + rnd(5));
-            dmg = rnd(ACURR(A_CON) > 15 ? 3 : 5);
-            losehp(adjust_damage(dmg, (struct monst*)0, &youmonst, AD_PHYS, ADFLAGS_NONE), kickstr(buf, kickobjnam), KILLED_BY);
-            if (Is_airlevel(&u.uz) || Levitation)
+            if (!impact_absorbed)
+            {
+                if (!rn2(3))
+                    set_wounded_legs(RIGHT_SIDE, 5 + rnd(5));
+                dmg = rnd(ACURR(A_CON) > 15 ? 3 : 5);
+                losehp(adjust_damage(dmg, (struct monst*)0, &youmonst, AD_PHYS, ADFLAGS_NONE), kickstr(buf, kickobjnam), KILLED_BY);
+            }
+            if (Is_airlevel(&u.uz) || Levitating)
                 hurtle(-u.dx, -u.dy, rn1(2, 4), TRUE); /* assume it's heavy */
             update_u_action_revert(ACTION_TILE_NO_ACTION);
             return 1;
@@ -1852,14 +1872,14 @@ boolean has_dir;
             exercise(A_STR, FALSE);
             set_wounded_legs(RIGHT_SIDE, 5 + rnd(5));
         }
-        if ((Is_airlevel(&u.uz) || Levitation) && rn2(2))
+        if ((Is_airlevel(&u.uz) || Levitating) && rn2(2))
             hurtle(-u.dx, -u.dy, 1, TRUE);
         update_u_action_revert(ACTION_TILE_NO_ACTION);
         return 1; /* uses a turn */
     }
 
     /* not enough leverage to kick open doors while levitating */
-    if (Levitation)
+    if (Levitating)
         goto ouch;
 
     exercise(A_DEX, TRUE);
@@ -1990,10 +2010,8 @@ boolean has_dir;
     return 1;
 }
 
-STATIC_OVL void
-drop_to(cc, loc)
-coord *cc;
-schar loc;
+static void
+drop_to(coord *cc, schar loc)
 {
     /* cover all the MIGR_xxx choices generated by down_gate() */
     switch (loc) {
@@ -2024,17 +2042,19 @@ schar loc;
     }
 }
 
+/*
+ * Parameters:
+ *   missile: caused impact, won't drop itself
+ *   x, y: location affected
+ *   dlev: if !0 send to dlev near player
+ */
 /* player or missile impacts location, causing objects to fall down */
 void
-impact_drop(missile, x, y, dlev, dropall)
-struct obj *missile; /* caused impact, won't drop itself */
-xchar x, y;          /* location affected */
-xchar dlev;          /* if !0 send to dlev near player */
-boolean dropall;
+impact_drop(struct obj *missile, xchar x, xchar y, xchar dlev, boolean dropall)
 {
     schar toloc;
-    register struct obj *obj, *obj2;
-    register struct monst *shkp;
+    struct obj *obj, *obj2;
+    struct monst *shkp;
     int64_t oct, dct, price, debit, robbed;
     boolean angry, costly, isrock;
     coord cc;
@@ -2097,11 +2117,11 @@ boolean dropall;
                                    && index(u.urooms,
                                             *in_rooms(x, y, SHOPBASE))),
                                   TRUE);
-            /* set obj->no_charge to 0 */
+            /* set is_obj_no_charge(obj) to 0 */
             if (Has_contents(obj))
                 picked_container(obj); /* does the right thing */
             if (obj->oclass != COIN_CLASS)
-                obj->no_charge = 0;
+                set_obj_no_charge(obj, 0);
         }
 
         add_to_migration(obj);
@@ -2173,10 +2193,7 @@ boolean dropall;
  * otmp is either a kicked, dropped, or thrown object.
  */
 boolean
-ship_object(otmp, x, y, shop_floor_obj)
-xchar x, y;
-struct obj *otmp;
-boolean shop_floor_obj;
+ship_object(struct obj *otmp, xchar x, xchar y, boolean shop_floor_obj)
 {
     schar toloc;
     xchar ox, oy;
@@ -2212,18 +2229,26 @@ boolean shop_floor_obj;
     /* boulders never fall through trap doors, but they might knock
        other things down before plugging the hole */
     if (otmp->otyp == BOULDER && ((t = t_at(x, y)) != 0)
-        && is_hole(t->ttyp)) {
+        && is_hole(t->ttyp))
+    {
         if (impact)
+        {
             impact_drop(otmp, x, y, 0, FALSE);
+            maybe_unhide_at(x, y);
+        }
         return FALSE; /* let caller finish the drop */
     }
 
     if (cansee(x, y))
         otransit_msg(otmp, nodrop, n);
 
-    if (nodrop) {
+    if (nodrop)
+    {
         if (impact)
+        {
             impact_drop(otmp, x, y, 0, FALSE);
+            maybe_unhide_at(x, y);
+        }
         return FALSE;
     }
 
@@ -2239,11 +2264,11 @@ boolean shop_floor_obj;
                  && index(u.urooms, *in_rooms(ox, oy, SHOPBASE))),
                 FALSE);
         }
-        /* set otmp->no_charge to 0 */
+        /* set is_obj_no_charge(otmp) to 0 */
         if (container)
             picked_container(otmp); /* happens to do the right thing */
         if (otmp->oclass != COIN_CLASS)
-            otmp->no_charge = 0;
+            set_obj_no_charge(otmp, 0);
     }
 
     boolean ogone = FALSE;
@@ -2284,7 +2309,7 @@ boolean shop_floor_obj;
     otmp->owornmask = (int64_t) toloc;
     /* boulder from rolling boulder trap, no longer part of the trap */
     if (otmp->otyp == BOULDER)
-        otmp->otrapped = 0;
+        set_obj_otrapped(otmp, 0);
 
     if (impact) {
         /* the objs impacted may be in a shop other than
@@ -2297,17 +2322,17 @@ boolean shop_floor_obj;
          * angry at the hero in one shot.
          */
         impact_drop(otmp, x, y, 0, FALSE);
+        maybe_unhide_at(x, y);
         newsym(x, y);
     }
     return TRUE;
 }
 
 void
-obj_delivery(near_hero)
-boolean near_hero;
+obj_delivery(boolean near_hero)
 {
-    register struct obj *otmp, *otmp2;
-    register int nx, ny;
+    struct obj *otmp, *otmp2;
+    int nx, ny;
     int where;
     boolean nobreak, noscatter;
 
@@ -2381,10 +2406,7 @@ boolean near_hero;
 }
 
 void
-deliver_obj_to_mon(mtmp, cnt, deliverflags)
-int cnt;
-struct monst *mtmp;
-uint64_t deliverflags;
+deliver_obj_to_mon(struct monst *mtmp, int cnt, uint64_t deliverflags)
 {
     struct obj *otmp, *otmp2;
     int where, maxobj = 1;
@@ -2432,11 +2454,8 @@ uint64_t deliverflags;
     }
 }
 
-STATIC_OVL void
-otransit_msg(otmp, nodrop, num)
-register struct obj *otmp;
-register boolean nodrop;
-int64_t num;
+static void
+otransit_msg(struct obj *otmp, boolean nodrop, int64_t num)
 {
     char *optr = 0, obuf[BUFSZ], xbuf[BUFSZ];
 
@@ -2465,8 +2484,7 @@ int64_t num;
 
 /* migration destination for objects which fall down to next level */
 schar
-down_gate(x, y)
-xchar x, y;
+down_gate(xchar x, xchar y)
 {
     struct trap *ttmp;
 
@@ -2496,7 +2514,7 @@ xchar x, y;
 }
 
 void
-reset_kick(VOID_ARGS)
+reset_kick(void)
 {
     maploc = 0;
     gate_str = 0;
